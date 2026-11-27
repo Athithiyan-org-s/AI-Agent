@@ -1,0 +1,19 @@
+name: Android Self-Hosted Runner Test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  runner-test:
+    runs-on: self-hosted
+
+    steps:
+      - name: Check runner
+        run: |
+          echo "================================"
+          echo "Self-hosted runner is working!"
+          echo "================================"
+          uname -a
+          echo "Architecture:"
+          uname -m
+          echo "Runner test successful!"
