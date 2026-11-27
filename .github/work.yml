@@ -1,0 +1,25 @@
+name: Self-Hosted Runner Test
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  runner-test:
+    runs-on: self-hosted
+
+    steps:
+      - name: Runner Status
+        run: |
+          echo "Runner is working!"
+          echo "Device:"
+          uname -a
+          echo "Current user:"
+          whoami
+          echo "Working directory:"
+          pwd
+          echo "Date:"
+          date
+
+      - name: Test Success
+        run: echo "GitHub Actions successfully executed on my runner!"
