@@ -1,4 +1,16 @@
 # Invitations
-Token is generated using cryptographically secure randomness; only SHA-256 digest is persisted. Acceptance uses the database RPC, locking and validating pending status, expiry and authenticated email before atomic membership insertion/status update. RLS limits invitation role grants.
 
-Delivery is through a provider interface. Resend is supported when RESEND_API_KEY and INVITATION_FROM_EMAIL are configured; API success is reported as sent. Without credentials, status is not_configured. Development returns a preview link; production never returns raw token. Pending invitations can be listed, revoked, resent, or rejected. Resend rotates the stored token digest and expiry via a role-checked RPC; the raw token is only sent by the configured provider or exposed as a development-only preview. Invitee rejection validates the signed-in email and token hash, then atomically changes the status to rejected.
+Invitation tokens are generated using cryptographically secure randomness. Only SHA-256 token digests are persisted. Acceptance/rejection RPCs validate token, expiry and signed-in email identity and lock the invitation row for atomic state transition.
+
+## Supported
+- Invite email, role selection and seven-day expiry.
+- Resend invitation (rotates token digest and expiry through an authorized RPC).
+- Pending invitations listing.
+- Revoke pending invitations.
+- Accept invitations.
+- Reject invitations.
+- Audit creation, resend, acceptance, revocation and rejection.
+
+Email delivery uses a provider interface. Resend is used when `RESEND_API_KEY` and `INVITATION_FROM_EMAIL` are configured. If no provider is configured, production fails closed and does not reveal a raw token. Development may show a preview link. Email delivery has not been externally verified.
+
+RLS and RPC authorization enforce role limits. Invite acceptance/rejection requires the authenticated email to match the normalized invitation email. Raw tokens never appear in ordinary database columns or audit metadata.
