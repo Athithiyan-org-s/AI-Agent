@@ -1,8 +1,9 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(40);
+select plan(41);
 
--- Synthetic identities. Auth user insert creates profile rows through the trigger.
+-- Synthetic identities. Auth inserts provision profile and personal workspaces.
+
 insert into auth.users(id,email,raw_user_meta_data) values
  ('11111111-1111-4111-8111-111111111111','alice@test.local','{}'),
  ('22222222-2222-4222-8222-222222222222','bob@test.local','{}'),
@@ -10,6 +11,9 @@ insert into auth.users(id,email,raw_user_meta_data) values
  ('44444444-4444-4444-8444-444444444444','dave@test.local','{}'),
  ('55555555-5555-4555-8555-555555555555','eve@test.local','{}');
 
+select is((select count(*) from public.workspaces where created_by='11111111-1111-4111-8111-111111111111' and kind='personal'),1::bigint,'signup provisions exactly one personal workspace');
+-- Replace trigger-generated personal fixtures with stable ids used in policy assertions.
+delete from public.workspaces where kind='personal' and created_by in ('11111111-1111-4111-8111-111111111111','33333333-3333-4333-8333-333333333333');
 insert into public.organizations(id,name,slug,created_by)
 values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Example Org','example-org','11111111-1111-4111-8111-111111111111');
 insert into public.workspaces(id,organization_id,name,kind,created_by) values

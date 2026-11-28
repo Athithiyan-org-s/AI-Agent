@@ -32,3 +32,9 @@ create policy profile_avatars_select_authenticated on storage.objects for select
 create policy profile_avatars_insert_own on storage.objects for insert to authenticated with check(bucket_id='profile-avatars' and (storage.foldername(name))[1]=(select auth.uid())::text and owner_id=(select auth.uid())::text);
 create policy profile_avatars_update_own on storage.objects for update to authenticated using(bucket_id='profile-avatars' and (storage.foldername(name))[1]=(select auth.uid())::text) with check(bucket_id='profile-avatars' and (storage.foldername(name))[1]=(select auth.uid())::text);
 create policy profile_avatars_delete_own on storage.objects for delete to authenticated using(bucket_id='profile-avatars' and (storage.foldername(name))[1]=(select auth.uid())::text);
+
+-- Trigger-only SECURITY DEFINER functions are not callable from the Data API.
+revoke all on function private.audit_membership_change() from public,anon,authenticated;
+revoke all on function private.audit_invitation_change() from public,anon,authenticated;
+revoke all on function private.create_profile_and_personal_workspace() from public,anon,authenticated;
+revoke all on function private.audit_workspace_creation() from public,anon,authenticated;
