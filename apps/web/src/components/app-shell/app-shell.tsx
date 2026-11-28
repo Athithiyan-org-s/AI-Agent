@@ -96,7 +96,6 @@ function Notifications({ open, close }: { open: boolean; close: () => void }) {
 
 export function AppShell({ children, userEmail }: { children: ReactNode; userEmail: string }) {
   const pathname = usePathname() || '/app';
-  const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -120,12 +119,25 @@ export function AppShell({ children, userEmail }: { children: ReactNode; userEma
     const stored = localStorage.getItem('ai-platform-theme');
     const mode: ThemeMode = stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'system';
     setThemeMode(mode);
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
-    const updateSystem = () => { if (mode === 'system') applyTheme('system'); };
-    media.addEventListener('change', updateSystem);
     applyTheme(mode);
-    return () => media.removeEventListener('change', updateSystem);
   }, [applyTheme]);
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const updateSystem = () => { if (themeMode === 'system') applyTheme('system'); };
+    media.addEventListener('change', updateSystem);
+    return () => media.removeEventListener('change', updateSystem);
+  }, [themeMode, applyTheme]);
+
+  useEffect(() => {
+    if (mobileOpen) {
+      mobileWasOpen.current = true;
+      mobileDrawer.current?.querySelector('button[aria-label="Close navigation"]')?.focus();
+    } else if (mobileWasOpen.current) {
+      mobileTrigger.current?.focus();
+      mobileWasOpen.current = false;
+    }
+  }, [mobileOpen]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
