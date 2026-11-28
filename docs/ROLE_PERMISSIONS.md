@@ -13,4 +13,4 @@ Authorization is enforced by PostgreSQL RLS and trigger guards; UI controls are 
 | Delete workspace | Not implemented | No | No | No | No |
 | Transfer ownership | Not implemented | No | No | No | No |
 
-Admins cannot remove/replace the owner. Members cannot change their own role. Managers cannot promote themselves. Owner membership is protected by database guards. Invitation roles cannot include owner. Viewer storage upload is denied. Workspace settings and organization creation RPCs use SECURITY INVOKER and membership-based authorization.
+Admins cannot remove/replace the owner. Members cannot change their own role. Managers cannot promote themselves. Owner membership is protected by database guards. Invitation roles cannot include owner. Viewer storage upload is denied. Workspace settings RPC uses SECURITY INVOKER. Organization provisioning uses a reviewed SECURITY DEFINER RPC with auth.uid identity checks, strict validation, empty search_path, and atomic inserts; it is intentionally advisor-flagged.
