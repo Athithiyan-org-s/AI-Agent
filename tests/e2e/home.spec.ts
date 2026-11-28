@@ -1,0 +1,1 @@
+import { test, expect } from '@playwright/test'; test('landing page shows development status', async ({ page }) => { await page.goto('/'); await expect(page.getByRole('heading', { name: /your ai stack/i })).toBeVisible(); });
