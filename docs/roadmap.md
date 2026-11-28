@@ -8,7 +8,7 @@ Complete; docs captured and existing runner workflow preserved.
 Complete; owner approved 2026-11-28. ADR-001–006 accepted.
 
 ## Phase 02 — Application foundation
-In Progress. Monorepo, Next.js web, shared contracts/UI, health/readiness, Supabase clients, environment example, unit tests, Playwright smoke setup and documentation implemented. GitHub Actions checks (format, lint, typecheck, unit tests, production build) passed on commit de728c63: [run](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46119395372). Remaining: commit a reproducible pnpm lockfile; rerun on the final docs commit. Local execution unavailable.
+In Progress. Monorepo, Next.js web, shared contracts/UI, health/readiness, Supabase clients, environment example, unit tests, Playwright smoke setup and documentation implemented. GitHub Actions format, lint, typecheck, unit tests and production build passed on commit 48770582: [run](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46119559038). Remaining: commit a reproducible pnpm lockfile. Local execution unavailable.
 
 ## Phase 03 — Supabase
 Migrations, generated types, Auth/Storage, RLS and pgTAP.
