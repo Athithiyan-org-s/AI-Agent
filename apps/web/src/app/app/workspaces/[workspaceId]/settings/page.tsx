@@ -3,7 +3,6 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 type Workspace = { id: string; name: string; kind: 'personal' | 'organization' };
-type Organization = { name: string; slug: string } | null;
 export default function WorkspaceSettings({ params }: { params: Promise<{ workspaceId: string }> }) {
   const [id, setId] = useState('');
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
