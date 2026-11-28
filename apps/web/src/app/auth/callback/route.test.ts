@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { safeNextPath } from './route';
+import { safeNextPath } from '@/server/auth-redirect';
 
 describe('auth callback redirect validation', () => {
   it('allows app-local paths', () => {

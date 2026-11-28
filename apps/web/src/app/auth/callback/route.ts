@@ -1,9 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/server/supabase/server';
-
-export function safeNextPath(value: string | null) {
-  return value && value.startsWith('/') && !value.startsWith('//') && !value.includes('\\') ? value : '/app';
-}
+import { safeNextPath } from '@/server/auth-redirect';
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
