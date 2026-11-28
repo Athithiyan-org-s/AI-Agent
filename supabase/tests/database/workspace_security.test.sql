@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(44);
+select plan(48);
 
 -- Synthetic identities. Auth inserts provision profile and personal workspaces.
 
@@ -109,6 +109,23 @@ select is((select count(*) from storage.objects where bucket_id='workspace-files
 select ok(exists (select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='workspace_files_delete_owner_or_admin'),'storage delete policy is installed');
 select ok(coalesce((select qual like '%can_manage_workspace%' and qual like '%auth.uid%' from pg_policies where schemaname='storage' and tablename='objects' and policyname='workspace_files_delete_owner_or_admin'),false),'storage delete policy scopes owner/admin and uploader paths');
 reset role;
+
+
+-- Phase 04 invitation resend and rejection lifecycle.
+insert into public.invitations(workspace_id,invited_email,role,token_hash,expires_at,invited_by)
+values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','charlie@test.local','viewer',encode(extensions.digest('charlie-reject-token-0123456789abcdef','sha256'),'hex'),now()+interval '1 day','11111111-1111-4111-8111-111111111111');
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"33333333-3333-4333-8333-333333333333","email":"charlie@test.local","role":"authenticated"}';
+select lives_ok($select public.reject_workspace_invitation('charlie-reject-token-0123456789abcdef')$,'invitee can reject a matching invitation');
+reset role;
+select is((select status from public.invitations where invited_email='charlie@test.local'),'rejected','rejection transitions invitation to rejected');
+insert into public.invitations(workspace_id,invited_email,role,token_hash,expires_at,invited_by)
+values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','resend@test.local','viewer',encode(extensions.digest('resend-old-token-0123456789abcdef','sha256'),'hex'),now()+interval '1 day','11111111-1111-4111-8111-111111111111');
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"11111111-1111-4111-8111-111111111111","email":"alice@test.local","role":"authenticated"}';
+select lives_ok($select public.resend_workspace_invitation((select id from public.invitations where invited_email='resend@test.local'),encode(extensions.digest('resend-new-token-0123456789abcdef','sha256'),'hex'),now()+interval '7 days')$,'authorized owner can resend and rotate invitation token');
+reset role;
+select is((select token_hash from public.invitations where invited_email='resend@test.local'),encode(extensions.digest('resend-new-token-0123456789abcdef','sha256'),'hex'),'resend stores only new token digest');
 
 select * from finish();
 rollback;

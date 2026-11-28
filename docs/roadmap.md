@@ -4,7 +4,7 @@
 01 Architecture — Complete; approved 2026-11-28.
 02 Application foundation — Complete; application CI passed.
 03 Supabase DB/security — **Complete.** Hosted project ACTIVE_HEALTHY/Postgres 17.12. Applied migrations 001,002,003,005,006,007,008; six public tables RLS enabled/forced; policies/grants/constraints/indexes, private Storage and audit foundation verified. Remote synthetic tenant tests passed and rolled back; hosted types generated. See [Phase 03 report](PHASE03_HOSTED_IMPLEMENTATION.md).
-04 Authentication/workspaces — In Progress. Application foundation exists; hosted provisioning migration 004 intentionally not applied in Phase 03. Hosted Auth/SMTP E2E, invitation resend/reject, settings UI and deeper browser E2E remain.
+04 Authentication/workspaces — In Progress. Hosted provisioning migration 004 applied; signup provisioning and org creation remote transaction checks passed. Application auth/profile/workspace flows and invitation resend/reject implemented. Hosted Auth/SMTP E2E, invitation provider configuration, settings UI and browser E2E remain.
 05 App shell — Not Started; blocked on Phase 04 acceptance.
 06 Provider gateway — Not Started.
 07 Model Hub — Not Started.
