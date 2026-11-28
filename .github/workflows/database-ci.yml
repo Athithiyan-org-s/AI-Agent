@@ -29,7 +29,7 @@ jobs:
         with:
           version: latest
       - name: Start required local Supabase services
-        run: supabase start -x studio,mailpit,edge-runtime,analytics,imgproxy
+        run: supabase start -x studio,mailpit,edge-runtime,imgproxy
       - name: Apply migrations and synthetic seed
         run: supabase db reset --local
       - name: Database lint
