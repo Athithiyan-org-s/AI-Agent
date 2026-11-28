@@ -135,7 +135,7 @@ export function AppShell({ children, userEmail }: { children: ReactNode; userEma
   useEffect(() => {
     if (mobileOpen) {
       mobileWasOpen.current = true;
-      mobileDrawer.current?.querySelector('button[aria-label="Close navigation"]')?.focus();
+      mobileDrawer.current?.querySelector<HTMLButtonElement>('button[aria-label="Close navigation"]')?.focus();
     } else if (mobileWasOpen.current) {
       mobileTrigger.current?.focus();
       mobileWasOpen.current = false;
