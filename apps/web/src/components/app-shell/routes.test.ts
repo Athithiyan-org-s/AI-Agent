@@ -6,9 +6,9 @@ describe('application route metadata', () => {
     expect(isNavigationActive('/app', navigationItems[0])).toBe(true);
     expect(isNavigationActive('/app/profile', navigationItems[0])).toBe(false);
   });
-  it('marks nested workspace pages active in workspace navigation', () => {
+  it('does not mark workspace management active for nested routes', () => {
     const workspace = navigationItems.find(item => item.href === '/app/workspaces');
-    expect(workspace && isNavigationActive('/app/workspaces/abc/team', workspace)).toBe(true);
+    expect(workspace && isNavigationActive('/app/workspaces/abc/team', workspace)).toBe(false);
   });
   it('activates team and workspace settings for their nested workspace routes', () => {
     const team = navigationItems.find(item => item.href === '/app/team');
