@@ -9,7 +9,7 @@ async function login(page: Page) {
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(/\\/app(?:$|\\/)/);
+  await expect(page).toHaveURL(/\/app(?:$|\/)/);
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
 }
 
@@ -26,11 +26,11 @@ test.describe('authenticated Phase 05 shell', () => {
     await login(page);
     const navigation = page.getByRole('navigation', { name: 'Application navigation' }).first();
     await navigation.getByRole('link', { name: 'Profile', exact: true }).click();
-    await expect(page).toHaveURL(/\\/app\\/profile$/);
+    await expect(page).toHaveURL(/\/app\/profile$/);
     await expect(page.getByRole('heading', { name: 'Profile details' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText('Profile');
     await page.goto('/app/settings');
-    await expect(page).toHaveURL(/\\/app\\/workspaces\\/[^/]+\\/settings$/);
+    await expect(page).toHaveURL(/\/app\/workspaces\/[^/]+\/settings$/);
     await expect(page.getByRole('heading', { name: 'Workspace settings' })).toBeVisible();
   });
 
@@ -59,7 +59,7 @@ test.describe('authenticated Phase 05 shell', () => {
     const input = page.getByRole('combobox', { name: 'Search commands' });
     await input.fill('Profile');
     await input.press('Enter');
-    await expect(page).toHaveURL(/\\/app\\/profile$/);
+    await expect(page).toHaveURL(/\/app\/profile$/);
     await page.getByRole('button', { name: 'Open command palette' }).click();
     await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');
@@ -96,8 +96,8 @@ test.describe('authenticated Phase 05 shell', () => {
     await login(page);
     await page.getByRole('button', { name: 'Open account menu' }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
-    await expect(page).toHaveURL(/\\/login$/);
+    await expect(page).toHaveURL(/\/login$/);
     await page.goto('/app');
-    await expect(page).toHaveURL(/\\/login/);
+    await expect(page).toHaveURL(/\/login/);
   });
 });
