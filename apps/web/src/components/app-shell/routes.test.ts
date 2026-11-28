@@ -10,6 +10,15 @@ describe('application route metadata', () => {
     const workspace = navigationItems.find(item => item.href === '/app/workspaces');
     expect(workspace && isNavigationActive('/app/workspaces/abc/team', workspace)).toBe(true);
   });
+  it('activates team and workspace settings for their nested workspace routes', () => {
+    const team = navigationItems.find(item => item.href === '/app/team');
+    const settings = navigationItems.find(item => item.href === '/app/settings');
+    const workspaces = navigationItems.find(item => item.href === '/app/workspaces');
+    expect(team && isNavigationActive('/app/workspaces/abc/team', team)).toBe(true);
+    expect(settings && isNavigationActive('/app/workspaces/abc/settings', settings)).toBe(true);
+    expect(workspaces && isNavigationActive('/app/workspaces/abc/team', workspaces)).toBe(false);
+  });
+  
   it('maps a dynamic workspace id to a human label', () => {
     expect(getRouteTitle('/app/workspaces/123/settings')).toBe('Workspace settings');
     expect(getBreadcrumbs('/app/workspaces/123/team').map(item => item.label)).toEqual(['Dashboard', 'Workspaces', 'Workspace', 'Team']);
