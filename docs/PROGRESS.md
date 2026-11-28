@@ -1,14 +1,10 @@
 # Development Progress
-Last updated: 2026-11-28.
-
-| Phase | Status | Evidence / next |
+Updated 2026-11-28.
+| Phase | Status | Evidence |
 |---|---|---|
-| 00 | Complete | docs/audit/phase-00-report.md; remote limits recorded |
-| 01 | Design complete; approval pending | docs/architecture/phase-01-report.md, stack/system/provider/agent/worker/client/deployment/Supabase/cost docs, project structure and ADRs; owner review |
-| 02 | Blocked pending approval | No scaffold, packages or source |
-| 03 | Not Started | Supabase local/dev, migrations, types, RLS tests after Phase 02 |
-| 04–21 | Not Started | Roadmap sequence |
-
-Verified: branch feat/ai-platform-foundation exists; PR #1 open, draft, unmerged, base main; Supabase mandatory; runner smoke workflow preserved. Local tree/status/tests/runtime/provider/Supabase/deployment remain unverified.
-
-Phase 01 is documentation only: no framework, dependencies, application source, migration/config, infra, secrets, production deployment or merge.
+| 00 | Complete | Audit docs |
+| 01 | Complete | Owner approval dated 2026-11-28; ADRs Accepted |
+| 02 | In Progress | Scaffold, web, contracts/UI, API health/readiness, Supabase client boundaries, CI/docs committed; CI pending |
+| 03 | Not Started | Supabase setup, migrations, generated schema types, RLS/pgTAP |
+| 04–21 | Not Started | Roadmap |
+Remote-only: local install/format/lint/typecheck/tests/build not executed. CI configured. No lockfile, Supabase project, secrets, paid infrastructure, production schema, deployment or provider calls.
