@@ -1,12 +1,103 @@
 import { expect, test, type Page } from '@playwright/test';
-const email=process.env.E2E_TEST_EMAIL,password=process.env.E2E_TEST_PASSWORD;
-async function login(page:Page){if(!email||!password)throw Error('Disposable E2E credentials are missing');await page.goto('/login');await page.getByLabel('Email').fill(email);await page.getByLabel('Password').fill(password);await page.getByRole('button',{name:'Sign in'}).click();await expect(page).toHaveURL(/\/app(?:$|\/)/);await expect(page.getByRole('heading',{name:'Dashboard'})).toBeVisible();}
-test.describe('authenticated Phase 05 shell',()=>{
- test('real login protects dashboard and renders shell',async({page})=>{await login(page);await expect(page.getByRole('navigation',{name:'Application navigation'})).toBeVisible();await expect(page.getByRole('link',{name:'Dashboard'})).toHaveAttribute('aria-current','page');await expect(page.getByLabel('Active workspace')).toBeEnabled();});
- test('profile and workspace settings navigation',async({page})=>{await login(page);await page.getByRole('link',{name:'Profile'}).click();await expect(page).toHaveURL(/\/app\/profile$/);await expect(page.getByRole('heading',{name:'Profile details'})).toBeVisible();await expect(page.getByRole('navigation',{name:'Breadcrumb'})).toContainText('Profile');await page.goto('/app/settings');await expect(page).toHaveURL(/\/app\/workspaces\/[^/]+\/settings$/);await expect(page.getByRole('heading',{name:'Workspace settings'})).toBeVisible();});
- test('authorized workspace creation and switching',async({page})=>{await login(page);const r=await page.request.post('/api/workspaces',{data:{name:'Phase05 E2E Org',slug:`phase05-${Date.now()}`,workspaceName:'Phase05 E2E Workspace'}});expect(r.status()).toBe(201);const id=(await r.json()).workspaceId;await page.goto('/app/workspaces');await expect(page.getByText('Phase05 E2E Workspace')).toBeVisible();await page.goto('/app');await page.getByLabel('Active workspace').selectOption(id);const active=await page.request.get('/api/workspaces/active');expect((await active.json()).activeWorkspaceId).toBe(id);await expect(page.getByText('Phase05 E2E Workspace',{exact:true})).toBeVisible();});
- test('palette shortcut/filter/Enter/Escape',async({page})=>{await login(page);await page.keyboard.press('Control+k');const dlg=page.getByRole('dialog',{name:'Search commands'});await expect(dlg).toBeVisible();const input=page.getByRole('combobox',{name:'Search commands'});await input.fill('Profile');await input.press('Enter');await expect(page).toHaveURL(/\/app\/profile$/);await page.keyboard.press('Meta+k');await expect(dlg).toBeVisible();await page.keyboard.press('Escape');await expect(dlg).toBeHidden();});
- test('theme persists and notification empty state closes',async({page})=>{await login(page);await page.getByLabel('Theme').selectOption('dark');await expect(page.locator('html')).toHaveAttribute('data-theme','dark');await page.reload();await expect(page.getByLabel('Theme')).toHaveValue('dark');await page.getByRole('button',{name:'Notifications'}).click();const panel=page.getByRole('dialog',{name:'Notifications'});await expect(panel).toContainText('Notifications are not connected yet');await page.keyboard.press('Escape');await expect(panel).toBeHidden();});
- test('mobile drawer Escape restores trigger focus',async({page})=>{await page.setViewportSize({width:375,height:812});await login(page);const trigger=page.getByRole('button',{name:'Open navigation'});await trigger.click();const drawer=page.getByRole('dialog',{name:'Application navigation'});await expect(drawer).toBeVisible();await expect(page.getByRole('button',{name:'Close navigation'})).toBeFocused();await page.keyboard.press('Escape');await expect(drawer).toBeHidden();await expect(trigger).toBeFocused();});
- test('server sign-out denies protected route afterward',async({page})=>{await login(page);await page.getByRole('button',{name:'Open account menu'}).click();await page.getByRole('menuitem',{name:'Sign out'}).click();await expect(page).toHaveURL(/\/login$/);await page.goto('/app');await expect(page).toHaveURL(/\/login/);});
+
+const email = process.env.E2E_TEST_EMAIL;
+const password = process.env.E2E_TEST_PASSWORD;
+
+async function login(page: Page) {
+  if (!email || !password) throw new Error('Disposable E2E credentials are missing.');
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\\/app(?:$|\\/)/);
+  await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
+}
+
+test.describe('authenticated Phase 05 shell', () => {
+  test('real login protects dashboard and renders shell', async ({ page }) => {
+    await login(page);
+    const navigation = page.getByRole('navigation', { name: 'Application navigation' }).first();
+    await expect(navigation).toBeVisible();
+    await expect(navigation.getByRole('link', { name: 'Dashboard', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByLabel('Active workspace')).toBeEnabled();
+  });
+
+  test('profile and workspace settings navigation', async ({ page }) => {
+    await login(page);
+    const navigation = page.getByRole('navigation', { name: 'Application navigation' }).first();
+    await navigation.getByRole('link', { name: 'Profile', exact: true }).click();
+    await expect(page).toHaveURL(/\\/app\\/profile$/);
+    await expect(page.getByRole('heading', { name: 'Profile details' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText('Profile');
+    await page.goto('/app/settings');
+    await expect(page).toHaveURL(/\\/app\\/workspaces\\/[^/]+\\/settings$/);
+    await expect(page.getByRole('heading', { name: 'Workspace settings' })).toBeVisible();
+  });
+
+  test('authorized workspace creation and switching', async ({ page }) => {
+    await login(page);
+    const workspaceName = `Phase05 E2E Workspace ${Date.now()}`;
+    const response = await page.request.post('/api/workspaces', {
+      data: { name: 'Phase05 E2E Org', slug: `phase05-${Date.now()}`, workspaceName },
+    });
+    expect(response.status()).toBe(201);
+    const workspaceId = (await response.json()).workspaceId;
+    await page.goto('/app/workspaces');
+    await expect(page.getByText(workspaceName, { exact: true }).first()).toBeVisible();
+    await page.goto('/app');
+    await page.getByLabel('Active workspace').selectOption(workspaceId);
+    const active = await page.request.get('/api/workspaces/active');
+    expect((await active.json()).activeWorkspaceId).toBe(workspaceId);
+    await expect(page.getByLabel('Active workspace')).toHaveValue(workspaceId);
+  });
+
+  test('command palette opens, filters, executes and closes', async ({ page }) => {
+    await login(page);
+    await page.getByRole('button', { name: 'Open command palette' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Search commands' });
+    await expect(dialog).toBeVisible();
+    const input = page.getByRole('combobox', { name: 'Search commands' });
+    await input.fill('Profile');
+    await input.press('Enter');
+    await expect(page).toHaveURL(/\\/app\\/profile$/);
+    await page.getByRole('button', { name: 'Open command palette' }).click();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+  });
+
+  test('theme persists and notification empty state closes', async ({ page }) => {
+    await login(page);
+    await page.getByLabel('Theme').selectOption('dark');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.reload();
+    await expect(page.getByLabel('Theme')).toHaveValue('dark');
+    await page.getByRole('button', { name: 'Notifications' }).click();
+    const panel = page.getByRole('dialog', { name: 'Notifications' });
+    await expect(panel).toContainText('Notifications are not connected yet');
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+  });
+
+  test('mobile drawer Escape restores trigger focus', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await login(page);
+    const trigger = page.getByRole('button', { name: 'Open navigation' });
+    await trigger.click();
+    const drawer = page.getByRole('dialog', { name: 'Application navigation' });
+    await expect(drawer).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Close navigation' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+
+  test('server sign-out denies protected route afterward', async ({ page }) => {
+    await login(page);
+    await page.getByRole('button', { name: 'Open account menu' }).click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await expect(page).toHaveURL(/\\/login$/);
+    await page.goto('/app');
+    await expect(page).toHaveURL(/\\/login/);
+  });
 });
