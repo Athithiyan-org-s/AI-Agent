@@ -1,17 +1,18 @@
 # AI Agent Platform
+Unified workspace for multi-model AI, agents, workflows, knowledge and tools.
 
-Unified workspace concept for multi-model AI, agents, workflows, knowledge and tools.
+**Status:** Phases 00–03 complete and verified; Phase 04 authentication/workspaces in progress. Not production-ready.
 
-**Status:** Phase 00/01 complete, Phase 02 foundation complete, Phase 03 database foundation in progress. Not production-ready.
+## Stack
+Next.js App Router, TypeScript, pnpm/Turborepo, Supabase Auth/Postgres/Storage/RLS, Tailwind, Vitest, Playwright.
 
-## Technology
-Next.js App Router/React/TypeScript, pnpm/Turborepo, Supabase PostgreSQL/Auth/Storage/Realtime, platform-owned AI adapters, bounded runtime, Trigger.dev port, Tailwind, Vitest/Testing Library/Playwright.
+## Auth and workspace foundation
+Email/password signup/sign-in, callback-based verification, password recovery/reset, SSR session refresh, protected app routes, profile/preferences APIs, automatic personal workspace provisioning, organization workspace RPC, membership/invitation APIs and private avatar storage policies.
 
-## Phase 03 database foundation
-Version-controlled local Supabase configuration and migrations; profiles, organizations, personal/organization workspaces, membership roles/status, hashed invitations, RLS policies, private workspace-files bucket, invitation acceptance RPC, pgTAP security tests and database CI. No remote Supabase project is linked or changed.
+Phase 03 database CI passed: migrations, lint, 40 pgTAP assertions, generated types and typecheck. Phase 04 hosted Auth/SMTP and new migration CI remain in progress. No remote Supabase project has been linked or changed.
 
 ## Quick start
-Node 22, pnpm 10.22.0 and Docker:
+Node 22, pnpm 10.22.0, Docker:
 ```bash
 corepack enable
 corepack prepare pnpm@10.22.0 --activate
@@ -20,12 +21,9 @@ cp .env.example .env.local
 pnpm db:start
 pnpm db:reset
 pnpm db:test
-pnpm db:types
 pnpm dev
 ```
 
-Commands: `pnpm dev/build/lint/typecheck/test/format/e2e`; DB commands: `pnpm db:start/stop/reset/test/lint/types`.
+Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY from local Supabase. For production, configure email confirmations, password policy, SMTP and callback URLs.
 
-Docs: [development](docs/DEVELOPMENT_SETUP.md), [Supabase setup](docs/SUPABASE_SETUP.md), [migrations](docs/DATABASE_MIGRATIONS.md), [security](docs/DATABASE_SECURITY.md), [RLS tests](docs/RLS_TESTING.md), [storage](docs/STORAGE_POLICIES.md), [environment](docs/ENVIRONMENT_VARIABLES.md), [roadmap](docs/roadmap.md).
-
-**Verification:** Phase 02 CI passed. Phase 03 database CI is pending. No local Docker runtime; no remote database migrations, credentials, deployment or provider calls. PR #1 remains draft/unmerged.
+Docs: DEVELOPMENT_SETUP, SUPABASE_SETUP, AUTHENTICATION, WORKSPACE_MANAGEMENT, ROLE_PERMISSIONS, INVITATIONS, DATABASE_MIGRATIONS, DATABASE_SECURITY, RLS_TESTING and roadmap.
