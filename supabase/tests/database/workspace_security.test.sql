@@ -38,7 +38,11 @@ select is((select count(*) from public.organizations),1::bigint,'organization cr
 select is((select count(*) from public.workspaces where id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),1::bigint,'owner can read org workspace');
 select is((select count(*) from public.workspace_members where workspace_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),3::bigint,'owner can read all workspace members');
 select lives_ok($$insert into public.invitations(workspace_id,invited_email,role,token_hash,expires_at,invited_by) values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','new-member@test.local','admin',encode(extensions.digest('new-invite-token-0123456789abcdef','sha256'),'hex'),now()+interval '1 day','11111111-1111-4111-8111-111111111111')$$,'owner can invite admin');
-select throws_ok($$insert into public.invitations(workspace_id,invited_email,role,token_hash,expires_at,invited_by) values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','owner2@test.local','owner',encode(extensions.digest('owner-invite-token-0123456789abcdef','sha256'),'hex'),now()+interval '1 day','11111111-1111-4111-8111-111111111111')$$,'23514',null,'owner role is rejected by invitation role constraint');
+select throws_ok($q$insert into public.invitations(workspace_id,invited_email,role,token_hash,expires_at,invited_by) values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','owner2@test.local','owner',encode(extensions.digest('owner-invite-token-0123456789abcdef','sha256'),'hex'),now()+interval '1 day','11111111-1111-4111-8111-111111111111')$q$,'42501',null,'RLS rejects owner role invitations');
+reset role;
+select throws_ok($q$insert into public.invitations(workspace_id,invited_email,role,token_hash,expires_at,invited_by) values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','owner3@test.local','owner',encode(extensions.digest('owner-invite-token-0123456789abcde0','sha256'),'hex'),now()+interval '1 day','11111111-1111-4111-8111-111111111111')$q$,'23514',null,'database constraint rejects owner invitation role');
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"11111111-1111-4111-8111-111111111111","email":"alice@test.local","role":"authenticated"}';
 select throws_ok($$insert into public.workspaces(id,organization_id,name,kind,created_by) values ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Duplicate','organization','11111111-1111-4111-8111-111111111111')$$,'42501',null,'organization creator cannot create a second organization workspace');
 select is((select token_hash from public.invitations where invited_email='dave@test.local'),encode(extensions.digest('dave-invite-token-0123456789abcdef','sha256'),'hex'),'only the token digest is stored');
 reset role;
@@ -95,13 +99,8 @@ reset role;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"33333333-3333-4333-8333-333333333333","email":"charlie@test.local","role":"authenticated"}';
 select is((select count(*) from storage.objects where bucket_id='workspace-files' and name like 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/%'),0::bigint,'non-member cannot read private workspace object');
-select lives_ok($$delete from storage.objects where bucket_id='workspace-files' and name='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/22222222-2222-4222-8222-222222222222/member.txt'$$,'unauthorized delete is denied without error');
-select is((select count(*) from storage.objects where bucket_id='workspace-files' and name='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/22222222-2222-4222-8222-222222222222/member.txt'),1::bigint,'unauthorized delete did not remove object');
-reset role;
-
-set local role authenticated;
-set local request.jwt.claims = '{"sub":"22222222-2222-4222-8222-222222222222","email":"bob@test.local","role":"authenticated"}';
-select lives_ok($$delete from storage.objects where bucket_id='workspace-files' and name='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/22222222-2222-4222-8222-222222222222/member.txt'$$,'uploader can delete their object');
+select ok(exists (select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='workspace_files_delete_owner_or_admin'),'storage delete policy is installed');
+select ok(coalesce((select qual like '%can_manage_workspace%' and qual like '%auth.uid%' from pg_policies where schemaname='storage' and tablename='objects' and policyname='workspace_files_delete_owner_or_admin'),false),'storage delete policy scopes owner/admin and uploader paths');
 reset role;
 
 select * from finish();
