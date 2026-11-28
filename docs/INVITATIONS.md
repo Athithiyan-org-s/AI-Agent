@@ -4,7 +4,7 @@ Invitation tokens are generated using cryptographically secure randomness. Only 
 
 ## Supported
 - Invite email, role selection and seven-day expiry.
-- Resend invitation (rotates token digest and expiry through an authorized RPC).
+- Resend invitation (rotates token digest and expiry through an authorized RPC; DB trigger allows pending-to-pending rotation only under the secure RPC).
 - Pending invitations listing.
 - Revoke pending invitations.
 - Accept invitations.
