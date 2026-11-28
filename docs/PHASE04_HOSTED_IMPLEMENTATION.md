@@ -6,7 +6,7 @@ Verification snapshot: 2026-11-28. This report distinguishes hosted Supabase che
 ## Repository checkpoint
 - Repository: Athithiyan-org-s/AI-Agent
 - Branch: feat/ai-platform-foundation
-- Latest application verification commit: 3852dbc82a78117bb3caa21b79791276814b7e91
+- Latest verified branch head and Application/Database CI commit: f24526dc893a17eef7a90b492a661a407b0b861a
 - PR #1: https://github.com/Athithiyan-org-s/AI-Agent/pull/1 (open, draft, unmerged)
 
 ## Hosted Supabase project
@@ -51,16 +51,30 @@ No database reset or replay was performed on the hosted project. All changes wer
 
 ## Automated verification
 ### Application CI
-Application CI passed on commit 3852dbc82a78117bb3caa21b79791276814b7e91:
-https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46135612017
+Application CI passed on the latest branch head, commit f24526dc893a17eef7a90b492a661a407b0b861a:
+https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46135912666
 
-This run passed formatting/whitespace, lint, TypeScript, unit tests, and production build. Tests cover auth callback branches, safe redirects, signup normalization and verification resend, password recovery requests and completion, invitation accept/reject endpoint behavior, expired invitation HTTP 410 behavior, invitation recipient sign-in continuation, production invitation fail-closed checks, and protected-layout email-confirmation gating.
+The verified job completed formatting/whitespace, lint, TypeScript, unit tests, and the production build. Its steps all completed successfully.
 
 ### Database CI
-Database CI passed on commit 1cf3ea84c59428c76465f7267ea82ae5aaae6b4f:
-https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46135321773
+Database CI also passed on the same latest branch head:
+https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46135912662
 
-It replayed all migrations including 014 on a disposable Supabase stack, passed schema lint, passed 63 pgTAP assertions, generated database types and passed the generated-types/application type-check. Later commits in this Phase 04 continuation changed only application code/tests and documentation; no database migration or database test SQL changed after 014.
+The verified job completed the disposable local Supabase startup, migration replay and synthetic seed, database lint, pgTAP security tests, TypeScript database type generation, and generated-types/application type-check. No hosted database reset or production database replay was performed by CI; CI used a disposable local stack.
+
+These latest CI runs were triggered by the documentation-only commit f24526d. The application code/test verification on commit 3852dbc and the database/migration verification on commit 1cf3ea8 remain part of the earlier evidence; the successful f24526d runs now verify the current branch snapshot too.
+
+## Deployment prerequisites and configuration contract
+The repository currently contains Application CI, Database CI, and a runner-check workflow; it does not contain an application deployment workflow. A successful Next.js production build is not a deployment, and no deployed application URL was available for live browser acceptance.
+
+The production web app needs the following values in its hosting platform:
+- `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`: required by the Supabase server/browser clients. The anon key is public by design and remains protected by RLS; do not substitute the service-role key.
+- `NEXT_PUBLIC_APP_URL`: set this to the deployed HTTPS application origin. Production invitation creation fails closed unless this is a valid HTTPS origin.
+- `NODE_ENV=production`.
+- `SUPABASE_SERVICE_ROLE_KEY`: server-only. The admin Supabase client throws when this value is absent if/when that client is invoked. Never prefix it with `NEXT_PUBLIC_`.
+- `RESEND_API_KEY` and `INVITATION_FROM_EMAIL`: server-side invitation-delivery configuration. Both must be present for the Resend adapter to send invitations; configure a sender identity/domain accepted by Resend. Missing configuration causes the production invitation endpoint to return 503 before creating an invitation.
+
+Supabase Auth email confirmation and password recovery use Supabase Auth's email delivery configuration; workspace invitations use the separate Resend adapter. In Supabase Auth settings, set the Site URL to the deployed app origin, enable email confirmation, configure the SMTP sender/provider, and allow the deployed `/auth/callback` URL in the redirect allow-list. The signup and recovery screens build their callback URL from the browser's current origin, so the production app origin must be allowed. Keep all server-side credentials in the hosting provider's encrypted environment/secret store, not in GitHub files or client-exposed variables.
 
 ## External acceptance still outstanding
 The connected Supabase tools available for this work expose project/database operations but not the hosted Auth control-plane configuration. Therefore this continuation could not inspect or verify:
@@ -69,8 +83,9 @@ The connected Supabase tools available for this work expose project/database ope
 - SMTP provider configuration and sender/domain verification.
 - Real Resend credentials in the app deployment environment.
 - A deployed application URL and controlled test inbox.
+- The hosting provider's deployment and encrypted environment configuration.
 
-No real signup, confirmation email, password recovery email, invitation email, or live invite acceptance was triggered. The mocked Resend tests are not proof of email delivery.
+No real signup, confirmation email, password recovery email, invitation email, or live invite acceptance was triggered. The mocked Resend tests are not proof of email delivery. Supabase Auth SMTP and the application's Resend invitation adapter are separate delivery paths and must both be validated.
 
 Before Phase 04 can be accepted, run a controlled live test after the production app URL and Auth/SMTP configuration are available:
 1. Register a dedicated test account and confirm the verification email returns through /auth/callback.
@@ -80,7 +95,7 @@ Before Phase 04 can be accepted, run a controlled live test after the production
 5. Verify decline, expiry, resend cooldown and token rotation with controlled test invitations.
 6. Confirm provider delivery results and check logs do not contain raw tokens or credentials.
 
-Required deployment settings are listed in .env.example. Keep RESEND_API_KEY and any SMTP credentials in the relevant secret manager; do not paste them into GitHub files or chat.
+The variable names are listed in .env.example; its values are placeholders, not production credentials. Keep SUPABASE_SERVICE_ROLE_KEY, RESEND_API_KEY, SMTP credentials, and any AI provider secrets in the appropriate server-side secret manager; do not paste them into GitHub files or chat.
 
 ## Phase status
 **PARTIALLY COMPLETE.** Code, migration 014, hosted database security checks, synthetic remote tests, Application CI, and Database CI have passed. The phase remains open pending live hosted Auth/SMTP and end-to-end email/browser acceptance. Phase 05 remains blocked.
