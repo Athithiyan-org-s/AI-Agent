@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(41);
+select plan(43);
 
 -- Synthetic identities. Auth inserts provision profile and personal workspaces.
 
@@ -32,6 +32,7 @@ values
  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','expired@test.local','viewer',encode(extensions.digest('expired-invite-token-0123456789abcdef','sha256'),'hex'),now()-interval '1 day','11111111-1111-4111-8111-111111111111',now()-interval '2 days',now()-interval '2 days');
 
 select ok(not has_table_privilege('anon','public.profiles','select'),'anon has no profile SELECT grant');
+select ok(not has_table_privilege('anon','public.audit_events','select'),'audit history is not exposed to anon');
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"11111111-1111-4111-8111-111111111111","email":"alice@test.local","role":"authenticated"}';
@@ -54,6 +55,7 @@ reset role;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"22222222-2222-4222-8222-222222222222","email":"bob@test.local","role":"authenticated"}';
 select is((select count(*) from public.organizations),1::bigint,'organization admin can read org');
+select ok((select count(*) from public.audit_events where workspace_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')>0,'workspace admin can read audit events');
 select is((select count(*) from public.workspace_members where workspace_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),3::bigint,'admin can view workspace members');
 select lives_ok($$insert into public.invitations(workspace_id,invited_email,role,token_hash,expires_at,invited_by) values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','bob-invite@test.local','viewer',encode(extensions.digest('bob-invite-token-0123456789abcdef','sha256'),'hex'),now()+interval '1 day','22222222-2222-4222-8222-222222222222')$$,'admin can invite viewer');
 select throws_ok($$insert into public.invitations(workspace_id,invited_email,role,token_hash,expires_at,invited_by) values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','admin-invite@test.local','admin',encode(extensions.digest('admin-invite-token-0123456789abcdef','sha256'),'hex'),now()+interval '1 day','22222222-2222-4222-8222-222222222222')$$,'42501',null,'admin cannot grant admin role');
@@ -75,6 +77,7 @@ reset role;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"33333333-3333-4333-8333-333333333333","email":"charlie@test.local","role":"authenticated"}';
 select is((select count(*) from public.organizations),0::bigint,'unrelated user cannot read organization');
+select is((select count(*) from public.audit_events where workspace_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),0::bigint,'nonmember cannot read tenant audit history');
 select is((select count(*) from public.workspaces where id='cccccccc-cccc-4ccc-8ccc-cccccccccccc'),0::bigint,'non-member cannot read Alice workspace');
 select is((select count(*) from public.workspaces where id='dddddddd-dddd-4ddd-8ddd-dddddddddddd'),1::bigint,'user can read own workspace');
 select is((select count(*) from public.workspaces where id='cccccccc-cccc-4ccc-8ccc-cccccccccccc'),0::bigint,'revoked membership loses workspace access');

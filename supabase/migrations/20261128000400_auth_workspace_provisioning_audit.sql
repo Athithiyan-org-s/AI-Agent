@@ -38,3 +38,13 @@ revoke all on function private.audit_membership_change() from public,anon,authen
 revoke all on function private.audit_invitation_change() from public,anon,authenticated;
 revoke all on function private.create_profile_and_personal_workspace() from public,anon,authenticated;
 revoke all on function private.audit_workspace_creation() from public,anon,authenticated;
+
+-- Additional audit coverage for account creation and profile edits (no secret values).
+create or replace function private.audit_auth_signup() returns trigger language plpgsql security definer set search_path='' as $$
+begin insert into public.audit_events(actor_user_id,event_type,metadata) values(new.id,'auth.signup',jsonb_build_object('email_confirmed',new.email_confirmed_at is not null)); return new; end; $$;
+create trigger audit_auth_signup after insert on auth.users for each row execute function private.audit_auth_signup();
+create or replace function private.audit_profile_change() returns trigger language plpgsql security definer set search_path='' as $$
+begin insert into public.audit_events(actor_user_id,event_type,metadata) values(new.user_id,'profile.updated',jsonb_build_object('display_name_changed',new.display_name is distinct from old.display_name,'avatar_changed',new.avatar_path is distinct from old.avatar_path,'preferences_changed',new.preferences is distinct from old.preferences)); return new; end; $$;
+create trigger audit_profile_changes after update on public.profiles for each row execute function private.audit_profile_change();
+revoke all on function private.audit_auth_signup() from public,anon,authenticated;
+revoke all on function private.audit_profile_change() from public,anon,authenticated;
