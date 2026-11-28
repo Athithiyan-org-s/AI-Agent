@@ -48,14 +48,14 @@ CSS variables define semantic backgrounds, foreground, surfaces, primary/seconda
 
 Breakpoints in CSS: compact sidebar at 1100px; mobile drawer at 767px; narrower breadcrumb/workspace and single-column cards at 430px. Main content is width-constrained and responsive.
 
-## Verification evidence (latest checked head: 90dd6bf23b90a836bd909a548c5c1fbc5414616d)
+## Verification evidence (remediation commit: 5cdbe8410364faf69f69b5ba8448c5e29a8786e7)
 
-**Application CI failed** on this commit in the Playwright test-discovery stage, before any browser tests ran. Root cause: the same test title, “protected application routes redirect unauthenticated visitors to sign in”, was declared twice in tests/e2e/auth-workspace.spec.ts. The duplicate has been removed in this continuation; the fix must be verified by CI on the new commit.
+The duplicate Playwright test title found on the previous commit was removed. CI on this remediation commit verified the correction. Application CI and Database CI each have one successful run on this SHA; an additional duplicate database run failed because its Supabase DB container could not bind port 55432 (address already in use), while the parallel database run succeeded.
 
-- Application run [46143736282](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46143736282): formatting, lint, type-check, unit tests and production build passed; Browser smoke tests failed on duplicate test title, so **Playwright test cases did not execute**.
-- Earlier duplicate Application run [46143732571](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46143732571) failed for the same reason.
-- Database run [46143736268](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46143736268): passed migration replay/seed, DB lint, pgTAP, generated database types, and type-check.
-- Latest commit after remediation and its CI results are recorded in the PR/Progress docs after the workflow finishes.
+- Application run [46145021305](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46145021305): **passed** format, lint, TypeScript, 61 unit tests, production build, Chromium setup, and all 6 Playwright smoke tests.
+- Database run [46145016160](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46145016160): **passed** Supabase startup, migration replay/seed, DB lint, pgTAP, type generation, and generated-type/app typecheck.
+- Duplicate Application run [46145016158] is still running at the time of this report check.
+- Duplicate Database run [46145021314](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46145021314) failed before migration tests due to CI container port 55432 already in use; this is an environment collision, not a migration/test assertion failure. A parallel run on the same commit passed.
 
 ### Automated checks on failing CI snapshot
 
@@ -66,7 +66,7 @@ Breakpoints in CSS: compact sidebar at 1100px; mobile drawer at 767px; narrower 
 | TypeScript | Passed |
 | Unit tests | Passed (61 tests) |
 | Production build | Passed |
-| Playwright browser smoke suite | **Failed before test execution** (duplicate test title) |
+| Playwright browser smoke suite | **Passed: 6 tests** (remediation commit) |
 | Database CI | Passed |
 
 ## Responsive and accessibility verification
@@ -98,10 +98,10 @@ Accessibility review of source and component behavior:
 | Existing dashboard/profile/workspace/team/settings | Preserved; not fully browser-verified | Existing tests and source; authenticated journey unavailable |
 | Responsive browser tests at six widths | **Not verified** | Requires controlled auth fixture or session |
 | Accessibility review | Partially reviewed | Source review only; automated scan and contrast testing outstanding |
-| Unit tests | Passed on prior snapshot | 61 total |
-| Playwright | **Not passed** | Duplicate title fixed; new run needed |
-| Format/lint/type/build | Passed on prior snapshot | New commit CI required |
-| Database CI | Passed | Latest checked run on snapshot |
+| Unit tests | Passed: 61 | Remediation CI |
+| Playwright | **Passed: 6 tests** | Application CI run 46145021305 |
+| Format/lint/type/build | **Passed** | Application CI run 46145021305 |
+| Database CI | Passed | Run 46145016160 on remediation SHA; duplicate infra-collision run noted above |
 | Docs and tracking | Updated | Current remediation commit |
 | Commit/push and PR | In progress for remediation | Verify new SHA and workflow |
 

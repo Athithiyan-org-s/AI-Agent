@@ -15,13 +15,13 @@ See [Prompt Stage Checklist](PROMPT-STAGE-CHECKLIST.md) for the full 00–21 tra
  
 ## Latest automated verification (Phase 05 checkpoint)
 
-On commit `90dd6bf23b90a836bd909a548c5c1fbc5414616d`, Application CI run [46143736282](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46143736282) passed formatting, lint, TypeScript, unit tests (61), and production build. Playwright failed during test discovery because a protected-route test title was duplicated; no browser test ran. The duplicate is being removed in the remediation commit.
+On remediation commit `5cdbe8410364faf69f69b5ba8448c5e29a8786e7`, Application CI run [46145021305](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46145021305) passed format/whitespace, lint, TypeScript, 61 unit tests, production build, Chromium install, and 6 Playwright smoke tests. The duplicate test-title failure was fixed.
 
-Database CI run [46143736268](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46143736268) passed migration replay/seed, DB lint, pgTAP security tests, type generation, and application/generated-type type-check.
+Database CI run [46145016160](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46145016160) passed Supabase startup, migration replay/seed, DB lint, pgTAP, type generation, and generated-type/application typecheck. A duplicate run [46145021314](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46145021314) failed during container startup because port 55432 was already in use; the parallel run on the same SHA passed. The additional duplicate Application run 46145016158 was still running when checked.
 
 Earlier Phase 04 Application CI run [46139799192](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46139799192) had 5 browser smoke tests pass; this is not evidence of authenticated Phase 05 shell testing. Those smoke tests do not submit real signup/recovery/invitation requests or prove email delivery.
 
-A new Application CI run is required to confirm the duplicate-test remediation.
+The duplicate-test remediation has passed Application CI. Responsive authenticated-shell and automated accessibility verification remain outstanding.
 
 ## External acceptance still outstanding
 
