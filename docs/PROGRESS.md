@@ -9,7 +9,7 @@ See [Prompt Stage Checklist](PROMPT-STAGE-CHECKLIST.md) for the full 00–21 tra
 | 01 | Complete | Owner-approved ADRs dated 2026-11-28 |
 | 02 | Complete (foundation) | Application CI passed |
 | 03 | **Complete** | Hosted project ACTIVE_HEALTHY/Postgres 17.12; migrations 001,002,003,005,006,007,008 applied; six public tables RLS enabled+forced; policies/grants/indexes/constraints/storage/audit verified; remote synthetic tenant runtime checks passed and rolled back; hosted types generated. See [Phase 03 report](PHASE03_HOSTED_IMPLEMENTATION.md). |
-| 04 | In Progress | Hosted provisioning migration 004 applied and verified; signup provisioning and org RPC remote transaction checks passed. App auth/profile/workspace flows and invite resend/reject are implemented. Hosted Auth/SMTP E2E, invite provider configuration, settings UI and browser tests remain. |
+| 04 | In Progress | Hosted migrations 004, 009 and 010 applied; signup trigger and org creation RPC remote transaction checks passed. Auth/profile/workspace/settings and invitation resend/reject flows implemented. Latest GitHub CI pending; hosted Auth/SMTP E2E and external email delivery remain unverified. |
 
 Phase 03 used authorized remote Supabase and GitHub integrations. No local CLI or Docker required. No destructive operation or production auth setting change.
 

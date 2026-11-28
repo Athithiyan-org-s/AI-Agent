@@ -9,7 +9,7 @@ Next.js App Router, TypeScript, pnpm/Turborepo, Tailwind, Supabase Auth/Postgres
 ## Hosted database foundation
 Connected project `imcxwffahbtprubnpzur` (Seoul, PostgreSQL 17.12) was verified and initialized remotely. Migrations 001,002,003,005,006,007,008 applied. Six core tables have RLS enabled and forced. Least-privilege grants, private `workspace-files` bucket, policies, audit foundation and hosted-generated types verified. Remote synthetic tenant tests passed and were rolled back.
 
-Migration 004 is not applied; it contains Phase 04 account/workspace provisioning, organization RPC, avatar bucket and audit event producers. Hosted Auth/SMTP remains unverified. See [Phase 03 report](docs/PHASE03_HOSTED_IMPLEMENTATION.md).
+Phase 04 migrations 004, 009 and 010 have since been applied: account/workspace provisioning, avatar storage, audit event producers, invitation resend/rejection and transactional workspace settings. Hosted Auth SMTP/email delivery and end-to-end signup/recovery remain unverified. See [Phase 03 report](docs/PHASE03_HOSTED_IMPLEMENTATION.md) for the historical Phase 03 record and Phase 04 docs.
 
 ## Development
 Local CLI/Docker is optional. Remote implementation used authorized GitHub and Supabase integrations. CI validates on a disposable local Supabase environment and does not deploy to hosted.
