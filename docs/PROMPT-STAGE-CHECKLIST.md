@@ -55,3 +55,5 @@ CI security refinement: local Supabase startup output is suppressed to avoid pri
 ## Authenticated E2E remediation update
 
 The first full CI browser execution exposed a real public-environment bundling defect: the client helper passed the complete `process.env` object to validation, preventing Next.js from statically replacing `NEXT_PUBLIC_*` variables in the client bundle. The authenticated browser therefore displayed a missing Supabase configuration alert and all login-dependent scenarios failed before authentication. Fixed in `env.ts` by referencing each public variable directly, with a regression unit test. Re-run CI on the fix commit is required before acceptance. Responsive and axe tests did not reach their intended authenticated states in the failed run; no responsive/accessibility pass is claimed.
+
+Latest Application CI was blocked at Supabase CLI installation by a GitHub API rate limit (`setup-cli@v1` resolving `latest`). Both workflows now use `setup-cli@v3` with `v2.stable` to avoid the GitHub release lookup and pin the CLI major; rerun verification is pending.
