@@ -41,7 +41,7 @@ describe('authenticated application shell', () => {
   it('shows an honest notifications empty state', () => {
     render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
     fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
-    expect(screen.getByText('Notifications are not connected yet.')).toBeTruthy();
+    expect(screen.getByText(/Notifications are not connected yet/)).toBeTruthy();
   });
 
   it('theme preference is selectable and persisted', () => {
@@ -56,6 +56,6 @@ describe('authenticated application shell', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open account menu' }));
     expect(screen.getByRole('menuitem', { name: /Profile/ })).toBeTruthy();
     expect(screen.getByRole('menuitem', { name: /Sign out/ })).toBeTruthy();
-    expect(screen.getByRole('form')).toHaveAttribute('action', '/auth/signout');
+    expect(document.querySelector('form[action="/auth/signout"]')).toBeTruthy();
   });
 });

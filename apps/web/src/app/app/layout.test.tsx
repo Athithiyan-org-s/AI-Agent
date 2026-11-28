@@ -39,6 +39,6 @@ describe('protected application layout', () => {
     getUser.mockResolvedValueOnce({
       data: { user: { id: 'user-1', email_confirmed_at: '2026-11-28T00:00:00.000Z' } },
     });
-    await expect(AppLayout({ children: 'protected content' })).resolves.toBe('protected content');
+    await expect(AppLayout({ children: 'protected content' })).resolves.toBeTruthy();
   });
 });

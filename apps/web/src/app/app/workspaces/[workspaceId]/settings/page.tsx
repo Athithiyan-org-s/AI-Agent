@@ -1,5 +1,4 @@
 'use client';
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 type Workspace = { id: string; name: string; kind: 'personal' | 'organization' };
@@ -34,5 +33,5 @@ export default function WorkspaceSettings({ params }: { params: Promise<{ worksp
     } catch (e) { setError(e instanceof Error ? e.message : 'Save failed'); }
     finally { setBusy(false); }
   }
-  return <main className="app-shell"><header className="app-header"><Link href={'/app/workspaces/' + id + '/team'}>← Team</Link><Link href="/app">Dashboard</Link></header><section className="dashboard"><h1>Workspace settings</h1><form className="auth-form dashboard-card" onSubmit={save}><label>Workspace name<input value={workspaceName} onChange={e => setWorkspaceName(e.target.value)} required maxLength={160}/></label>{workspace?.kind === 'organization' && <><label>Organization name<input value={organizationName} onChange={e => setOrganizationName(e.target.value)} required maxLength={160}/></label><label>Organization slug<input value={slug} onChange={e => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g,''))} pattern="[a-z0-9]+(-[a-z0-9]+)*" minLength={2} maxLength={80} required/></label></>}<button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save settings'}</button></form>{message && <p role="status" className="notice success">{message}</p>}{error && <p role="alert" className="notice error">{error}</p>}</section></main>;
+  return <section className="app-page"><section className="dashboard"><h1>Workspace settings</h1><form className="auth-form dashboard-card" onSubmit={save}><label>Workspace name<input value={workspaceName} onChange={e => setWorkspaceName(e.target.value)} required maxLength={160}/></label>{workspace?.kind === 'organization' && <><label>Organization name<input value={organizationName} onChange={e => setOrganizationName(e.target.value)} required maxLength={160}/></label><label>Organization slug<input value={slug} onChange={e => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g,''))} pattern="[a-z0-9]+(-[a-z0-9]+)*" minLength={2} maxLength={80} required/></label></>}<button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save settings'}</button></form>{message && <p role="status" className="notice success">{message}</p>}{error && <p role="alert" className="notice error">{error}</p>}</section></section>;
 }
