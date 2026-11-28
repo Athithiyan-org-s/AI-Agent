@@ -19,6 +19,9 @@ Hosted Auth SMTP, email templates, password-strength settings, Site URL and redi
 ## Recovery
 Recovery links exchange their code through the auth callback and redirect to the reset page. Password update requires an active recovery session. Expired/invalid links return an error state.
 
+## Appearance
+The global light/dark theme toggle persists the user's preference; initial appearance follows the system preference.
+
 ## Session security
 Browser/server clients use SSR cookie sessions. Middleware refreshes and protects app routes; server handlers call `getUser()` before private operations. Client-supplied user identifiers are not used as identity proof. Service-role client is server-only and not used for ordinary profile/workspace actions.
 
