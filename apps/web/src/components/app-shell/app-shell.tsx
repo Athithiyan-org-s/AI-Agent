@@ -15,7 +15,7 @@ function initials(email: string) {
 }
 
 function UserMenu({ email, close }: UserMenuProps) {
-  return <div className="account-menu" role="menu" aria-label="Account menu">
+  return <div className="account-menu" role="menu" aria-label="Account menu" onKeyDown={event => { if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return; const items = event.currentTarget.querySelectorAll<HTMLElement>("[role=menuitem]"); if (!items.length) return; event.preventDefault(); const current = Array.from(items).indexOf(document.activeElement as HTMLElement); const next = event.key === "ArrowDown" ? (current + 1) % items.length : (current - 1 + items.length) % items.length; items[next].focus(); }}>
     <div className="account-menu-user"><span className="account-avatar">{initials(email)}</span><div><strong>{email || 'Signed in'}</strong><small>Authenticated account</small></div></div>
     <div className="account-menu-divider" />
     <Link role="menuitem" href="/app/profile" onClick={close}><ShellIcon name="user" size={16} />Profile</Link>

@@ -110,7 +110,7 @@ button:disabled, select:disabled { cursor: not-allowed; opacity: .6; }
 .sidebar-navigation { display: flex; flex-direction: column; gap: .85rem; }
 .navigation-group { display: grid; gap: .2rem; }
 .navigation-group-label { padding: .35rem .65rem; margin: 0; font-size: .66rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: hsl(var(--muted)); }
-.navigation-link { display: flex; align-items: center; gap: .75rem; min-height: 2.45rem; border-radius: .65rem; padding: .5rem .65rem; color: hsl(var(--sidebar-foreground) / .8); font-size: .84rem; font-weight: 500; white-space: nowrap; transition: background .15s,color .15s; }
+.navigation-link { display: flex; align-items: center; gap: .75rem; min-height: 2.75rem; border-radius: .65rem; padding: .5rem .65rem; color: hsl(var(--sidebar-foreground) / .8); font-size: .84rem; font-weight: 500; white-space: nowrap; transition: background .15s,color .15s; }
 .navigation-link:hover { background: hsl(var(--secondary)); color: hsl(var(--foreground)); }
 .navigation-link.active { color: hsl(var(--primary)); background: hsl(var(--accent)); font-weight: 650; }
 .sidebar-collapsed .navigation-link { justify-content: center; padding-inline: .35rem; }
@@ -135,10 +135,10 @@ button:disabled, select:disabled { cursor: not-allowed; opacity: .6; }
 .workspace-select-control select option { background: hsl(var(--surface)); color: hsl(var(--foreground)); }
 .workspace-select-error { font-size: .65rem; color: hsl(var(--danger)); }
 .workspace-select-role { display: none; }
-.command-trigger { display: flex; align-items: center; gap: .45rem; border: 1px solid hsl(var(--border)); border-radius: .65rem; padding: .45rem .6rem; background: hsl(var(--surface)); color: hsl(var(--muted)); font-size: .78rem; }
+.command-trigger { min-height: 2.75rem; display: flex; align-items: center; gap: .45rem; border: 1px solid hsl(var(--border)); border-radius: .65rem; padding: .45rem .6rem; background: hsl(var(--surface)); color: hsl(var(--muted)); font-size: .78rem; }
 .command-trigger:hover { color: hsl(var(--foreground)); background: hsl(var(--secondary)); }
 kbd { border: 1px solid hsl(var(--border)); border-radius: .35rem; padding: .1rem .3rem; background: hsl(var(--secondary)); color: hsl(var(--muted)); font-size: .68rem; font-family: inherit; }
-.icon-button { width: 2.4rem; height: 2.4rem; display: inline-grid; place-items: center; border: 1px solid transparent; border-radius: .65rem; background: transparent; color: hsl(var(--foreground)); }
+.icon-button { width: 2.75rem; height: 2.75rem; display: inline-grid; place-items: center; border: 1px solid transparent; border-radius: .65rem; background: transparent; color: hsl(var(--foreground)); }
 .icon-button:hover { background: hsl(var(--secondary)); border-color: hsl(var(--border)); }
 .icon-button:focus-visible { outline: 2px solid hsl(var(--focus)); outline-offset: 2px; }
 .theme-select-label { display: flex; align-items: center; gap: .35rem; border: 1px solid hsl(var(--border)); border-radius: .65rem; padding: .4rem .45rem; color: hsl(var(--muted)); }
@@ -164,7 +164,7 @@ kbd { border: 1px solid hsl(var(--border)); border-radius: .35rem; padding: .1re
 .notification-icon { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 1rem; background: hsl(var(--secondary)); color: hsl(var(--muted)); }
 .notification-empty strong { font-size: .85rem; }
 .notification-empty p { margin: 0; max-width: 16rem; font-size: .75rem; line-height: 1.5; color: hsl(var(--muted)); }
-.app-content { width: 100%; max-width: 90rem; margin-inline: auto; padding: clamp(1rem,2.8vw,2.25rem); min-width: 0; }
+.app-page { min-width: 0; }\n.app-content { width: 100%; max-width: 90rem; margin-inline: auto; padding: clamp(1rem,2.8vw,2.25rem); min-width: 0; }
 .page-title-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
 .page-title-row h1 { font-size: clamp(1.35rem,2.5vw,1.8rem); line-height: 1.2; font-weight: 700; letter-spacing: -.035em; margin: .1rem 0 0; }
 .page-eyebrow { margin: 0; font-size: .65rem; font-weight: 650; letter-spacing: .1em; text-transform: uppercase; color: hsl(var(--muted)); }
@@ -210,7 +210,7 @@ kbd { border: 1px solid hsl(var(--border)); border-radius: .35rem; padding: .1re
   .workspace-select-wrap { max-width: 7.5rem; min-width: 5.5rem; }
   .workspace-select-label { display: none; }
   .workspace-select-control select { font-size: .68rem; }
-  .command-trigger { width: 2.35rem; height: 2.35rem; justify-content: center; padding: .3rem; }
+  .command-trigger { width: 2.75rem; height: 2.75rem; justify-content: center; padding: .3rem; }
   .command-trigger span,.command-trigger kbd { display: none; }
   .theme-select-label { padding: .35rem; }
   .theme-select-label select { width: 2.5rem; font-size: .68rem; }
