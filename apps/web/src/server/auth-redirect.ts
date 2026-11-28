@@ -1,13 +1,20 @@
 const FALLBACK_PATH = '/app';
 const REDIRECT_ORIGIN = 'https://local-redirect.invalid';
 
+function hasControlCharacters(value: string): boolean {
+  return Array.from(value).some((character) => {
+    const code = character.charCodeAt(0);
+    return code <= 0x1f || code === 0x7f;
+  });
+}
+
 export function safeNextPath(value: string | null): string {
   if (
     !value ||
     !value.startsWith('/') ||
     value.startsWith('//') ||
     value.includes('\\') ||
-    /[\u0000-\u001f\u007f]/.test(value)
+    hasControlCharacters(value)
   ) {
     return FALLBACK_PATH;
   }
