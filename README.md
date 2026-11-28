@@ -44,6 +44,10 @@ Long-running agent and workflow executions must use durable workers/queues or an
 
 This repository is in the planning and foundation stage. The current commit establishes architecture, security guidance, roadmap, and reusable coding-agent prompts. It is not yet a complete running application. Implement product features phase by phase and only mark them verified after tests pass.
 
+## Audit and implementation status
+
+Phase 00 repository/product audit documents are available in [docs/audit](docs/audit/phase-00-report.md). The audit is based on remote repository inspection; local git status, full tree, build/test execution, and deployment state are not verified. Stack recommendations are drafts awaiting Phase 01 approval.
+
 ## Documentation
 
 - [Architecture overview](docs/architecture/overview.md)
