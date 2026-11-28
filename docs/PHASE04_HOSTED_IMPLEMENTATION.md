@@ -6,7 +6,7 @@ Verification snapshot: 2026-11-28. This report distinguishes hosted Supabase che
 ## Repository checkpoint
 - Repository: Athithiyan-org-s/AI-Agent
 - Branch: feat/ai-platform-foundation
-- Latest verified branch head and Application/Database CI commit: f24526dc893a17eef7a90b492a661a407b0b861a
+- Last recorded successful combined Application/Database CI snapshot: f24526dc893a17eef7a90b492a661a407b0b861a
 - PR #1: https://github.com/Athithiyan-org-s/AI-Agent/pull/1 (open, draft, unmerged)
 
 ## Hosted Supabase project
@@ -51,18 +51,18 @@ No database reset or replay was performed on the hosted project. All changes wer
 
 ## Automated verification
 ### Application CI
-Application CI passed on the latest branch head, commit f24526dc893a17eef7a90b492a661a407b0b861a:
+Application CI passed on branch-head snapshot commit f24526dc893a17eef7a90b492a661a407b0b861a:
 https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46135912666
 
 The verified job completed formatting/whitespace, lint, TypeScript, unit tests, and the production build. Its steps all completed successfully.
 
 ### Database CI
-Database CI also passed on the same latest branch head:
+Database CI also passed on the same branch-head snapshot:
 https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46135912662
 
 The verified job completed the disposable local Supabase startup, migration replay and synthetic seed, database lint, pgTAP security tests, TypeScript database type generation, and generated-types/application type-check. No hosted database reset or production database replay was performed by CI; CI used a disposable local stack.
 
-These latest CI runs were triggered by the documentation-only commit f24526d. The application code/test verification on commit 3852dbc and the database/migration verification on commit 1cf3ea8 remain part of the earlier evidence; the successful f24526d runs now verify the current branch snapshot too.
+The successful f24526d runs verify the branch snapshot at that commit. Documentation-only commits made after f24526d do not change application or database code, but each has its own CI runs; the current PR head's checks must pass before merge. The application code/test verification on commit 3852dbc and the database/migration verification on commit 1cf3ea8 remain part of the earlier evidence.
 
 ## Deployment prerequisites and configuration contract
 The repository currently contains Application CI, Database CI, and a runner-check workflow; it does not contain an application deployment workflow. A successful Next.js production build is not a deployment, and no deployed application URL was available for live browser acceptance.
