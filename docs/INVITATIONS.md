@@ -11,6 +11,7 @@ Invitation tokens are generated using cryptographically secure randomness. Only 
 - Reject invitations.
 - Expiry persistence.
 - Audit creation, resend, acceptance, revocation, rejection, and expiry.
+- Sign-in continuation that preserves the invitation token for recipients who are not yet authenticated.
 
 ## Expiry behavior
 Migration 014 changed acceptance/rejection handling for expired invitations. After validating the authenticated email, an expired invitation is updated to expired and the RPC returns NULL without raising an exception. This allows the status update and audit trigger to commit. The application maps the NULL result to HTTP 410. Expired invitations cannot be accepted or rejected.
