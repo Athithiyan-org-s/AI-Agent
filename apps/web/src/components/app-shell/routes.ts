@@ -46,8 +46,8 @@ routeLabels['/app/workspaces/[workspaceId]/settings'] = 'Workspace settings';
 
 export function isNavigationActive(pathname: string, item: NavigationItem): boolean {
   if (item.href === '/app') return pathname === '/app' || pathname === '/app/';
-  if (item.href === '/app/workspaces') return pathname === item.href || pathname.startsWith('/app/workspaces/');
-  return pathname === item.href || pathname.startsWith(item.href + '/');
+  if (item.href === '/app/workspaces') return pathname === item.href;
+  if (item.href === '/app/team') return pathname === item.href || pathname.endsWith('/team');\n  if (item.href === '/app/settings') return pathname === item.href || pathname.endsWith('/settings');\n  return pathname === item.href || pathname.startsWith(item.href + '/');
 }
 
 export function getRouteTitle(pathname: string): string {
