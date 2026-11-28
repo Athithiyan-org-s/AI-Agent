@@ -19,10 +19,10 @@ Owner membership is trigger-created and protected. Admin/manager role grants are
 Private helpers have empty search_path, qualified references and restricted grants. Supabase's existing `public.rls_auto_enable()` event trigger remains enabled but EXECUTE is revoked from anon/authenticated. Advisor WARN remains for authenticated EXECUTE on `public.accept_workspace_invitation(text)`; this is intentional RPC API surface with caller/email/digest/expiry checks and transactionally accepts. Review before production.
 
 ## Audit
-`audit_events` is RLS-enabled/forced and authenticated SELECT is granted only with owner/admin workspace policy. Client roles cannot write/delete audit history. Event producers are in Phase 04 migration 004 and are not yet hosted-applied.
+`audit_events` is RLS-enabled/forced and authenticated SELECT is granted only with owner/admin workspace policy. Client roles cannot write/delete audit history. Workspace deletion sets the workspace reference NULL, preserving event history. Event producers are in Phase 04 migration 004 and are not hosted-applied.
 
 ## Storage
 Private `workspace-files` bucket (25 MiB, MIME allowlist). Policies validate workspace/user path, membership and role; viewer upload is denied.
 
 ## Verification
-Hosted catalog checks and transaction-scoped synthetic tenant tests confirmed owner/member isolation, self-role escalation denial, viewer storage-write denial, audit read scoping, and restricted grants. Test fixtures were rolled back and confirmed absent. See [Phase 03 hosted report](PHASE03_HOSTED_IMPLEMENTATION.md).
+Hosted catalog checks and transaction-scoped synthetic tenant tests confirmed owner/member isolation, self-role escalation denial, viewer storage-write denial, audit read scoping and retention, and restricted grants. Test fixtures were rolled back and confirmed absent. See [Phase 03 hosted report](PHASE03_HOSTED_IMPLEMENTATION.md).

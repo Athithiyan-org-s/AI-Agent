@@ -7,7 +7,7 @@ Unified workspace for multi-model AI, agents, workflows, knowledge and tools.
 Next.js App Router, TypeScript, pnpm/Turborepo, Tailwind, Supabase Auth/Postgres/Storage/RLS, Vitest, Playwright.
 
 ## Hosted database foundation
-Connected project `imcxwffahbtprubnpzur` (Seoul, PostgreSQL 17.12) was verified and initialized remotely. Migrations 001,002,003,005,006,007 applied. Six core tables have RLS enabled and forced. Least-privilege grants, private `workspace-files` bucket, policies, audit foundation and hosted-generated types verified. Remote synthetic tenant tests passed and were rolled back.
+Connected project `imcxwffahbtprubnpzur` (Seoul, PostgreSQL 17.12) was verified and initialized remotely. Migrations 001,002,003,005,006,007,008 applied. Six core tables have RLS enabled and forced. Least-privilege grants, private `workspace-files` bucket, policies, audit foundation and hosted-generated types verified. Remote synthetic tenant tests passed and were rolled back.
 
 Migration 004 is not applied; it contains Phase 04 account/workspace provisioning, organization RPC, avatar bucket and audit event producers. Hosted Auth/SMTP remains unverified. See [Phase 03 report](docs/PHASE03_HOSTED_IMPLEMENTATION.md).
 

@@ -10,6 +10,7 @@ The hosted project was inspected before DDL: no public application tables and no
 - `20261128000500_harden_rls_auto_enable_function.sql`
 - `20261128000600_least_privilege_table_grants_and_org_policy.sql`
 - `20261128000700_audit_events_foundation.sql`
+- `20261128000800_preserve_audit_history_on_workspace_delete.sql`
 
 Migration 004 remains unapplied to hosted project because it contains Phase 04 provisioning, organization RPC, avatar and audit event producers. See [remote report](PHASE03_HOSTED_IMPLEMENTATION.md).
 
