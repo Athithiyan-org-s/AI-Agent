@@ -1,7 +1,7 @@
 # AI Agent Platform
 Unified workspace for multi-model AI, agents, workflows, knowledge and tools.
 
-**Status:** Phase 03 hosted database foundation complete. Phase 04 authentication/workspace application foundation is in progress; hosted provisioning, invitation lifecycle, and workspace settings migrations have been applied. Hosted Auth/email E2E and CI verification remain. Not production-ready.
+**Status:** Phase 03 hosted database foundation complete. Phase 04 authentication/workspace application foundation is in progress; hosted provisioning, invitation lifecycle, workspace settings, and organization RPC hardening migrations have been applied. Hosted Auth/email E2E and CI verification remain. Not production-ready.
 
 ## Stack
 Next.js App Router, TypeScript, pnpm/Turborepo, Tailwind, Supabase Auth/Postgres/Storage/RLS, Vitest, Playwright.

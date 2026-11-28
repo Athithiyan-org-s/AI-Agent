@@ -14,6 +14,7 @@ The hosted project was inspected before DDL: no public application tables and no
 - `20261128000400_auth_workspace_provisioning_audit.sql` (applied during Phase 04; recorded after the original Phase 03 sequence)
 - `20261128000900_invitation_resend_and_rejection.sql`
 - `20261128001000_workspace_settings_rpc.sql`
+- `20261128001100_organization_rpc_invoker_security.sql`
 
 All listed migrations are recorded in the hosted project. The Phase 04 migrations provide Auth signup provisioning, invitation lifecycle RPCs, and workspace settings. Hosted migration history uses generated version timestamps, so the migration 004 name appears later than 008 in the remote history.
 
