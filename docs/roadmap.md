@@ -1,20 +1,19 @@
 # Roadmap
-Verified requires passing acceptance tests.
 
 ## Phase 00 — Repository audit
-Complete; docs captured and existing runner workflow preserved.
+Complete.
 
 ## Phase 01 — Architecture
 Complete; owner approved 2026-11-28. ADR-001–006 accepted.
 
 ## Phase 02 — Application foundation
-In Progress. Monorepo, Next.js web, shared contracts/UI, health/readiness, Supabase clients, environment example, unit tests, Playwright smoke setup and documentation implemented. GitHub Actions format, lint, typecheck, unit tests and production build passed on commit 48770582: [run](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46119559038). Remaining: commit a reproducible pnpm lockfile. Local execution unavailable.
+Complete (foundation). GitHub Actions formatting, lint, typecheck, unit tests and production build passed on commit 1b02c2d5. Lockfile reproducibility gap remains documented.
 
-## Phase 03 — Supabase
-Migrations, generated types, Auth/Storage, RLS and pgTAP.
+## Phase 03 — Supabase database/security foundation
+In Progress. Added local Supabase configuration, foundational identity/organization/workspace/membership/invitation schema, private helper functions, RLS, private Storage bucket/policies, invitation acceptance RPC, pgTAP security tests, database CI and type integration. CI results pending; no local Docker runtime and no remote database modified.
 
-## Phase 04 — Auth/workspaces
-Identity, sessions, profiles, workspace membership/roles/invitations.
+## Phase 04 — Authentication and workspace application
+Signup/login/session UX, secure invitation delivery, workspace API and management UI.
 
 ## Phase 05 — App shell
 Responsive navigation, themes, accessibility, notifications.

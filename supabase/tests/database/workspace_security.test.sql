@@ -1,0 +1,108 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(40);
+
+-- Synthetic identities. Auth user insert creates profile rows through the trigger.
+insert into auth.users(id,email,raw_user_meta_data) values
+ ('11111111-1111-4111-8111-111111111111','alice@test.local','{}'),
+ ('22222222-2222-4222-8222-222222222222','bob@test.local','{}'),
+ ('33333333-3333-4333-8333-333333333333','charlie@test.local','{}'),
+ ('44444444-4444-4444-8444-444444444444','dave@test.local','{}'),
+ ('55555555-5555-4555-8555-555555555555','eve@test.local','{}');
+
+insert into public.organizations(id,name,slug,created_by)
+values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Example Org','example-org','11111111-1111-4111-8111-111111111111');
+insert into public.workspaces(id,organization_id,name,kind,created_by) values
+ ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Example Org','organization','11111111-1111-4111-8111-111111111111'),
+ ('cccccccc-cccc-4ccc-8ccc-cccccccccccc',null,'Alice Personal','personal','11111111-1111-4111-8111-111111111111'),
+ ('dddddddd-dddd-4ddd-8ddd-dddddddddddd',null,'Charlie Personal','personal','33333333-3333-4333-8333-333333333333');
+insert into public.workspace_members(workspace_id,user_id,role,status,joined_at) values
+ ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','22222222-2222-4222-8222-222222222222','admin','active',now()),
+ ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','55555555-5555-4555-8555-555555555555','manager','active',now()),
+ ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','22222222-2222-4222-8222-222222222222','member','active',now()),
+ ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','33333333-3333-4333-8333-333333333333','member','revoked',null);
+
+insert into public.invitations(workspace_id,invited_email,role,token_hash,expires_at,invited_by,created_at,updated_at)
+values
+ ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','dave@test.local','member',encode(extensions.digest('dave-invite-token-0123456789abcdef','sha256'),'hex'),now()+interval '1 day','11111111-1111-4111-8111-111111111111',now(),now()),
+ ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','expired@test.local','viewer',encode(extensions.digest('expired-invite-token-0123456789abcdef','sha256'),'hex'),now()-interval '1 day','11111111-1111-4111-8111-111111111111',now()-interval '2 days',now()-interval '2 days');
+
+select ok(not has_table_privilege('anon','public.profiles','select'),'anon has no profile SELECT grant');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"11111111-1111-4111-8111-111111111111","email":"alice@test.local","role":"authenticated"}';
+select is((select count(*) from public.profiles),1::bigint,'profile RLS returns only current user');
+select lives_ok($$update public.profiles set display_name='Alice' where user_id='11111111-1111-4111-8111-111111111111'$$,'profile owner can update own profile');
+select throws_ok($$insert into public.profiles(user_id) values ('22222222-2222-4222-8222-222222222222')$$,'42501',null,'profile insert is not exposed to users');
+select is((select count(*) from public.organizations),1::bigint,'organization creator can read organization');
+select is((select count(*) from public.workspaces where id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),1::bigint,'owner can read org workspace');
+select is((select count(*) from public.workspace_members where workspace_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),3::bigint,'owner can read all workspace members');
+select lives_ok($$insert into public.invitations(workspace_id,invited_email,role,token_hash,expires_at,invited_by) values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','new-member@test.local','admin',encode(extensions.digest('new-invite-token-0123456789abcdef','sha256'),'hex'),now()+interval '1 day','11111111-1111-4111-8111-111111111111')$$,'owner can invite admin');
+select throws_ok($$insert into public.invitations(workspace_id,invited_email,role,token_hash,expires_at,invited_by) values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','owner2@test.local','owner',encode(extensions.digest('owner-invite-token-0123456789abcdef','sha256'),'hex'),now()+interval '1 day','11111111-1111-4111-8111-111111111111')$,'23514',null,'owner role is rejected by invitation role constraint');
+select throws_ok($$insert into public.workspaces(id,organization_id,name,kind,created_by) values ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Duplicate','organization','11111111-1111-4111-8111-111111111111')$$,'42501',null,'organization creator cannot create a second organization workspace');
+select is((select token_hash from public.invitations where invited_email='dave@test.local'),encode(extensions.digest('dave-invite-token-0123456789abcdef','sha256'),'hex'),'only the token digest is stored');
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"22222222-2222-4222-8222-222222222222","email":"bob@test.local","role":"authenticated"}';
+select is((select count(*) from public.organizations),1::bigint,'organization admin can read org');
+select is((select count(*) from public.workspace_members where workspace_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),3::bigint,'admin can view workspace members');
+select lives_ok($$insert into public.invitations(workspace_id,invited_email,role,token_hash,expires_at,invited_by) values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','bob-invite@test.local','viewer',encode(extensions.digest('bob-invite-token-0123456789abcdef','sha256'),'hex'),now()+interval '1 day','22222222-2222-4222-8222-222222222222')$$,'admin can invite viewer');
+select throws_ok($$insert into public.invitations(workspace_id,invited_email,role,token_hash,expires_at,invited_by) values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','admin-invite@test.local','admin',encode(extensions.digest('admin-invite-token-0123456789abcdef','sha256'),'hex'),now()+interval '1 day','22222222-2222-4222-8222-222222222222')$$,'42501',null,'admin cannot grant admin role');
+select is((select count(*) from public.workspaces where id='cccccccc-cccc-4ccc-8ccc-cccccccccccc'),1::bigint,'member can access workspace');
+select is((select count(*) from public.workspace_members where workspace_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc'),1::bigint,'member sees only own membership row');
+select is((select count(*) from public.workspace_members where workspace_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc' and role='admin'),0::bigint,'member cannot see hidden admin data');
+select lives_ok($$update public.workspace_members set role='admin' where workspace_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc' and user_id='22222222-2222-4222-8222-222222222222'$$,'self-escalation update is safely a no-op');
+select is((select role from public.workspace_members where workspace_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc' and user_id='22222222-2222-4222-8222-222222222222'),'member','self role remains member');
+select throws_ok($$insert into public.workspace_members(workspace_id,user_id,role,status,joined_at) values ('dddddddd-dddd-4ddd-8ddd-dddddddddddd','22222222-2222-4222-8222-222222222222','owner','active',now())$$,'42501',null,'member cannot add themselves to another workspace');
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"55555555-5555-4555-8555-555555555555","email":"eve@test.local","role":"authenticated"}';
+select is((select count(*) from public.organizations),1::bigint,'manager has organization workspace access');
+select lives_ok($$insert into public.invitations(workspace_id,invited_email,role,token_hash,expires_at,invited_by) values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','manager-invite@test.local','viewer',encode(extensions.digest('manager-invite-token-0123456789abcdef','sha256'),'hex'),now()+interval '1 day','55555555-5555-4555-8555-555555555555')$$,'manager can invite viewer');
+select throws_ok($$insert into public.invitations(workspace_id,invited_email,role,token_hash,expires_at,invited_by) values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','manager-admin@test.local','admin',encode(extensions.digest('manager-admin-token-0123456789abcdef','sha256'),'hex'),now()+interval '1 day','55555555-5555-4555-8555-555555555555')$$,'42501',null,'manager cannot invite admin');
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"33333333-3333-4333-8333-333333333333","email":"charlie@test.local","role":"authenticated"}';
+select is((select count(*) from public.organizations),0::bigint,'unrelated user cannot read organization');
+select is((select count(*) from public.workspaces where id='cccccccc-cccc-4ccc-8ccc-cccccccccccc'),0::bigint,'non-member cannot read Alice workspace');
+select is((select count(*) from public.workspaces where id='dddddddd-dddd-4ddd-8ddd-dddddddddddd'),1::bigint,'user can read own workspace');
+select is((select count(*) from public.workspaces where id='cccccccc-cccc-4ccc-8ccc-cccccccccccc'),0::bigint,'revoked membership loses workspace access');
+select throws_ok($$insert into public.invitations(workspace_id,invited_email,role,token_hash,expires_at,invited_by) values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','charlie-invite@test.local','viewer',encode(extensions.digest('charlie-invite-token-0123456789abcdef','sha256'),'hex'),now()+interval '1 day','33333333-3333-4333-8333-333333333333')$$,'42501',null,'non-member cannot create invitation');
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"22222222-2222-4222-8222-222222222222","email":"bob@test.local","role":"authenticated"}';
+select throws_ok($$select public.accept_workspace_invitation('dave-invite-token-0123456789abcdef')$$,'42501',null,'invitation email must match authenticated identity');
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"44444444-4444-4444-8444-444444444444","email":"dave@test.local","role":"authenticated"}';
+select is(public.accept_workspace_invitation('dave-invite-token-0123456789abcdef'),'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid,'invitee accepts matching email invitation');
+select is((select role from public.workspace_members where workspace_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' and user_id='44444444-4444-4444-8444-444444444444'),'member','acceptance grants invitation role');
+select throws_ok($$select public.accept_workspace_invitation('expired-invite-token-0123456789abcdef')$$,'22023',null,'expired invitation cannot be accepted');
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"22222222-2222-4222-8222-222222222222","email":"bob@test.local","role":"authenticated"}';
+select lives_ok($$insert into storage.objects(bucket_id,name,owner_id) values ('workspace-files','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/22222222-2222-4222-8222-222222222222/member.txt','22222222-2222-4222-8222-222222222222')$$,'workspace member can upload to own path');
+select throws_ok($$insert into storage.objects(bucket_id,name,owner_id) values ('workspace-files','dddddddd-dddd-4ddd-8ddd-dddddddddddd/22222222-2222-4222-8222-222222222222/cross.txt','22222222-2222-4222-8222-222222222222')$$,'42501',null,'non-member cannot upload cross-workspace object');
+select is((select count(*) from storage.objects where bucket_id='workspace-files' and name like 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/%'),1::bigint,'member sees workspace private file');
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"33333333-3333-4333-8333-333333333333","email":"charlie@test.local","role":"authenticated"}';
+select is((select count(*) from storage.objects where bucket_id='workspace-files' and name like 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/%'),0::bigint,'non-member cannot read private workspace object');
+select lives_ok($$delete from storage.objects where bucket_id='workspace-files' and name='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/22222222-2222-4222-8222-222222222222/member.txt'$$,'unauthorized delete is denied without error');
+select is((select count(*) from storage.objects where bucket_id='workspace-files' and name='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/22222222-2222-4222-8222-222222222222/member.txt'),1::bigint,'unauthorized delete did not remove object');
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"22222222-2222-4222-8222-222222222222","email":"bob@test.local","role":"authenticated"}';
+select lives_ok($$delete from storage.objects where bucket_id='workspace-files' and name='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/22222222-2222-4222-8222-222222222222/member.txt'$$,'uploader can delete their object');
+reset role;
+
+select * from finish();
+rollback;

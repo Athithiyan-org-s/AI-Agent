@@ -4,11 +4,14 @@ Updated 2026-11-28.
 | Phase | Status | Evidence |
 |---|---|---|
 | 00 | Complete | Audit documentation |
-| 01 | Complete | Owner approval dated 2026-11-28; ADRs Accepted |
-| 02 | In Progress | Application foundation implemented; latest remote CI passed on commit 48770582; lockfile reproducibility gap remains |
-| 03 | Not Started | Supabase project/CLI, migrations, generated schema types, RLS and pgTAP |
-| 04–21 | Not Started | Roadmap |
+| 01 | Complete | Owner approval 2026-11-28; ADRs Accepted |
+| 02 | Complete (foundation) | Application scaffold and remote CI passed; lockfile reproducibility gap documented |
+| 03 | In Progress | Local Supabase config, migrations, RLS, private Storage policies, pgTAP, database CI and type integration committed; remote CI verification pending |
+| 04 | Not Started | Auth experience and workspace management API/UI |
+| 05–21 | Not Started | Roadmap |
 
-**Remote CI:** Formatting, lint, TypeScript typecheck, unit tests, and production build passed on GitHub-hosted Ubuntu. [Run](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46119559038). Local commands were not executed.
+**Phase 02 prerequisite:** Verified CI passed on commit `1b02c2d5`: formatting, lint, TypeScript, unit tests, production build. [Run](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46119742141). Application foundation is present.
 
-**Limitations:** No committed pnpm lockfile; CI uses non-frozen installation. No Supabase project, credentials, paid infrastructure, production schema, deployment, or provider calls.
+**Phase 03 verification:** No local Docker execution environment. Database CI is configured to run local Supabase containers on GitHub-hosted Ubuntu. Do not claim migrations or RLS tests passed until workflow confirms.
+
+**No remote database changes:** Existing Supabase project was discovered, but no project is linked, modified, or provisioned in this phase.

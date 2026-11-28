@@ -1,0 +1,49 @@
+name: Supabase Database CI
+on:
+  push:
+    branches: [feat/ai-platform-foundation]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: database-ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.22.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start local Supabase stack
+        run: supabase start
+      - name: Apply migrations and synthetic seed
+        run: supabase db reset --local
+      - name: Database lint
+        run: supabase db lint --local --schema public,private
+      - name: Run pgTAP security tests
+        run: supabase test db
+      - name: Generate TypeScript database types
+        run: pnpm db:types
+      - name: Type-check generated types and app
+        run: pnpm typecheck
+      - name: Upload generated database types
+        uses: actions/upload-artifact@v4
+        with:
+          name: supabase-database-types
+          path: packages/db/src/database.types.ts
+          if-no-files-found: error

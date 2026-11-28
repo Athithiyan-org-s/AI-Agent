@@ -1,80 +1,37 @@
 # Security Threat Model
 
 ## Assets
-
-- User identities and sessions
-- Workspace and organization data
-- Provider API keys and OAuth tokens
-- Private prompts, conversations, files, and embeddings
-- Agent and workflow definitions
-- Tool execution privileges
-- Local machine access and local AI endpoints
-- Billing and usage records
-- Audit history
+User identities/sessions, tenant data, provider credentials, prompts/files/embeddings, agent/tool privileges, workflow definitions, local endpoints, billing/usage and audit history.
 
 ## Trust boundaries
+Browser to application API; API to Supabase/providers; runtime to tools; workers to files/parsers; retrieval to document content; workflow runtime to external services; extensions to infrastructure; cloud to local gateway.
 
-1. Browser/mobile/desktop client to application API
-2. Application API to Supabase
-3. Application API to AI providers
-4. Agent runtime to tool handlers
-5. Worker to uploaded files and parsers
-6. Retrieval service to document content
-7. Workflow runtime to external services
-8. Marketplace packages to application infrastructure
-9. Cloud services to user-configured local gateway
-
-## Principal threats and controls
-
+## Threats and controls
 ### Broken tenant isolation
-Threat: a user reads or modifies another workspace's records through direct APIs, joins, RPCs, storage paths, realtime, or vector search.
-Controls: server authorization, RLS on all exposed tables, workspace membership validation, storage policies, scoped retrieval before vector search, cross-tenant automated tests.
+RLS on current public tables, active membership helpers, tenant-immutable fields, private Storage path policy, and cross-tenant pgTAP cases. Future joins/RPC/views/realtime/vector paths require review and tests.
 
 ### Secret leakage
-Threat: API keys or OAuth tokens appear in client bundles, logs, errors, source control, telemetry, or database reads.
-Controls: server-only secrets, encrypted vault references, redaction, environment validation, secret scanning, no privileged client keys.
+Server-only keys, private vault references, structured redaction, secret scanning and no secrets in client bundle or logs.
 
-### Prompt injection and untrusted content
-Threat: a document, web page, model output, or tool result instructs an agent to reveal data or bypass restrictions.
-Controls: treat content as data, isolate system policy from retrieved content, explicit tool allowlists, structured arguments, permission checks outside the model, approval gates, scoped context.
+### Prompt injection/untrusted content
+Treat documents, web pages, model output and tool results as data; explicit allowlists, permission checks external to model and approval gates.
 
-### Tool abuse and unsafe autonomy
-Threat: an agent sends messages, deletes data, publishes, buys, or executes commands without authorization.
-Controls: least privilege, risk classification, server-side approval checks, previews, idempotency, budgets, step/time limits, kill switch, complete audit events.
+### Unsafe tools/autonomy
+Least privilege, risk classification, approvals, previews, budgets, limits, cancellation and audit.
 
-### SSRF and unsafe URLs
-Threat: URL ingestion or browser tools access metadata endpoints, localhost, internal networks, or sensitive resources.
-Controls: URL parsing, DNS/IP validation, private/reserved range blocking, redirect revalidation, egress proxy, timeouts, size limits, content-type checks.
+### SSRF/upload parser attacks
+URL/IP validation, redirects revalidation, egress controls, upload size/type allowlists, content sniffing, isolated parsers and timeouts.
 
-### Malicious uploads and parser exploits
-Threat: oversized, malformed, polyglot, or exploit files compromise workers or leak data.
-Controls: size/type allowlists, content sniffing, isolated parsers, timeouts, malware scanning where available, non-executable storage, least-privilege worker identity.
+### Cost/DoS
+Budgets, concurrency, token/step caps, timeouts, rate limits, circuit breakers and cancellation.
 
-### Code and computer-use execution
-Threat: generated code or browser automation damages files, secrets, or accounts.
-Controls: isolated ephemeral execution, restricted filesystem/network, resource quotas, no ambient secrets, explicit user approval, allowlisted actions, complete audit.
+### OAuth/webhooks
+PKCE/state, minimal scopes, encrypted tokens, signature/replay checks and rotation.
 
-### Cost exhaustion and denial of service
-Threat: loops, retries, large context, parallel agents, or malicious callers create excessive provider charges.
-Controls: per-user/workspace budgets, concurrency limits, token caps, step caps, timeouts, rate limits, circuit breakers, alert thresholds, cancellation.
+## Phase 03 implementation
+Profiles, organizations, workspaces, workspace memberships and invitations are RLS-enabled and forced. Anon/PUBLIC table grants are revoked; authenticated grants are explicit. Internal membership helpers are in non-exposed private schema, SECURITY DEFINER with empty search_path and restricted execute. Invitation tokens are stored as SHA-256 digests; acceptance checks token, expiry and database email. Workspace-files bucket is private and path-scoped.
 
-### OAuth and webhook compromise
-Threat: CSRF, token theft, overbroad scopes, spoofed webhook, or unsafe redirect.
-Controls: state/PKCE, redirect allowlist, minimal scopes, encrypted tokens, signature verification, replay protection, rotation/revocation.
+**Verification status:** security policies are implemented but not verified until database CI/pgTAP succeeds. This is not a completed production audit.
 
 ## Minimum security gates
-
-- Authenticated API tests
-- RLS and storage policy tests
-- Cross-tenant negative tests
-- Secret scanning in CI
-- Dependency vulnerability review
-- Input validation and output encoding
-- SSRF tests
-- Upload/parser isolation tests
-- Agent permission/approval tests
-- Workflow loop and budget tests
-- Audit log coverage
-- Backup and restore rehearsal before production
-
-This document is an initial threat model, not a completed audit. Update it as the system evolves.
+RLS/storage negative tests, secret scanning, dependency review, auth/API tests, SSRF/upload tests, agent approvals, budget/loop tests, audit coverage and backup restore rehearsal before production.

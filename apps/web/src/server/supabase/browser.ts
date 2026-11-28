@@ -1,1 +1,5 @@
-'use client';import {createBrowserClient} from '@supabase/ssr';import {assertSupabaseConfigured} from '../env';export function createSupabaseBrowserClient(){const{url,anonKey}=assertSupabaseConfigured();return createBrowserClient(url,anonKey)}
+'use client';
+import {createBrowserClient} from '@supabase/ssr';
+import type {Database} from '@ai-platform/db/types';
+import {assertSupabaseConfigured} from '../env';
+export function createSupabaseBrowserClient(){const{url,anonKey}=assertSupabaseConfigured();return createBrowserClient<Database>(url,anonKey)}
