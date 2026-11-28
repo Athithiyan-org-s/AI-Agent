@@ -45,9 +45,10 @@ test.describe('authenticated Phase 05 shell', () => {
     await page.goto('/app/workspaces');
     await expect(page.locator('.workspace-row').filter({ hasText: workspaceName })).toBeVisible();
     await page.goto('/app');
+    const switchResponse = page.waitForResponse(response => response.url().includes('/api/workspaces/active') && response.request().method() === 'POST');
     await page.getByLabel('Active workspace').selectOption(workspaceId);
-    const active = await page.request.get('/api/workspaces/active');
-    expect((await active.json()).activeWorkspaceId).toBe(workspaceId);
+    expect((await switchResponse).status()).toBe(200);
+    await expect.poll(async () => (await (await page.request.get('/api/workspaces/active')).json()).activeWorkspaceId).toBe(workspaceId);
     await expect(page.getByLabel('Active workspace')).toHaveValue(workspaceId);
   });
 
