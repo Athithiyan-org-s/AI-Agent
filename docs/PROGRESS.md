@@ -4,7 +4,7 @@
 
 | Phase | Status | Evidence / Next action |
 |---|---|---|
-| 00 — Repository audit | In Progress (documentation created; push verification pending) | `docs/audit/phase-00-report.md`. Remote-only inspection limitations recorded. Verify commit/PR update before marking complete. |
+| 00 — Repository audit | Complete (documents committed and PR update verified) | `docs/audit/phase-00-report.md`. Remote-only inspection limitations recorded. Phase 00 report and audit artifacts committed; remote branch/PR head verified. |
 | 01 — Architecture/stack decisions | Planning | Review draft recommendations in `docs/audit/technology-evaluation.md`; choose durable execution and validate versions/costs. |
 | 02 — Project foundation | Not Started | Wait for Phase 01 approval; do not scaffold prematurely. |
 | 03 — Supabase foundation | Not Started | No config or migrations created in Phase 00. |
