@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 type Member = { user_id: string; role: string; status: string };
@@ -87,7 +88,7 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
   }
 
   return <section className="app-page"><section className="dashboard">
-    <h2>Workspace team</h2><p className="muted">Database policies authorize every action.</p>
+    <h2>Workspace team</h2><p><Link href={'/app/workspaces/' + workspaceId + '/settings'}>Workspace settings →</Link></p><p className="muted">Database policies authorize every action.</p>
     <article className="dashboard-card"><h2>Members</h2>{members.map(member => <div className="workspace-row" key={member.user_id}><div><strong>{member.user_id.slice(0, 8)}…</strong><p>{member.status}</p></div><select aria-label={'Role ' + member.user_id} value={member.role} onChange={event => updateRole(member.user_id, event.target.value)} disabled={member.role === 'owner'}><option value="admin">Admin</option><option value="manager">Manager</option><option value="member">Member</option><option value="viewer">Viewer</option></select><button className="secondary" disabled={member.role === 'owner'} onClick={() => removeMember(member.user_id)}>Remove</button></div>)}</article>
     <article className="dashboard-card"><h2>Invite teammate</h2><form className="auth-form" onSubmit={invite}><label>Email<input type="email" value={email} onChange={event => setEmail(event.target.value)} required /></label><label>Role<select value={role} onChange={event => setRole(event.target.value)}><option value="member">Member</option><option value="viewer">Viewer</option><option value="manager">Manager</option><option value="admin">Admin</option></select></label><button className="primary" disabled={busyId === 'create'}>{busyId === 'create' ? 'Sending…' : 'Create invitation'}</button></form>{preview && <p>Development preview: <a href={preview}>Open invitation link</a></p>}</article>
     <article className="dashboard-card"><h2>Pending invitations</h2>{invitations.map(invitation => <div className="workspace-row" key={invitation.id}><div><strong>{invitation.invited_email}</strong><p>{invitation.role} · expires {new Date(invitation.expires_at).toLocaleDateString()}</p></div><button className="secondary" disabled={busyId === invitation.id} onClick={() => resend(invitation)}>{busyId === invitation.id ? 'Sending…' : 'Resend'}</button><button className="secondary" onClick={() => revoke(invitation.id)}>Revoke</button></div>)}{!invitations.length && <p>No pending invitations visible.</p>}</article>
