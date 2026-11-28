@@ -18,6 +18,7 @@ async function login(page: Page) {
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/app(?:$|\/)/);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 }
 
 async function assertNoOverflow(page: Page) {
