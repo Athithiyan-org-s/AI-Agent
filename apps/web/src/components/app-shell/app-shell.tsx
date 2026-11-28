@@ -50,7 +50,7 @@ function CommandPalette({ open, close, applyTheme }: { open: boolean; close: () 
   const [selected, setSelected] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const filtered = useMemo(() => commands.filter(command => (command.label + ' ' + command.detail).toLowerCase().includes(query.trim().toLowerCase())), [query);
+  const filtered = useMemo(() => commands.filter(command => (command.label + ' ' + command.detail).toLowerCase().includes(query.trim().toLowerCase())), [query]);
 
   useEffect(() => {
     if (!open) { setQuery(''); setSelected(0); return; }
@@ -71,7 +71,7 @@ function CommandPalette({ open, close, applyTheme }: { open: boolean; close: () 
   if (!open) return null;
   return <div className="palette-overlay" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}>
     <section className="command-dialog" role="dialog" aria-modal="true" aria-labelledby="command-title" onKeyDown={event => {
-      if (event.key === 'ArrowDown') { event.preventDefault(); setSelected(current => Math.min(current + 1, filtered.length - 1)); }
+      if (event.key === 'ArrowDown') { event.preventDefault(); setSelected(current => Math.min(current + 1, Math.max(filtered.length - 1, 0))); }
       if (event.key === 'ArrowUp') { event.preventDefault(); setSelected(current => Math.max(current - 1, 0)); }
       if (event.key === 'Enter' && filtered[selected]) { event.preventDefault(); execute(filtered[selected]); }
       if (event.key === 'Tab') { event.preventDefault(); if (document.activeElement === inputRef.current) closeRef.current?.focus(); else inputRef.current?.focus(); }

@@ -1,0 +1,61 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { AppShell } from './app-shell';
+
+const push = vi.fn();
+vi.mock('next/navigation', () => ({ usePathname: () => '/app', useRouter: () => ({ push, refresh: vi.fn() }) }));
+
+describe('authenticated application shell', () => {
+  beforeEach(() => {
+    push.mockClear();
+    localStorage.clear();
+    window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as unknown as typeof window.matchMedia;
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(url => Promise.resolve({ ok: true, json: async () => url === '/api/workspaces' ? { workspaces: [{ workspace_id: 'w-1', role: 'owner', workspaces: { name: 'Personal', kind: 'personal' } }] } : { activeWorkspaceId: 'w-1' } })));
+  });
+
+  it('renders navigation and page content', () => {
+    render(<AppShell userEmail="demo@example.test"><p>Protected content</p></AppShell>);
+    expect(screen.getByRole('navigation', { name: 'Application navigation' })).toBeTruthy();
+    expect(screen.getByText('Protected content')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toBeTruthy();
+    expect(screen.getByLabelText('Active workspace')).toBeTruthy();
+  });
+
+  it('opens the mobile navigation drawer and closes it with Escape', () => {
+    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
+    expect(screen.getByRole('dialog', { name: 'Application navigation' })).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Application navigation' })).toBeNull();
+  });
+
+  it('opens and filters the command palette using keyboard shortcut', () => {
+    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    expect(screen.getByRole('dialog', { name: 'Search commands' })).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search commands' }), { target: { value: 'Profile' } });
+    expect(screen.getByRole('option', { name: /Go to Profile/ })).toBeTruthy();
+    expect(screen.queryByRole('option', { name: /Go to Agents/ })).toBeNull();
+  });
+
+  it('shows an honest notifications empty state', () => {
+    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
+    expect(screen.getByText('Notifications are not connected yet.')).toBeTruthy();
+  });
+
+  it('theme preference is selectable and persisted', () => {
+    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    fireEvent.change(screen.getByLabelText('Theme'), { target: { value: 'dark' } });
+    expect(localStorage.getItem('ai-platform-theme')).toBe('dark');
+    expect(document.documentElement.dataset.theme).toBe('dark');
+  });
+
+  it('user menu contains profile and server sign-out entry point', () => {
+    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    fireEvent.click(screen.getByRole('button', { name: 'Open account menu' }));
+    expect(screen.getByRole('menuitem', { name: /Profile/ })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: /Sign out/ })).toBeTruthy();
+    expect(screen.getByRole('form')).toHaveAttribute('action', '/auth/signout');
+  });
+});

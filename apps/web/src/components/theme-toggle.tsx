@@ -1,21 +1,23 @@
 'use client';
 import { useEffect, useState } from 'react';
 
+type Theme = 'light' | 'dark' | 'system';
 export function ThemeToggle() {
-  const [dark, setDark] = useState(false);
+  const [theme, setTheme] = useState<Theme>('system');
   useEffect(() => {
     const saved = localStorage.getItem('ai-platform-theme');
-    const initial = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
-    document.documentElement.classList.toggle('dark', initial);
-    document.documentElement.classList.toggle('light', saved === 'light');
-    setDark(initial);
+    const initial: Theme = saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'system';
+    setTheme(initial);
+    apply(initial);
   }, []);
-  function toggle() {
-    const next = !dark;
-    document.documentElement.classList.toggle('dark', next);
-    document.documentElement.classList.toggle('light', !next);
-    localStorage.setItem('ai-platform-theme', next ? 'dark' : 'light');
-    setDark(next);
+  function apply(mode: Theme) {
+    const dark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    document.documentElement.dataset.themeMode = mode;
+    document.documentElement.classList.toggle('dark', dark);
+    document.documentElement.classList.toggle('light', !dark);
+    localStorage.setItem('ai-platform-theme', mode);
+    setTheme(mode);
   }
-  return <button className="theme-toggle" type="button" onClick={toggle} aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'} title={dark ? 'Light theme' : 'Dark theme'}>{dark ? '☀' : '☾'}</button>;
+  return <label className="theme-select-label"><select aria-label="Theme preference" value={theme} onChange={event => apply(event.target.value as Theme)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>;
 }
