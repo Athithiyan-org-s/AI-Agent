@@ -1,5 +1,5 @@
 // Generated from hosted Supabase project imcxwffahbtprubnpzur on 2026-11-28.
-// Snapshot of the deployed Phase 03 schema. Phase 04 migration 004 is intentionally not applied.
+// Snapshot reflects deployed Phase 03 schema. Phase 04 migration 004 is intentionally not applied.
 // Regenerate through the authorized Supabase integration after hosted schema changes.
 export type Json =
   | string
@@ -17,6 +17,41 @@ export type Database = {
   }
   public: {
     Tables: {
+      audit_events: {
+        Row: {
+          actor_user_id: string | null
+          created_at: string
+          event_type: string
+          id: string
+          metadata: Json
+          workspace_id: string | null
+        }
+        Insert: {
+          actor_user_id?: string | null
+          created_at?: string
+          event_type: string
+          id?: string
+          metadata?: Json
+          workspace_id?: string | null
+        }
+        Update: {
+          actor_user_id?: string | null
+          created_at?: string
+          event_type?: string
+          id?: string
+          metadata?: Json
+          workspace_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_events_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       invitations: {
         Row: {
           accepted_at: string | null

@@ -1,28 +1,28 @@
 # Database security model
 
 ## Tenant boundaries
-All five current public tenant tables (`profiles`, `organizations`, `workspaces`, `workspace_members`, `invitations`) have RLS enabled and forced. Access is constrained by active membership, self-profile policies, and owner/admin/manager role helpers.
+Six public tables (`profiles`, `organizations`, `workspaces`, `workspace_members`, `invitations`, `audit_events`) have RLS enabled and forced. Access is constrained by active membership, self-profile policies and role helpers.
 
 ## Grants
-Hosted Phase 03 migration 006 revokes all table privileges from authenticated/anon/PUBLIC and reapplies explicit authenticated privileges:
+Hosted Phase 03 revokes all table privileges from authenticated/anon/PUBLIC and grants only:
 - profiles: SELECT, UPDATE
 - organizations: SELECT, INSERT, UPDATE
 - workspaces: SELECT, INSERT, UPDATE
 - workspace_members: SELECT, UPDATE, DELETE
 - invitations: SELECT, INSERT, UPDATE
+- audit_events: SELECT only, further limited to workspace owners/admins by RLS
 
-Authenticated users cannot directly insert profile/membership rows or delete organizations/workspaces/invitations; RLS further restricts row access. Service-role/postgres privileges are privileged and must only be used server-side.
-
-## Roles
-Owner is provisioned by workspace trigger and protected. Admin can manage limited non-owner roles; manager invitations are restricted. Membership identity is immutable. Invitation acceptance uses a hashed token, current authenticated email, expiry, and atomic RPC.
+## Roles and invitation security
+Owner membership is trigger-created and protected. Admin/manager role grants are limited. Membership identity is immutable. Invitation acceptance uses a hashed token, authenticated email, expiry and atomic RPC.
 
 ## SECURITY DEFINER
-Internal helper functions are in non-exposed `private`, pinned empty search_path, qualified references and controlled grants. Existing Supabase `public.rls_auto_enable()` event-trigger function has EXECUTE revoked from anon/authenticated while its event trigger remains enabled.
+Private helpers have empty search_path, qualified references and restricted grants. Supabase's existing `public.rls_auto_enable()` event trigger remains enabled but EXECUTE is revoked from anon/authenticated. Advisor WARN remains for authenticated EXECUTE on `public.accept_workspace_invitation(text)`; this is intentional RPC API surface with caller/email/digest/expiry checks and transactionally accepts. Review before production.
 
-Advisor WARN remains for `public.accept_workspace_invitation(text)` being executable by authenticated. This is an intentional RPC: it verifies caller identity/email, invitation digest and expiry, and accepts transactionally. It should receive a focused security review before production.
+## Audit
+`audit_events` is RLS-enabled/forced and authenticated SELECT is granted only with owner/admin workspace policy. Client roles cannot write/delete audit history. Event producers are in Phase 04 migration 004 and are not yet hosted-applied.
 
 ## Storage
-Private `workspace-files` bucket (25 MiB limit, MIME allowlist). Policies scope path workspace/user identity, membership and role; viewers cannot upload.
+Private `workspace-files` bucket (25 MiB, MIME allowlist). Policies validate workspace/user path, membership and role; viewer upload is denied.
 
-## Verification and limitations
-Remote catalog checks confirmed RLS enabled+forced, policy definitions, grants, bucket settings and helper function privileges. Hosted synthetic tenant-isolation tests are still pending. See Phase 03 hosted report. Never expose service-role credentials or raw invitation tokens.
+## Verification
+Hosted catalog checks and transaction-scoped synthetic tenant tests confirmed owner/member isolation, self-role escalation denial, viewer storage-write denial, audit read scoping, and restricted grants. Test fixtures were rolled back and confirmed absent. See [Phase 03 hosted report](PHASE03_HOSTED_IMPLEMENTATION.md).

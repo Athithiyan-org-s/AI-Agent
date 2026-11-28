@@ -1,15 +1,15 @@
 # AI Agent Platform
 Unified workspace for multi-model AI, agents, workflows, knowledge and tools.
 
-**Status:** Phase 03 hosted foundation is partially complete. Phase 04 auth/workspace application foundation is implemented but hosted migration/configuration is pending. Not production-ready.
+**Status:** Phase 03 hosted database foundation complete. Phase 04 authentication/workspace application foundation is implemented but hosted provisioning and Auth/email verification remain. Not production-ready.
 
 ## Stack
 Next.js App Router, TypeScript, pnpm/Turborepo, Tailwind, Supabase Auth/Postgres/Storage/RLS, Vitest, Playwright.
 
-## Supabase hosted foundation
-The connected project `imcxwffahbtprubnpzur` (Seoul, PostgreSQL 17.12) was verified and initialized remotely. Applied source migrations 001, 002, 003, 005, and 006. Five core public tables have RLS enabled/forced. Private `workspace-files` bucket and policies are installed. Hosted schema types snapshot is committed.
+## Hosted database foundation
+Connected project `imcxwffahbtprubnpzur` (Seoul, PostgreSQL 17.12) was verified and initialized remotely. Migrations 001,002,003,005,006,007 applied. Six core tables have RLS enabled and forced. Least-privilege grants, private `workspace-files` bucket, policies, audit foundation and hosted-generated types verified. Remote synthetic tenant tests passed and were rolled back.
 
-Migration 004 is not applied because it contains Phase 04 provisioning, organization RPC, avatar storage and audit triggers. Hosted runtime tenant-isolation tests and audit foundation remain outstanding. See [Phase 03 hosted report](docs/PHASE03_HOSTED_IMPLEMENTATION.md).
+Migration 004 is not applied; it contains Phase 04 account/workspace provisioning, organization RPC, avatar bucket and audit event producers. Hosted Auth/SMTP remains unverified. See [Phase 03 report](docs/PHASE03_HOSTED_IMPLEMENTATION.md).
 
 ## Development
-Local CLI/Docker commands remain optional for developers; hosted changes were performed through authorized integrations. CI uses a disposable Supabase stack and does not deploy to the hosted project.
+Local CLI/Docker is optional. Remote implementation used authorized GitHub and Supabase integrations. CI validates on a disposable local Supabase environment and does not deploy to hosted.
