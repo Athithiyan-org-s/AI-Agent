@@ -1,6 +1,6 @@
 -- Phase 04: atomic profile/personal-workspace provisioning and audit trail.
 create unique index if not exists workspaces_one_personal_workspace_per_user on public.workspaces(created_by) where kind='personal';
-create table public.audit_events(id uuid primary key default gen_random_uuid(),actor_user_id uuid references auth.users(id) on delete set null,workspace_id uuid references public.workspaces(id) on delete cascade,event_type text not null,metadata jsonb not null default '{}'::jsonb check(jsonb_typeof(metadata)='object'),created_at timestamptz not null default now());
+create table public.audit_events(id uuid primary key default gen_random_uuid(),actor_user_id uuid references auth.users(id) on delete set null,workspace_id uuid references public.workspaces(id) on delete cascade deferrable initially deferred,event_type text not null,metadata jsonb not null default '{}'::jsonb check(jsonb_typeof(metadata)='object'),created_at timestamptz not null default now());
 create index audit_events_workspace_created_idx on public.audit_events(workspace_id,created_at desc);
 alter table public.audit_events enable row level security; alter table public.audit_events force row level security;
 revoke all on public.audit_events from anon,public; grant select on public.audit_events to authenticated;
