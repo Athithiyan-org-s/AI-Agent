@@ -9,7 +9,7 @@ describe('auth callback redirect validation', () => {
   it('blocks external and protocol-relative redirect paths', () => {
     expect(safeNextPath('https://example.com')).toBe('/app');
     expect(safeNextPath('//example.com')).toBe('/app');
-    expect(safeNextPath('/\\\\example.com')).toBe('/app');
+    expect(safeNextPath('/\\example.com')).toBe('/app');
     expect(safeNextPath(null)).toBe('/app');
   });
 });

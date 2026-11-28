@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(51);
+select plan(52);
 
 -- Synthetic identities. Auth inserts provision profile and personal workspaces.
 
@@ -39,7 +39,9 @@ set local request.jwt.claims = '{"sub":"11111111-1111-4111-8111-111111111111","e
 select is((select count(*) from public.profiles),1::bigint,'profile RLS returns only current user');
 select lives_ok($$update public.profiles set display_name='Alice' where user_id='11111111-1111-4111-8111-111111111111'$$,'profile owner can update own profile');
 select throws_ok($$insert into public.profiles(user_id) values ('22222222-2222-4222-8222-222222222222')$$,'42501',null,'profile insert is not exposed to users');
-select is((select count(*) from public.organizations),1::bigint,'organization creator can read organization');
+
+select lives_ok($q$select public.create_organization_workspace('RPC Test Org','rpc-test-org','RPC Test Workspace')$q$,'owner can provision an organization through invoker RPC');
+select is((select count(*) from public.organizations),2::bigint,'organization creator can read their two organizations');
 select is((select count(*) from public.workspaces where id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),1::bigint,'owner can read org workspace');
 select is((select count(*) from public.workspace_members where workspace_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),3::bigint,'owner can read all workspace members');
 select lives_ok($$insert into public.invitations(workspace_id,invited_email,role,token_hash,expires_at,invited_by) values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','new-member@test.local','admin',encode(extensions.digest('new-invite-token-0123456789abcdef','sha256'),'hex'),now()+interval '1 day','11111111-1111-4111-8111-111111111111')$$,'owner can invite admin');
