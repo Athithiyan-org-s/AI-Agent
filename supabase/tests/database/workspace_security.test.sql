@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(53);
+select plan(63);
 
 -- Synthetic identities. Auth inserts provision profile and personal workspaces.
 
@@ -9,7 +9,8 @@ insert into auth.users(id,email,raw_user_meta_data) values
  ('22222222-2222-4222-8222-222222222222','bob@test.local','{}'),
  ('33333333-3333-4333-8333-333333333333','charlie@test.local','{}'),
  ('44444444-4444-4444-8444-444444444444','dave@test.local','{}'),
- ('55555555-5555-4555-8555-555555555555','eve@test.local','{}');
+ ('55555555-5555-4555-8555-555555555555','eve@test.local','{}'),
+ ('66666666-6666-4666-8666-666666666666','expired@test.local','{}');
 
 select is((select count(*) from public.workspaces where created_by='11111111-1111-4111-8111-111111111111' and kind='personal'),1::bigint,'signup provisions exactly one personal workspace');
 -- Replace trigger-generated personal fixtures with stable ids used in policy assertions.
@@ -97,8 +98,16 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"44444444-4444-4444-8444-444444444444","email":"dave@test.local","role":"authenticated"}';
 select is(public.accept_workspace_invitation('dave-invite-token-0123456789abcdef'),'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid,'invitee accepts matching email invitation');
 select is((select role from public.workspace_members where workspace_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' and user_id='44444444-4444-4444-8444-444444444444'),'member','acceptance grants invitation role');
-select throws_ok($$select public.accept_workspace_invitation('expired-invite-token-0123456789abcdef')$$,'22023',null,'expired invitation cannot be accepted');
+select throws_ok($select public.accept_workspace_invitation('dave-invite-token-0123456789abcdef')$,'22023',null,'accepted invitation cannot be replayed');
+select throws_ok($select public.accept_workspace_invitation('expired-invite-token-0123456789abcdef')$,'42501',null,'another email cannot mutate an expired invitation');
 reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"66666666-6666-4666-8666-666666666666","email":"expired@test.local","role":"authenticated"}';
+select is(public.accept_workspace_invitation('expired-invite-token-0123456789abcdef'),null::uuid,'expired invitation returns no workspace without raising');
+reset role;
+select is((select status from public.invitations where invited_email='expired@test.local'),'expired','expired invitation status is durably persisted');
+select ok(exists(select 1 from public.audit_events where event_type='workspace.invitation.expired' and workspace_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' and metadata->>'email'='expired@test.local'),'expiration transition records an audit event');
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"22222222-2222-4222-8222-222222222222","email":"bob@test.local","role":"authenticated"}';
@@ -130,6 +139,11 @@ set local request.jwt.claims = '{"sub":"11111111-1111-4111-8111-111111111111","e
 select lives_ok($q$select public.resend_workspace_invitation((select id from public.invitations where invited_email='resend@test.local'),encode(extensions.digest('resend-new-token-0123456789abcdef','sha256'),'hex'),now()+interval '7 days')$q$,'authorized owner can resend and rotate invitation token');
 reset role;
 select is((select token_hash from public.invitations where invited_email='resend@test.local'),encode(extensions.digest('resend-new-token-0123456789abcdef','sha256'),'hex'),'resend stores only new token digest');
+select ok((select last_resent_at is not null from public.invitations where invited_email='resend@test.local'),'resend timestamp is persisted for cooldown enforcement');
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"11111111-1111-4111-8111-111111111111","email":"alice@test.local","role":"authenticated"}';
+select throws_ok($q$select public.resend_workspace_invitation((select id from public.invitations where invited_email='resend@test.local'),encode(extensions.digest('resend-third-token-0123456789abcdef','sha256'),'hex'),now()+interval '7 days')$q$,'P0001',null,'database rejects an immediate repeated resend');
+reset role;
 
 
 -- Workspace settings RPC is atomic and owner/admin guarded.
@@ -143,5 +157,9 @@ set local request.jwt.claims = '{"sub":"33333333-3333-4333-8333-333333333333","e
 select throws_ok($q$select public.update_workspace_settings('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','Unauthorized Rename',null,null)$q$,'42501',null,'nonmember cannot update workspace settings');
 reset role;
 
+select is((select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('accept_workspace_invitation','reject_workspace_invitation','resend_workspace_invitation','create_organization_workspace') and not p.prosecdef),4::bigint,'all exposed privileged RPC wrappers are SECURITY INVOKER');
+select is((select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='private' and p.proname in ('accept_workspace_invitation_impl','reject_workspace_invitation_impl','resend_workspace_invitation_impl','create_organization_workspace_impl') and p.prosecdef),4::bigint,'all privileged RPC implementations remain private SECURITY DEFINER functions');
+select is((select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('accept_workspace_invitation','reject_workspace_invitation','resend_workspace_invitation','create_organization_workspace') and has_function_privilege('anon',p.oid,'EXECUTE')),0::bigint,'anonymous users cannot execute privileged RPC wrappers');
+select is((select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('accept_workspace_invitation','reject_workspace_invitation','resend_workspace_invitation','create_organization_workspace') and has_function_privilege('authenticated',p.oid,'EXECUTE')),4::bigint,'authenticated users can execute only the intended public RPC wrappers');
 select * from finish();
 rollback;

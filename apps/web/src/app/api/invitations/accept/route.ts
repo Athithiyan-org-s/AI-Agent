@@ -1,1 +1,25 @@
-import{NextResponse}from'next/server';import{createSupabaseServerClient}from'@/server/supabase/server';export async function POST(req:Request){const s=await createSupabaseServerClient();const{data:{user}}=await s.auth.getUser();if(!user)return NextResponse.json({error:'Unauthorized'},{status:401});const b=await req.json().catch(()=>null);if(typeof b?.token!=='string'||b.token.length<32||b.token.length>512)return NextResponse.json({error:'Invalid invitation token'},{status:400});const{data,error}=await s.rpc('accept_workspace_invitation',{invitation_token:b.token});if(error)return NextResponse.json({error:'Invite expired, revoked, or identity mismatch'},{status:400});return NextResponse.json({workspaceId:data})}
+import { NextResponse } from 'next/server';
+import { createSupabaseServerClient } from '@/server/supabase/server';
+
+export async function POST(request: Request) {
+  const supabase = await createSupabaseServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+  const body = await request.json().catch(() => null);
+  if (typeof body?.token !== 'string' || body.token.length < 32 || body.token.length > 512) {
+    return NextResponse.json({ error: 'Invalid invitation token' }, { status: 400 });
+  }
+
+  const { data: workspaceId, error } = await supabase.rpc('accept_workspace_invitation', {
+    invitation_token: body.token,
+  });
+
+  if (error) {
+    return NextResponse.json({ error: 'Invitation is invalid or cannot be accepted by this account.' }, { status: 400 });
+  }
+  if (!workspaceId) {
+    return NextResponse.json({ error: 'This invitation has expired.' }, { status: 410 });
+  }
+  return NextResponse.json({ workspaceId });
+}
