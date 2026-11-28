@@ -26,16 +26,20 @@ export async function PATCH(request: Request, context: Context) {
   const { workspaceId } = await context.params;
   const body = await request.json().catch(() => null);
   if (!body || typeof body.workspaceName !== 'string') return NextResponse.json({ error: 'Workspace name required' }, { status: 400 });
+  const { data: workspace, error: lookupError } = await supabase.from('workspaces').select('kind').eq('id', workspaceId).maybeSingle();
+  if (lookupError || !workspace) return NextResponse.json({ error: 'Workspace not found' }, { status: 404 });
   const orgName = body.organizationName;
   const slug = body.organizationSlug;
-  if ((orgName !== undefined && typeof orgName !== 'string') || (slug !== undefined && typeof slug !== 'string')) {
-    return NextResponse.json({ error: 'Invalid organization settings' }, { status: 400 });
+  if (workspace.kind === 'organization' && (typeof orgName !== 'string' || typeof slug !== 'string')) {
+    return NextResponse.json({ error: 'Organization name and slug are required.' }, { status: 400 });
+  }
+  if (workspace.kind === 'personal' && (orgName !== undefined || slug !== undefined)) {
+    return NextResponse.json({ error: 'Personal workspaces have no organization settings.' }, { status: 400 });
   }
   const { data, error } = await supabase.rpc('update_workspace_settings', {
     p_workspace_id: workspaceId,
     p_workspace_name: body.workspaceName.trim(),
-    p_organization_name: typeof orgName === 'string' ? orgName.trim() : null,
-    p_organization_slug: typeof slug === 'string' ? slug.trim().toLowerCase() : null,
+    ...(workspace.kind === 'organization' ? { p_organization_name: orgName.trim(), p_organization_slug: slug.trim().toLowerCase() } : {}),
   });
   if (error) return NextResponse.json({ error: error.code === '23505' ? 'Organization slug already exists.' : 'Workspace settings update denied.' }, { status: 403 });
   return NextResponse.json({ workspaceId: data });

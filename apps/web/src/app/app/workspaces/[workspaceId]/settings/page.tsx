@@ -7,7 +7,6 @@ type Organization = { name: string; slug: string } | null;
 export default function WorkspaceSettings({ params }: { params: Promise<{ workspaceId: string }> }) {
   const [id, setId] = useState('');
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
-  const [organization, setOrganization] = useState<Organization>(null);
   const [workspaceName, setWorkspaceName] = useState('');
   const [organizationName, setOrganizationName] = useState('');
   const [slug, setSlug] = useState('');
@@ -20,7 +19,7 @@ export default function WorkspaceSettings({ params }: { params: Promise<{ worksp
     fetch('/api/workspaces/' + id).then(async r => {
       const d = await r.json();
       if (!r.ok) throw new Error(d.error);
-      setWorkspace(d.workspace); setWorkspaceName(d.workspace.name); setOrganization(d.organization);
+      setWorkspace(d.workspace); setWorkspaceName(d.workspace.name);
       setOrganizationName(d.organization?.name || ''); setSlug(d.organization?.slug || '');
     }).catch(e => setError(e instanceof Error ? e.message : 'Load failed'));
   }, [id]);
