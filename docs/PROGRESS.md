@@ -2,19 +2,32 @@
 
 Updated 2026-11-28.
 
-See [Prompt Stage Checklist](PROMPT-STAGE-CHECKLIST.md) for stages 00–21.
+See [Prompt Stage Checklist](PROMPT-STAGE-CHECKLIST.md) for the full 00–21 tracker.
 
 | Phase | Status | Verification |
 |---|---|---|
-| 00 | Complete | Audit reports |
-| 01 | Complete | Owner-approved architecture decisions |
-| 02 | Complete (foundation) | Application foundation/CI |
-| 03 | Complete | Hosted DB/RLS/security foundation documented |
-| 04 | **Partially complete** | Auth/workspace/invitation implementation and hosted hardening; hosted Auth URL/redirect, confirmation SMTP, Resend and live invitation/account journeys remain open |
-| 05 | **Partially complete — acceptance CI pending** | Disposable local Supabase test user, real-login Playwright, workspace switching/sign-out, six responsive viewport tests, screenshots and axe scans added. Final SHA results pending; see [Phase 05 report](PHASE05_IMPLEMENTATION.md). |
-| 06 | Not started | Provider gateway |
-| 07–21 | Not started | See roadmap/checklist |
+| 00 | Complete | Repository/product audit reports |
+| 01 | Complete | Owner-approved ADRs dated 2026-11-28 |
+| 02 | Complete (foundation) | Application foundation and CI |
+| 03 | **Complete** | Hosted Supabase project ACTIVE_HEALTHY/Postgres 17.12; migrations 001–008 (including 004) applied as recorded; six public tables RLS enabled+forced; least-privilege grants, policies, constraints/indexes, private Storage and audit foundation verified; remote synthetic tenant checks passed and rolled back; hosted types generated. See [Phase 03 report](PHASE03_HOSTED_IMPLEMENTATION.md). |
+| 04 | **Partially complete** | Hosted migrations 004 and 009–014 are recorded. Auth/profile/workspace/settings and invitation lifecycle are implemented. Migration 014 hardens public invoker-facing RPCs, private privileged implementations, durable expiry and a database-enforced 60-second resend cooldown. Current hosted read-only checks: all six public application tables have RLS enabled+forced and zero rows; four public RPC wrappers are SECURITY INVOKER; four private implementations are SECURITY DEFINER with empty search paths; anon execute is false and authenticated execute is true; security and health advisors have zero findings; three informational unused-index notices remain. Transaction-scoped synthetic invitation checks passed and rolled back. |
+| 05 | **Partially complete (owner-approved sequencing exception)** | Shell implementation is committed. On head `90dd6bf`, format, lint, typecheck, 61 unit tests and build passed; Playwright failed before test execution due to duplicate test title. That duplicate is being removed and rerun. Responsive authenticated-browser verification at six widths and automated accessibility/contrast checks remain unverified. See [Phase 05 implementation report](PHASE05_IMPLEMENTATION.md). |
+ 
+## Latest automated verification (Phase 05 checkpoint)
 
-Pre-acceptance head `c56cf5576ffcd1480482e2333a5a55b5d292f64d` had successful Application CI [46145299171](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46145299171) and Database CI [46145299172](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46145299172). These results predate the new acceptance tests; final commit CI must be reviewed.
+On remediation commit `5cdbe8410364faf69f69b5ba8448c5e29a8786e7`, Application CI run [46145021305](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46145021305) passed format/whitespace, lint, TypeScript, 61 unit tests, production build, Chromium install, and 6 Playwright smoke tests. The duplicate test-title failure was fixed.
 
-Phase 04 hosted acceptance remains partial. Phase 06 is not started. Vercel is deferred.
+Database CI run [46145016160](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46145016160) passed Supabase startup, migration replay/seed, DB lint, pgTAP, type generation, and generated-type/application typecheck. A duplicate run [46145021314](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46145021314) failed during container startup because port 55432 was already in use; the parallel run on the same SHA passed. The additional duplicate Application run 46145016158 was still running when checked.
+
+Earlier Phase 04 Application CI run [46139799192](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46139799192) had 5 browser smoke tests pass; this is not evidence of authenticated Phase 05 shell testing. Those smoke tests do not submit real signup/recovery/invitation requests or prove email delivery.
+
+The duplicate-test remediation has passed Application CI. Responsive authenticated-shell and automated accessibility verification remain outstanding.
+
+## External acceptance still outstanding
+
+- Deploy the web app to an HTTPS hosting origin and configure encrypted runtime variables. The Vercel deployment step is deliberately deferred by the owner for a later pass; no project or deployment exists.
+- Configure hosted Supabase Auth Site URL/redirect allow-list, email confirmation and Auth SMTP.
+- Configure Resend invitation delivery separately from Supabase Auth SMTP.
+- Use controlled test accounts/inboxes to verify signup/confirmation/login, password recovery, invite delivery/acceptance/rejection, expiry, resend cooldown/token rotation, tenant/role boundaries, and logs without raw tokens or credentials.
+
+No hosted database reset or destructive operation was performed. No production Auth/email action was triggered. The owner explicitly authorized Phase 05 development while Phase 04 external acceptance remains open; Phase 04 remains partially complete.

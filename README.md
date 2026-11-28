@@ -2,16 +2,34 @@
 
 Unified workspace for multi-model AI, agents, workflows, knowledge and tools.
 
-**Status:** Phase 03 database foundation complete. Phase 04 auth/workspace management remains **partially complete**: hosted Auth URL/redirect, confirmation SMTP, Resend and controlled invitation acceptance remain outstanding. Vercel is deferred; the platform is not production-ready.
+**Status:** Phase 03 hosted database foundation is complete. Phase 04 authentication and workspace management is **partially complete**: implementation, hosted database hardening, automated application checks, and database CI have passed. Live hosted Auth/SMTP and Resend email acceptance remain outstanding. The Vercel deployment step is intentionally deferred for a later deployment pass. The platform is not production-ready.
 
 ## Stack
 
-Next.js App Router, TypeScript, pnpm/Turborepo, Tailwind, Supabase Auth/Postgres/Storage/RLS, Vitest and Playwright.
+Next.js App Router, TypeScript, pnpm/Turborepo, Tailwind, Supabase Auth/Postgres/Storage/RLS, Vitest, Playwright.
 
-## Phase 05 shell
+## Hosted Supabase foundation
 
-Protected shell includes navigation, workspace selector, account/sign-out, breadcrumbs, theme, command palette and notifications empty state.
+Connected project `imcxwffahbtprubnpzur` (Seoul, PostgreSQL 17.12) is ACTIVE_HEALTHY. Hosted migrations 001–014 are recorded. All six public application tables have row-level security enabled and forced. Read-only verification confirmed the hardened invitation/organization RPC boundary: public wrappers are SECURITY INVOKER, privileged implementations are in the non-REST-exposed private schema, function search paths are empty, anonymous execute is denied, and authenticated execute is granted only to the intended functions.
 
-Application CI now starts disposable local Supabase, applies repository migrations, provisions a confirmed synthetic test user with a job-generated password, and exercises real login/server guards. No production user or auth bypass is used. New tests cover authorized workspace switching, sign-out, six responsive viewport sizes, screenshots and axe scans. Final acceptance CI results are pending; Phase 05 remains partial. See [Phase 05 report](docs/PHASE05_IMPLEMENTATION.md).
+The hosted security and health advisors currently report zero findings. Three informational unused-index notices remain; no indexes were removed based only on sparse usage statistics. Hosted synthetic invitation expiry/acceptance checks were transaction-scoped and rolled back. The hosted application tables were empty at the latest read-only verification.
 
-Hosted Auth/email and live invitation journeys remain Phase 04. Phase 06 is unstarted. Vercel deployment remains deferred.
+See [Phase 03 hosted report](docs/PHASE03_HOSTED_IMPLEMENTATION.md) and [Phase 04 hosted implementation report](docs/PHASE04_HOSTED_IMPLEMENTATION.md).
+
+## Phase 04 application foundation
+
+The web app includes signup/sign-in, email-verification callback and resend, password recovery/reset, profile/avatar routes, personal and organization workspaces, membership roles, workspace settings, audit history, and invitation creation/list/revoke/resend/accept/reject.
+
+Invitation tokens are stored as digests, resend rotates tokens, expiry is persisted, the database enforces a resend cooldown, and production invitation creation fails closed when HTTPS app origin or Resend delivery configuration is missing.
+
+Application CI passed on code snapshot `6f28473`: formatting, lint, TypeScript, 38 unit tests, production build, Chromium installation, and 5 Playwright browser smoke tests. Database CI passed on the same snapshot: migration replay, database lint, pgTAP security tests, generated TypeScript types, and application/generated-type checking. See the Phase 04 report for run links and scope.
+
+## Deferred live acceptance
+
+Real hosted signup confirmation, Auth SMTP delivery, password-recovery email, Resend invitation delivery, and live account-to-account invitation journeys have not been run. They require a deployed HTTPS app, hosted Supabase Auth configuration, separate Auth SMTP and Resend sender configuration, and controlled test inboxes.
+
+Vercel deployment is deferred by the owner and will be revisited during the final hosting/deployment stage. No Vercel project or application deployment was created. The owner explicitly approved a sequencing exception: Phase 05 shell development proceeds while Phase 04 external acceptance remains outstanding. Phase 04 stays partially complete; Phase 05 is tracked independently and remains partially complete. On remediation commit `5cdbe84`, formatting, lint, type-check, 61 unit tests, production build, and 6 Playwright smoke tests passed; database CI passed. Authenticated responsive viewport and automated accessibility/contrast verification remain outstanding. Authenticated responsive viewport and automated accessibility/contrast verification remain outstanding. See docs/PHASE05_IMPLEMENTATION.md.
+
+## Development
+
+Local CLI/Docker is optional. GitHub Actions validates application and database changes using disposable CI services. CI does not deploy the web app or configure hosted Auth/email settings.

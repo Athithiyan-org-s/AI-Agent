@@ -1,26 +1,26 @@
 # Roadmap
 
 00 Repository audit — Complete.
-01 Architecture — Complete.
-02 Application foundation — Complete.
-03 Supabase DB/security — Complete; hosted evidence documented.
-04 Authentication/workspaces — **Partially complete.** Hosted Auth URL/redirect, confirmation SMTP, Resend and controlled live account/invitation journeys remain open. Vercel deferred.
-05 Application shell/design system — **Partially complete; acceptance CI pending.** Disposable auth fixture, real-login E2E, workspace switch/sign-out, six responsive viewport tests, screenshots and axe scans added. Final SHA results pending; see docs/PHASE05_IMPLEMENTATION.md.
-06 Provider gateway — Not started.
-07 Model Hub — Not started.
-08 Chat — Not started.
-09 Compare/routing — Not started.
-10 Agent runtime — Not started.
-11 Tools/approvals — Not started.
-12 Knowledge/memory — Not started.
-13 Multi-agent — Not started.
-14 Workflow automation — Not started.
-15 Productivity — Not started.
-16 Media — Not started.
-17 Local/hybrid AI — Not started.
-18 Integrations/marketplace — Not started.
-19 Organization/analytics/billing — Not started.
-20 Desktop/mobile — Not started.
-21 Production readiness — Not started.
+01 Architecture — Complete; approved 2026-11-28.
+02 Application foundation — Complete; application CI passed.
+03 Supabase DB/security — **Complete.** Hosted project ACTIVE_HEALTHY/Postgres 17.12; migrations 001–008 recorded/applied; six public tables RLS enabled and forced; grants/policies/constraints/indexes, private Storage and audit foundation verified. Remote synthetic tenant tests passed and rolled back; hosted types generated. See [Phase 03 hosted report](PHASE03_HOSTED_IMPLEMENTATION.md).
+04 Authentication/workspaces — **Partially complete.** Hosted migrations 004 and 009–014 applied. Signup/sign-in/callback, verification resend, recovery/reset, profile/avatar, workspaces, settings, membership roles, invitation lifecycle, audit, digest-only tokens, rotation, durable expiry and DB resend cooldown implemented. Public privileged RPCs are SECURITY INVOKER wrappers; private SECURITY DEFINER implementations have empty search paths and constrained grants. Hosted RLS/RPC checks passed; security and health advisors have zero findings. Application CI and Database CI passed on source snapshot 6f28473 (runs 46139799192 and 46139799244). Application CI includes 38 unit tests and 5 Playwright browser smoke tests; Database CI includes migration replay, DB lint, pgTAP and generated-type/application type-check. Live hosted Auth/SMTP, real Resend delivery and account-to-account browser journeys remain unverified. Vercel deployment is deferred by owner for the final hosting pass.
+05 App shell/design system — **Partially complete under owner-approved sequencing exception.** Shell implementation and 61 unit tests exist; on remediation commit `5cdbe84` format/lint/typecheck, 61 unit tests, build, and all 6 Playwright smoke tests passed; database CI also passed on that SHA (a parallel DB run had an environment port collision). Authenticated responsive checks at six widths and rendered accessibility/contrast verification remain outstanding. Authenticated responsive checks at six widths and rendered accessibility/contrast verification remain outstanding. See `docs/PHASE05_IMPLEMENTATION.md`.
+06 Provider gateway — Not Started.
+07 Model Hub — Not Started.
+08 Chat — Not Started.
+09 Compare/routing — Not Started.
+10 Agent runtime — Not Started.
+11 Tools/approvals — Not Started.
+12 Knowledge/memory — Not Started.
+13 Multi-agent — Not Started.
+14 Workflow automation — Not Started.
+15 Productivity studios — Not Started.
+16 Media — Not Started.
+17 Local/hybrid AI — Not Started.
+18 Integrations/marketplace — Not Started.
+19 Org/analytics/billing — Not Started.
+20 Desktop/mobile — Not Started.
+21 Production readiness — Not Started.
 
-See [stage checklist](PROMPT-STAGE-CHECKLIST.md).
+Track detailed prompt status in [docs/PROMPT-STAGE-CHECKLIST.md](PROMPT-STAGE-CHECKLIST.md).

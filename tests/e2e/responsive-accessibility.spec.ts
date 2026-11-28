@@ -1,7 +1,129 @@
-import {expect,test,type Page} from '@playwright/test';
-const email=process.env.E2E_TEST_EMAIL,password=process.env.E2E_TEST_PASSWORD;
-const viewports=[{width:375,height:812},{width:430,height:932},{width:768,height:1024},{width:1024,height:768},{width:1440,height:900},{width:1920,height:1080}];
-async function login(page:Page){if(!email||!password)throw Error('Missing E2E fixture');await page.goto('/login');await page.getByLabel('Email').fill(email);await page.getByLabel('Password').fill(password);await page.getByRole('button',{name:'Sign in'}).click();await expect(page).toHaveURL(/\/app(?:$|\/)/);}
-async function noOverflow(page:Page){const d=await page.evaluate(()=>({w:innerWidth,html:document.documentElement.scrollWidth,body:document.body.scrollWidth}));expect(d.html,JSON.stringify(d)).toBeLessThanOrEqual(d.w);expect(d.body,JSON.stringify(d)).toBeLessThanOrEqual(d.w);}
-test.describe('responsive shell across requested viewports',()=>{for(const v of viewports)test(`${v.width}x${v.height}`,async({page})=>{await page.setViewportSize(v);await login(page);await expect(page.locator('#main-content')).toBeVisible();await expect(page.getByLabel('Active workspace')).toBeVisible();await expect(page.getByLabel('Theme')).toBeVisible();await noOverflow(page);await page.screenshot({path:`test-results/shell-${v.width}x${v.height}.png`,fullPage:true});await page.goto('/app/profile');await expect(page.getByRole('heading',{name:'Profile details'})).toBeVisible();await noOverflow(page);await page.keyboard.press('Control+k');const dlg=page.getByRole('dialog',{name:'Search commands'});await expect(dlg).toBeVisible();const b=await dlg.boundingBox();expect(b).not.toBeNull();expect(b!.x).toBeGreaterThanOrEqual(0);expect(b!.y).toBeGreaterThanOrEqual(0);expect(b!.x+b!.width).toBeLessThanOrEqual(v.width);expect(b!.y+b!.height).toBeLessThanOrEqual(v.height);await page.screenshot({path:`test-results/palette-${v.width}x${v.height}.png`});await page.keyboard.press('Escape');await page.getByRole('button',{name:'Notifications'}).click();const n=page.getByRole('dialog',{name:'Notifications'});const nb=await n.boundingBox();expect(nb).not.toBeNull();expect(nb!.x).toBeGreaterThanOrEqual(0);expect(nb!.x+nb!.width).toBeLessThanOrEqual(v.width);await page.screenshot({path:`test-results/notifications-${v.width}x${v.height}.png`});await page.keyboard.press('Escape');if(v.width<=430){await page.getByRole('button',{name:'Open navigation'}).click();const drawer=page.getByRole('dialog',{name:'Application navigation'});const db=await drawer.boundingBox();expect(db).not.toBeNull();expect(db!.width).toBeLessThanOrEqual(v.width);expect(db!.height).toBeGreaterThanOrEqual(v.height-1);await page.screenshot({path:`test-results/drawer-${v.width}x${v.height}.png`);await page.keyboard.press('Escape');}});});
-test('axe-core scans dashboard/profile themes, palette, notifications and mobile drawer',async({page})=>{if(!email||!password)throw Error('Missing E2E credentials');await page.goto('/login');await page.getByLabel('Email').fill(email);await page.getByLabel('Password').fill(password);await page.getByRole('button',{name:'Sign in'}).click();await expect(page).toHaveURL(/\/app(?:$|\/)/);async function scan(name:string){await page.addScriptTag({url:'https://cdnjs.cloudflare.com/ajax/libs/axe-core/4.10.3/axe.min.js'});const findings=await page.evaluate(async()=>{const axe=(window as Window & {axe?:{run:(doc:Document,opts:unknown)=>Promise<{violations:{id:string;impact:string;description:string;nodes:{target:string[]}[]}[]}>}).axe;if(!axe)throw Error('axe-core CDN unavailable');return axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','best-practice']}});});const summary=findings.violations.map(x=>({id:x.id,impact:x.impact,description:x.description,targets:x.nodes.map(n=>n.target)}));await test.info().attach(`axe-${name}.json`,{body:JSON.stringify(summary,null,2),contentType:'application/json'});expect(findings.violations,JSON.stringify(summary,null,2)).toEqual([]);}await scan('dashboard-system');await page.getByLabel('Theme').selectOption('dark');await scan('dashboard-dark');await page.goto('/app/profile');await scan('profile-dark');await page.getByLabel('Theme').selectOption('light');await scan('profile-light');await page.keyboard.press('Control+k');await scan('command-palette');await page.keyboard.press('Escape');await page.getByRole('button',{name:'Notifications'}).click();await scan('notifications');await page.keyboard.press('Escape');await page.setViewportSize({width:375,height:812});await page.getByRole('button',{name:'Open navigation'}).click();await scan('mobile-drawer');});
+import { expect, test, type Page } from '@playwright/test';
+
+const email = process.env.E2E_TEST_EMAIL;
+const password = process.env.E2E_TEST_PASSWORD;
+const viewports = [
+  { width: 375, height: 812 },
+  { width: 430, height: 932 },
+  { width: 768, height: 1024 },
+  { width: 1024, height: 768 },
+  { width: 1440, height: 900 },
+  { width: 1920, height: 1080 },
+];
+
+async function login(page: Page) {
+  if (!email || !password) throw new Error('Missing disposable E2E fixture credentials.');
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/app(?:$|\/)/);
+}
+
+async function assertNoOverflow(page: Page) {
+  const dimensions = await page.evaluate(() => ({
+    viewport: window.innerWidth,
+    html: document.documentElement.scrollWidth,
+    body: document.body.scrollWidth,
+  }));
+  expect(dimensions.html, JSON.stringify(dimensions)).toBeLessThanOrEqual(dimensions.viewport);
+  expect(dimensions.body, JSON.stringify(dimensions)).toBeLessThanOrEqual(dimensions.viewport);
+}
+
+test.describe('authenticated responsive shell', () => {
+  for (const viewport of viewports) {
+    test(`${viewport.width}x${viewport.height}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await login(page);
+      await expect(page.locator('#main-content')).toBeVisible();
+      await expect(page.getByLabel('Active workspace')).toBeVisible();
+      await expect(page.getByLabel('Theme')).toBeVisible();
+      await assertNoOverflow(page);
+      await page.screenshot({ path: `test-results/shell-${viewport.width}x${viewport.height}.png`, fullPage: true });
+
+      await page.goto('/app/profile');
+      await expect(page.getByRole('heading', { name: 'Profile details' })).toBeVisible();
+      await assertNoOverflow(page);
+
+      await page.keyboard.press('Control+k');
+      const palette = page.getByRole('dialog', { name: 'Search commands' });
+      await expect(palette).toBeVisible();
+      const paletteBox = await palette.boundingBox();
+      expect(paletteBox).not.toBeNull();
+      expect(paletteBox!.x).toBeGreaterThanOrEqual(0);
+      expect(paletteBox!.y).toBeGreaterThanOrEqual(0);
+      expect(paletteBox!.x + paletteBox!.width).toBeLessThanOrEqual(viewport.width);
+      expect(paletteBox!.y + paletteBox!.height).toBeLessThanOrEqual(viewport.height);
+      await page.screenshot({ path: `test-results/palette-${viewport.width}x${viewport.height}.png` });
+      await page.keyboard.press('Escape');
+
+      await page.getByRole('button', { name: 'Notifications' }).click();
+      const notifications = page.getByRole('dialog', { name: 'Notifications' });
+      const notificationBox = await notifications.boundingBox();
+      expect(notificationBox).not.toBeNull();
+      expect(notificationBox!.x).toBeGreaterThanOrEqual(0);
+      expect(notificationBox!.x + notificationBox!.width).toBeLessThanOrEqual(viewport.width);
+      await page.screenshot({ path: `test-results/notifications-${viewport.width}x${viewport.height}.png` });
+      await page.keyboard.press('Escape');
+
+      if (viewport.width <= 430) {
+        await page.getByRole('button', { name: 'Open navigation' }).click();
+        const drawer = page.getByRole('dialog', { name: 'Application navigation' });
+        const drawerBox = await drawer.boundingBox();
+        expect(drawerBox).not.toBeNull();
+        expect(drawerBox!.width).toBeLessThanOrEqual(viewport.width);
+        expect(drawerBox!.height).toBeGreaterThanOrEqual(viewport.height - 1);
+        await page.screenshot({ path: `test-results/drawer-${viewport.width}x${viewport.height}.png` });
+        await page.keyboard.press('Escape');
+      }
+    });
+  }
+});
+
+test('axe-core checks dashboard/profile, themes, command palette, notifications and drawer', async ({ page }) => {
+  if (!email || !password) throw new Error('Missing disposable E2E fixture credentials.');
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/app(?:$|\/)/);
+
+  async function scan(state: string) {
+    await page.addScriptTag({ url: 'https://cdnjs.cloudflare.com/ajax/libs/axe-core/4.10.3/axe.min.js' });
+    const result = await page.evaluate(async () => {
+      const axe = (window as any).axe;
+      if (!axe) throw new Error('Pinned axe-core CDN script did not load.');
+      return axe.run(document, {
+        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'] },
+      });
+    });
+    const summary = result.violations.map((violation: any) => ({
+      id: violation.id,
+      impact: violation.impact,
+      description: violation.description,
+      targets: violation.nodes.map((node: any) => node.target),
+    }));
+    await test.info().attach(`axe-${state}.json`, {
+      body: JSON.stringify(summary, null, 2),
+      contentType: 'application/json',
+    });
+    expect(result.violations, `axe violations in ${state}: ${JSON.stringify(summary, null, 2)}`).toEqual([]);
+  }
+
+  await scan('dashboard-system');
+  await page.getByLabel('Theme').selectOption('dark');
+  await scan('dashboard-dark');
+  await page.goto('/app/profile');
+  await scan('profile-dark');
+  await page.getByLabel('Theme').selectOption('light');
+  await scan('profile-light');
+  await page.keyboard.press('Control+k');
+  await scan('command-palette');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Notifications' }).click();
+  await scan('notifications');
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByRole('button', { name: 'Open navigation' }).click();
+  await scan('mobile-drawer');
+});
