@@ -1,121 +1,63 @@
 # Phase 05 — Application Shell & Design System
 
-**Status: PARTIALLY COMPLETE — final acceptance is not yet met.** The owner approved the sequencing exception to develop Phase 05 while Phase 04 external acceptance remains open. Phase 04 remains **Partially complete**.
+**Status: PARTIALLY COMPLETE — acceptance CI and findings review pending.** Phase 04 remains partially complete; Phase 05 sequencing was owner-approved.
 
-## Objective and scope
+## Scope / architecture
 
-A responsive authenticated workspace shell was implemented without starting later AI execution phases. The existing server-side /app authentication and verified-email guard remains the boundary; public and authentication routes are not wrapped by the shell.
+Protected authenticated shell: responsive sidebar, mobile drawer, top bar, centralized route metadata, breadcrumbs, authorized workspace selector, account menu/server-side sign-out, Light/Dark/System theme, command palette, truthful notifications empty state, semantic tokens and shared UI. Existing server-side Supabase auth and verified-email guards remain. Public/auth pages are outside the shell.
 
-Excluded: AI provider integrations, chat execution, agent/workflow runtime, knowledge ingestion, billing, production hosting, and Vercel.
+No AI provider, chat/agent/workflow runtime, billing, hosting, production Auth configuration or Vercel deployment is in scope.
 
-## Architecture and implementation
+## Disposable authenticated test setup
 
-- app/app/layout.tsx: server-side session and email-confirmation checks before shell rendering.
-- components/app-shell/app-shell.tsx: sidebar, mobile drawer, top bar, workspace selector, breadcrumbs, account menu, theme control, command palette, notifications.
-- components/app-shell/routes.ts: centralized navigation groups, route labels, active-route and breadcrumb helpers.
-- components/app-shell/icons.tsx: in-project SVG icon set.
-- components/app-shell/workspace-selector.tsx: uses authenticated workspace listing and active-workspace endpoints; switching uses existing authorized API and refreshes route context.
-- app/app/[module]/page.tsx: future module placeholders; static routes take precedence.
-- app/app/team/page.tsx and app/app/settings/page.tsx: resolve active authorized workspace and redirect to existing team/settings screens.
-- packages/ui: reusable button, inputs, card, badge, skeleton, spinner, toast, tooltip, tabs, dropdown, dialog, icon button, divider, empty state, page header, avatar.
+Application CI starts local Supabase using the repository config, applies actual migrations/seed, and creates a confirmed synthetic user via the local Auth Admin API. The password is generated per CI job and passed via GitHub Actions environment. The local service-role key is used only during fixture creation and is not passed to Playwright or Next.js. Trigger provisioning creates profile/workspace membership. Playwright signs in through the actual UI and accesses the protected layout; no auth bypass or mocked Supabase authentication. CI runner services are disposable.
 
-## Navigation
+## New browser coverage (results pending)
 
-| Group | Routes |
+- Signed-out protected-route redirect (existing smoke test).
+- Confirmed test-user real login; shell/dashboard.
+- Profile navigation, breadcrumbs and settings redirect.
+- Workspace list, organization workspace creation and authorized switch.
+- Command palette shortcut, filtering, Enter navigation and Escape.
+- Theme persistence; notification empty state and dismissal.
+- Mobile drawer open/close, Escape and focus restoration.
+- Server-side sign-out and protected-route denial afterward.
+- Responsive authenticated dashboard/profile checks at 375×812, 430×932, 768×1024, 1024×768, 1440×900, 1920×1080.
+- Horizontal overflow, top controls, dialog/popover bounds, drawer bounds.
+- Screenshots uploaded as 14-day CI artifact.
+- axe-core 4.10.3 scans dashboard/profile, light/dark, command palette, notifications and mobile drawer. CDN access is required; failures are not skipped.
+
+## Evidence
+
+Pre-acceptance commit `c56cf5576ffcd1480482e2333a5a55b5d292f64d`: Application CI [46145299171](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46145299171) and Database CI [46145299172](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46145299172) passed. These are historical baseline only, not evidence for the new suite.
+
+Acceptance implementation commit: `750d705c8336b8cfd8b0a732bc5e87bedd8b94a2`. CI results on the final commit and screenshot artifacts are pending and will be recorded after runs complete.
+
+## Acceptance table
+
+| Criterion | Status |
 |---|---|
-| Main | /app |
-| AI workspace | /app/chat, /app/models, /app/compare, /app/agents, /app/agent-teams, /app/workflows |
-| Knowledge & productivity | /app/knowledge, /app/documents, /app/research, /app/coding |
-| Operations | /app/approvals, /app/integrations, /app/activity |
-| Workspace | /app/workspaces, /app/team, /app/settings |
-| Account | /app/profile, /app/account-settings |
+| Shell and protected route implementation | Implemented |
+| Real disposable-user login / authenticated shell | CI pending |
+| Workspace list and authorized switching | CI pending |
+| Profile/settings route journey | CI pending |
+| Command palette/theme/notification | CI pending |
+| Sign-out and post-signout denial | CI pending |
+| Six authenticated viewport sizes | CI pending |
+| Screenshot artifacts | Pending CI |
+| Automated axe scans | Pending CI |
+| Rendered contrast scan | Pending axe CI |
+| Manual screen-reader review | Not performed |
+| Formal WCAG certification | Not claimed |
+| Application/Database CI on final SHA | Pending |
 
-Dashboard, profile, workspace list, team, and workspace settings remain implemented. Future modules and Account Settings/Help are clearly labelled placeholders without fake records or inert operational controls.
+## Limitations and phase boundaries
 
-## Shell interactions
+- axe is loaded from a pinned CDN in the browser-test job; network failure fails the test.
+- CI screenshots use only synthetic data and are retained 14 days.
+- Theme preference is local storage, not profile sync; sidebar collapse is not persisted.
+- Hosted Auth URL/redirect allow-list, confirmation SMTP, real Resend invitation delivery and controlled account-to-account invitation acceptance remain Phase 04 tasks.
+- Vercel remains deferred. No production secrets or hosted configuration are changed.
+- Phase 06 remains unstarted.
 
-- Sidebar: active route, desktop collapse/expand, mobile drawer, backdrop close, Escape close, focus restoration and Tab boundary handling.
-- Workspace selector: authorized list and active workspace; loading/error handling; POST switch and router refresh.
-- Account menu: profile, workspace management, account-settings placeholder, POST sign-out through existing server route.
-- Theme: Light/Dark/System, local preference, system media query changes while System selected, early document bootstrap to reduce flash.
-- Command palette: Ctrl+K/Cmd+K and visible trigger, search filtering, arrow navigation, Enter activation, Escape, focus restoration, route commands and implemented theme commands. Slash shortcut is enabled outside editable controls.
-- Notifications: panel and accurate disconnected empty state; no fake unread counts or records.
-- Breadcrumbs: centralized route metadata, current-page semantics, readable labels and redacted dynamic workspace IDs.
-
-## Design tokens and responsive styling
-
-CSS variables define semantic backgrounds, foreground, surfaces, primary/secondary, muted, accent, borders, focus, sidebar, status colors and radius. The shared UI package uses the same semantic variables. Reduced-motion preferences are respected.
-
-Breakpoints in CSS: compact sidebar at 1100px; mobile drawer at 767px; narrower breadcrumb/workspace and single-column cards at 430px. Main content is width-constrained and responsive.
-
-## Verification evidence (remediation commit: 5cdbe8410364faf69f69b5ba8448c5e29a8786e7)
-
-The duplicate Playwright test title found on the previous commit was removed. CI on this remediation commit verified the correction. Application CI and Database CI each have one successful run on this SHA; an additional duplicate database run failed because its Supabase DB container could not bind port 55432 (address already in use), while the parallel database run succeeded.
-
-- Application run [46145021305](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46145021305): **passed** format, lint, TypeScript, 61 unit tests, production build, Chromium setup, and all 6 Playwright smoke tests.
-- Database run [46145016160](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46145016160): **passed** Supabase startup, migration replay/seed, DB lint, pgTAP, type generation, and generated-type/app typecheck.
-- Duplicate Application run [46145016158] is still running at the time of this report check.
-- Duplicate Database run [46145021314](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46145021314) failed before migration tests due to CI container port 55432 already in use; this is an environment collision, not a migration/test assertion failure. A parallel run on the same commit passed.
-
-### Automated checks on failing CI snapshot
-
-| Check | Result |
-|---|---|
-| Format/whitespace | Passed |
-| ESLint | Passed |
-| TypeScript | Passed |
-| Unit tests | Passed (61 tests) |
-| Production build | Passed |
-| Playwright browser smoke suite | **Passed: 6 tests** (remediation commit) |
-| Database CI | Passed |
-
-## Responsive and accessibility verification
-
-The six requested viewport sizes (375, 430, 768, 1024, 1440, 1920px) have **not been browser-verified against the authenticated shell**. No controlled authenticated Playwright session/test account fixture exists in this repository's CI. CSS breakpoints and responsive behavior were reviewed; component tests cover shell interaction, but this is not equivalent to screenshot/browser verification.
-
-Accessibility review of source and component behavior:
-- Landmarks/headings, labelled icon controls, aria-current, labelled theme/workspace controls, command dialog/listbox semantics and visible focus styles are present.
-- Keyboard command navigation, Escape dismissal, mobile drawer focus return and focus boundaries are implemented.
-- Reduced-motion CSS exists.
-- Notifications panel is a non-modal dialog; automated accessibility scan and rendered contrast checks have not been performed.
-- Color contrast has not been measured with rendered UI; no formal WCAG certification is claimed.
-- Authenticated shell and sign-out end-to-end behavior remain unverified in browser CI.
-
-## Acceptance checklist
-
-| Criterion | Status | Evidence / gap |
-|---|---|---|
-| Authenticated shell/server guard | Implemented; partially verified | Server layout inspected; unauthenticated redirect smoke test pending rerun |
-| Desktop/tablet/mobile navigation | Implemented; not fully verified | CSS/component coverage; authenticated viewport browser checks missing |
-| Active sidebar route | Implemented and unit-tested | Route metadata tests |
-| Authorized workspace switching | Implemented and unit-tested | Existing APIs and membership checks; browser session test unavailable |
-| Account menu/server sign-out | Implemented; not fully verified | Component coverage; authenticated browser test unavailable |
-| Light/dark/system persistence | Implemented and unit-tested | Browser-local preference; shell browser test unavailable |
-| Command palette keyboard behavior | Implemented and unit-tested | CI browser suite not yet passed |
-| Notification empty state | Implemented and unit-tested | No backend by design |
-| Breadcrumb mapping | Implemented and unit-tested | Dynamic ID redaction |
-| Shared UI/tokens | Implemented | Source review and CI build |
-| Existing dashboard/profile/workspace/team/settings | Preserved; not fully browser-verified | Existing tests and source; authenticated journey unavailable |
-| Responsive browser tests at six widths | **Not verified** | Requires controlled auth fixture or session |
-| Accessibility review | Partially reviewed | Source review only; automated scan and contrast testing outstanding |
-| Unit tests | Passed: 61 | Remediation CI |
-| Playwright | **Passed: 6 tests** | Application CI run 46145021305 |
-| Format/lint/type/build | **Passed** | Application CI run 46145021305 |
-| Database CI | Passed | Run 46145016160 on remediation SHA; duplicate infra-collision run noted above |
-| Docs and tracking | Updated | Current remediation commit |
-| Commit/push and PR | In progress for remediation | Verify new SHA and workflow |
-
-## Known limitations
-
-- No authenticated Playwright fixture, so full shell journeys and screenshots at all six widths cannot be verified without controlled test credentials/configuration.
-- Notification backend is intentionally absent.
-- Future module routes are placeholders.
-- Theme preference is local to the browser, not synced to the account.
-- Sidebar collapse is not persisted.
-- Account Settings and Help remain placeholders.
-- Responsive and accessibility reviews are not formal audits.
-- Vercel and production runtime configuration are deferred.
-
-## Phase status
-
-**Phase 05 remains PARTIALLY COMPLETE** until the remediation CI succeeds and outstanding authenticated responsive/accessibility verification is addressed or explicitly accepted. Phase 04 remains **Partially complete**; hosted Auth URL/redirect/email-confirmation/SMTP, Resend delivery, and controlled live invitation acceptance remain external. No Vercel deployment was performed.
+**Phase 05 remains PARTIALLY COMPLETE pending CI evidence and remediation.**

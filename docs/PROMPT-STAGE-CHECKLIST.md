@@ -1,46 +1,34 @@
 # Prompt Stage Checklist
 
-This is the source-of-truth checklist for the sequential implementation prompts in docs/prompts/. Update this file whenever a stage changes status or a new stage prompt is issued. Do not mark a stage complete merely because code exists: use CI, tests, target-environment verification, and the phase acceptance criteria.
+Sequential implementation stages. Do not mark complete without exit evidence.
 
-**Current hand-off:** Phase 04 live hosted authentication/email acceptance remains outstanding. The owner explicitly authorized Phase 05 development as a sequencing exception; keep Phase 04 partially complete and track Phase 05 separately. Vercel deployment is explicitly deferred by the owner for a later hosting pass.
+**Hand-off:** Phase 04 hosted Auth/email acceptance outstanding. Owner-approved Phase 05 sequencing exception. Vercel deferred.
 
-| Stage | Prompt / workstream | Status | Exit condition / note |
+| Stage | Workstream | Status | Exit condition |
 |---|---|---|---|
-| 00 | Repository audit and product discovery | [x] Complete | Audit, requirements, backlog, and risk records committed |
-| 01 | Technology and architecture decisions | [x] Complete | Owner-approved ADRs recorded on 2026-11-28 |
-| 02 | Project foundation | [x] Complete | Foundation implemented; application CI passed |
-| 03 | Supabase database foundation and security | [x] Complete | Hosted project ACTIVE_HEALTHY/Postgres 17.12; migrations 001–008 applied; six public tables have RLS enabled and forced; grants, policies, Storage and synthetic remote tenant checks verified; hosted types generated. See docs/PHASE03_HOSTED_IMPLEMENTATION.md. |
-| 04 | Authentication and workspace management | [~] Partially complete | Hosted migrations 004 and 009–014 applied. Signup/sign-in/callback, verification resend, password recovery/reset, profile/avatar, personal/organization workspaces, settings, memberships, invitation lifecycle, audit history, token digest/rotation, durable expiry, and database resend cooldown are implemented. Hosted RPC privilege/search-path checks, synthetic invitation tests (rolled back), security/health advisors, and hosted RLS checks passed. Application CI passed on code snapshot 6f28473: format, lint, typecheck, 38 unit tests, production build and 5 Playwright browser smoke tests (run 46139799192). Database CI passed on the same snapshot (run 46139799244): migration replay, DB lint, pgTAP, type generation and generated-type/application typecheck. Remaining: deployed HTTPS app and runtime config; hosted Auth Site URL/redirect allow-list/email confirmation/Auth SMTP; separate Resend invitation delivery; live controlled-inbox signup/confirmation/login/recovery and invitation acceptance/rejection/expiry/cooldown/tenant-role journeys. Vercel is deferred by owner; no hosting deployment has been created. |
-| 05 | Application shell and design system | [~] Partially complete (sequencing exception) | Shell components and 61 unit tests committed. On remediation commit `5cdbe84`, format/lint/typecheck, 61 unit tests, production build and 6 Playwright smoke tests passed; database CI passed. One duplicate DB run had a port collision. Authenticated browser/responsive verification at six viewports and automated accessibility/contrast checks remain outstanding. Phase 04 remains partially complete. See docs/PHASE05_IMPLEMENTATION.md. |
+| 00 | Repository audit | [x] Complete | Reports committed |
+| 01 | Architecture | [x] Complete | ADR approval |
+| 02 | Foundation | [x] Complete | CI verified |
+| 03 | DB/security | [x] Complete | Hosted evidence documented |
+| 04 | Auth/workspaces | [~] Partial | Hosted Auth URL/redirect, SMTP, Resend and live account/invitation acceptance outstanding |
+| 05 | Shell/design system | [~] Partial — CI pending | Disposable confirmed test user, real login, workspace switch, sign-out, six responsive sizes, screenshots and axe scans added. Final SHA CI/evidence pending. See docs/PHASE05_IMPLEMENTATION.md. |
 | 06 | Provider gateway | [ ] Not started | |
-| 07 | Model registry and Model Hub | [ ] Not started | |
-| 08 | AI chat | [ ] Not started | |
-| 09 | Model comparison and AI routing | [ ] Not started | |
+| 07 | Model Hub | [ ] Not started | |
+| 08 | Chat | [ ] Not started | |
+| 09 | Compare/routing | [ ] Not started | |
 | 10 | Agent runtime | [ ] Not started | |
-| 11 | Tool registry and approvals | [ ] Not started | |
-| 12 | Knowledge base and memory | [ ] Not started | |
-| 13 | Multi-agent teams | [ ] Not started | |
+| 11 | Tools/approvals | [ ] Not started | |
+| 12 | Knowledge/memory | [ ] Not started | |
+| 13 | Multi-agent | [ ] Not started | |
 | 14 | Workflow automation | [ ] Not started | |
-| 15 | Productivity studios | [ ] Not started | |
+| 15 | Productivity | [ ] Not started | |
 | 16 | Creative media | [ ] Not started | |
-| 17 | Local and hybrid AI | [ ] Not started | |
-| 18 | Integrations and marketplace | [ ] Not started | |
-| 19 | Organization, analytics, and billing | [ ] Not started | |
-| 20 | Desktop and mobile clients | [ ] Not started | |
+| 17 | Local/hybrid AI | [ ] Not started | |
+| 18 | Integrations/marketplace | [ ] Not started | |
+| 19 | Organization/analytics/billing | [ ] Not started | |
+| 20 | Desktop/mobile | [ ] Not started | |
 | 21 | Production readiness | [ ] Not started | |
 
-## Status legend
+Legend: [x] verified complete; [~] partial; [ ] not started; [!] external blocker.
 
-- [x] Complete: all acceptance criteria are implemented, tested, and verified.
-- [~] In progress / partially verified: work or one verification layer is complete, but one or more exit conditions remain open.
-- [ ] Not started: no implementation work has been accepted for the stage.
-- [!] Blocked: a specific external dependency or approval prevents progress; describe the blocker.
-
-## Operating rules
-
-1. Issue and execute one phase prompt at a time.
-2. Keep docs/roadmap.md, docs/PROGRESS.md, and this checklist consistent.
-3. Distinguish CI test databases from the connected hosted Supabase project.
-4. Do not require the owner to use a local terminal, CLI, or Docker. Use GitHub Actions and connected remote integrations where available.
-5. Never claim hosted deployment, external email delivery, or production readiness without direct verification.
-6. Do not start the next phase until the current phase's exit criteria are met or the owner explicitly accepts a documented deferral.
+Keep progress/roadmap/checklist consistent; distinguish disposable CI from hosted Supabase; don't claim browser, accessibility, email or deployment results without evidence; respect approved deferrals.
