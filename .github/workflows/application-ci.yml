@@ -24,7 +24,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
       - name: Format and whitespace check
-        run: pnpm exec prettier --write apps packages docs README.md *.json *.yaml *.yml *.mjs *.ts && git diff --check
+        run: pnpm exec prettier --write apps packages docs README.md package.json tsconfig.json turbo.json pnpm-workspace.yaml eslint.config.mjs playwright.config.ts .github/workflows/*.yml && git diff --check
       - name: Lint
         run: pnpm lint
       - name: Type check
