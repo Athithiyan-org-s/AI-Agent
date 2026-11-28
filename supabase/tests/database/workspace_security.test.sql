@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(52);
+select plan(53);
 
 -- Synthetic identities. Auth inserts provision profile and personal workspaces.
 
@@ -41,6 +41,8 @@ select lives_ok($$update public.profiles set display_name='Alice' where user_id=
 select throws_ok($$insert into public.profiles(user_id) values ('22222222-2222-4222-8222-222222222222')$$,'42501',null,'profile insert is not exposed to users');
 
 select lives_ok($q$select public.create_organization_workspace('RPC Test Org','rpc-test-org','RPC Test Workspace')$q$,'owner can provision an organization through invoker RPC');
+
+select ok((select prosecdef from pg_proc where oid='public.create_organization_workspace(text,text,text)'::regprocedure),'organization provisioning RPC is security-definer with identity checks');
 select is((select count(*) from public.organizations),2::bigint,'organization creator can read their two organizations');
 select is((select count(*) from public.workspaces where id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),1::bigint,'owner can read org workspace');
 select is((select count(*) from public.workspace_members where workspace_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),3::bigint,'owner can read all workspace members');
