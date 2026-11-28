@@ -47,7 +47,7 @@ test.describe('Phase 04 authentication browser smoke tests', () => {
 
 test('protected application routes redirect unauthenticated visitors to sign in', async ({ page }) => {
   await page.goto('/app');
-  await expect(page).toHaveURL(/\\/login/);
+  await expect(page).toHaveURL(/login/);
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
 
