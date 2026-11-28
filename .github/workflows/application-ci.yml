@@ -14,9 +14,7 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     env:
-      NEXT_PUBLIC_SUPABASE_URL: https://ci.invalid.supabase.co
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
-      NEXT_PUBLIC_APP_URL: https://ci.invalid
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -25,19 +23,47 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
-      - name: Format and whitespace check
-        run: pnpm exec prettier --write apps packages docs README.md package.json tsconfig.json turbo.json pnpm-workspace.yaml eslint.config.mjs playwright.config.ts .github/workflows/*.yml && git diff --check
-      - name: Lint
-        run: pnpm lint
-      - name: Type check
-        run: pnpm typecheck
-      - name: Unit tests
-        run: pnpm test
-      - name: Production build
-        run: pnpm build
-      - name: Install Playwright Chromium
-        run: pnpm exec playwright install --with-deps chromium
-      - name: Browser smoke tests
+      - run: pnpm install --no-frozen-lockfile
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start disposable Supabase and apply migrations
+        run: |
+          supabase start -x studio,mailpit,edge-runtime,imgproxy
+          supabase db reset --local
+      - name: Provision synthetic confirmed E2E user
+        shell: bash
+        run: |
+          supabase status -o env > /tmp/local-env
+          set -a; source /tmp/local-env; set +a
+          url="${API_URL:-${SUPABASE_URL}}"
+          anon="${ANON_KEY:-${SUPABASE_ANON_KEY}}"
+          service="${SERVICE_ROLE_KEY:-${SUPABASE_SERVICE_ROLE_KEY}}"
+          test -n "$url" && test -n "$anon" && test -n "$service"
+          email=phase05-e2e@example.test
+          password="$(openssl rand -base64 36)"
+          echo "NEXT_PUBLIC_SUPABASE_URL=$url" >> "$GITHUB_ENV"
+          echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$anon" >> "$GITHUB_ENV"
+          echo "E2E_TEST_EMAIL=$email" >> "$GITHUB_ENV"
+          echo "E2E_TEST_PASSWORD=$password" >> "$GITHUB_ENV"
+          curl --fail --silent --show-error "$url/auth/v1/admin/users" \
+            -H "apikey: $service" -H "Authorization: Bearer $service" -H "Content-Type: application/json" \
+            --data "$(jq -n --arg email "$email" --arg password "$password" '{email:$email,password:$password,email_confirm:true,user_metadata:{display_name:"Phase 05 E2E"}}')" > /tmp/e2e-user.json
+          test "$(jq -r .email /tmp/e2e-user.json)" = "$email"
+      - name: Format and whitespace
+        run: pnpm exec prettier --write apps packages docs README.md package.json tsconfig.json turbo.json pnpm-workspace.yaml eslint.config.mjs playwright.config.ts .github/workflows/*.yml tests/e2e/*.ts && git diff --check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Browser, authenticated, responsive and accessibility tests
         run: pnpm e2e
+      - name: Upload browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase05-e2e-evidence
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14
