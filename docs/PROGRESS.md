@@ -1,4 +1,5 @@
 # Development Progress
+
 Updated 2026-11-28.
 
 See [Prompt Stage Checklist](PROMPT-STAGE-CHECKLIST.md) for the full 00–21 tracker.
@@ -7,10 +8,23 @@ See [Prompt Stage Checklist](PROMPT-STAGE-CHECKLIST.md) for the full 00–21 tra
 |---|---|---|
 | 00 | Complete | Repository/product audit reports |
 | 01 | Complete | Owner-approved ADRs dated 2026-11-28 |
-| 02 | Complete (foundation) | Application CI passed |
-| 03 | **Complete** | Hosted project ACTIVE_HEALTHY/Postgres 17.12; Phase 03 migrations 001,002,003,005,006,007,008 applied; six public tables RLS enabled+forced; policies/grants/indexes/constraints/Storage/audit verified; remote synthetic tenant tests passed and rolled back; hosted types generated. See [Phase 03 report](PHASE03_HOSTED_IMPLEMENTATION.md). |
-| 04 | In Progress | Hosted migrations 004 and 009–014 applied. Migration 014 adds invoker-facing public RPCs, private privileged implementations, durable invitation expiry, and a database-enforced 60-second resend cooldown. Hosted security advisor: zero findings; health advisor: zero findings; three informational unused-index notices remain. Remote synthetic expired/valid invitation acceptance and audit checks passed and rolled back. Application CI and Database CI passed on branch-head snapshot f24526d (run 46135912666: format, lint, typecheck, unit tests, production build; run 46135912662: disposable Supabase startup, migration replay, database lint, pgTAP security tests, generated types and typecheck). Documentation-only commits after f24526d have separate CI runs that must pass for the current PR head before merge. Hosted Auth SMTP, Resend delivery, and live browser acceptance remain unverified. The repository has no app deployment workflow. Auth callback, signup, verification resend, password recovery, invitation API, invitation recipient continuation, production email fail-closed behavior, and protected-layout verification have unit coverage. Real hosted Auth/SMTP and external Resend delivery remain unverified. |
+| 02 | Complete (foundation) | Application foundation and CI |
+| 03 | **Complete** | Hosted Supabase project ACTIVE_HEALTHY/Postgres 17.12; migrations 001–008 (including 004) applied as recorded; six public tables RLS enabled+forced; least-privilege grants, policies, constraints/indexes, private Storage and audit foundation verified; remote synthetic tenant checks passed and rolled back; hosted types generated. See [Phase 03 report](PHASE03_HOSTED_IMPLEMENTATION.md). |
+| 04 | **Partially complete** | Hosted migrations 004 and 009–014 are recorded. Auth/profile/workspace/settings and invitation lifecycle are implemented. Migration 014 hardens public invoker-facing RPCs, private privileged implementations, durable expiry and a database-enforced 60-second resend cooldown. Current hosted read-only checks: all six public application tables have RLS enabled+forced and zero rows; four public RPC wrappers are SECURITY INVOKER; four private implementations are SECURITY DEFINER with empty search paths; anon execute is false and authenticated execute is true; security and health advisors have zero findings; three informational unused-index notices remain. Transaction-scoped synthetic invitation checks passed and rolled back. |
  
-Phase 03/04 used authorized remote Supabase and GitHub integrations. No local CLI or Docker was required on the owner's computer. No hosted database reset or destructive data operation was performed.
+## Latest automated verification
 
-**Phase 05 remains not started until Phase 04 acceptance.**
+Application CI passed on code snapshot `6f28473ddab7dca21a8346c1cdf351803ee05c3c` (run [46139799192](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46139799192)): format/whitespace, lint, TypeScript, 38 unit tests, production build, Playwright Chromium installation, and 5 browser smoke tests passed.
+
+Database CI passed on the same code snapshot (run [46139799244](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46139799244)): disposable Supabase startup, all migration replay and synthetic seed, database lint, pgTAP security tests, generated TypeScript types, and generated-type/application type-check passed.
+
+The application browser smoke suite checks the landing page, signup form controls, password-recovery form controls, invitation recipient token continuation, and disabled invitation actions when no token is supplied. It does not submit a real signup/recovery/invitation request or prove email delivery.
+
+## External acceptance still outstanding
+
+- Deploy the web app to an HTTPS hosting origin and configure encrypted runtime variables. The Vercel deployment step is deliberately deferred by the owner for a later pass; no project or deployment exists.
+- Configure hosted Supabase Auth Site URL/redirect allow-list, email confirmation and Auth SMTP.
+- Configure Resend invitation delivery separately from Supabase Auth SMTP.
+- Use controlled test accounts/inboxes to verify signup/confirmation/login, password recovery, invite delivery/acceptance/rejection, expiry, resend cooldown/token rotation, tenant/role boundaries, and logs without raw tokens or credentials.
+
+No hosted database reset or destructive operation was performed. No production Auth/email action was triggered. Keep Phase 05 not started until Phase 04 live acceptance is complete.
