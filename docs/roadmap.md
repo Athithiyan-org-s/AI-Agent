@@ -13,9 +13,11 @@
 A feature is Verified only after its acceptance checks and relevant automated tests pass. This roadmap is the source of truth; keep it updated in every phase PR.
 
 ## Phase 00 — Repository audit and product discovery
-Inspect files, git state, workflows, constraints, product requirements, user journeys, and non-functional requirements. Deliver an audit and prioritized MVP backlog. Preserve the current GitHub Actions runner workflow.
+**Status: Planning artifacts completed; remote commit verification pending.** Audit evidence and limits are recorded in `docs/audit/`. Remote inspection confirmed the foundation branch, open draft PR #1, documented architecture/data model, and runner workflow. Local working-tree state, full tree, package/test/deployment inventory, and workflow execution could not be verified.
 
-Exit: repository inventory, risks, MVP scope, and no uncommitted user work overwritten.
+Deliverables: inventory, status matrix, requirements, technology trade-offs, architecture review, database/security review, MVP backlog, risk register, and phase report. No application code, packages, migrations, or infrastructure were changed. The runner workflow remains unchanged.
+
+Exit: audit documents are committed to the foundation branch and PR state verified. Stack decisions remain draft for Phase 01.
 
 ## Phase 01 — Architecture and stack decisions
 Compare client frameworks, server runtime, worker/orchestration options, desktop/mobile strategy, AI SDK/adapter approach, and deployment. Supabase remains mandatory. Record ADRs and explain trade-offs.
