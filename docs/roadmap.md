@@ -1,140 +1,72 @@
 # Product Roadmap
+Statuses: Not Started, Planning, In Progress, Implemented, Testing, Verified, Blocked. Verified requires acceptance checks and tests.
 
-## Status vocabulary
+## Phase 00 — Repository audit
+Complete. Audit docs record remote evidence/limits. No app code/packages/migrations/infra. Runner workflow preserved.
 
-- Not Started
-- Planning
-- In Progress
-- Implemented
-- Testing
-- Verified
-- Blocked
+## Phase 01 — Architecture
+Design complete; owner approval pending. Proposed Next.js/TypeScript, Supabase, platform-owned AI adapters, custom bounded runtime, Trigger.dev, pnpm/Turborepo, Vitest/Playwright and future Tauri/Expo. Architecture docs and ADR-001–006. No scaffold.
+Exit: owner approves and confirms provider credentials, region, secrets and deployment constraints.
 
-A feature is Verified only after its acceptance checks and relevant automated tests pass. This roadmap is the source of truth; keep it updated in every phase PR.
+## Phase 02 — Foundation
+Blocked pending approval. Scaffold, quality tooling, typed config, logging/errors, health, test harness and instructions. Exit: reproducible setup and clean type/lint/build/test.
 
-## Phase 00 — Repository audit and product discovery
-**Status: Complete (remote commit and PR update verified).** Audit evidence and limits are recorded in `docs/audit/`. Remote inspection confirmed the foundation branch, open draft PR #1, documented architecture/data model, and runner workflow. Local working-tree state, full tree, package/test/deployment inventory, and workflow execution could not be verified.
+## Phase 03 — Supabase
+Local/dev/prod, migrations, generated types, storage, Auth, RLS, policy tests, seed. Exit: migrations apply; tenant isolation tests pass.
 
-Deliverables: inventory, status matrix, requirements, technology trade-offs, architecture review, database/security review, MVP backlog, risk register, and phase report. No application code, packages, migrations, or infrastructure were changed. The runner workflow remains unchanged.
+## Phase 04 — Auth/workspaces
+Signup, sessions, recovery, profile, personal workspace, membership, roles, invitations, switching. Exit: permissions verified.
 
-Exit: audit documents are committed to the foundation branch and PR state verified. Stack decisions remain draft for Phase 01.
-
-## Phase 01 — Architecture and stack decisions
-Compare client frameworks, server runtime, worker/orchestration options, desktop/mobile strategy, AI SDK/adapter approach, and deployment. Supabase remains mandatory. Record ADRs and explain trade-offs.
-
-Exit: approved stack, diagrams, contracts, environment model, operational cost assumptions.
-
-## Phase 02 — Project foundation
-Create the selected app structure, code quality tooling, typed configuration, logging, error handling, health checks, test harness, and developer instructions.
-
-Exit: reproducible local setup, clean type/lint/build/test checks.
-
-## Phase 03 — Supabase foundation
-Configure local/dev/prod Supabase environments, migrations, generated types, storage buckets, Auth integration, RLS baseline, policy tests, and seed strategy.
-
-Exit: migrations apply cleanly; RLS tests prove tenant isolation.
-
-## Phase 04 — Authentication and workspaces
-Signup/sign-in/sign-out, recovery, profile, personal workspace, organization, members, invitations, roles, workspace switching, and protected server operations.
-
-Exit: auth and all workspace permission paths verified.
-
-## Phase 05 — Application shell and design system
-Responsive navigation, theme, component system, accessibility, command palette, notifications, workspace switcher, and page states.
-
-Exit: responsive shell with keyboard and accessibility checks.
+## Phase 05 — App shell/design
+Responsive navigation, theme, accessible components, command palette, notifications and page states. Exit: keyboard/accessibility checks.
 
 ## Phase 06 — Provider gateway
-Provider adapter contract, secure credential references, connection tests, normalized streaming, error mapping, retries, usage metadata, and capability declarations. Start with a small verified set of providers.
+Adapters, credential refs, connection tests, streaming/errors, retries, usage and capabilities. Exit: mocked contracts and one real provider if credentials exist.
 
-Exit: mocked adapter tests plus at least one real provider integration when credentials exist.
+## Phase 07 — Model Hub
+Dynamic discovery/manual models, capabilities, filters, favorites, access state, price snapshots. Exit: no fabricated availability.
 
-## Phase 07 — Model registry and Model Hub
-Dynamic discovery where supported, manual custom models, model capability metadata, filters, favorites, provider status, and pricing snapshots.
+## Phase 08 — Chat
+Persistent chat, streaming/cancel, model switch, files, markdown/code, edit/regenerate, folders/search, usage. Exit: provider E2E and ownership tests.
 
-Exit: catalog shows connection/access state accurately; no fabricated model availability.
+## Phase 09 — Compare/routing
+Parallel calls, partial results, cancellation, latency/usage/cost, policy routing. Exit: failure/budget tests.
 
-## Phase 08 — AI Chat
-Persistent conversations/messages, streaming, cancellation, model switching, files, markdown/code, regenerate/edit, folders, search, and usage.
+## Phase 10 — Agent runtime
+Versioned agents, scopes, lifecycle, traces, budgets, retries, timeout/cancel/schedules. Exit: bounded run and trace.
 
-Exit: end-to-end chat with at least one connected provider and ownership tests.
+## Phase 11 — Tools/approvals
+Typed tools, handlers, grants/risk, previews, approval center/audit. Exit: sensitive action cannot bypass approval.
 
-## Phase 09 — Multi-model comparison and routing
-Parallel model calls, side-by-side streams, cancellation, latency/usage/cost, user rating, optional judge, and policy-based routing.
+## Phase 12 — Knowledge/memory
+Upload/parse/chunk/embed/pgvector/hybrid retrieval/citations/scoped memory/retention/deletion. Exit: citations and tenant tests.
 
-Exit: partial failures and budget controls are tested.
-
-## Phase 10 — Agent Studio and runtime
-Versioned agents, objectives, instructions, tool/knowledge scope, execution lifecycle, traces, budgets, retries, timeouts, cancellation, and schedules.
-
-Exit: bounded agent task completes using verified tools and produces a durable trace.
-
-## Phase 11 — Tool registry and approvals
-Typed tool definitions, handlers, permissions, risk levels, approval center, action previews, audit events, and execution policy.
-
-Exit: protected actions cannot run without required approval; permissions are enforced server-side.
-
-## Phase 12 — Knowledge and memory
-Uploads, parsing, chunking, embeddings, pgvector, hybrid retrieval, citations, personal/workspace/agent memory, retention, and deletion.
-
-Exit: answers cite retrieved sources and tenant isolation is tested.
-
-## Phase 13 — Multi-agent teams
-Planner/coordinator/delegation, task DAG, bounded parallelism, shared scoped context, inter-agent messages, synthesis, and loop prevention.
-
-Exit: sample multi-agent workflow completes within limits with traceability.
+## Phase 13 — Multi-agent
+Delegation, DAG, bounded parallelism, scoped context, synthesis and loop prevention. Exit: traced bounded workflow.
 
 ## Phase 14 — Workflow automation
-Visual editor, versioned definitions, triggers, durable backend execution, conditions, loops, AI/agent/tool nodes, approvals, retries, cancellation, and logs.
+Visual editor, versions, triggers, durable nodes, conditions/loops, approvals, retry/cancel/logs. Exit: interruption recovery verified.
 
-Exit: published workflow runs reliably and resumes/retries after worker interruption.
+## Phase 15 — Productivity studios
+Research, coding, document and data modules. Exit: module E2E and honest capability states.
 
-## Phase 15 — Productivity modules
-Research, coding, document, and data modules using shared services and real provider operations.
+## Phase 16 — Media
+Image/audio/video jobs, assets, status, costs/export. Exit: verified provider paths or unavailable states.
 
-Exit: module-specific end-to-end tests and clear capability/error states.
+## Phase 17 — Local/hybrid AI
+Endpoint validation, discovery, local-only policy and health. Exit: local request and privacy routing verified.
 
-## Phase 16 — Creative, audio, and video
-Provider-capability-aware image/audio/video interfaces, jobs, assets, status, costs, and export.
+## Phase 18 — Integrations/marketplace
+OAuth, webhooks, sync, signed extension metadata and sandbox. Exit: one integration E2E, no unsandboxed untrusted code.
 
-Exit: each exposed operation has a verified provider path or is clearly marked unavailable.
+## Phase 19 — Org/analytics/billing
+Roles, budgets, usage, dashboards, alerts and payment integration. Exit: usage reconciles; no simulated real payments.
 
-## Phase 17 — Local AI and hybrid routing
-Local gateway integration, endpoint validation, model discovery, local-only policy, routing preferences, and health status.
+## Phase 20 — Desktop/mobile
+Native shells, shared contracts, notifications, local access, files/voice/offline and release pipelines. Exit: target builds/smoke tests.
 
-Exit: local request succeeds against a configured local runtime; privacy routing is testable.
+## Phase 21 — Production readiness
+Security/threat tests, RLS/secrets audit, cost abuse, backups, observability, incidents, accessibility, performance, deploy/rollback. Exit: critical/high issues fixed or documented acceptance.
 
-## Phase 18 — Integrations and marketplace foundations
-OAuth connectors, webhook framework, sync jobs, integration management, signed/versioned extension metadata, review and permission policies.
-
-Exit: one useful integration works end to end; untrusted extension code cannot execute unsandboxed.
-
-## Phase 19 — Organization, analytics, and billing
-Roles, budgets, usage aggregation, cost dashboards, alerts, subscription abstractions, and payment-provider integration planning.
-
-Exit: analytics reconcile to persisted usage events; billing actions are not simulated as real payments.
-
-## Phase 20 — Desktop and mobile clients
-Choose platform-specific shells, shared contracts, notifications, secure local access, camera/files, offline behavior where needed, and release pipelines.
-
-Exit: build and smoke tests on supported target platforms; no platform called complete without verification.
-
-## Phase 21 — Security audit and production readiness
-Threat modeling, penetration-oriented tests, RLS audit, secrets audit, cost/abuse protections, backups, observability, incident playbooks, accessibility, performance, deployment, and rollback.
-
-Exit: critical/high issues resolved or explicitly accepted with owner and mitigation; production checklist signed off.
-
-## MVP definition
-
-The first usable MVP is Phases 00–09 at minimum, with:
-- Secure authentication and workspaces
-- Supabase-backed persistence
-- Two or more genuinely working provider integrations, subject to credentials
-- Dynamic/manual model catalog
-- Streaming chat
-- Model comparison
-- Basic usage and cost accounting
-- Accessible responsive UI
-- Tests for tenant isolation and core flows
-
-Do not start building every advanced module before the MVP foundation is stable.
+## MVP
+Phases 00–09: secure auth/workspaces, Supabase, 2+ verified providers, catalog, streaming chat, compare, usage/cost, accessible UI and core/tenant tests. Bounded agent follows stable provider/chat foundation. Deferred: multi-agent, workflows, knowledge/memory, studios, media, local/hybrid, browser/computer use, integrations, marketplace, org/billing, desktop/mobile.

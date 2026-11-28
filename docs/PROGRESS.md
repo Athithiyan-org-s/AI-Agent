@@ -1,21 +1,14 @@
 # Development Progress
+Last updated: 2026-11-28.
 
-**Last updated:** 2026-11-28
-
-| Phase | Status | Evidence / Next action |
+| Phase | Status | Evidence / next |
 |---|---|---|
-| 00 — Repository audit | Complete (documents committed and PR update verified) | `docs/audit/phase-00-report.md`. Remote-only inspection limitations recorded. Phase 00 report and audit artifacts committed; remote branch/PR head verified. |
-| 01 — Architecture/stack decisions | Planning | Review draft recommendations in `docs/audit/technology-evaluation.md`; choose durable execution and validate versions/costs. |
-| 02 — Project foundation | Not Started | Wait for Phase 01 approval; do not scaffold prematurely. |
-| 03 — Supabase foundation | Not Started | No config or migrations created in Phase 00. |
-| 04–21 | Not Started | Follow roadmap and sequential prompts; update status with evidence. |
+| 00 | Complete | docs/audit/phase-00-report.md; remote limits recorded |
+| 01 | Design complete; approval pending | docs/architecture/phase-01-report.md, stack/system/provider/agent/worker/client/deployment docs and ADRs; owner review |
+| 02 | Blocked pending approval | No scaffold, packages or source |
+| 03 | Not Started | Supabase local/dev, migrations, types, RLS tests after Phase 02 |
+| 04–21 | Not Started | Roadmap sequence |
 
-## Verified facts
-- Repository is in planning/foundation state per README.
-- Supabase is the mandatory primary backend per architecture documents.
-- PR #1 is open and draft, not merged.
-- `.github/workflows/test-both-runners.yml` was inspected and not modified.
-- Local git status, complete tree, application tests, CI, deployment, and provider/Supabase runtime were not verified.
+Verified: branch feat/ai-platform-foundation exists; PR #1 open, draft, unmerged, base main; Supabase mandatory; runner smoke workflow preserved. Local tree/status/tests/runtime/provider/Supabase/deployment remain unverified.
 
-## Phase 00 restrictions observed
-No frontend/backend scaffold, package installation, migration, infrastructure change, secret access, direct main commit, force-push, or PR merge was performed.
+Phase 01 is documentation only: no framework, dependencies, application source, migration/config, infra, secrets, production deployment or merge.
