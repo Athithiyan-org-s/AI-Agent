@@ -31,7 +31,7 @@ describe('password recovery request', () => {
     expect(auth.resetPasswordForEmail).toHaveBeenCalledWith('user@example.test', {
       redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
     });
-    expect(screen.getByRole('status')).toHaveTextContent(/if the account exists/i);
+    expect(screen.getByRole('status').textContent).toMatch(/if the account exists/i);
   });
 });
 
@@ -45,7 +45,7 @@ describe('password recovery completion', () => {
     await user.type(screen.getByLabelText(/confirm password/i), 'NewPassword123!');
     await user.click(screen.getByRole('button', { name: /update password/i }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/recovery session expired/i);
+    expect((await screen.findByRole('alert')).textContent).toMatch(/recovery session expired/i);
     expect(auth.updateUser).not.toHaveBeenCalled();
   });
 
@@ -60,7 +60,7 @@ describe('password recovery completion', () => {
     await user.click(screen.getByRole('button', { name: /update password/i }));
 
     await waitFor(() => expect(auth.updateUser).toHaveBeenCalledWith({ password: 'NewPassword123!' }));
-    expect(screen.getByRole('status')).toHaveTextContent(/password changed successfully/i);
+    expect(screen.getByRole('status').textContent).toMatch(/password changed successfully/i);
   });
 
   it('rejects mismatched passwords before creating a client', async () => {
@@ -71,7 +71,7 @@ describe('password recovery completion', () => {
     await user.type(screen.getByLabelText(/confirm password/i), 'OtherPassword123!');
     await user.click(screen.getByRole('button', { name: /update password/i }));
 
-    expect(screen.getByRole('alert')).toHaveTextContent(/passwords do not match/i);
+    expect(screen.getByRole('alert').textContent).toMatch(/passwords do not match/i);
     expect(createSupabaseBrowserClient).not.toHaveBeenCalled();
   });
 });

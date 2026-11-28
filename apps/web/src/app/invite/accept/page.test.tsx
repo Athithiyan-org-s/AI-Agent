@@ -19,7 +19,7 @@ describe('invitation acceptance page', () => {
 
   it('provides accept and decline actions for a valid invitation token', () => {
     render(<AcceptInvitation />);
-    expect(screen.getByRole('button', { name: /accept invitation/i })).toBeEnabled();
-    expect(screen.getByRole('button', { name: /decline invitation/i })).toBeEnabled();
+    expect((screen.getByRole('button', { name: /accept invitation/i }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: /decline invitation/i }) as HTMLButtonElement).disabled).toBe(false);
   });
 });

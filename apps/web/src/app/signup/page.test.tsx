@@ -34,7 +34,7 @@ describe('signup form', () => {
         emailRedirectTo: `${window.location.origin}/auth/callback?next=/auth/verified`,
       },
     });
-    expect(screen.getByRole('status')).toHaveTextContent(/check your inbox/i);
+    expect(screen.getByRole('status').textContent).toMatch(/check your inbox/i);
   });
 
   it('prevents a mismatch before contacting Supabase', async () => {
@@ -47,7 +47,7 @@ describe('signup form', () => {
     await user.type(screen.getByLabelText(/confirm password/i), 'Different123!!');
     await user.click(screen.getByRole('button', { name: 'Create account' }));
 
-    expect(screen.getByRole('alert')).toHaveTextContent(/passwords do not match/i);
+    expect(screen.getByRole('alert').textContent).toMatch(/passwords do not match/i);
     expect(createSupabaseBrowserClient).not.toHaveBeenCalled();
   });
 
@@ -71,6 +71,6 @@ describe('signup form', () => {
         emailRedirectTo: `${window.location.origin}/auth/callback?next=/auth/verified`,
       },
     });
-    expect(screen.getByRole('status')).toHaveTextContent(/new email was sent/i);
+    expect(screen.getByRole('status').textContent).toMatch(/new email was sent/i);
   });
 });
