@@ -5,7 +5,7 @@ Statuses: Not Started, Planning, In Progress, Implemented, Testing, Verified, Bl
 Complete. Audit docs record remote evidence/limits. No app code/packages/migrations/infra. Runner workflow preserved.
 
 ## Phase 01 — Architecture
-Design complete; owner approval pending. Proposed Next.js/TypeScript, Supabase, platform-owned AI adapters, custom bounded runtime, Trigger.dev, pnpm/Turborepo, Vitest/Playwright and future Tauri/Expo. Architecture docs and ADR-001–006. No scaffold.
+Design complete; owner approval pending. Proposed Next.js/TypeScript, Supabase, platform-owned AI adapters, custom bounded runtime, Trigger.dev, pnpm/Turborepo, Vitest/Playwright and future Tauri/Expo. Docs include system/provider/agent/worker/client/deployment/Supabase/cost/structure and ADR-001–006. No scaffold.
 Exit: owner approves and confirms provider credentials, region, secrets and deployment constraints.
 
 ## Phase 02 — Foundation
