@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(43);
+select plan(44);
 
 -- Synthetic identities. Auth inserts provision profile and personal workspaces.
 
