@@ -37,3 +37,7 @@ jobs:
         run: pnpm test
       - name: Production build
         run: pnpm build
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Browser smoke tests
+        run: pnpm e2e
