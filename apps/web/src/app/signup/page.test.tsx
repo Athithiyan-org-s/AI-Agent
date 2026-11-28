@@ -21,7 +21,7 @@ describe('signup form', () => {
 
     await user.type(screen.getByLabelText(/full name/i), 'Test Person');
     await user.type(screen.getByLabelText(/email/i), '  NEW.USER@EXAMPLE.TEST ');
-    await user.type(screen.getByLabelText('Password'), 'PassWord123!!');
+    await user.type(screen.getAllByLabelText(/password/i)[0], 'PassWord123!!');
     await user.type(screen.getByLabelText(/confirm password/i), 'PassWord123!!');
     await user.click(screen.getByRole('button', { name: 'Create account' }));
 
@@ -43,7 +43,7 @@ describe('signup form', () => {
 
     await user.type(screen.getByLabelText(/full name/i), 'Test Person');
     await user.type(screen.getByLabelText(/email/i), 'new.user@example.test');
-    await user.type(screen.getByLabelText('Password'), 'PassWord123!!');
+    await user.type(screen.getAllByLabelText(/password/i)[0], 'PassWord123!!');
     await user.type(screen.getByLabelText(/confirm password/i), 'Different123!!');
     await user.click(screen.getByRole('button', { name: 'Create account' }));
 
@@ -59,7 +59,7 @@ describe('signup form', () => {
 
     await user.type(screen.getByLabelText(/full name/i), 'Test Person');
     await user.type(screen.getByLabelText(/email/i), 'new.user@example.test');
-    await user.type(screen.getByLabelText('Password'), 'PassWord123!!');
+    await user.type(screen.getAllByLabelText(/password/i)[0], 'PassWord123!!');
     await user.type(screen.getByLabelText(/confirm password/i), 'PassWord123!!');
     await user.click(screen.getByRole('button', { name: 'Create account' }));
     await user.click(await screen.findByRole('button', { name: /resend verification email/i }));

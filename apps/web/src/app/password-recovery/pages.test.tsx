@@ -41,7 +41,7 @@ describe('password recovery completion', () => {
     auth.getSession.mockResolvedValueOnce({ data: { session: null } });
     render(<ResetPassword />);
 
-    await user.type(screen.getByLabelText('Password'), 'NewPassword123!');
+    await user.type(screen.getAllByLabelText(/password/i)[0], 'NewPassword123!');
     await user.type(screen.getByLabelText(/confirm password/i), 'NewPassword123!');
     await user.click(screen.getByRole('button', { name: /update password/i }));
 
@@ -55,7 +55,7 @@ describe('password recovery completion', () => {
     auth.updateUser.mockResolvedValueOnce({ error: null });
     render(<ResetPassword />);
 
-    await user.type(screen.getByLabelText('Password'), 'NewPassword123!');
+    await user.type(screen.getAllByLabelText(/password/i)[0], 'NewPassword123!');
     await user.type(screen.getByLabelText(/confirm password/i), 'NewPassword123!');
     await user.click(screen.getByRole('button', { name: /update password/i }));
 
@@ -67,7 +67,7 @@ describe('password recovery completion', () => {
     const user = userEvent.setup();
     render(<ResetPassword />);
 
-    await user.type(screen.getByLabelText('Password'), 'NewPassword123!');
+    await user.type(screen.getAllByLabelText(/password/i)[0], 'NewPassword123!');
     await user.type(screen.getByLabelText(/confirm password/i), 'OtherPassword123!');
     await user.click(screen.getByRole('button', { name: /update password/i }));
 
