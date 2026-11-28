@@ -31,7 +31,7 @@ test.describe('authenticated Phase 05 shell', () => {
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText('Profile');
     await page.goto('/app/settings');
     await expect(page).toHaveURL(/\/app\/workspaces\/[^/]+\/settings$/);
-    await expect(page.getByRole('heading', { name: 'Workspace settings' })).toBeVisible();
+    await expect(page.locator('.app-content').getByRole('heading', { name: 'Workspace settings', level: 1 })).toBeVisible();
   });
 
   test('authorized workspace creation and switching', async ({ page }) => {
@@ -43,7 +43,7 @@ test.describe('authenticated Phase 05 shell', () => {
     expect(response.status()).toBe(201);
     const workspaceId = (await response.json()).workspaceId;
     await page.goto('/app/workspaces');
-    await expect(page.getByText(workspaceName, { exact: true }).first()).toBeVisible();
+    await expect(page.locator('.workspace-row').filter({ hasText: workspaceName })).toBeVisible();
     await page.goto('/app');
     await page.getByLabel('Active workspace').selectOption(workspaceId);
     const active = await page.request.get('/api/workspaces/active');
