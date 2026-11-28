@@ -7,7 +7,7 @@ test.describe('Phase 04 authentication browser smoke tests', () => {
     await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
     await expect(page.getByLabel('Full name')).toBeVisible();
     await expect(page.getByLabel('Email')).toBeVisible();
-    await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
+    await expect(page.locator('input[autocomplete="new-password"]')).toBeVisible();
     await expect(page.getByLabel('Confirm password')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Create account' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
