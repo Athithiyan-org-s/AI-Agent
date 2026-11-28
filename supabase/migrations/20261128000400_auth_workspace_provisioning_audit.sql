@@ -1,9 +1,10 @@
 -- Phase 04: atomic profile/personal-workspace provisioning and audit trail.
 create unique index if not exists workspaces_one_personal_workspace_per_user on public.workspaces(created_by) where kind='personal';
-create table public.audit_events(id uuid primary key default gen_random_uuid(),actor_user_id uuid references auth.users(id) on delete set null,workspace_id uuid references public.workspaces(id) on delete cascade deferrable initially deferred,event_type text not null,metadata jsonb not null default '{}'::jsonb check(jsonb_typeof(metadata)='object'),created_at timestamptz not null default now());
+create table if not exists public.audit_events(id uuid primary key default gen_random_uuid(),actor_user_id uuid references auth.users(id) on delete set null,workspace_id uuid references public.workspaces(id) on delete cascade deferrable initially deferred,event_type text not null,metadata jsonb not null default '{}'::jsonb check(jsonb_typeof(metadata)='object'),created_at timestamptz not null default now());
 create index audit_events_workspace_created_idx on public.audit_events(workspace_id,created_at desc);
 alter table public.audit_events enable row level security; alter table public.audit_events force row level security;
 revoke all on public.audit_events from anon,public; grant select on public.audit_events to authenticated;
+drop policy if exists audit_events_read_admins on public.audit_events;
 create policy audit_events_read_admins on public.audit_events for select to authenticated using(workspace_id is not null and private.has_workspace_role(workspace_id,array['owner','admin']::text[]));
 create or replace function private.audit_membership_change() returns trigger language plpgsql security definer set search_path='' as $$
 begin insert into public.audit_events(actor_user_id,workspace_id,event_type,metadata) values((select auth.uid()),coalesce(new.workspace_id,old.workspace_id),case when tg_op='INSERT' then 'workspace.member.added' when tg_op='DELETE' then 'workspace.member.removed' else 'workspace.member.updated' end,jsonb_build_object('subject_user_id',coalesce(new.user_id,old.user_id),'role',coalesce(new.role,old.role),'status',coalesce(new.status,old.status),'operation',tg_op)); return coalesce(new,old); end; $$;
