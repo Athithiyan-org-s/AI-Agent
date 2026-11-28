@@ -25,6 +25,15 @@ export async function POST(request: Request, context: Context) {
     return NextResponse.json({ error: 'Email delivery is not configured.' }, { status: 503 });
   }
 
+  const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL;
+  if (process.env.NODE_ENV === 'production' && !configuredOrigin) {
+    return NextResponse.json({ error: 'Application URL is not configured.' }, { status: 500 });
+  }
+  const origin = configuredOrigin || new URL(request.url).origin;
+  if (process.env.NODE_ENV === 'production' && new URL(origin).protocol !== 'https:') {
+    return NextResponse.json({ error: 'Application URL must use HTTPS.' }, { status: 500 });
+  }
+
   const token = randomBytes(32).toString('base64url');
   const tokenHash = createHash('sha256').update(token).digest('hex');
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
@@ -35,16 +44,6 @@ export async function POST(request: Request, context: Context) {
   });
   if (rotateError) return NextResponse.json({ error: 'Invitation resend is not authorized.' }, { status: 403 });
 
-  const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL;
-  if (process.env.NODE_ENV === 'production' && !configuredOrigin) {
-    await supabase.from('invitations').update({ status: 'revoked' }).eq('id', invitationId);
-    return NextResponse.json({ error: 'Application URL is not configured; invitation revoked.' }, { status: 500 });
-  }
-  const origin = configuredOrigin || new URL(request.url).origin;
-  if (process.env.NODE_ENV === 'production' && new URL(origin).protocol !== 'https:') {
-    await supabase.from('invitations').update({ status: 'revoked' }).eq('id', invitationId);
-    return NextResponse.json({ error: 'Application URL must use HTTPS; invitation revoked.' }, { status: 500 });
-  }
   const acceptUrl = new URL('/invite/accept', origin);
   acceptUrl.searchParams.set('token', token);
   const { data: workspace } = await supabase.from('workspaces').select('name').eq('id', workspaceId).maybeSingle();
@@ -57,6 +56,10 @@ export async function POST(request: Request, context: Context) {
       expiresAt,
     });
     if (delivery.status === 'sent') return NextResponse.json({ delivery: 'sent', expiresAt });
+    if (process.env.NODE_ENV === 'production') {
+      await supabase.from('invitations').update({ status: 'revoked' }).eq('id', invitationId);
+      return NextResponse.json({ error: 'Email delivery is unavailable; invitation revoked.' }, { status: 503 });
+    }
     return NextResponse.json({ delivery: 'not_configured', developmentPreviewUrl: acceptUrl.toString(), expiresAt });
   } catch {
     await supabase.from('invitations').update({ status: 'revoked' }).eq('id', invitationId);
