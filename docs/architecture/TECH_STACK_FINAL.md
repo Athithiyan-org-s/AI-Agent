@@ -1,5 +1,8 @@
 # Approved Technology Stack
-Status: Accepted; owner approval recorded 2026-11-28.| Area | Decision |
+
+Status: Accepted; owner approval recorded 2026-11-28.
+
+| Area | Decision |
 |---|---|
 | Web | Next.js App Router + React + TypeScript |
 | API | Next Route Handlers/BFF |
