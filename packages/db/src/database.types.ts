@@ -5,7 +5,7 @@ type TimestampFields={created_at:string;updated_at:string};
 type MembershipRole="owner"|"admin"|"manager"|"member"|"viewer";
 type MembershipStatus="active"|"pending"|"suspended"|"revoked";
 type InvitationStatus="pending"|"accepted"|"expired"|"revoked";
-export type Database={public:{Tables:{
+export type Database={__InternalSupabase:{PostgrestVersion:'12.2.3'};public:{Tables:{
 profiles:Table<{user_id:string;display_name:string|null;avatar_path:string|null;preferences:Json;created_at:string;updated_at:string},{user_id:string;display_name?:string|null;avatar_path?:string|null;preferences?:Json;created_at?:string;updated_at?:string},{display_name?:string|null;avatar_path?:string|null;preferences?:Json;updated_at?:string}>;
 organizations:Table<{id:string;name:string;slug:string;created_by:string}&TimestampFields,{id?:string;name:string;slug:string;created_by:string;created_at?:string;updated_at?:string},{name?:string;slug?:string;updated_at?:string}>;
 workspaces:Table<{id:string;organization_id:string|null;name:string;kind:"personal"|"organization";created_by:string}&TimestampFields,{id?:string;organization_id?:string|null;name:string;kind:"personal"|"organization";created_by:string;created_at?:string;updated_at?:string},{organization_id?:string|null;name?:string;kind?:"personal"|"organization";updated_at?:string}>;
