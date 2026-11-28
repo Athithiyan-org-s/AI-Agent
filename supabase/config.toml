@@ -2,11 +2,14 @@ project_id = "ai-agent-platform"
 
 [api]
 enabled = true
+port = 55433
 schemas = ["public"]
 extra_search_path = ["public", "extensions"]
 max_rows = 1000
 
 [db]
+port = 55432
+shadow_port = 55431
 major_version = 17
 
 [db.seed]
@@ -33,3 +36,7 @@ enabled = true
 
 [studio]
 enabled = true
+port = 55434
+
+[inbucket]
+port = 55435
