@@ -28,7 +28,7 @@ Application CI passed on code snapshot `6f28473`: formatting, lint, TypeScript, 
 
 Real hosted signup confirmation, Auth SMTP delivery, password-recovery email, Resend invitation delivery, and live account-to-account invitation journeys have not been run. They require a deployed HTTPS app, hosted Supabase Auth configuration, separate Auth SMTP and Resend sender configuration, and controlled test inboxes.
 
-Vercel deployment is deferred by the owner and will be revisited during the final hosting/deployment stage. No Vercel project or application deployment was created. Keep Phase 05 blocked until Phase 04's live acceptance gate is closed.
+Vercel deployment is deferred by the owner and will be revisited during the final hosting/deployment stage. No Vercel project or application deployment was created. The owner explicitly approved a sequencing exception: Phase 05 shell development proceeds while Phase 04 external acceptance remains outstanding. Phase 04 stays partially complete; Phase 05 is tracked independently and is not marked complete until its acceptance criteria pass.
 
 ## Development
 

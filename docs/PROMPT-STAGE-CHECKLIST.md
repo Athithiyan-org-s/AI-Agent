@@ -2,7 +2,7 @@
 
 This is the source-of-truth checklist for the sequential implementation prompts in docs/prompts/. Update this file whenever a stage changes status or a new stage prompt is issued. Do not mark a stage complete merely because code exists: use CI, tests, target-environment verification, and the phase acceptance criteria.
 
-**Current hand-off:** Phase 04 live hosted authentication/email acceptance remains outstanding. Phase 05 must not begin until Phase 04's acceptance gate is closed. Vercel deployment is explicitly deferred by the owner for a later hosting pass.
+**Current hand-off:** Phase 04 live hosted authentication/email acceptance remains outstanding. The owner explicitly authorized Phase 05 development as a sequencing exception; keep Phase 04 partially complete and track Phase 05 separately. Vercel deployment is explicitly deferred by the owner for a later hosting pass.
 
 | Stage | Prompt / workstream | Status | Exit condition / note |
 |---|---|---|---|
@@ -11,7 +11,7 @@ This is the source-of-truth checklist for the sequential implementation prompts 
 | 02 | Project foundation | [x] Complete | Foundation implemented; application CI passed |
 | 03 | Supabase database foundation and security | [x] Complete | Hosted project ACTIVE_HEALTHY/Postgres 17.12; migrations 001–008 applied; six public tables have RLS enabled and forced; grants, policies, Storage and synthetic remote tenant checks verified; hosted types generated. See docs/PHASE03_HOSTED_IMPLEMENTATION.md. |
 | 04 | Authentication and workspace management | [~] Partially complete | Hosted migrations 004 and 009–014 applied. Signup/sign-in/callback, verification resend, password recovery/reset, profile/avatar, personal/organization workspaces, settings, memberships, invitation lifecycle, audit history, token digest/rotation, durable expiry, and database resend cooldown are implemented. Hosted RPC privilege/search-path checks, synthetic invitation tests (rolled back), security/health advisors, and hosted RLS checks passed. Application CI passed on code snapshot 6f28473: format, lint, typecheck, 38 unit tests, production build and 5 Playwright browser smoke tests (run 46139799192). Database CI passed on the same snapshot (run 46139799244): migration replay, DB lint, pgTAP, type generation and generated-type/application typecheck. Remaining: deployed HTTPS app and runtime config; hosted Auth Site URL/redirect allow-list/email confirmation/Auth SMTP; separate Resend invitation delivery; live controlled-inbox signup/confirmation/login/recovery and invitation acceptance/rejection/expiry/cooldown/tenant-role journeys. Vercel is deferred by owner; no hosting deployment has been created. |
-| 05 | Application shell and design system | [ ] Not started | Start only after Phase 04 acceptance |
+| 05 | Application shell and design system | [~] In progress (sequencing exception) | Shell/sidebar/topbar, workspace selector, account menu, theme modes, command palette, notification empty state, breadcrumbs, future placeholders, tokens and UI primitives are committed on the feature branch. Unit tests and CI are pending. Phase 04 external acceptance remains open; owner authorized Phase 05 development before that gate. See docs/PHASE05_IMPLEMENTATION.md. |
 | 06 | Provider gateway | [ ] Not started | |
 | 07 | Model registry and Model Hub | [ ] Not started | |
 | 08 | AI chat | [ ] Not started | |
