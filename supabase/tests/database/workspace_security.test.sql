@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(48);
+select plan(51);
 
 -- Synthetic identities. Auth inserts provision profile and personal workspaces.
 
@@ -126,6 +126,18 @@ set local request.jwt.claims = '{"sub":"11111111-1111-4111-8111-111111111111","e
 select lives_ok($select public.resend_workspace_invitation((select id from public.invitations where invited_email='resend@test.local'),encode(extensions.digest('resend-new-token-0123456789abcdef','sha256'),'hex'),now()+interval '7 days')$,'authorized owner can resend and rotate invitation token');
 reset role;
 select is((select token_hash from public.invitations where invited_email='resend@test.local'),encode(extensions.digest('resend-new-token-0123456789abcdef','sha256'),'hex'),'resend stores only new token digest');
+
+
+-- Workspace settings RPC is atomic and owner/admin guarded.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"11111111-1111-4111-8111-111111111111","email":"alice@test.local","role":"authenticated"}';
+select lives_ok($select public.update_workspace_settings('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','Renamed Workspace','Renamed Org','example-org-renamed')$,'owner can atomically update organization workspace settings');
+reset role;
+select is((select name from public.organizations where slug='example-org-renamed'),'Renamed Org','organization settings update name and slug');
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"33333333-3333-4333-8333-333333333333","email":"charlie@test.local","role":"authenticated"}';
+select throws_ok($select public.update_workspace_settings('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','Unauthorized Rename',null,null)$,'42501',null,'nonmember cannot update workspace settings');
+reset role;
 
 select * from finish();
 rollback;
