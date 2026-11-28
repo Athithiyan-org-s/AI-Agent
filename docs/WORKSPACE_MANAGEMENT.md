@@ -1,0 +1,4 @@
+# Workspace Management
+Signup trigger provisions personal workspace plus owner membership in the Auth insert transaction. Organization creation uses create_organization_workspace RPC, creating organization/workspace/owner membership/audit atomically. Workspace list is filtered to active memberships. Switch API validates membership before setting an HttpOnly cookie; cookie is selection state only.
+
+Endpoints: GET/POST /api/workspaces, POST /api/workspaces/active, GET/PATCH /api/profile, POST/DELETE /api/profile/avatar, scoped member and invitation endpoints. Ownership transfer and workspace deletion are not implemented.

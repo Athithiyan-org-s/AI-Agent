@@ -1,0 +1,1 @@
+import{redirect}from'next/navigation';import{createSupabaseServerClient}from'@/server/supabase/server';export default async function AppLayout({children}:{children:React.ReactNode}){const s=await createSupabaseServerClient();const{data:{user}}=await s.auth.getUser();if(!user)redirect('/login');return children}

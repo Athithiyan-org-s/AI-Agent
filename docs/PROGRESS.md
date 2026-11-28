@@ -4,14 +4,9 @@ Updated 2026-11-28.
 | Phase | Status | Evidence |
 |---|---|---|
 | 00 | Complete | Audit documentation |
-| 01 | Complete | Owner approval 2026-11-28; ADRs Accepted |
-| 02 | Complete (foundation) | Application scaffold and remote CI passed; lockfile reproducibility gap documented |
-| 03 | In Progress | Local Supabase config, migrations, RLS, private Storage, pgTAP, DB CI and type integration committed; current remote verification pending |
-| 04 | Not Started | Auth experience and workspace management API/UI |
-| 05–21 | Not Started | Roadmap |
+| 01 | Complete | Owner-approved ADRs |
+| 02 | Complete (foundation) | Application CI passed |
+| 03 | Complete | DB CI 46123890370: migrations, lint, 40 pgTAP assertions, generated types and typecheck succeeded |
+| 04 | In Progress | Auth SSR flows, provisioning migration, org RPC, profile/workspace/member/invitation APIs, UI and audit added; CI/hosted verification pending |
 
-**Phase 02 prerequisite:** Verified CI passed on commit `1b02c2d5`: formatting, lint, TypeScript, unit tests, production build. [Run](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46119742141). Application foundation is present.
-
-**Phase 03 verification:** No local Docker execution environment. Database CI is configured to run local Supabase containers on GitHub-hosted Ubuntu. Migrations and pgTAP are not complete/verified until the latest run reports success.
-
-**No remote database changes:** Existing Supabase project was discovered, but no project is linked, modified, or provisioned.
+No hosted Supabase project changed. Email delivery is not configured. Phase 04 is not production-ready.

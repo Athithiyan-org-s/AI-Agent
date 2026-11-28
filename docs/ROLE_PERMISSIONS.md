@@ -1,0 +1,2 @@
+# Roles
+RLS, membership guard triggers and server APIs enforce access. Owner: full management; Admin: settings/member management except owner and admins; Manager: invitations for member/viewer; Member: workspace access; Viewer: read-only. Members cannot change their own role. Manager cannot elevate. Owner role cannot be granted by invite. Workspace deletion and ownership transfer are not implemented.

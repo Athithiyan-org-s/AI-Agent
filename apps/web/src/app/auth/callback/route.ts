@@ -1,0 +1,3 @@
+import {NextResponse} from 'next/server';import {createSupabaseServerClient} from '@/server/supabase/server';
+function safeNext(v:string|null){return v&&v.startsWith('/')&&!v.startsWith('//')&&!v.includes('\\')?v:'/app'}
+export async function GET(request:Request){const u=new URL(request.url),code=u.searchParams.get('code');if(!code)return NextResponse.redirect(new URL('/auth/error?reason=missing',u.origin));const s=await createSupabaseServerClient();const{error}=await s.auth.exchangeCodeForSession(code);if(error)return NextResponse.redirect(new URL('/auth/error?reason=expired',u.origin));return NextResponse.redirect(new URL(safeNext(u.searchParams.get('next')),u.origin))}
