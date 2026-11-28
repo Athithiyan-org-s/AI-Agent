@@ -27,6 +27,6 @@ describe('workspace selector', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, json: async () => ({ error: 'Denied' }) }));
     render(<WorkspaceSelector />);
     await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
-    expect(screen.getByRole('combobox')).toBeDisabled();
+    expect((screen.getByRole('combobox') as HTMLSelectElement).disabled).toBe(true);
   });
 });

@@ -103,7 +103,7 @@ export function AppShell({ children, userEmail }: { children: ReactNode; userEma
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [themeMode, setThemeMode] = useState<ThemeMode>('system');
-  const paletteTrigger = useRef<HTMLElement | null>(null);
+  const paletteTrigger = useRef<HTMLElement | null>(null);\n  const mobileTrigger = useRef<HTMLButtonElement | null>(null);\n  const mobileDrawer = useRef<HTMLElement | null>(null);
   const title = getRouteTitle(pathname);
 
   const applyTheme = useCallback((mode: ThemeMode) => {
@@ -159,7 +159,7 @@ export function AppShell({ children, userEmail }: { children: ReactNode; userEma
   const navigation = <nav className="sidebar-navigation" aria-label="Application navigation">
     {navigationGroups.map(group => <section className="navigation-group" key={group.label}>
       <h2 className="navigation-group-label">{group.label}</h2>
-      {group.items.map(item => <Link key={item.href} href={item.href} title={collapsed ? item.label : undefined} aria-current={isNavigationActive(pathname, item) ? 'page' : undefined} className={'navigation-link' + (isNavigationActive(pathname, item) ? ' active' : '')} onClick={() => setMobileOpen(false)}><ShellIcon name={item.icon} size={18} /><span>{item.label}</span></Link>)}
+      {group.items.map(item => <Link key={item.href} href={item.href} title={collapsed ? item.label : undefined} aria-label={collapsed ? item.label : undefined} aria-current={isNavigationActive(pathname, item) ? 'page' : undefined} className={'navigation-link' + (isNavigationActive(pathname, item) ? ' active' : '')} onClick={() => setMobileOpen(false)}><ShellIcon name={item.icon} size={18} /><span>{item.label}</span></Link>)}
     </section>)}
   </nav>;
 
@@ -170,11 +170,11 @@ export function AppShell({ children, userEmail }: { children: ReactNode; userEma
       <div className="sidebar-bottom"><Link className="sidebar-help" href="/app/help"><ShellIcon name="help" /><span>Help & support</span></Link><div className="sidebar-status"><span className="status-dot" /><span>Workspace foundation</span></div></div>
     </aside>
 
-    {mobileOpen && <div className="mobile-nav-overlay" onMouseDown={event => { if (event.target === event.currentTarget) setMobileOpen(false); }}><aside className="mobile-nav-drawer" role="dialog" aria-modal="true" aria-label="Application navigation"><div className="sidebar-brand"><Link href="/app"><span className="brand-mark"><ShellIcon name="sparkles" size={18} /></span><span className="brand-name">AI Workspace</span></Link><button className="icon-button" aria-label="Close navigation" onClick={() => setMobileOpen(false)}><ShellIcon name="close" /></button></div>{navigation}</aside></div>}
+    {mobileOpen && <div className="mobile-nav-overlay" onMouseDown={event => { if (event.target === event.currentTarget) setMobileOpen(false); }}><aside ref={mobileDrawer} className="mobile-nav-drawer" role="dialog" aria-modal="true" aria-label="Application navigation" onKeyDown={event => { if (event.key !== "Tab") return; const focusable = mobileDrawer.current?.querySelectorAll("a[href],button:not([disabled])"); if (!focusable?.length) return; const first = focusable[0], last = focusable[focusable.length - 1]; if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); } }}><div className="sidebar-brand"><Link href="/app"><span className="brand-mark"><ShellIcon name="sparkles" size={18} /></span><span className="brand-name">AI Workspace</span></Link><button className="icon-button" aria-label="Close navigation" onClick={() => setMobileOpen(false)}><ShellIcon name="close" /></button></div>{navigation}</aside></div>}
 
     <div className="app-main">
       <header className="app-topbar">
-        <div className="topbar-left"><button className="icon-button mobile-menu-trigger" aria-label="Open navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><ShellIcon name="menu" /></button><Breadcrumbs pathname={pathname} /></div>
+        <div className="topbar-left"><button ref={mobileTrigger} className="icon-button mobile-menu-trigger" aria-label="Open navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><ShellIcon name="menu" /></button><Breadcrumbs pathname={pathname} /></div>
         <div className="topbar-actions"><WorkspaceSelector /><button className="command-trigger" aria-label="Open command palette" onClick={() => { paletteTrigger.current = document.activeElement as HTMLElement; setPaletteOpen(true); }}><ShellIcon name="command" size={16} /><span>Search</span><kbd>⌘ K</kbd></button><div className="topbar-popover-wrap"><button className="icon-button" aria-label="Notifications" aria-expanded={notificationsOpen} onClick={() => { setNotificationsOpen(v => !v); setAccountOpen(false); }}><ShellIcon name="bell" /></button><Notifications open={notificationsOpen} close={() => setNotificationsOpen(false)} /></div><label className="theme-select-label"><ShellIcon name={themeMode === 'dark' ? 'moon' : themeMode === 'light' ? 'sun' : 'monitor'} size={16} /><select aria-label="Theme" value={themeMode} onChange={event => applyTheme(event.target.value as ThemeMode)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><div className="topbar-popover-wrap"><button className="account-trigger" aria-label="Open account menu" aria-expanded={accountOpen} onClick={() => { setAccountOpen(v => !v); setNotificationsOpen(false); }}><span className="account-avatar">{initials(userEmail)}</span><span className="account-email">{userEmail}</span><ShellIcon name="chevron-down" size={14} /></button>{accountOpen && <UserMenu email={userEmail} close={() => setAccountOpen(false)} />}</div></div>
       </header>
       <main id="main-content" className="app-content" tabIndex={-1}><div className="page-title-row"><div><p className="page-eyebrow">AI workspace</p><h1>{title}</h1></div>{pathname === '/app' && <span className="page-status-pill"><span className="status-dot" />Foundation</span>}</div>{children}</main>

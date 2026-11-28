@@ -105,8 +105,8 @@ button:disabled, select:disabled { cursor: not-allowed; opacity: .6; }
 .sidebar-brand > a { display: flex; align-items: center; gap: .65rem; min-width: 0; font-weight: 650; white-space: nowrap; }
 .brand-mark { width: 2.15rem; height: 2.15rem; display: grid; place-items: center; flex-shrink: 0; border-radius: .75rem; color: white; background: linear-gradient(135deg,#7c3aed,#0891b2); }
 .sidebar-collapsed .brand-name,.sidebar-collapsed .navigation-group-label,.sidebar-collapsed .navigation-link span,.sidebar-collapsed .sidebar-bottom span:not(.status-dot) { display: none; }
-.sidebar-collapsed .sidebar-brand { justify-content: center; }
-.sidebar-collapsed .sidebar-collapse { display: none; }
+.sidebar-collapsed .sidebar-brand { justify-content: space-between; padding-inline: 0; }
+.sidebar-collapsed .sidebar-collapse { display: inline-grid; }
 .sidebar-navigation { display: flex; flex-direction: column; gap: .85rem; }
 .navigation-group { display: grid; gap: .2rem; }
 .navigation-group-label { padding: .35rem .65rem; margin: 0; font-size: .66rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: hsl(var(--muted)); }
