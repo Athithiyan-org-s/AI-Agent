@@ -116,14 +116,14 @@ insert into public.invitations(workspace_id,invited_email,role,token_hash,expire
 values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','charlie@test.local','viewer',encode(extensions.digest('charlie-reject-token-0123456789abcdef','sha256'),'hex'),now()+interval '1 day','11111111-1111-4111-8111-111111111111');
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"33333333-3333-4333-8333-333333333333","email":"charlie@test.local","role":"authenticated"}';
-select lives_ok($select public.reject_workspace_invitation('charlie-reject-token-0123456789abcdef')$,'invitee can reject a matching invitation');
+select lives_ok($q$select public.reject_workspace_invitation('charlie-reject-token-0123456789abcdef')$q$,'invitee can reject a matching invitation');
 reset role;
 select is((select status from public.invitations where invited_email='charlie@test.local'),'rejected','rejection transitions invitation to rejected');
 insert into public.invitations(workspace_id,invited_email,role,token_hash,expires_at,invited_by)
 values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','resend@test.local','viewer',encode(extensions.digest('resend-old-token-0123456789abcdef','sha256'),'hex'),now()+interval '1 day','11111111-1111-4111-8111-111111111111');
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"11111111-1111-4111-8111-111111111111","email":"alice@test.local","role":"authenticated"}';
-select lives_ok($select public.resend_workspace_invitation((select id from public.invitations where invited_email='resend@test.local'),encode(extensions.digest('resend-new-token-0123456789abcdef','sha256'),'hex'),now()+interval '7 days')$,'authorized owner can resend and rotate invitation token');
+select lives_ok($q$select public.resend_workspace_invitation((select id from public.invitations where invited_email='resend@test.local'),encode(extensions.digest('resend-new-token-0123456789abcdef','sha256'),'hex'),now()+interval '7 days')$q$,'authorized owner can resend and rotate invitation token');
 reset role;
 select is((select token_hash from public.invitations where invited_email='resend@test.local'),encode(extensions.digest('resend-new-token-0123456789abcdef','sha256'),'hex'),'resend stores only new token digest');
 
@@ -131,12 +131,12 @@ select is((select token_hash from public.invitations where invited_email='resend
 -- Workspace settings RPC is atomic and owner/admin guarded.
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"11111111-1111-4111-8111-111111111111","email":"alice@test.local","role":"authenticated"}';
-select lives_ok($select public.update_workspace_settings('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','Renamed Workspace','Renamed Org','example-org-renamed')$,'owner can atomically update organization workspace settings');
+select lives_ok($q$select public.update_workspace_settings('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','Renamed Workspace','Renamed Org','example-org-renamed')$q$,'owner can atomically update organization workspace settings');
 reset role;
 select is((select name from public.organizations where slug='example-org-renamed'),'Renamed Org','organization settings update name and slug');
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"33333333-3333-4333-8333-333333333333","email":"charlie@test.local","role":"authenticated"}';
-select throws_ok($select public.update_workspace_settings('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','Unauthorized Rename',null,null)$,'42501',null,'nonmember cannot update workspace settings');
+select throws_ok($q$select public.update_workspace_settings('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','Unauthorized Rename',null,null)$q$,'42501',null,'nonmember cannot update workspace settings');
 reset role;
 
 select * from finish();
