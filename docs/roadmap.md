@@ -13,7 +13,7 @@
 A feature is Verified only after its acceptance checks and relevant automated tests pass. This roadmap is the source of truth; keep it updated in every phase PR.
 
 ## Phase 00 — Repository audit and product discovery
-**Status: Planning artifacts completed; remote commit verification pending.** Audit evidence and limits are recorded in `docs/audit/`. Remote inspection confirmed the foundation branch, open draft PR #1, documented architecture/data model, and runner workflow. Local working-tree state, full tree, package/test/deployment inventory, and workflow execution could not be verified.
+**Status: Complete (remote commit and PR update verified).** Audit evidence and limits are recorded in `docs/audit/`. Remote inspection confirmed the foundation branch, open draft PR #1, documented architecture/data model, and runner workflow. Local working-tree state, full tree, package/test/deployment inventory, and workflow execution could not be verified.
 
 Deliverables: inventory, status matrix, requirements, technology trade-offs, architecture review, database/security review, MVP backlog, risk register, and phase report. No application code, packages, migrations, or infrastructure were changed. The runner workflow remains unchanged.
 
