@@ -37,6 +37,11 @@ describe('authenticated application shell', () => {
     expect(screen.queryByRole('dialog', { name: 'Application navigation' })).toBeNull();
   });
 
+  it('marks the dashboard route as current', () => {
+    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    expect(screen.getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBe('page');
+  });
+
   it('opens and filters the command palette using keyboard shortcut', () => {
     render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
