@@ -6,7 +6,7 @@ Verification snapshot: 2026-11-28. This report distinguishes hosted Supabase che
 ## Repository checkpoint
 - Repository: Athithiyan-org-s/AI-Agent
 - Branch: feat/ai-platform-foundation
-- Latest application verification commit: 1cf3ea84c59428c76465f7267ea82ae5aaae6b4f
+- Latest application verification commit: 3852dbc82a78117bb3caa21b79791276814b7e91
 - PR #1: https://github.com/Athithiyan-org-s/AI-Agent/pull/1 (open, draft, unmerged)
 
 ## Hosted Supabase project
@@ -51,16 +51,16 @@ No database reset or replay was performed on the hosted project. All changes wer
 
 ## Automated verification
 ### Application CI
-Application CI passed on commit 1cf3ea84c59428c76465f7267ea82ae5aaae6b4f:
-https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46135316604
+Application CI passed on commit 3852dbc82a78117bb3caa21b79791276814b7e91:
+https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46135612017
 
 This run passed formatting/whitespace, lint, TypeScript, unit tests, and production build. Tests cover auth callback branches, safe redirects, signup normalization and verification resend, password recovery requests and completion, invitation accept/reject endpoint behavior, expired invitation HTTP 410 behavior, invitation recipient sign-in continuation, production invitation fail-closed checks, and protected-layout email-confirmation gating.
 
 ### Database CI
-Database CI passed on commit 971d1a4911f4e040245646b6fae67460ef338578:
-https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46133693197
+Database CI passed on commit 1cf3ea84c59428c76465f7267ea82ae5aaae6b4f:
+https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46135321773
 
-It replayed all migrations including 014 on a disposable Supabase stack, passed schema lint, passed 63 pgTAP assertions, generated database types and passed the generated-types/application type-check. Later commits in this Phase 04 continuation changed only application code/tests and documentation; no database migration changed after 014.
+It replayed all migrations including 014 on a disposable Supabase stack, passed schema lint, passed 63 pgTAP assertions, generated database types and passed the generated-types/application type-check. Later commits in this Phase 04 continuation changed only application code/tests and documentation; no database migration or database test SQL changed after 014.
 
 ## External acceptance still outstanding
 The connected Supabase tools available for this work expose project/database operations but not the hosted Auth control-plane configuration. Therefore this continuation could not inspect or verify:
