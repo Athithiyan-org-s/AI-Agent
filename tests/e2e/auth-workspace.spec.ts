@@ -51,8 +51,4 @@ test('protected application routes redirect unauthenticated visitors to sign in'
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
 
-test('protected application routes redirect unauthenticated visitors to sign in', async ({ page }) => {
-  await page.goto('/app');
-  await expect(page).toHaveURL(/login/);
-  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
-});
+
