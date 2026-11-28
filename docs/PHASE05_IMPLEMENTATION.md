@@ -119,3 +119,8 @@ Accessibility review of source and component behavior:
 ## Phase status
 
 **Phase 05 remains PARTIALLY COMPLETE** until the remediation CI succeeds and outstanding authenticated responsive/accessibility verification is addressed or explicitly accepted. Phase 04 remains **Partially complete**; hosted Auth URL/redirect/email-confirmation/SMTP, Resend delivery, and controlled live invitation acceptance remain external. No Vercel deployment was performed.
+
+
+## Acceptance remediation update
+
+The first Application CI attempt on documentation commit `d39ea15` successfully started disposable Supabase, applied migrations, and provisioned the synthetic confirmed user. It then failed during Prettier parsing of the new accessibility test (TypeScript type syntax). This was corrected in code commit `f1f4b0a80bcd405d18732371861d6005e6eb3f91`. No browser tests had executed on the failed attempt. Application CI and Database CI are rerunning; evidence on the final documentation SHA is still pending.

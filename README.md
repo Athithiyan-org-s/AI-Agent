@@ -33,3 +33,6 @@ Vercel deployment is deferred by the owner and will be revisited during the fina
 ## Development
 
 Local CLI/Docker is optional. GitHub Actions validates application and database changes using disposable CI services. CI does not deploy the web app or configure hosted Auth/email settings.
+
+
+Phase 05 CI first validated the disposable Supabase/test-user setup, then stopped on a Prettier parse error in the accessibility test before executing tests. Fixed in `f1f4b0a80bcd405d18732371861d6005e6eb3f91`; acceptance CI is pending.
