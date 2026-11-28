@@ -1,1 +1,24 @@
-'use client';import{useSearchParams}from'next/navigation';import{useState}from'react';export default function Accept(){const t=useSearchParams().get('token')||'';const[msg,setMsg]=useState(''),[err,setErr]=useState(''),[busy,setBusy]=useState(false);async function go(){setBusy(true);try{const r=await fetch('/api/invitations/accept',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t})});const d=await r.json();if(!r.ok)throw Error(d.error);setMsg('Invitation accepted. Redirecting…');location.assign('/app')}catch(e){setErr(e instanceof Error?e.message:'Acceptance failed')}finally{setBusy(false)}}return <main className="auth-shell"><section className="auth-card"><h1>Join workspace</h1><p>Sign in using the invited email, then accept.</p><button className="primary" disabled={!t||busy} onClick={go}>{busy?'Accepting…':'Accept invitation'}</button>{msg&&<p role="status" className="notice success">{msg}</p>}{err&&<p role="alert" className="notice error">{err}</p>}</section></main>}
+'use client';
+import { useSearchParams } from 'next/navigation';
+import { useState } from 'react';
+
+export default function AcceptInvitation() {
+  const token = useSearchParams().get('token') || '';
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function action(kind: 'accept' | 'reject') {
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const response = await fetch(kind === 'accept' ? '/api/invitations/accept' : '/api/invitations/reject', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Invitation action failed');
+      setMessage(kind === 'accept' ? 'Invitation accepted. Redirecting…' : 'Invitation declined.');
+      if (kind === 'accept') location.assign('/app');
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Invitation action failed'); }
+    finally { setBusy(false); }
+  }
+  return <main className="auth-shell"><section className="auth-card"><h1>Workspace invitation</h1><p>Sign in with the email address invited to this workspace.</p><button className="primary" disabled={!token || busy} onClick={() => action('accept')}>{busy ? 'Processing…' : 'Accept invitation'}</button><button className="secondary full" disabled={!token || busy} onClick={() => action('reject')}>Decline invitation</button>{message && <p role="status" className="notice success">{message}</p>}{error && <p role="alert" className="notice error">{error}</p>}</section></main>;
+}
