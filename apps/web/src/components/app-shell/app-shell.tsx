@@ -102,7 +102,10 @@ export function AppShell({ children, userEmail }: { children: ReactNode; userEma
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [themeMode, setThemeMode] = useState<ThemeMode>('system');
-  const paletteTrigger = useRef<HTMLElement | null>(null);\n  const mobileTrigger = useRef<HTMLButtonElement | null>(null);\n  const mobileDrawer = useRef<HTMLElement | null>(null);\n  const mobileWasOpen = useRef(false);
+  const paletteTrigger = useRef<HTMLElement | null>(null);
+  const mobileTrigger = useRef<HTMLButtonElement | null>(null);
+  const mobileDrawer = useRef<HTMLElement | null>(null);
+  const mobileWasOpen = useRef(false);
   const title = getRouteTitle(pathname);
 
   const applyTheme = useCallback((mode: ThemeMode) => {
