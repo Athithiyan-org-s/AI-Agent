@@ -21,6 +21,14 @@ describe('authenticated application shell', () => {
     expect(screen.getByLabelText('Active workspace')).toBeTruthy();
   });
 
+  it('supports collapsing and expanding the desktop sidebar', () => {
+    const { container } = render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+    expect((container.firstChild as HTMLElement).className).toContain('sidebar-collapsed');
+    fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
+    expect((container.firstChild as HTMLElement).className).not.toContain('sidebar-collapsed');
+  });
+
   it('opens the mobile navigation drawer and closes it with Escape', () => {
     render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
     fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
@@ -36,6 +44,14 @@ describe('authenticated application shell', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Search commands' }), { target: { value: 'Profile' } });
     expect(screen.getByRole('option', { name: /Go to Profile/ })).toBeTruthy();
     expect(screen.queryByRole('option', { name: /Go to Agents/ })).toBeNull();
+  });
+
+  it('activates a filtered command with Enter', () => {
+    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    fireEvent.keyDown(window, { key: 'k', metaKey: true });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search commands' }), { target: { value: 'Workspaces' } });
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search commands' }), { key: 'Enter' });
+    expect(push).toHaveBeenCalledWith('/app/workspaces');
   });
 
   it('shows an honest notifications empty state', () => {
