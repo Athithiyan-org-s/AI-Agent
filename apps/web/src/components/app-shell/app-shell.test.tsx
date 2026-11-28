@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { AppShell } from './app-shell';
 
-const push = vi.fn();
+const { push } = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock('next/navigation', () => ({ usePathname: () => '/app', useRouter: () => ({ push, refresh: vi.fn() }) }));
 
 describe('authenticated application shell', () => {
