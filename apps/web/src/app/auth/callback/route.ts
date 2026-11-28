@@ -1,3 +1,21 @@
-import {NextResponse} from 'next/server';import {createSupabaseServerClient} from '@/server/supabase/server';
-function safeNext(v:string|null){return v&&v.startsWith('/')&&!v.startsWith('//')&&!v.includes('\\')?v:'/app'}
-export async function GET(request:Request){const u=new URL(request.url),code=u.searchParams.get('code');if(!code)return NextResponse.redirect(new URL('/auth/error?reason=missing',u.origin));const s=await createSupabaseServerClient();const{error}=await s.auth.exchangeCodeForSession(code);if(error)return NextResponse.redirect(new URL('/auth/error?reason=expired',u.origin));return NextResponse.redirect(new URL(safeNext(u.searchParams.get('next')),u.origin))}
+import { NextResponse } from 'next/server';
+import { createSupabaseServerClient } from '@/server/supabase/server';
+
+export function safeNextPath(value: string | null) {
+  return value && value.startsWith('/') && !value.startsWith('//') && !value.includes('\\') ? value : '/app';
+}
+
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  const code = url.searchParams.get('code');
+  if (!code) return NextResponse.redirect(new URL('/auth/error?reason=missing', url.origin));
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.auth.exchangeCodeForSession(code);
+  if (error) return NextResponse.redirect(new URL('/auth/error?reason=expired', url.origin));
+  const destination = safeNextPath(url.searchParams.get('next'));
+  if (destination === '/auth/verified') {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user?.email_confirmed_at) return NextResponse.redirect(new URL('/auth/error?reason=unverified', url.origin));
+  }
+  return NextResponse.redirect(new URL(destination, url.origin));
+}
