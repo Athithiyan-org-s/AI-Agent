@@ -106,6 +106,7 @@ export function AppShell({ children, userEmail }: { children: ReactNode; userEma
   const mobileTrigger = useRef<HTMLButtonElement | null>(null);
   const mobileDrawer = useRef<HTMLElement | null>(null);
   const mobileWasOpen = useRef(false);
+  const previousPathname = useRef(pathname);
   const title = getRouteTitle(pathname);
 
   const applyTheme = useCallback((mode: ThemeMode) => {
@@ -169,7 +170,14 @@ export function AppShell({ children, userEmail }: { children: ReactNode; userEma
     if (!paletteOpen) paletteTrigger.current?.focus?.();
   }, [paletteOpen]);
 
-  useEffect(() => { setMobileOpen(false); setNotificationsOpen(false); setAccountOpen(false); }, [pathname]);
+  useEffect(() => {
+    if (previousPathname.current !== pathname) {
+      previousPathname.current = pathname;
+      setMobileOpen(false);
+      setNotificationsOpen(false);
+      setAccountOpen(false);
+    }
+  }, [pathname]);
 
   const navigation = <nav className="sidebar-navigation" aria-label="Application navigation">
     {navigationGroups.map(group => <section className="navigation-group" key={group.label}>
