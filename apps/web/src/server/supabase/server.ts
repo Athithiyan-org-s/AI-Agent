@@ -8,7 +8,7 @@ export async function createSupabaseServerClient() {
   const { url, anonKey } = assertSupabaseConfigured();
   const store = await cookies();
 
-  return createServerClient<Database>(url, anonKey, {
+  return createServerClient<Database, 'public'>(url, anonKey, {
     cookies: {
       getAll: () => store.getAll(),
       setAll: (items) => {
