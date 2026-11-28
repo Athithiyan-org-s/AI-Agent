@@ -47,3 +47,6 @@ This is the source-of-truth checklist for the sequential implementation prompts 
 
 
 Phase 05 follow-up: CI successfully initialized disposable Supabase and synthetic user, but formatting/parser failed before test execution. The TypeScript axe-test syntax was fixed in `f1f4b0a80bcd405d18732371861d6005e6eb3f91`; final CI evidence is pending.
+
+
+CI security refinement: local Supabase startup output is suppressed to avoid printing generated service keys, and the ephemeral anon/service keys and generated E2E password are masked in GitHub Actions logs. No secrets are committed.

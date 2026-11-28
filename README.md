@@ -36,3 +36,6 @@ Local CLI/Docker is optional. GitHub Actions validates application and database 
 
 
 Phase 05 CI first validated the disposable Supabase/test-user setup, then stopped on a Prettier parse error in the accessibility test before executing tests. Fixed in `f1f4b0a80bcd405d18732371861d6005e6eb3f91`; acceptance CI is pending.
+
+
+CI security refinement: local Supabase startup output is suppressed to avoid printing generated service keys, and the ephemeral anon/service keys and generated E2E password are masked in GitHub Actions logs. No secrets are committed.

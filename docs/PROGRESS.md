@@ -34,3 +34,6 @@ No hosted database reset or destructive operation was performed. No production A
 
 
 Phase 05 acceptance follow-up: CI confirmed the isolated Supabase stack and synthetic user fixture setup, then detected a Prettier parse error in the new axe test before lint/tests. Fixed in `f1f4b0a80bcd405d18732371861d6005e6eb3f91`; final CI re-run is pending.
+
+
+CI security refinement: local Supabase startup output is suppressed to avoid printing generated service keys, and the ephemeral anon/service keys and generated E2E password are masked in GitHub Actions logs. No secrets are committed.

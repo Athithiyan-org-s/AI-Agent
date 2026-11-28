@@ -29,7 +29,10 @@ jobs:
           version: latest
       - name: Start disposable Supabase and apply migrations
         run: |
-          supabase start -x studio,mailpit,edge-runtime,imgproxy
+          if ! supabase start -x studio,mailpit,edge-runtime,imgproxy > /tmp/supabase-start.log 2>&1; then
+            echo 'Disposable Supabase startup failed (startup output is suppressed to protect generated keys).'
+            exit 1
+          fi
           supabase db reset --local
       - name: Provision synthetic confirmed E2E user
         shell: bash
@@ -42,6 +45,9 @@ jobs:
           test -n "$url" && test -n "$anon" && test -n "$service"
           email=phase05-e2e@example.test
           password="$(openssl rand -base64 36)"
+          echo "::add-mask::$anon"
+          echo "::add-mask::$service"
+          echo "::add-mask::$password"
           echo "NEXT_PUBLIC_SUPABASE_URL=$url" >> "$GITHUB_ENV"
           echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$anon" >> "$GITHUB_ENV"
           echo "E2E_TEST_EMAIL=$email" >> "$GITHUB_ENV"

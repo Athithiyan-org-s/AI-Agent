@@ -124,3 +124,6 @@ Accessibility review of source and component behavior:
 ## Acceptance remediation update
 
 The first Application CI attempt on documentation commit `d39ea15` successfully started disposable Supabase, applied migrations, and provisioned the synthetic confirmed user. It then failed during Prettier parsing of the new accessibility test (TypeScript type syntax). This was corrected in code commit `f1f4b0a80bcd405d18732371861d6005e6eb3f91`. No browser tests had executed on the failed attempt. Application CI and Database CI are rerunning; evidence on the final documentation SHA is still pending.
+
+
+CI security refinement: local Supabase startup output is suppressed to avoid printing generated service keys, and the ephemeral anon/service keys and generated E2E password are masked in GitHub Actions logs. No secrets are committed.
