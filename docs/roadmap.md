@@ -3,8 +3,8 @@
 00 Repository audit — Complete.
 01 Architecture — Complete; approved 2026-11-28.
 02 Application foundation — Complete; application CI passed.
-03 Supabase DB/security — **Complete.** Hosted project ACTIVE_HEALTHY/Postgres 17.12. Applied migrations 001,002,003,005,006,007,008; six public tables RLS enabled/forced; policies/grants/constraints/indexes, private Storage and audit foundation verified. Remote synthetic tenant tests passed and rolled back; hosted types generated. See [Phase 03 report](PHASE03_HOSTED_IMPLEMENTATION.md).
-04 Authentication/workspaces — In Progress. Hosted migrations 004, 009, 010, 011, 012 and 013 applied. Signup trigger and organization RPC remote transaction checks passed; organization creation RPC is SECURITY INVOKER. Auth/profile/workspace/settings, invitation resend/reject, and persisted light/dark theme implemented. Latest GitHub CI pending; hosted Auth/SMTP E2E and provider configuration remain.
+03 Supabase DB/security — **Complete.** Hosted project ACTIVE_HEALTHY/Postgres 17.12. Phase 03 migrations 001,002,003,005,006,007,008 applied; six public tables RLS enabled/forced; policies/grants/constraints/indexes, private Storage and audit foundation verified. Remote synthetic tenant tests passed and rolled back; hosted types generated. See [Phase 03 report](PHASE03_HOSTED_IMPLEMENTATION.md).
+04 Authentication/workspaces — In Progress. Hosted migrations 004 and 009–014 applied. Auth/profile/workspace/settings, invitation resend/reject, expiry persistence, token rotation, database resend cooldown, audit logging, and persisted theme preference are implemented. Public privileged RPCs now use SECURITY INVOKER wrappers; private SECURITY DEFINER implementations have empty search paths and restricted grants. Hosted Supabase security advisor currently has zero findings. Application CI passed; Database CI migration/reset/lint passed but pgTAP needs a rerun after correcting malformed assertions and the stale org-RPC expectation. Hosted Auth/SMTP E2E and real email delivery remain unverified.
 05 App shell — Not Started; blocked on Phase 04 acceptance.
 06 Provider gateway — Not Started.
 07 Model Hub — Not Started.

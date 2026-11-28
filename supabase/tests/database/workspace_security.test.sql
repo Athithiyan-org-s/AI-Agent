@@ -43,7 +43,7 @@ select throws_ok($$insert into public.profiles(user_id) values ('22222222-2222-4
 
 select lives_ok($q$select public.create_organization_workspace('RPC Test Org','rpc-test-org','RPC Test Workspace')$q$,'owner can provision an organization through invoker RPC');
 
-select ok((select prosecdef from pg_proc where oid='public.create_organization_workspace(text,text,text)'::regprocedure),'organization provisioning RPC is security-definer with identity checks');
+select ok(not (select prosecdef from pg_proc where oid='public.create_organization_workspace(text,text,text)'::regprocedure),'organization provisioning public RPC is SECURITY INVOKER');
 select is((select count(*) from public.organizations),2::bigint,'organization creator can read their two organizations');
 select is((select count(*) from public.workspaces where id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),1::bigint,'owner can read org workspace');
 select is((select count(*) from public.workspace_members where workspace_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),3::bigint,'owner can read all workspace members');
@@ -98,8 +98,8 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"44444444-4444-4444-8444-444444444444","email":"dave@test.local","role":"authenticated"}';
 select is(public.accept_workspace_invitation('dave-invite-token-0123456789abcdef'),'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid,'invitee accepts matching email invitation');
 select is((select role from public.workspace_members where workspace_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' and user_id='44444444-4444-4444-8444-444444444444'),'member','acceptance grants invitation role');
-select throws_ok($select public.accept_workspace_invitation('dave-invite-token-0123456789abcdef')$,'22023',null,'accepted invitation cannot be replayed');
-select throws_ok($select public.accept_workspace_invitation('expired-invite-token-0123456789abcdef')$,'42501',null,'another email cannot mutate an expired invitation');
+select throws_ok($$select public.accept_workspace_invitation('dave-invite-token-0123456789abcdef')$$,'22023',null,'accepted invitation cannot be replayed');
+select throws_ok($$select public.accept_workspace_invitation('expired-invite-token-0123456789abcdef')$$,'42501',null,'another email cannot mutate an expired invitation');
 reset role;
 
 set local role authenticated;

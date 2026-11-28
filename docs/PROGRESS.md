@@ -8,9 +8,9 @@ See [Prompt Stage Checklist](PROMPT-STAGE-CHECKLIST.md) for the full 00–21 tra
 | 00 | Complete | Repository/product audit reports |
 | 01 | Complete | Owner-approved ADRs dated 2026-11-28 |
 | 02 | Complete (foundation) | Application CI passed |
-| 03 | **Complete** | Hosted project ACTIVE_HEALTHY/Postgres 17.12; migrations 001,002,003,005,006,007,008 applied; six public tables RLS enabled+forced; policies/grants/indexes/constraints/storage/audit verified; remote synthetic tenant runtime checks passed and rolled back; hosted types generated. See [Phase 03 report](PHASE03_HOSTED_IMPLEMENTATION.md). |
-| 04 | In Progress | Hosted migrations 004, 009 and 010 applied; signup trigger and org creation RPC remote transaction checks passed. Auth/profile/workspace/settings, invitation resend/reject, and persisted light/dark theme flows implemented. Latest GitHub CI pending; hosted Auth/SMTP E2E and external email delivery remain unverified. |
+| 03 | **Complete** | Hosted project ACTIVE_HEALTHY/Postgres 17.12; Phase 03 migrations 001,002,003,005,006,007,008 applied; six public tables RLS enabled+forced; policies/grants/indexes/constraints/Storage/audit verified; remote synthetic tenant tests passed and rolled back; hosted types generated. See [Phase 03 report](PHASE03_HOSTED_IMPLEMENTATION.md). |
+| 04 | In Progress | Hosted migrations 004 and 009–014 applied. Migration 014 provides invoker-facing public RPCs, private privileged implementations, durable invitation expiry, and database-enforced resend cooldown. Hosted security advisor: zero findings; four informational unused-index notices remain. Remote synthetic expiry/valid-acceptance test passed and rolled back. Application CI passed on commit 212a651. Database CI migration/reset and schema lint passed, but pgTAP failed due to two malformed test assertions and an outdated organization RPC security expectation; these tests are corrected in the next commit and require a fresh CI run. Hosted Auth/SMTP and real Resend delivery E2E remain unverified. |
 
-Phase 03 used authorized remote Supabase and GitHub integrations. No local CLI or Docker required. No destructive operation or production auth setting change.
+Phase 03/04 used authorized remote Supabase and GitHub integrations. No local CLI or Docker was required on the owner's computer. No hosted database reset or destructive data operation was performed.
 
 **Phase 05 remains not started until Phase 04 acceptance.**

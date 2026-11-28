@@ -57,6 +57,7 @@ export type Database = {
           id: string
           invited_by: string
           invited_email: string
+          last_resent_at: string | null
           role: string
           status: string
           token_hash: string
@@ -70,6 +71,7 @@ export type Database = {
           id?: string
           invited_by: string
           invited_email: string
+          last_resent_at?: string | null
           role: string
           status?: string
           token_hash: string
@@ -83,6 +85,7 @@ export type Database = {
           id?: string
           invited_by?: string
           invited_email?: string
+          last_resent_at?: string | null
           role?: string
           status?: string
           token_hash?: string
