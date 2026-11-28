@@ -15,7 +15,7 @@ Excluded: provider connections, model execution, chat, agents, workflows, tool e
 - `components/app-shell/routes.ts`: centralized navigation groups, route labels, active-route matching, and breadcrumb mapping.
 - `components/app-shell/icons.tsx`: lightweight SVG icon component, avoiding a new icon dependency.
 - `components/app-shell/workspace-selector.tsx`: uses existing authenticated `/api/workspaces` and `/api/workspaces/active` endpoints; switch requests are server-authorized and refresh the server context.
-- `app/app/[module]/page.tsx`: clearly marked placeholders for future single-segment modules. Existing static pages continue to take precedence.
+- `app/app/[module]/page.tsx`: clearly marked placeholders for future single-segment modules. Existing static pages continue to take precedence.\n- `app/app/team/page.tsx` and `app/app/settings/page.tsx`: server-side redirects resolve the active workspace through an authorized membership query, then route to the existing workspace team/settings pages; if no active membership exists, redirect to workspace management.
 
 ## Navigation map
 
@@ -28,7 +28,7 @@ Excluded: provider connections, model execution, chat, agents, workflows, tool e
 | Workspace | `/app/workspaces`, `/app/team`, `/app/settings` |
 | Account | `/app/profile`, `/app/account-settings` |
 
-The profile, workspace listing, workspace team, and workspace settings pages remain implemented. The workspace-specific team and settings routes link to one another. Future module routes state that they are not implemented and contain no simulated records or inert action buttons.
+The profile, workspace listing, workspace team, and workspace settings pages remain implemented. The top-level Team and Workspace settings links redirect to the selected authorized workspace's existing pages. Workspace-specific team and settings pages link to one another. Future module routes state that they are not implemented and contain no simulated records or inert action buttons.
 
 ## Shell interactions
 
@@ -81,7 +81,7 @@ Checks intended by CI: Prettier/whitespace, lint, TypeScript, unit tests, produc
 - Future module placeholders are navigation only.
 - Theme preference is browser-local, not synchronized to the profile.
 - Sidebar collapse preference is not persisted.
-- Account settings and generic team/settings navigation destinations are placeholders; workspace-specific settings/team pages remain functional.
+- Account settings and Help/support remain future placeholders. Team and Workspace settings are implemented by resolving the selected authorized workspace and redirecting to its existing page.
 - Vercel deployment and all production runtime secrets remain deferred.
 
 ## Phase status
