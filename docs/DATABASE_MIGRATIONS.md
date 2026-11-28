@@ -2,15 +2,24 @@
 
 Migration SQL under `supabase/migrations` is the source of truth.
 
-## Daily workflow
-1. Start local stack: `pnpm db:start`.
-2. Create a timestamped migration using the Supabase CLI: `supabase migration new descriptive_name`.
-3. Edit the generated SQL.
-4. Apply the complete migration chain to a disposable local DB: `pnpm db:reset`.
-5. Run security tests: `pnpm db:test`.
-6. Lint: `pnpm db:lint`.
-7. Regenerate types: `pnpm db:types`.
-8. Run application type checks: `pnpm typecheck`.
-9. Commit migration and generated types together.
+## Hosted deployment record
+The connected project was inspected before applying DDL; it had no public app tables or recorded migrations. Applied:
+- `20261128000100_workspace_security_foundation.sql`
+- `20261128000200_invitation_expiry_and_privilege_grants.sql`
+- `20261128000300_storage_viewer_permissions.sql`
+- `20261128000500_harden_rls_auto_enable_function.sql`
+- `20261128000600_least_privilege_table_grants_and_org_policy.sql`
 
-Never use the local reset command against a linked production database. Destructive changes require review, backups, and a rollback/forward-fix plan.
+Migration 004 is intentionally not hosted-applied because it contains Phase 04 auth provisioning and organization/avatar/audit triggers. See [remote report](PHASE03_HOSTED_IMPLEMENTATION.md).
+
+## Remote workflow
+1. Inspect project health and existing migration/schema state.
+2. Review SQL, destructive operations, grants, RLS and dependencies.
+3. Commit migration file to feature branch.
+4. Apply through authorized Supabase integration to the explicitly approved project.
+5. Verify migration history, schema, policies, grants, indexes and advisors.
+6. Generate hosted schema types from the actual database and commit snapshot.
+7. Run CI on a disposable DB; never point CI at production.
+
+## Optional local workflow
+Contributor-only commands: `pnpm db:start`, `pnpm db:reset`, `pnpm db:test`, `pnpm db:lint`, `pnpm db:types`. Do not use reset against hosted.

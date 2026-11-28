@@ -1,23 +1,19 @@
-# Supabase local development
+# Supabase Setup
 
-This repository contains a local Supabase configuration only. The existing remote project is not linked or changed.
+## Hosted project
+Authorized remote target verified 2026-11-28:
+- Project: AI Agent Project
+- Ref: `imcxwffahbtprubnpzur`
+- Region: Seoul (`ap-northeast-2`)
+- Status: ACTIVE_HEALTHY
+- PostgreSQL 17.12
 
-## Install CLI
-Use the official Supabase CLI installation instructions: https://supabase.com/docs/guides/cli. CI uses the official `supabase/setup-cli` action. Docker Desktop/Engine is required for local stack execution.
+Phase 03 core migrations were applied directly through the authorized Supabase integration. No project was created, no reset was performed, and no secrets were exposed.
 
-## Commands
-From the repository root:
-```bash
-pnpm db:start       # starts local Supabase containers
-pnpm db:stop        # stops local containers
-pnpm db:reset       # resets local DB, applies migrations and seed
-pnpm db:test        # runs pgTAP files
-pnpm db:lint        # lints public/private local schema
-pnpm db:types       # regenerate TypeScript types from local schema
-```
-Local Studio, API, Auth, Storage, and Realtime endpoints are printed by `supabase start`.
+See [Phase 03 hosted implementation](PHASE03_HOSTED_IMPLEMENTATION.md) for migration records, schema verification and limitations.
 
-Copy `.env.example` to `.env.local` for web app configuration. Use the local Supabase URL and publishable/anon key printed by CLI. Do not copy service credentials into browser variables.
+## Remote-only operations
+Users without local development tools do not need to run Supabase CLI or Docker for remote implementation. Migrations are committed to GitHub and applied via the authorized integration. CI validates migrations against a disposable local Supabase environment.
 
-## No remote link
-Do not run `supabase link` or `supabase db push` until a remote target and deployment authorization are explicitly approved. Phase 03 CI uses disposable local containers and no secrets.
+## Optional local development
+Local CLI/Docker setup is only for contributors who want a local stack. It is not required for hosted migration work.
