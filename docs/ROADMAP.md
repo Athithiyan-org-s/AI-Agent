@@ -14,7 +14,7 @@
 | 03 | Supabase database foundation and security | **Complete** — hosted migrations 001–014 and security hardening documented |
 | 04 | Authentication, profiles, workspaces and invitations | **Partially complete** — implementation and automated CI pass; hosted Auth/email and live HTTPS acceptance remain outstanding |
 | 05 | Production readiness, responsive UX, accessibility and E2E validation | **In progress** — CI remediation underway; authenticated responsive viewport and accessibility/contrast verification remain outstanding |
-| 05.1 | Product experience and UI/UX enhancement | **In progress** — source audit and route/state inventory committed; workspace/profile/team/settings loading, retry, error/success, validation and duplicate-action guards implemented with focused tests; test execution and browser validation pending |
+| 05.1 | Product experience and UI/UX enhancement | **In progress** — source audit and route/state inventory committed; workspace/profile/team/settings loading, retry, error/success, validation and duplicate-action guards implemented with focused tests; dashboard UX-03 now separates available foundation actions from planned AI capabilities; test execution and browser validation pending |
 | 06 | Production-grade AI Agent Runtime | **Next** — not started |
 | 07 | Multi-agent orchestration and collaboration | Planned |
 | 08 | Memory and knowledge system | Planned |
@@ -90,6 +90,7 @@ Phase 05 must not be marked complete until all applicable items are verified and
 ### Phase 05.1 acceptance criteria
 
 - [ ] Audit is based on the actual current app and documented routes/screens.
+- [x] Dashboard clearly separates existing account/workspace actions from planned AI capabilities (source implementation; visual verification pending).
 - [ ] Each change has defined scope, acceptance criteria and a dependency/phase owner.
 - [ ] Core flows are usable and visually consistent across supported breakpoints.
 - [ ] No duplicate feature scope or unsupported/fake functionality is introduced.
