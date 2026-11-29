@@ -1,5 +1,7 @@
 name: Supabase Database CI
 on:
+  push:
+    branches: [feat/ai-platform-foundation]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -25,7 +27,16 @@ jobs:
         with:
           version: v2.stable
       - name: Start required local Supabase services
-        run: supabase start -x studio,mailpit,edge-runtime,imgproxy
+        run: |
+          if ! docker info >/dev/null 2>&1; then
+            echo "::error::Docker daemon is unavailable to this self-hosted runner."
+            exit 1
+          fi
+          if ! supabase start -x studio,mailpit,edge-runtime,imgproxy > /tmp/supabase-start.log 2>&1; then
+            echo "::error::Supabase startup failed. Sanitized diagnostic tail follows."
+            sed -E 's/(eyJ[A-Za-z0-9._-]{20,})/[REDACTED_JWT]/g; s/(password|secret|token|key)([=: ]+)[^[:space:]]+/\\1\\2[REDACTED]/Ig' /tmp/supabase-start.log | tail -n 80
+            exit 1
+          fi
       - name: Apply migrations and synthetic seed
         run: supabase db reset --local
       - name: Database lint
