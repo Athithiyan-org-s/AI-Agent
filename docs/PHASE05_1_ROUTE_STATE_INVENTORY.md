@@ -102,3 +102,11 @@ These are source-level changes and test files. **The tests have not yet been exe
 - Active-workspace context failure is presented as a warning without hiding memberships or disabling switching.
 - Switching shows a pending status and preserves the action after an API error; create-form slug guidance is associated with the field and stale errors clear during edits.
 - Added focused source tests for active state, retry, switching failure, and duplicate create prevention; tests remain unexecuted.
+
+
+## UX-05 profile refinement
+
+- Profile fields are grouped into account information, preferences, and avatar sections with concise guidance.
+- JSON preferences can be formatted without changing the schema; invalid JSON/non-object values remain rejected and correction clears stale feedback.
+- Avatar preview failure displays a placeholder. Avatar path is not shown, removal confirmation is required, and upload feedback distinguishes storage success from preview refresh.
+- Focused tests added; not executed.
