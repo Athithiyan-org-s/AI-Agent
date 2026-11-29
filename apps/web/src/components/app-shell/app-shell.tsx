@@ -102,6 +102,7 @@ export function AppShell({ children, userEmail }: { children: ReactNode; userEma
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [themeMode, setThemeMode] = useState<ThemeMode>('system');
+  const [themeReady, setThemeReady] = useState(false);
   const paletteTrigger = useRef<HTMLElement | null>(null);
   const mobileTrigger = useRef<HTMLButtonElement | null>(null);
   const mobileDrawer = useRef<HTMLElement | null>(null);
@@ -124,6 +125,7 @@ export function AppShell({ children, userEmail }: { children: ReactNode; userEma
     const mode: ThemeMode = stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'system';
     setThemeMode(mode);
     applyTheme(mode);
+    setThemeReady(true);
   }, [applyTheme]);
 
   useEffect(() => {
