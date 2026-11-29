@@ -124,7 +124,7 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
   }
 
   async function removeMember(userId: string) {
-    if (busyId || !confirm('Remove this workspace member?')) return;
+    if (busyId || !window.confirm('Remove this workspace member?')) return;
     setError('');
     setMessage('');
     setBusyId('remove:' + userId);
@@ -146,7 +146,7 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
   }
 
   async function revoke(id: string) {
-    if (busyId || !confirm('Revoke this invitation?')) return;
+    if (busyId || !window.confirm('Revoke this invitation?')) return;
     setError('');
     setMessage('');
     setBusyId('revoke:' + id);
@@ -185,7 +185,7 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
 
   return (
     <section className="app-page">
-      <section className="dashboard" aria-busy={loading}>
+      <section className="dashboard" aria-busy={loading || Boolean(busyId)}>
         <h2>Workspace team</h2>
         <p><Link href={'/app/workspaces/' + workspaceId + '/settings'}>Workspace settings →</Link></p>
         <p className="muted">Database policies authorize every action.</p>
@@ -200,11 +200,11 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
 
         {!loading && !error && (
           <>
-            <article className="dashboard-card">
+            <article className="dashboard-card" aria-busy={Boolean(busyId)}>
               <h2>Members</h2>
               {!members.length && <p className="muted">No members are currently listed for this workspace.</p>}
               {members.map((member) => (
-                <div className="workspace-row" key={member.user_id}>
+                <div className="workspace-row" key={member.user_id} aria-busy={busyId === 'role:' + member.user_id || busyId === 'remove:' + member.user_id}>
                   <div><strong>Member ID: {member.user_id.slice(0, 8)}…</strong><p className="muted">{member.status}{member.joined_at ? ' · Joined ' + new Date(member.joined_at).toLocaleDateString() : ''}</p></div>
                   <select aria-label={'Role ' + member.user_id} value={member.role} onChange={(event) => void updateRole(member.user_id, event.target.value)} disabled={member.role === 'owner' || Boolean(busyId)}>
                     <option value="admin">Admin</option><option value="manager">Manager</option><option value="member">Member</option><option value="viewer">Viewer</option>
@@ -218,20 +218,20 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
 
             <article className="dashboard-card">
               <h2>Invite teammate</h2>
-              <form className="auth-form" onSubmit={invite}>
-                <label>Email<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
-                <label>Role<select value={role} onChange={(event) => setRole(event.target.value)} disabled={Boolean(busyId)}><option value="member">Member</option><option value="viewer">Viewer</option><option value="manager">Manager</option><option value="admin">Admin</option></select></label>
+              <form className="auth-form" onSubmit={invite} aria-busy={busyId === 'create'}>
+                <label htmlFor="team-invite-email">Email<input id="team-invite-email" type="email" value={email} onChange={(event) => { setEmail(event.target.value); setError(''); setMessage(''); }} required autoComplete="email" /></label>
+                <label htmlFor="team-invite-role">Role<select id="team-invite-role" value={role} onChange={(event) => { setRole(event.target.value); setError(''); setMessage(''); }} disabled={Boolean(busyId)}><option value="member">Member</option><option value="viewer">Viewer</option><option value="manager">Manager</option><option value="admin">Admin</option></select></label>
                 <button className="primary" disabled={Boolean(busyId)}>{busyId === 'create' ? 'Sending…' : 'Create invitation'}</button>
               </form>
               {preview && <p>Development preview: <a href={preview}>Open invitation link</a></p>}
             </article>
 
-            <article className="dashboard-card">
+            <article className="dashboard-card" aria-busy={invitationLoading || busyId.startsWith('resend:') || busyId.startsWith('revoke:')}>
               <h2>Pending invitations</h2>
               {invitationError && <div className="feedback feedback-error" role="alert"><p>{invitationError}</p><button className="secondary" type="button" onClick={() => void retryInvitations()} disabled={invitationLoading}>{invitationLoading ? 'Retrying…' : 'Retry invitations'}</button></div>}
               {!invitationError && !invitations.length && <p className="muted">There are no pending invitations.</p>}
               {invitations.map((invitation) => (
-                <div className="workspace-row" key={invitation.id}>
+                <div className="workspace-row" key={invitation.id} aria-busy={busyId === 'resend:' + invitation.id || busyId === 'revoke:' + invitation.id}>
                   <div><strong>{invitation.invited_email}</strong><p className="muted">Role: {invitation.role} · Expires {new Date(invitation.expires_at).toLocaleDateString()}</p></div>
                   <button className="secondary" disabled={Boolean(busyId)} onClick={() => void resend(invitation)}>{busyId === 'resend:' + invitation.id ? 'Sending…' : 'Resend'}</button>
                   <button className="secondary" disabled={Boolean(busyId)} onClick={() => void revoke(invitation.id)}>{busyId === 'revoke:' + invitation.id ? 'Revoking…' : 'Revoke'}</button>
