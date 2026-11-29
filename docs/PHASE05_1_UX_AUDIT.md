@@ -248,3 +248,10 @@ Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements i
 - Fixed the Team page conditional: member/invitation content remains rendered after a mutation-level error; only a team-load failure hides the content. This preserves context and lets the user correct/retry without losing the form/list.
 - Extended invitation failure regression test to assert the Members section and invitation email field remain available after a failed create request.
 - Source and regression test committed. **Tests not executed**; browser validation pending.
+
+
+## UX-09 profile avatar feedback integrity checkpoint (2026-11-29)
+
+- Avatar upload success is now reported independently from signed-preview refresh. If the preview endpoint fails or returns invalid JSON after a successful upload, the UI accurately reports that the avatar was uploaded while its preview could not refresh; it no longer misreports the upload as failed.
+- Added regression test for successful upload followed by malformed preview response.
+- Source and test committed. **Tests not executed**; browser/runtime validation pending.
