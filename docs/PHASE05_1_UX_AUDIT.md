@@ -164,3 +164,10 @@ Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements i
 - Navigation links now always have explicit accessible names and matching title text, including at the tablet breakpoint where CSS turns the sidebar into icon-only navigation. Planned destinations retain their planned qualifier in those names.
 - Added focused regression coverage for explicit link names and the mobile drawer's initial focus, Escape dismissal, and focus restoration.
 - **Verification pending:** tests are committed but not executed; no browser/screen-reader evidence yet.
+
+
+## UX-07 workspace selector recovery checkpoint
+
+- Workspace membership retrieval and active-workspace context lookup now fail independently. When membership succeeds but active context is unavailable, the selector remains usable with a warning and a safe first-membership fallback.
+- A retry action reloads workspace context after a loading failure. Switching is guarded against duplicate submissions and the selector reports loading/switching state via `aria-busy`.
+- Regression tests cover degraded active-context lookup and membership-load retry. Tests remain unexecuted; browser verification pending.
