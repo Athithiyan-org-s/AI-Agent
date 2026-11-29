@@ -233,3 +233,11 @@ Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements i
 - When the pathname changes, the application closes transient shell surfaces and programmatically focuses the main content container to provide a clear keyboard/screen-reader context after navigation.
 - Mobile drawer route changes suppress stale focus restoration to the drawer trigger so the new route's main content receives focus.
 - Added a regression test for route-change focus. **Not executed**; runtime/browser validation remains pending.
+
+
+## UX-08 workspace selector resilience checkpoint (2026-11-29)
+
+- Workspace switch now requires the API response to confirm the exact requested workspace ID before updating local selection or refreshing the route. A malformed/mismatched success response is treated as an error and retains the prior selection.
+- Selector feedback is associated to the select with `aria-describedby`; the status/error region has a stable ID. Retry action is explicitly named “Retry workspace loading.”
+- Added regression coverage for mismatched switch response; existing membership-load retry test updated for the explicit button label.
+- Source changes committed. **Tests not executed**; browser/runtime validation remains pending.
