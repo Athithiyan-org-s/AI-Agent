@@ -1,37 +1,37 @@
 import type { ShellIconName } from './icons';
 
-export type NavigationItem = { label: string; href: string; icon: ShellIconName; description?: string };
+export type NavigationItem = { label: string; href: string; icon: ShellIconName; description?: string; availability: 'available' | 'planned' };
 export type NavigationGroup = { label: string; items: NavigationItem[] };
 
 export const navigationGroups: NavigationGroup[] = [
-  { label: 'Main', items: [{ label: 'Dashboard', href: '/app', icon: 'home' }] },
+  { label: 'Main', items: [{ label: 'Dashboard', href: '/app', icon: 'home', availability: 'available' }] },
   { label: 'AI workspace', items: [
-    { label: 'Chat', href: '/app/chat', icon: 'message', description: 'AI conversations' },
-    { label: 'Models', href: '/app/models', icon: 'layers', description: 'Model catalog' },
-    { label: 'Compare', href: '/app/compare', icon: 'scale', description: 'Compare models' },
-    { label: 'Agents', href: '/app/agents', icon: 'bot', description: 'Agent builder' },
-    { label: 'Agent teams', href: '/app/agent-teams', icon: 'users', description: 'Multi-agent teams' },
-    { label: 'Workflows', href: '/app/workflows', icon: 'workflow', description: 'Workflow automation' },
+    { label: 'Chat', href: '/app/chat', icon: 'message', description: 'AI conversations', availability: 'planned' },
+    { label: 'Models', href: '/app/models', icon: 'layers', description: 'Model catalog', availability: 'planned' },
+    { label: 'Compare', href: '/app/compare', icon: 'scale', description: 'Compare models', availability: 'planned' },
+    { label: 'Agents', href: '/app/agents', icon: 'bot', description: 'Agent builder', availability: 'planned' },
+    { label: 'Agent teams', href: '/app/agent-teams', icon: 'users', description: 'Multi-agent teams', availability: 'planned' },
+    { label: 'Workflows', href: '/app/workflows', icon: 'workflow', description: 'Workflow automation', availability: 'planned' },
   ] },
   { label: 'Knowledge & productivity', items: [
-    { label: 'Knowledge', href: '/app/knowledge', icon: 'book' },
-    { label: 'Documents', href: '/app/documents', icon: 'file' },
-    { label: 'Research', href: '/app/research', icon: 'search' },
-    { label: 'Coding', href: '/app/coding', icon: 'code' },
+    { label: 'Knowledge', href: '/app/knowledge', icon: 'book', availability: 'planned' },
+    { label: 'Documents', href: '/app/documents', icon: 'file', availability: 'planned' },
+    { label: 'Research', href: '/app/research', icon: 'search', availability: 'planned' },
+    { label: 'Coding', href: '/app/coding', icon: 'code', availability: 'planned' },
   ] },
   { label: 'Operations', items: [
-    { label: 'Approvals', href: '/app/approvals', icon: 'check' },
-    { label: 'Integrations', href: '/app/integrations', icon: 'plug' },
-    { label: 'Activity', href: '/app/activity', icon: 'activity' },
+    { label: 'Approvals', href: '/app/approvals', icon: 'check', availability: 'planned' },
+    { label: 'Integrations', href: '/app/integrations', icon: 'plug', availability: 'planned' },
+    { label: 'Activity', href: '/app/activity', icon: 'activity', availability: 'planned' },
   ] },
   { label: 'Workspace', items: [
-    { label: 'Workspaces', href: '/app/workspaces', icon: 'building' },
-    { label: 'Team', href: '/app/team', icon: 'users' },
-    { label: 'Workspace settings', href: '/app/settings', icon: 'settings' },
+    { label: 'Workspaces', href: '/app/workspaces', icon: 'building', availability: 'available' },
+    { label: 'Team', href: '/app/team', icon: 'users', availability: 'planned', description: 'Workspace team management (select a workspace first)' },
+    { label: 'Workspace settings', href: '/app/settings', icon: 'settings', availability: 'planned', description: 'Workspace settings (select a workspace first)' },
   ] },
   { label: 'Account', items: [
-    { label: 'Profile', href: '/app/profile', icon: 'user' },
-    { label: 'Account settings', href: '/app/account-settings', icon: 'settings' },
+    { label: 'Profile', href: '/app/profile', icon: 'user', availability: 'available' },
+    { label: 'Account settings', href: '/app/account-settings', icon: 'settings', availability: 'planned' },
   ] },
 ];
 
