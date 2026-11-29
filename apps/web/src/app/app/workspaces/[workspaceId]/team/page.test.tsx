@@ -115,29 +115,78 @@ describe('workspace team UX states', () => {
     expect(screen.queryByText('old@example.com')).toBeNull();
   });
 
-  it('ignores stale team and invitation responses after switching workspaces', async () => {
-    let resolveOldMembers!: (response: { ok: boolean; json: () => Promise<unknown> }) => void;
-    let resolveOldInvitations!: (response: { ok: boolean; json: () => Promise<unknown> }) => void;
-    const oldMembers = new Promise<{ ok: boolean; json: () => Promise<unknown> }>((resolve) => { resolveOldMembers = resolve; });
-    const oldInvitations = new Promise<{ ok: boolean; json: () => Promise<unknown> }>((resolve) => { resolveOldInvitations = resolve; });
+
+  it('ignores a role mutation response and feedback after switching workspaces', async () => {
+    let resolveRole!: (response: { ok: boolean; json: () => Promise<unknown> }) => void;
+    const roleResponse = new Promise<{ ok: boolean; json: () => Promise<unknown> }>((resolve) => { resolveRole = resolve; });
     const fetchMock = vi.fn()
-      .mockReturnValueOnce(oldMembers)
-      .mockReturnValueOnce(oldInvitations)
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ members: [{ user_id: 'new-member-1234', role: 'member', status: 'active' }] }) })
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ invitations: [{ id: 'new-invite', invited_email: 'new@example.com', role: 'member', expires_at: '2030-01-01' }] }) });
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ members: [{ user_id: 'old-user-1234', role: 'member', status: 'active' }] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ invitations: [] }) })
+      .mockReturnValueOnce(roleResponse)
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ members: [{ user_id: 'new-user-1234', role: 'member', status: 'active' }] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ invitations: [] }) });
     vi.stubGlobal('fetch', fetchMock);
     const { rerender } = render(<Team params={Promise.resolve({ workspaceId: 'ws-old' })} />);
+    const oldRole = await screen.findByLabelText('Role old-user-1234');
+    fireEvent.change(oldRole, { target: { value: 'viewer' } });
     rerender(<Team params={Promise.resolve({ workspaceId: 'ws-new' })} />);
+    expect(await screen.findByLabelText('Role new-user-1234')).toHaveValue('member');
+    resolveRole({ ok: true, json: async () => ({ member: { role: 'viewer' } }) });
+    await waitFor(() => expect(screen.queryByText('Member role updated.')).toBeNull());
+    expect(screen.queryByLabelText('Role old-user-1234')).toBeNull();
+    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/workspaces/ws-old/members', expect.objectContaining({ method: 'PATCH' }));
+  });
 
-    expect(await screen.findByText(/Member ID: new-member/)).toBeTruthy();
+  it('announces invitation creation and retains the new invitation', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ members: [] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ invitations: [] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ delivery: 'sent', invitation: { id: 'invite-new', invited_email: 'new@example.com', role: 'member', expires_at: '2030-01-01' } }) });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<Team params={Promise.resolve({ workspaceId: 'ws-1' })} />);
+    fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'new@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create invitation' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Invitation email sent successfully.');
     expect(await screen.findByText('new@example.com')).toBeTruthy();
+  });
 
-    resolveOldMembers({ ok: true, json: async () => ({ members: [{ user_id: 'old-member-1234', role: 'member', status: 'active' }] }) });
-    resolveOldInvitations({ ok: true, json: async () => ({ invitations: [{ id: 'old-invite', invited_email: 'old@example.com', role: 'member', expires_at: '2030-01-01' }] }) });
+  it('removes a member only after confirmation and announces completion', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ members: [{ user_id: 'remove-user-1234', role: 'member', status: 'active' }] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ invitations: [] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true }) });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<Team params={Promise.resolve({ workspaceId: 'ws-1' })} />);
+    expect(await screen.findByText(/Member ID: remove-user/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Member removed.');
+    expect(screen.queryByText(/Member ID: remove-user/)).toBeNull();
+  });
 
-    await waitFor(() => expect(screen.getByText(/Member ID: new-member/)).toBeTruthy());
-    expect(screen.queryByText(/Member ID: old-member/)).toBeNull();
-    expect(screen.queryByText('old@example.com')).toBeNull();
+  it('revokes an invitation after confirmation and announces completion', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ members: [] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ invitations: [{ id: 'invite-1', invited_email: 'revoke@example.com', role: 'member', expires_at: '2030-01-01' }] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true }) });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<Team params={Promise.resolve({ workspaceId: 'ws-1' })} />);
+    expect(await screen.findByText('revoke@example.com')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Revoke' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Invitation revoked.');
+    expect(screen.queryByText('revoke@example.com')).toBeNull();
+  });
+
+  it('resends an invitation and updates expiry feedback', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ members: [] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ invitations: [{ id: 'invite-1', invited_email: 'resend@example.com', role: 'member', expires_at: '2030-01-01' }] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ delivery: 'sent', expiresAt: '2031-01-01' }) });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<Team params={Promise.resolve({ workspaceId: 'ws-1' })} />);
+    expect(await screen.findByText('resend@example.com')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Resend' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Invitation email resent successfully.');
+    expect(screen.getByText(/Expires/)).toBeTruthy();
   });
 
 });
