@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 
-type Member = { user_id: string; role: string; status: string };
+type Member = { user_id: string; role: string; status: string; joined_at?: string };
 type Invitation = { id: string; invited_email: string; role: string; expires_at: string };
 
 export default function Team({ params }: { params: Promise<{ workspaceId: string }> }) {
@@ -16,6 +16,7 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
   const [error, setError] = useState('');
   const [loadError, setLoadError] = useState(false);
   const [invitationError, setInvitationError] = useState('');
+  const [invitationLoading, setInvitationLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
@@ -29,16 +30,23 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
     setLoadError(false);
     setInvitationError('');
     try {
-      const [memberResponse, invitationResponse] = await Promise.all([
+      const [memberResult, invitationResult] = await Promise.allSettled([
         fetch('/api/workspaces/' + workspaceId + '/members'),
         fetch('/api/workspaces/' + workspaceId + '/invitations'),
       ]);
+      if (memberResult.status === 'rejected') throw memberResult.reason;
+      const memberResponse = memberResult.value;
       const memberData = await memberResponse.json();
-      const invitationData = await invitationResponse.json();
       if (!memberResponse.ok) throw new Error(memberData.error || 'Could not load members.');
       setMembers(memberData.members || []);
-      if (invitationResponse.ok) setInvitations(invitationData.invitations || []);
-      else setInvitationError(invitationData.error || 'Could not load invitations.');
+      if (invitationResult.status === 'rejected') {
+        setInvitationError('Could not load invitations. Check your connection and retry.');
+      } else {
+        const invitationResponse = invitationResult.value;
+        const invitationData = await invitationResponse.json();
+        if (invitationResponse.ok) setInvitations(invitationData.invitations || []);
+        else setInvitationError(invitationData.error || 'Could not load invitations.');
+      }
     } catch (cause) {
       setLoadError(true);
       setError(cause instanceof Error ? cause.message : 'Could not load team.');
@@ -48,6 +56,22 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
   }, [workspaceId]);
 
   useEffect(() => { void loadTeam(); }, [loadTeam]);
+
+  const retryInvitations = useCallback(async () => {
+    if (!workspaceId || invitationLoading) return;
+    setInvitationLoading(true);
+    setInvitationError('');
+    try {
+      const response = await fetch('/api/workspaces/' + workspaceId + '/invitations');
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not load invitations.');
+      setInvitations(data.invitations || []);
+    } catch (cause) {
+      setInvitationError(cause instanceof Error ? cause.message : 'Could not load invitations.');
+    } finally {
+      setInvitationLoading(false);
+    }
+  }, [workspaceId, invitationLoading]);
 
   async function invite(event: React.FormEvent) {
     event.preventDefault();
@@ -63,7 +87,7 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Invitation failed.');
-      setMessage(data.delivery === 'sent' ? 'Invitation email sent.' : 'Invitation created; email delivery is not configured.');
+      setMessage(data.delivery === 'sent' ? 'Invitation email sent successfully.' : data.delivery === 'failed' ? 'Invitation was created, but delivery failed. Use the resend action after checking email configuration.' : 'Invitation created; email delivery is not configured.');
       setPreview(data.developmentPreviewUrl || '');
       setEmail('');
       if (data.invitation) setInvitations((current) => [data.invitation, ...current]);
@@ -146,7 +170,7 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
       const response = await fetch('/api/workspaces/' + workspaceId + '/invitations/' + invitation.id + '/resend', { method: 'POST' });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Resend failed.');
-      setMessage(data.delivery === 'sent' ? 'Invitation resent.' : 'Invitation token rotated. Email is not configured.');
+      setMessage(data.delivery === 'sent' ? 'Invitation email resent successfully.' : data.delivery === 'failed' ? 'Invitation token was updated, but email delivery failed.' : 'Invitation token rotated. Email is not configured.');
       setPreview(data.developmentPreviewUrl || '');
       setInvitations((current) => current.map((item) => item.id === invitation.id ? { ...item, expires_at: data.expiresAt || item.expires_at } : item));
     } catch (cause) {
@@ -178,7 +202,7 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
               {!members.length && <p className="muted">No members are currently listed for this workspace.</p>}
               {members.map((member) => (
                 <div className="workspace-row" key={member.user_id}>
-                  <div><strong>{member.user_id.slice(0, 8)}…</strong><p className="muted">{member.status}</p></div>
+                  <div><strong>Member ID: {member.user_id.slice(0, 8)}…</strong><p className="muted">{member.status}{member.joined_at ? ' · Joined ' + new Date(member.joined_at).toLocaleDateString() : ''}</p></div>
                   <select aria-label={'Role ' + member.user_id} value={member.role} onChange={(event) => void updateRole(member.user_id, event.target.value)} disabled={member.role === 'owner' || Boolean(busyId)}>
                     <option value="admin">Admin</option><option value="manager">Manager</option><option value="member">Member</option><option value="viewer">Viewer</option>
                   </select>
@@ -201,11 +225,11 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
 
             <article className="dashboard-card">
               <h2>Pending invitations</h2>
-              {invitationError && <div className="feedback feedback-error" role="alert"><p>{invitationError}</p><button className="secondary" type="button" onClick={() => void loadTeam()} disabled={loading}>Retry</button></div>}
+              {invitationError && <div className="feedback feedback-error" role="alert"><p>{invitationError}</p><button className="secondary" type="button" onClick={() => void retryInvitations()} disabled={invitationLoading}>{invitationLoading ? 'Retrying…' : 'Retry invitations'}</button></div>}
               {!invitationError && !invitations.length && <p className="muted">There are no pending invitations.</p>}
               {invitations.map((invitation) => (
                 <div className="workspace-row" key={invitation.id}>
-                  <div><strong>{invitation.invited_email}</strong><p className="muted">{invitation.role} · expires {new Date(invitation.expires_at).toLocaleDateString()}</p></div>
+                  <div><strong>{invitation.invited_email}</strong><p className="muted">Role: {invitation.role} · Expires {new Date(invitation.expires_at).toLocaleDateString()}</p></div>
                   <button className="secondary" disabled={Boolean(busyId)} onClick={() => void resend(invitation)}>{busyId === 'resend:' + invitation.id ? 'Sending…' : 'Resend'}</button>
                   <button className="secondary" disabled={Boolean(busyId)} onClick={() => void revoke(invitation.id)}>{busyId === 'revoke:' + invitation.id ? 'Revoking…' : 'Revoke'}</button>
                 </div>
