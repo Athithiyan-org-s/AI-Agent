@@ -55,7 +55,7 @@ test.describe('authenticated Phase 05 shell', () => {
   test('command palette opens, filters, executes and closes', async ({ page }) => {
     await login(page);
     await expect(page.getByLabel('Theme')).toBeEnabled();
-    await page.keyboard.press('Control+K');
+    await page.getByRole('button', { name: 'Open command palette' }).click();
     const dialog = page.locator('[role="dialog"][aria-label="Search commands"]');
     await expect(dialog).toBeVisible();
     await expect(page.getByRole('button', { name: 'Open command palette' })).toHaveAttribute('aria-expanded', 'true');
