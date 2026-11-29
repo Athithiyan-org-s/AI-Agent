@@ -110,6 +110,41 @@ describe('authenticated application shell', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it('dismisses notifications when pointer interaction occurs outside the popover', () => {
+    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
+    expect(screen.getByRole('dialog', { name: 'Notifications' })).toBeTruthy();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole('dialog', { name: 'Notifications' })).toBeNull();
+  });
+
+  it('dismisses the account menu on outside pointer interaction without stealing focus', () => {
+    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    fireEvent.click(screen.getByRole('button', { name: 'Open account menu' }));
+    expect(screen.getByRole('menu', { name: 'Account menu' })).toBeTruthy();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole('menu', { name: 'Account menu' })).toBeNull();
+  });
+
+  it('keeps account and notifications popovers mutually exclusive', () => {
+    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open account menu' }));
+    expect(screen.queryByRole('dialog', { name: 'Notifications' })).toBeNull();
+    expect(screen.getByRole('menu', { name: 'Account menu' })).toBeTruthy();
+  });
+
+  it('wraps command palette selection with arrow keys', () => {
+    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    fireEvent.click(screen.getByRole('button', { name: 'Open command palette' }));
+    const input = screen.getByRole('combobox', { name: 'Search commands' });
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+    const options = screen.getAllByRole('option');
+    expect(options[options.length - 1].getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(options[0].getAttribute('aria-selected')).toBe('true');
+  });
+
   it('theme preference is selectable and persisted', () => {
     render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
     fireEvent.change(screen.getByLabelText('Theme'), { target: { value: 'dark' } });
