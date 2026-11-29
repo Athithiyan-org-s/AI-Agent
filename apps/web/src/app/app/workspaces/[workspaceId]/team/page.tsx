@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 type Member = { user_id: string; role: string; status: string; joined_at?: string };
 type Invitation = { id: string; invited_email: string; role: string; expires_at: string };
@@ -20,11 +20,28 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
+  const workspaceIdRef = useRef('');
+  const loadRequestId = useRef(0);
+  const invitationRequestId = useRef(0);
 
-  useEffect(() => { params.then((value) => setWorkspaceId(value.workspaceId)); }, [params]);
+  useEffect(() => {
+    let active = true;
+    params.then((value) => { if (active) setWorkspaceId(value.workspaceId); });
+    return () => { active = false; };
+  }, [params]);
+
+  useEffect(() => {
+    workspaceIdRef.current = workspaceId;
+    setBusyId('');
+    setInvitationLoading(false);
+    setMessage('');
+    setError('');
+    setPreview('');
+  }, [workspaceId]);
 
   const loadTeam = useCallback(async () => {
     if (!workspaceId) return;
+    const requestId = ++loadRequestId.current;
     setLoading(true);
     setError('');
     setLoadError(false);
@@ -34,43 +51,52 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
         fetch('/api/workspaces/' + workspaceId + '/members'),
         fetch('/api/workspaces/' + workspaceId + '/invitations'),
       ]);
+      if (requestId !== loadRequestId.current || workspaceIdRef.current !== workspaceId) return;
       if (memberResult.status === 'rejected') throw memberResult.reason;
       const memberResponse = memberResult.value;
       const memberData = await memberResponse.json();
       if (!memberResponse.ok) throw new Error(memberData.error || 'Could not load members.');
+      if (requestId !== loadRequestId.current || workspaceIdRef.current !== workspaceId) return;
       setMembers(memberData.members || []);
       try {
         if (invitationResult.status === 'rejected') throw invitationResult.reason;
         const invitationResponse = invitationResult.value;
         const invitationData = await invitationResponse.json();
         if (!invitationResponse.ok) throw new Error(invitationData.error || 'Could not load invitations.');
-        setInvitations(invitationData.invitations || []);
+        if (requestId === loadRequestId.current && workspaceIdRef.current === workspaceId) setInvitations(invitationData.invitations || []);
       } catch (invitationCause) {
-        setInvitationError(invitationCause instanceof Error ? invitationCause.message : 'Could not load invitations.');
+        if (requestId === loadRequestId.current && workspaceIdRef.current === workspaceId) setInvitationError(invitationCause instanceof Error ? invitationCause.message : 'Could not load invitations.');
       }
     } catch (cause) {
-      setLoadError(true);
-      setError(cause instanceof Error ? cause.message : 'Could not load team.');
+      if (requestId === loadRequestId.current && workspaceIdRef.current === workspaceId) {
+        setLoadError(true);
+        setError(cause instanceof Error ? cause.message : 'Could not load team.');
+      }
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestId.current && workspaceIdRef.current === workspaceId) setLoading(false);
     }
   }, [workspaceId]);
 
-  useEffect(() => { void loadTeam(); }, [loadTeam]);
+  useEffect(() => {
+    void loadTeam();
+    return () => { loadRequestId.current += 1; invitationRequestId.current += 1; };
+  }, [loadTeam]);
 
   const retryInvitations = useCallback(async () => {
     if (!workspaceId || invitationLoading) return;
+    const requestId = ++invitationRequestId.current;
+    const targetWorkspaceId = workspaceId;
     setInvitationLoading(true);
     setInvitationError('');
     try {
       const response = await fetch('/api/workspaces/' + workspaceId + '/invitations');
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Could not load invitations.');
-      setInvitations(data.invitations || []);
+      if (requestId === invitationRequestId.current && workspaceIdRef.current === targetWorkspaceId) setInvitations(data.invitations || []);
     } catch (cause) {
-      setInvitationError(cause instanceof Error ? cause.message : 'Could not load invitations.');
+      if (requestId === invitationRequestId.current && workspaceIdRef.current === targetWorkspaceId) setInvitationError(cause instanceof Error ? cause.message : 'Could not load invitations.');
     } finally {
-      setInvitationLoading(false);
+      if (requestId === invitationRequestId.current && workspaceIdRef.current === targetWorkspaceId) setInvitationLoading(false);
     }
   }, [workspaceId, invitationLoading]);
 
