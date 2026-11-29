@@ -88,6 +88,7 @@ test('axe-core checks dashboard/profile, themes, command palette, notifications 
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/app(?:$|\/)/);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
   async function scan(state: string) {
     await page.addScriptTag({ url: 'https://cdnjs.cloudflare.com/ajax/libs/axe-core/4.10.3/axe.min.js' });
