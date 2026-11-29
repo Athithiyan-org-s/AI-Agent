@@ -60,6 +60,22 @@ describe('profile page UX states', () => {
     expect(screen.getByRole('button', { name: 'Remove avatar' })).toBeEnabled();
   });
 
+  it('reports upload success when preview refresh returns invalid JSON', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ profile: { display_name: 'Demo', preferences: {} } }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ signedUrl: '' }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ avatarPath: 'new-avatar' }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => { throw new Error('Invalid JSON'); } });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<Profile />);
+    const upload = await screen.findByLabelText('Upload avatar');
+    const file = new File(['avatar'], 'avatar.png', { type: 'image/png' });
+    fireEvent.change(upload, { target: { files: [file] } });
+    expect(await screen.findByRole('status')).toHaveTextContent('Avatar uploaded, but its preview could not be refreshed');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('A profile avatar is currently set.')).toBeTruthy();
+  });
+
   it('shows an avatar placeholder when signed preview fails', async () => {
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce({ ok: true, json: async () => ({ profile: { display_name: 'Demo', preferences: {}, avatar_path: 'avatar-path' } }) })
