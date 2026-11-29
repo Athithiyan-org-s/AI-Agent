@@ -262,3 +262,11 @@ Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements i
 - Workspace settings loading now uses a request sequence guard and invalidates pending reads when the route effect is cleaned up. A delayed response for a previous workspace can no longer overwrite the current workspace form or clear its loading state.
 - Added a regression test that changes the workspace route while the first request remains pending, then resolves the old request and asserts the current workspace remains displayed.
 - Source and test committed. **Tests not executed**; browser/runtime validation pending.
+
+
+## UX-11 — Team stale-request protection (2026-11-29)
+
+- Team and invitation reads now use request sequence guards and workspace identity checks, preventing late responses from a prior workspace or retry from replacing current data or feedback.
+- Route cleanup invalidates pending team/invitation reads. Workspace changes reset transient mutation feedback and busy state. Workspace params resolution is guarded against updates after unmount.
+- Added regression coverage for delayed member and invitation responses from an old workspace arriving after the new workspace has loaded.
+- Source and test committed. **Tests not executed**; browser/runtime validation pending.
