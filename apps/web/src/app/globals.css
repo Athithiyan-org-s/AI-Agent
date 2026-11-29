@@ -325,3 +325,19 @@ kbd { border: 1px solid hsl(var(--border)); border-radius: .35rem; padding: .1re
 /* UX-07: keyboard skip navigation. */
 .skip-to-content { position: fixed; left: .75rem; top: .75rem; z-index: 200; transform: translateY(-160%); border: 1px solid hsl(var(--border)); border-radius: .65rem; padding: .65rem .9rem; background: hsl(var(--surface)); color: hsl(var(--foreground)); font-weight: 650; box-shadow: 0 8px 30px #0002; }
 .skip-to-content:focus { transform: translateY(0); }
+
+/* UX-19 overflow resilience: keep narrow viewports usable with long labels and notices. */
+.dashboard-content,.dashboard-section,.dashboard-card,.dashboard-next,.placeholder-page,.app-page,.app-content { min-width: 0; }
+.dashboard-card,.dashboard-next,.placeholder-page,.feedback { overflow-wrap: anywhere; }
+.placeholder-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+.placeholder-actions a { min-width: 0; }
+@media (max-width: 767px) {
+  .placeholder-actions a { flex: 1 1 100%; text-align: center; }
+  .dashboard-next { flex-direction: column; width: 100%; }
+  .dashboard-next > * { min-width: 0; width: 100%; }
+}
+@media (max-width: 430px) {
+  .feedback { flex-wrap: wrap; }
+  .workspace-row { min-width: 0; }
+  .workspace-row > div { flex-basis: 100%; }
+}
