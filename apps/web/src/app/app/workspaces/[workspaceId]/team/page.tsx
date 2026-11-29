@@ -24,6 +24,7 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
   const loadRequestId = useRef(0);
   const invitationRequestId = useRef(0);
   const mutationRequestId = useRef(0);
+  const mutationBusyRef = useRef(false);
 
   function isCurrentMutation(requestId: number, targetWorkspaceId: string) {
     return mutationRequestId.current === requestId && workspaceIdRef.current === targetWorkspaceId;
@@ -38,6 +39,7 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
   useEffect(() => {
     workspaceIdRef.current = workspaceId;
     mutationRequestId.current += 1;
+    mutationBusyRef.current = false;
     setBusyId('');
     setInvitationLoading(false);
     setMessage('');
@@ -108,11 +110,12 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
 
   async function invite(event: React.FormEvent) {
     event.preventDefault();
-    if (busyId) return;
+    if (busyId || mutationBusyRef.current) return;
     setError('');
     setMessage('');
     const targetWorkspaceId = workspaceId;
     const requestId = ++mutationRequestId.current;
+    mutationBusyRef.current = true;
     setBusyId('create');
     try {
       const response = await fetch('/api/workspaces/' + targetWorkspaceId + '/invitations', {
@@ -131,17 +134,18 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
     } catch (cause) {
       if (isCurrentMutation(requestId, targetWorkspaceId)) setError(cause instanceof Error ? cause.message : 'Invitation failed.');
     } finally {
-      if (isCurrentMutation(requestId, targetWorkspaceId)) setBusyId('');
+      if (isCurrentMutation(requestId, targetWorkspaceId)) { mutationBusyRef.current = false; setBusyId(''); }
     }
   }
 
   async function updateRole(userId: string, newRole: string) {
     const actionId = 'role:' + userId;
-    if (busyId || newRole === members.find((member) => member.user_id === userId)?.role) return;
+    if (busyId || mutationBusyRef.current || newRole === members.find((member) => member.user_id === userId)?.role) return;
     setError('');
     setMessage('');
     const targetWorkspaceId = workspaceId;
     const requestId = ++mutationRequestId.current;
+    mutationBusyRef.current = true;
     setBusyId(actionId);
     try {
       const response = await fetch('/api/workspaces/' + targetWorkspaceId + '/members', {
@@ -157,16 +161,17 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
     } catch (cause) {
       if (isCurrentMutation(requestId, targetWorkspaceId)) setError(cause instanceof Error ? cause.message : 'Role update failed.');
     } finally {
-      if (isCurrentMutation(requestId, targetWorkspaceId)) setBusyId('');
+      if (isCurrentMutation(requestId, targetWorkspaceId)) { mutationBusyRef.current = false; setBusyId(''); }
     }
   }
 
   async function removeMember(userId: string) {
-    if (busyId || !window.confirm('Remove this workspace member?')) return;
+    if (busyId || mutationBusyRef.current || !window.confirm('Remove this workspace member?')) return;
     setError('');
     setMessage('');
     const targetWorkspaceId = workspaceId;
     const requestId = ++mutationRequestId.current;
+    mutationBusyRef.current = true;
     setBusyId('remove:' + userId);
     try {
       const response = await fetch('/api/workspaces/' + targetWorkspaceId + '/members', {
@@ -182,16 +187,17 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
     } catch (cause) {
       if (isCurrentMutation(requestId, targetWorkspaceId)) setError(cause instanceof Error ? cause.message : 'Member removal failed.');
     } finally {
-      if (isCurrentMutation(requestId, targetWorkspaceId)) setBusyId('');
+      if (isCurrentMutation(requestId, targetWorkspaceId)) { mutationBusyRef.current = false; setBusyId(''); }
     }
   }
 
   async function revoke(id: string) {
-    if (busyId || !window.confirm('Revoke this invitation?')) return;
+    if (busyId || mutationBusyRef.current || !window.confirm('Revoke this invitation?')) return;
     setError('');
     setMessage('');
     const targetWorkspaceId = workspaceId;
     const requestId = ++mutationRequestId.current;
+    mutationBusyRef.current = true;
     setBusyId('revoke:' + id);
     try {
       const response = await fetch('/api/workspaces/' + targetWorkspaceId + '/invitations/' + id, { method: 'PATCH' });
@@ -203,16 +209,17 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
     } catch (cause) {
       if (isCurrentMutation(requestId, targetWorkspaceId)) setError(cause instanceof Error ? cause.message : 'Invitation revocation failed.');
     } finally {
-      if (isCurrentMutation(requestId, targetWorkspaceId)) setBusyId('');
+      if (isCurrentMutation(requestId, targetWorkspaceId)) { mutationBusyRef.current = false; setBusyId(''); }
     }
   }
 
   async function resend(invitation: Invitation) {
-    if (busyId) return;
+    if (busyId || mutationBusyRef.current) return;
     setError('');
     setMessage('');
     const targetWorkspaceId = workspaceId;
     const requestId = ++mutationRequestId.current;
+    mutationBusyRef.current = true;
     setBusyId('resend:' + invitation.id);
     try {
       const response = await fetch('/api/workspaces/' + targetWorkspaceId + '/invitations/' + invitation.id + '/resend', { method: 'POST' });
@@ -226,7 +233,7 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
     } catch (cause) {
       if (isCurrentMutation(requestId, targetWorkspaceId)) setError(cause instanceof Error ? cause.message : 'Resend failed.');
     } finally {
-      if (isCurrentMutation(requestId, targetWorkspaceId)) setBusyId('');
+      if (isCurrentMutation(requestId, targetWorkspaceId)) { mutationBusyRef.current = false; setBusyId(''); }
     }
   }
 
