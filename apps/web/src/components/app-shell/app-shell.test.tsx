@@ -161,12 +161,14 @@ describe('authenticated application shell', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it('shows an honest notifications empty state and restores focus on close', () => {
+  it('focuses the notification close control when the popover opens and restores trigger on close', () => {
     render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
     const trigger = screen.getByRole('button', { name: 'Notifications' });
     fireEvent.click(trigger);
+    const close = screen.getByRole('button', { name: 'Close notifications' });
     expect(screen.getByText(/Notifications are not connected yet/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Close notifications' }));
+    expect(document.activeElement).toBe(close);
+    fireEvent.click(close);
     expect(screen.queryByRole('dialog', { name: 'Notifications' })).toBeNull();
     expect(document.activeElement).toBe(trigger);
   });
