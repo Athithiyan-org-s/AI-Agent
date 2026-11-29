@@ -100,6 +100,31 @@ describe('authenticated application shell', () => {
     expect(push).toHaveBeenCalledWith('/app/workspaces');
   });
 
+  it('makes the background app shell inert while the command palette is open', () => {
+    const { container } = render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    fireEvent.click(screen.getByRole('button', { name: 'Open command palette' }));
+    const sidebar = container.querySelector('.app-sidebar') as HTMLElement;
+    const main = container.querySelector('.app-main') as HTMLElement;
+    expect(sidebar.hasAttribute('inert')).toBe(true);
+    expect(main.hasAttribute('inert')).toBe(true);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(sidebar.hasAttribute('inert')).toBe(false);
+    expect(main.hasAttribute('inert')).toBe(false);
+  });
+
+  it('traps command palette focus when tabbing past the close button', () => {
+    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    fireEvent.click(screen.getByRole('button', { name: 'Open command palette' }));
+    const input = screen.getByRole('combobox', { name: 'Search commands' });
+    const close = screen.getByRole('button', { name: 'Close command palette' });
+    close.focus();
+    fireEvent.keyDown(close, { key: 'Tab' });
+    expect(document.activeElement).toBe(input);
+    input.focus();
+    fireEvent.keyDown(input, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(close);
+  });
+
   it('announces command search result counts and selection changes', () => {
     render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
     fireEvent.click(screen.getByRole('button', { name: 'Open command palette' }));
