@@ -110,3 +110,10 @@ These are source-level changes and test files. **The tests have not yet been exe
 - JSON preferences can be formatted without changing the schema; invalid JSON/non-object values remain rejected and correction clears stale feedback.
 - Avatar preview failure displays a placeholder. Avatar path is not shown, removal confirmation is required, and upload feedback distinguishes storage success from preview refresh.
 - Focused tests added; not executed.
+
+
+## UX-07 app-shell accessibility checkpoint
+
+- Icon-only sidebar links at tablet/collapsed widths now provide explicit accessible names and title text, including the **Planned** status for planned modules.
+- Regression tests assert navigation naming and mobile drawer focus lifecycle (focus Close on open, return to trigger on Escape).
+- Tests and responsive browser validation are still pending execution.
