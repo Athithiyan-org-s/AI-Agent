@@ -66,3 +66,13 @@ This inventory is based on source inspection of route metadata and selected page
 | Workspace settings | Loading/retry, form only after data loaded, slug guidance, save busy/error/success | Loading/retry, save success |
 
 These are source-level changes and test files. **The tests have not yet been executed** because a local repository checkout/dependency environment is not available in this session. CI status is also not yet reported for the latest branch commit.
+
+
+## UX-03 dashboard refresh (source checkpoint)
+
+- Dashboard now separates **Available now** (workspace, profile, team/access) from **In development** (AI capabilities) so planned modules are not presented as live functionality.
+- The team action links directly to the selected workspace's team route when that workspace is available; otherwise it directs the user to workspace selection/management.
+- The planned-capabilities CTA is intentionally informational and targets an existing placeholder route. Copy explicitly warns that AI tool links are not active.
+- Cards and section headings received responsive styling; the mobile CTA expands to full width.
+- No fabricated task, agent, usage or activity metrics were introduced.
+- **Verification pending:** source changes are committed, but the dashboard has not been rendered in an authenticated browser or run through test/lint/typecheck/build.
