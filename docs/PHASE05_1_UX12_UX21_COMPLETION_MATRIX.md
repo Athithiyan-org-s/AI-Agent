@@ -10,7 +10,7 @@
 
 | UX | Scope | Implementation / coverage | Regression coverage | Status |
 |---|---|---|---|---|
-| UX-12 | Team mutation reliability | Captures workspace target and mutation sequence for invitation create, role update, member remove, invitation revoke and resend. Route changes invalidate pending mutation state. Old success/error/finally responses cannot update the new workspace UI. | Role mutation stale across workspace change; invite create; role update; member removal; revoke; resend; declined confirmation. | Source implemented; tests authored; execution pending |
+| UX-12 | Team mutation reliability | Captures workspace target and mutation sequence for invitation create, role update, member remove, invitation revoke and resend. A synchronous busy ref blocks duplicate event-window submissions; route changes invalidate pending mutation state. Old success/error/finally responses cannot update the new workspace UI. | Role mutation stale across workspace change; invite create; role update; member removal; revoke; resend; declined confirmation. | Source implemented; tests authored; execution pending |
 | UX-13 | Dashboard data/async reliability | Profile, membership and workspace read errors are surfaced as a truthful partial-data alert and refresh link. Successful data can still render. No fabricated metrics. | Dashboard partial-data failure test authored. | Source + test authored; execution pending |
 | UX-14 | Agent pages interaction/error handling | Agent destination remains a truthful placeholder and now identifies Phase 06; no fake agent form/run states. | Placeholder phase/status tests. | Source + tests authored; execution pending |
 | UX-15 | Workflow builder UX reliability | Workflow route clearly identifies Phase 10, non-availability, and no execution/saving/simulated records. | Placeholder phase/status tests. | Source + tests authored; execution pending |
@@ -54,6 +54,7 @@
 - [x] Stale mutation success/error/finally guard
 - [x] Mutation target uses captured workspace id
 - [x] Mutation route-change invalidation
+- [x] Synchronous duplicate-submission lock
 - [x] Dashboard partial-read failure alert
 - [x] Honest planned-module copy and phase-owner metadata
 - [x] Notifications disconnected state accurately communicated
