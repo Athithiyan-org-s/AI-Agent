@@ -240,3 +240,10 @@ Start with a **TypeScript-first modular monolith** and clear package boundaries.
 
 - The avatar upload endpoint's successful result is no longer conflated with a later signed-preview refresh error. Users see accurate success-with-preview-warning feedback, and the uploaded-avatar state remains reflected.
 - Regression test added for preview response JSON failure after successful upload. Not executed; validation pending.
+
+
+### UX-10 — Workspace settings stale-request protection (2026-11-29)
+
+- Workspace settings now ignores stale asynchronous load responses after a workspace route change, and invalidates pending reads on effect cleanup.
+- Added a regression test that resolves the old workspace request after the new workspace loads and verifies the new workspace data remains.
+- Tests not executed; browser/runtime validation pending.
