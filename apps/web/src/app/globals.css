@@ -279,3 +279,13 @@ kbd { border: 1px solid hsl(var(--border)); border-radius: .35rem; padding: .1re
 @media (max-width: 767px) {
   .mobile-nav-drawer .navigation-status { display: inline-flex; }
 }
+
+/* UX-04 team row layout: preserve readable identity and action hit areas. */
+.workspace-row > div { flex: 1 1 14rem; min-width: 0; }
+.workspace-row > div strong { overflow-wrap: anywhere; }
+.workspace-row select { min-width: 8rem; }
+.workspace-row button { min-height: 2.5rem; }
+@media (max-width: 480px) {
+  .workspace-row { align-items: stretch; }
+  .workspace-row select, .workspace-row button { flex: 1 1 7rem; }
+}
