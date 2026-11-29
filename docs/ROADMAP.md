@@ -23,7 +23,8 @@
 | 11 | Agent marketplace and sharing | Planned |
 | 12 | Scale, observability and enterprise capabilities | Planned |
 
-For detailed evidence and limitations of the active phases, see:
+For detailed evidence, audit findings and limitations, see:
+- [Phase 05.1 UX audit and implementation plan](PHASE05_1_UX_AUDIT.md)
 - [Phase 03 hosted implementation report](PHASE03_HOSTED_IMPLEMENTATION.md)
 - [Phase 04 hosted implementation report](PHASE04_HOSTED_IMPLEMENTATION.md)
 - [Phase 05 implementation report](PHASE05_IMPLEMENTATION.md)
