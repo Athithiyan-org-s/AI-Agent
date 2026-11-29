@@ -124,3 +124,14 @@ These are source-level changes and test files. **The tests have not yet been exe
 - Active workspace context failure no longer discards successful membership data; selector remains available with a warning and first available workspace fallback.
 - Membership load errors disable selection and offer a retry; selector exposes busy state and guards duplicate switch submissions.
 - Tests added for degraded mode and retry. **Not executed**; browser/responsive verification remains pending.
+
+
+## UX-07 application-shell keyboard checkpoint (2026-11-29)
+
+- Added a visible-on-focus **Skip to main content** link.
+- Account menu moves focus to its first item when opened and returns focus to its trigger when dismissed with Escape.
+- Notifications close action and Escape return focus to the notifications trigger.
+- Command palette regression test verifies search focus on open and focus restoration to its trigger after Escape.
+- Removed duplicate navigation title attribute while retaining explicit accessible names and planned-state titles.
+- Added focused regression tests for skip link, account menu, notification close and command palette focus lifecycle.
+- **Verification remains pending:** tests have been committed but not run; no authenticated browser, screen-reader, responsive, or CI evidence is available yet.
