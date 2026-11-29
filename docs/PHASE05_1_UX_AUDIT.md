@@ -124,3 +124,12 @@ Phase 05.1 may design UI patterns for these later capabilities, but must not imp
 ## Immediate next implementation target
 
 Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements in small PR-sized changes. Complete the Phase 05 authenticated responsive/accessibility acceptance before claiming production readiness.
+
+
+## UX-04 workspace management refinement checkpoint
+
+- Workspace management now fetches active-workspace context alongside the membership list and marks the current workspace explicitly; the current selection is not offered as a redundant switch action.
+- Active-context failure is non-blocking: the membership list remains usable, a warning is shown, and switching is still possible.
+- Workspace switching exposes an in-progress status, row-level `aria-busy`, and preserves retryability with inline error feedback when the server rejects the request.
+- Organization slug guidance is associated with the field; editing fields clears stale errors.
+- Focused tests were added for active workspace state, list retry, switching failure, and duplicate creation prevention. **Not executed**; local dependencies and browser environment are unavailable.
