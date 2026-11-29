@@ -73,8 +73,8 @@ function CommandPalette({ open, close, applyTheme }: { open: boolean; close: () 
   if (!open) return null;
   return <div className="palette-overlay" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}>
     <section className="command-dialog" role="dialog" aria-modal="true" aria-label="Search commands" onKeyDown={event => {
-      if (event.key === 'ArrowDown') { event.preventDefault(); setSelected(current => Math.min(current + 1, Math.max(filtered.length - 1, 0))); }
-      if (event.key === 'ArrowUp') { event.preventDefault(); setSelected(current => Math.max(current - 1, 0)); }
+      if (event.key === 'ArrowDown') { event.preventDefault(); setSelected(current => filtered.length ? (current + 1) % filtered.length : 0); }
+      if (event.key === 'ArrowUp') { event.preventDefault(); setSelected(current => filtered.length ? (current - 1 + filtered.length) % filtered.length : 0); }
       if (event.key === 'Enter' && filtered[selected]) { event.preventDefault(); execute(filtered[selected]); }
       if (event.key === 'Tab') { event.preventDefault(); if (document.activeElement === inputRef.current) closeRef.current?.focus(); else inputRef.current?.focus(); }
     }}>
@@ -155,6 +155,17 @@ export function AppShell({ children, userEmail }: { children: ReactNode; userEma
   }, [mobileOpen]);
 
   useEffect(() => {
+    if (!notificationsOpen && !accountOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (notificationsOpen && target && !notificationsWrap.current?.contains(target)) setNotificationsOpen(false);
+      if (accountOpen && target && !accountWrap.current?.contains(target)) setAccountOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => document.removeEventListener('pointerdown', onPointerDown, true);
+  }, [notificationsOpen, accountOpen]);
+
+  useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
       const typing = target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || target?.tagName === 'SELECT' || target?.isContentEditable;
@@ -210,7 +221,7 @@ export function AppShell({ children, userEmail }: { children: ReactNode; userEma
     <div className="app-main">
       <header className="app-topbar">
         <div className="topbar-left"><button ref={mobileTrigger} className="icon-button mobile-menu-trigger" aria-label="Open navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><ShellIcon name="menu" /></button><Breadcrumbs pathname={pathname} /></div>
-        <div className="topbar-actions"><WorkspaceSelector /><button className="command-trigger" aria-label="Open command palette" aria-expanded={paletteOpen} aria-haspopup="dialog" onClick={() => { paletteTrigger.current = document.activeElement as HTMLElement; setPaletteOpen(true); }}><ShellIcon name="command" size={16} /><span>Search</span><kbd>⌘ K</kbd></button><div className="topbar-popover-wrap"><button ref={notificationsTrigger} className="icon-button" aria-label="Notifications" aria-expanded={notificationsOpen} onClick={() => { setNotificationsOpen(v => !v); setAccountOpen(false); }}><ShellIcon name="bell" /></button><Notifications open={notificationsOpen} close={closeNotifications} /></div><label className="theme-select-label"><ShellIcon name={themeMode === 'dark' ? 'moon' : themeMode === 'light' ? 'sun' : 'monitor'} size={16} /><select aria-label="Theme" value={themeMode} onChange={event => applyTheme(event.target.value as ThemeMode)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><div className="topbar-popover-wrap"><button ref={accountTrigger} className="account-trigger" aria-label="Open account menu" aria-expanded={accountOpen} onClick={() => { setAccountOpen(v => !v); setNotificationsOpen(false); }}><span className="account-avatar">{initials(userEmail)}</span><span className="account-email">{userEmail}</span><ShellIcon name="chevron-down" size={14} /></button>{accountOpen && <UserMenu email={userEmail} close={() => setAccountOpen(false)} />}</div></div>
+        <div className="topbar-actions"><WorkspaceSelector /><button className="command-trigger" aria-label="Open command palette" aria-expanded={paletteOpen} aria-haspopup="dialog" onClick={() => { paletteTrigger.current = document.activeElement as HTMLElement; setPaletteOpen(true); }}><ShellIcon name="command" size={16} /><span>Search</span><kbd>⌘ K</kbd></button><div ref={notificationsWrap} className="topbar-popover-wrap"><button ref={notificationsTrigger} className="icon-button" aria-label="Notifications" aria-expanded={notificationsOpen} onClick={() => { setNotificationsOpen(v => !v); setAccountOpen(false); }}><ShellIcon name="bell" /></button><Notifications open={notificationsOpen} close={closeNotifications} /></div><label className="theme-select-label"><ShellIcon name={themeMode === 'dark' ? 'moon' : themeMode === 'light' ? 'sun' : 'monitor'} size={16} /><select aria-label="Theme" value={themeMode} onChange={event => applyTheme(event.target.value as ThemeMode)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><div ref={accountWrap} className="topbar-popover-wrap"><button ref={accountTrigger} className="account-trigger" aria-label="Open account menu" aria-expanded={accountOpen} onClick={() => { setAccountOpen(v => !v); setNotificationsOpen(false); }}><span className="account-avatar">{initials(userEmail)}</span><span className="account-email">{userEmail}</span><ShellIcon name="chevron-down" size={14} /></button>{accountOpen && <UserMenu email={userEmail} close={() => setAccountOpen(false)} />}</div></div>
       </header>
       <main id="main-content" className="app-content" tabIndex={-1}><div className="page-title-row"><div><p className="page-eyebrow">AI workspace</p><h1>{title}</h1></div>{pathname === '/app' && <span className="page-status-pill"><span className="status-dot" />Foundation</span>}</div>{children}</main>
     </div>
