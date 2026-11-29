@@ -2,7 +2,8 @@
 
 > **Roadmap owner:** Project maintainers  
 > **Primary stack:** TypeScript, Next.js App Router, React, pnpm/Turborepo, Tailwind CSS, Supabase (Auth, PostgreSQL, Storage, RLS), Vitest, Playwright, GitHub Actions.  
-> **Roadmap principle:** Preserve completed foundations, implement incrementally, and require CI evidence for completion. Do not mark a phase complete based on implementation alone.
+> **Roadmap principle:** Preserve completed foundations, implement incrementally, and require CI evidence for completion. Do not mark a phase complete based on implementation alone.  
+> **Scope rule:** Product/UI enhancements are tracked in Phase 05.1. Backend capabilities remain owned by their existing phases (06–12); do not duplicate those feature scopes in UI work.
 
 ## Current status
 
@@ -13,6 +14,7 @@
 | 03 | Supabase database foundation and security | **Complete** — hosted migrations 001–014 and security hardening documented |
 | 04 | Authentication, profiles, workspaces and invitations | **Partially complete** — implementation and automated CI pass; hosted Auth/email and live HTTPS acceptance remain outstanding |
 | 05 | Production readiness, responsive UX, accessibility and E2E validation | **In progress** — CI remediation underway; authenticated responsive viewport and accessibility/contrast verification remain outstanding |
+| 05.1 | Product experience and UI/UX enhancement | **Planned** — audit current UI, prioritize, and improve the existing experience without duplicating backend roadmap items |
 | 06 | Production-grade AI Agent Runtime | **Next** — not started |
 | 07 | Multi-agent orchestration and collaboration | Planned |
 | 08 | Memory and knowledge system | Planned |
@@ -37,6 +39,62 @@ Phase 05 must not be marked complete until all applicable items are verified and
 - [ ] Production build, formatting, lint, TypeScript, unit tests and database CI pass.
 - [ ] Test setup is deterministic, secrets are masked, and no test credentials or secrets are committed.
 - [ ] Phase report and README status accurately describe what was tested and what remains deferred.
+
+## Phase 05.1 — Product Experience & UI/UX Enhancement
+
+**Goal:** Audit and improve the application's existing user experience so it feels cohesive, clear, responsive and production-quality. This phase is UI/UX-focused; it does not implement or re-implement backend capabilities assigned to Phases 06–12.
+
+### Approach
+
+1. Inspect the actual current application, routes, layouts, components and existing behavior before designing changes.
+2. Create a page-by-page UX inventory and evidence-based audit (usability, visual hierarchy, consistency, empty/loading/error states, responsive behavior and accessibility).
+3. Produce a prioritized plan with concrete screens/components, scope, acceptance criteria and dependencies. Avoid speculative pages or duplicate feature proposals.
+4. Implement improvements in small, reviewable increments, preserving working behavior and avoiding placeholder or mock features presented as real.
+5. Validate using screenshots or browser evidence at mobile, tablet and desktop widths; run accessibility checks and existing tests; update documentation.
+
+### UX scope (consolidated, non-duplicative)
+
+- **Application shell and navigation:** consistent hierarchy, responsive navigation, clear active states, breadcrumbs where useful, workspace context and predictable page structure.
+- **Dashboard / command overview:** make existing platform status and available actions easy to understand; prioritize actionable summaries, clear empty states and useful activity. Only show live metrics when backed by real data.
+- **Chat / task experience:** improve message readability, task-vs-conversation clarity, composer ergonomics, streaming/loading/error states, attachments and controls already supported. Execution plans, tool activity, task controls and artifacts must reflect real runtime capabilities and are surfaced as they become available in Phase 06.
+- **Agent configuration experience:** improve the existing agent creation/configuration forms, validation, discoverability, preview and save feedback. Runtime-specific model, tool, autonomy and safety options are wired only when implemented by Phase 06/09.
+- **Task and execution visibility:** UX for task lists, status, details, history and error states; live execution timelines, replay, checkpoints and advanced controls depend on the runtime/observability implementation in Phases 06 and 12.
+- **Approvals:** provide a coherent review/approval surface only for actions that actually support approval gates; authorization and policy enforcement belong to the runtime/security layers, not UI alone.
+- **Knowledge, tools, workflows and marketplace surfaces:** improve navigation, consistency and progressive disclosure when these existing/planned capabilities are implemented. Detailed feature scope remains exclusively in Phases 08, 09, 10 and 11 respectively.
+- **Settings and account/workspace flows:** consolidate information architecture, form quality, privacy/security explanations, validation, feedback and destructive-action confirmation; retain existing access controls.
+- **Visual system:** consistent spacing, typography, color/contrast, components, iconography, responsive behavior, subtle motion, dark/light theme support where currently available, and reduced-motion support.
+- **Accessibility and quality:** keyboard and focus behavior, semantic structure, accessible names, color contrast, touch target sizing, screen-reader announcements, and clear feedback for success/failure.
+
+### Prioritization
+
+**P0 — Audit and usability blockers**
+- Current route/page inventory and UX audit.
+- Fix confusing or broken navigation and core user journeys.
+- Resolve responsive layout defects and accessibility blockers.
+- Improve loading, error, empty and success states for existing flows.
+- Establish/align shared design tokens and reusable components.
+
+**P1 — Core product polish**
+- Dashboard information hierarchy and actionable summaries.
+- Chat/composer and conversation organization.
+- Agent create/edit/test flows already supported.
+- Task/history discoverability and details.
+- Consistent feedback, validation and confirmation patterns.
+
+**P2 — Capability-aware surfaces**
+- Enhance execution inspection, approvals, knowledge, integrations, workflows, analytics and sharing UI as their owning backend phases provide real functionality.
+- Avoid fake metrics, nonfunctional controls, mock integrations, and duplicated feature implementations.
+
+### Phase 05.1 acceptance criteria
+
+- [ ] Audit is based on the actual current app and documented routes/screens.
+- [ ] Each change has defined scope, acceptance criteria and a dependency/phase owner.
+- [ ] Core flows are usable and visually consistent across supported breakpoints.
+- [ ] No duplicate feature scope or unsupported/fake functionality is introduced.
+- [ ] Existing flows and data access/security behavior are preserved.
+- [ ] Accessibility review and automated checks are completed; manual keyboard/focus/contrast checks are documented.
+- [ ] Screenshots/browser evidence and relevant automated tests are captured.
+- [ ] Required CI checks pass; roadmap and report reflect evidence and deferred work.
 
 ## Phase 06 — Production-grade AI Agent Runtime
 
@@ -158,4 +216,3 @@ Every phase must:
 ## Architecture direction
 
 Start with a **TypeScript-first modular monolith** and clear package boundaries. Use asynchronous workers/queues for long-running jobs when needed. Introduce additional services or languages only when a measured requirement justifies them. The platform should use provider abstractions, bounded agent autonomy, least-privilege tools, explicit approval gates and auditable execution.
-
