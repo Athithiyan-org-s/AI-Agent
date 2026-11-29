@@ -145,6 +145,13 @@ export function AppShell({ children, userEmail }: { children: ReactNode; userEma
   }, [themeMode, applyTheme]);
 
   useEffect(() => {
+    if (!mobileOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [mobileOpen]);
+
+  useEffect(() => {
     if (mobileOpen) {
       mobileWasOpen.current = true;
       mobileDrawer.current?.querySelector<HTMLButtonElement>('button[aria-label="Close navigation"]')?.focus();
@@ -216,7 +223,7 @@ export function AppShell({ children, userEmail }: { children: ReactNode; userEma
       <div className="sidebar-bottom"><Link className="sidebar-help" href="/app/help"><ShellIcon name="help" /><span>Help & support</span></Link><div className="sidebar-status"><span className="status-dot" /><span>Workspace foundation</span></div></div>
     </aside>
 
-    {mobileOpen && <div className="mobile-nav-overlay" onMouseDown={event => { if (event.target === event.currentTarget) setMobileOpen(false); }}><div ref={mobileDrawer} className="mobile-nav-drawer" role="dialog" aria-modal="true" aria-label="Application navigation" onKeyDown={event => { if (event.key !== "Tab") return; const focusable = mobileDrawer.current?.querySelectorAll<HTMLElement>("a[href],button:not([disabled])"); if (!focusable?.length) return; const first = focusable[0], last = focusable[focusable.length - 1]; if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); } }}><div className="sidebar-brand"><Link href="/app"><span className="brand-mark"><ShellIcon name="sparkles" size={18} /></span><span className="brand-name">AI Workspace</span></Link><button className="icon-button" aria-label="Close navigation" onClick={() => setMobileOpen(false)}><ShellIcon name="close" /></button></div>{navigation}</div></div>}
+    {mobileOpen && <div className="mobile-nav-overlay" onMouseDown={event => { if (event.target === event.currentTarget) setMobileOpen(false); }}><div ref={mobileDrawer} className="mobile-nav-drawer" role="dialog" aria-modal="true" aria-label="Application navigation" onKeyDown={event => { if (event.key !== "Tab") return; const focusable = Array.from(mobileDrawer.current?.querySelectorAll<HTMLElement>("a[href],button:not([disabled])") ?? []).filter(element => !element.hasAttribute('disabled') && element.getAttribute('aria-hidden') !== 'true'); if (!focusable.length) { event.preventDefault(); return; } const first = focusable[0], last = focusable[focusable.length - 1], active = document.activeElement as HTMLElement; if (event.shiftKey && (active === first || !mobileDrawer.current?.contains(active))) { event.preventDefault(); last.focus(); } else if (!event.shiftKey && (active === last || !mobileDrawer.current?.contains(active))) { event.preventDefault(); first.focus(); } }}><div className="sidebar-brand"><Link href="/app"><span className="brand-mark"><ShellIcon name="sparkles" size={18} /></span><span className="brand-name">AI Workspace</span></Link><button className="icon-button" aria-label="Close navigation" onClick={() => setMobileOpen(false)}><ShellIcon name="close" /></button></div>{navigation}</div></div>}
 
     <div className="app-main">
       <header className="app-topbar">
