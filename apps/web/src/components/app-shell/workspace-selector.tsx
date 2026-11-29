@@ -33,10 +33,14 @@ export function WorkspaceSelector() {
         let activeId = available[0]?.workspace_id || '';
         let activeWarning = '';
         if (activeResult.status === 'fulfilled') {
-          const activeResponse = activeResult.value;
-          const activeData = await activeResponse.json();
-          if (activeResponse.ok && activeData.activeWorkspaceId) activeId = activeData.activeWorkspaceId;
-          else activeWarning = activeData.error || 'Could not confirm active workspace; using the first available workspace.';
+          try {
+            const activeResponse = activeResult.value;
+            const activeData = await activeResponse.json();
+            if (activeResponse.ok && activeData.activeWorkspaceId) activeId = activeData.activeWorkspaceId;
+            else activeWarning = activeData.error || 'Could not confirm active workspace; using the first available workspace.';
+          } catch {
+            activeWarning = 'Could not confirm active workspace; using the first available workspace.';
+          }
         } else {
           activeWarning = 'Could not confirm active workspace; using the first available workspace.';
         }
