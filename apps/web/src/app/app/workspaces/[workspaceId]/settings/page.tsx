@@ -14,12 +14,14 @@ export default function WorkspaceSettings({ params }: { params: Promise<{ worksp
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);\n  const loadRequestId = useRef(0);
+  const [busy, setBusy] = useState(false);
+  const loadRequestId = useRef(0);
 
   useEffect(() => { params.then((value) => setId(value.workspaceId)); }, [params]);
 
   const loadSettings = useCallback(async () => {
     if (!id) return;
+    const requestId = ++loadRequestId.current;
     setLoading(true);
     setError('');
     setMessage('');
@@ -27,18 +29,22 @@ export default function WorkspaceSettings({ params }: { params: Promise<{ worksp
       const response = await fetch('/api/workspaces/' + id);
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Could not load workspace settings.');
+      if (requestId !== loadRequestId.current) return;
       setWorkspace(data.workspace);
       setWorkspaceName(data.workspace.name);
       setOrganizationName(data.organization?.name || '');
       setSlug(data.organization?.slug || '');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not load workspace settings.');
+      if (requestId === loadRequestId.current) setError(cause instanceof Error ? cause.message : 'Could not load workspace settings.');
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestId.current) setLoading(false);
     }
   }, [id]);
 
-  useEffect(() => {\n    void loadSettings();\n    return () => { loadRequestId.current += 1; };\n  }, [loadSettings]);
+  useEffect(() => {
+    void loadSettings();
+    return () => { loadRequestId.current += 1; };
+  }, [loadSettings]);
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
