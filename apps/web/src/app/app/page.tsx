@@ -9,17 +9,19 @@ export default async function Dashboard() {
 
   const cookieStore = await cookies();
   const selectedWorkspace = cookieStore.get('active-workspace')?.value;
-  const { data: profile } = await supabase.from('profiles').select('display_name').eq('user_id', user.id).maybeSingle();
-  const { data: memberships } = await supabase.from('workspace_members').select('workspace_id,role').eq('user_id', user.id).eq('status', 'active');
+  const { data: profile, error: profileError } = await supabase.from('profiles').select('display_name').eq('user_id', user.id).maybeSingle();
+  const { data: memberships, error: membershipError } = await supabase.from('workspace_members').select('workspace_id,role').eq('user_id', user.id).eq('status', 'active');
   const workspaceIds = (memberships || []).map(member => member.workspace_id);
-  const { data: workspaces } = workspaceIds.length
+  const { data: workspaces, error: workspaceError } = workspaceIds.length
     ? await supabase.from('workspaces').select('id,name,kind').in('id', workspaceIds)
-    : { data: [] };
+    : { data: [], error: null };
+  const dashboardReadFailed = Boolean(profileError || membershipError || workspaceError);
   const current = (memberships || []).find(member => member.workspace_id === selectedWorkspace) || memberships?.[0];
   const workspace = (workspaces || []).find(item => item.id === current?.workspace_id);
   const displayName = profile?.display_name || user.email?.split('@')[0] || 'there';
 
   return <section className="dashboard-content">
+    {dashboardReadFailed && <div className="feedback feedback-error" role="alert"><strong>Some dashboard details could not be loaded.</strong><p>Your account is still available. Refresh the page to retry the workspace and profile summary.</p><Link href="/app">Refresh dashboard</Link></div>}
     <div className="dashboard-welcome">
       <p className="muted">Your workspace overview</p>
       <h2>Welcome back, {displayName}</h2>
