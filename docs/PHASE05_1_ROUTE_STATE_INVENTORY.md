@@ -76,3 +76,12 @@ These are source-level changes and test files. **The tests have not yet been exe
 - Cards and section headings received responsive styling; the mobile CTA expands to full width.
 - No fabricated task, agent, usage or activity metrics were introduced.
 - **Verification pending:** source changes are committed, but the dashboard has not been rendered in an authenticated browser or run through test/lint/typecheck/build.
+
+
+## UX-06 navigation status checkpoint
+
+- Route metadata now declares each navigation destination as `available` or `planned`. Verified foundation links are dashboard, workspace management and profile; planned destinations are labelled rather than presented as active AI functionality.
+- Expanded sidebar navigation shows a small **Planned** badge; the command palette's detail field carries the same status; collapsed links include planned status in their accessible label/title.
+- This status metadata is a product UX hint only and does not change route authorization or backend feature availability.
+- Added route metadata assertions and shell tests for badge visibility and collapsed accessible labels. **Tests are not executed yet.**
+- Browser inspection is still needed for badge wrapping, compact tablet navigation, mobile drawer and keyboard/screen-reader experience.
