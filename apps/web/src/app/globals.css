@@ -251,3 +251,18 @@ kbd { border: 1px solid hsl(var(--border)); border-radius: .35rem; padding: .1re
 .feedback-error a,.feedback-success a,.feedback-info a,.feedback-warning a { text-decoration: underline; text-underline-offset: .15em; }
 .feedback[role="alert"] { font-weight: 500; }
 .feedback[role="status"] { font-weight: 500; }
+
+/* Dashboard UX-03: hierarchy for truthful available/planned capability sections. */
+.dashboard-section { display: grid; gap: .9rem; }
+.dashboard-section-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; }
+.dashboard-section-heading h2 { margin: .25rem 0 0; font-size: 1.15rem; font-weight: 650; letter-spacing: -.025em; }
+.dashboard-content .dashboard-card h3 { margin: 0; font-size: 1rem; font-weight: 650; }
+.dashboard-content .dashboard-card p { margin: 0; line-height: 1.5; }
+.dashboard-content .dashboard-card a { width: fit-content; margin-top: .25rem; font-weight: 600; text-underline-offset: .2em; }
+.dashboard-next h2 { margin: .25rem 0 .5rem; }
+.dashboard-next p { margin: .35rem 0; line-height: 1.6; }
+.dashboard-next .button-secondary { flex-shrink: 0; }
+@media (max-width: 767px) {
+  .dashboard-section-heading { align-items: flex-start; }
+  .dashboard-next .button-secondary { width: 100%; text-align: center; }
+}
