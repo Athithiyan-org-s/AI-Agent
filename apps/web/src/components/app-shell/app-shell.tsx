@@ -38,7 +38,7 @@ function Breadcrumbs({ pathname }: { pathname: string }) {
 
 type Command = { id: string; label: string; detail: string; href?: string; action?: 'theme-light' | 'theme-dark' | 'theme-system' };
 const commands: Command[] = [
-  ...navigationItems.map(item => ({ id: item.href, label: 'Go to ' + item.label, detail: item.label, href: item.href })),
+  ...navigationItems.map(item => ({ id: item.href, label: 'Go to ' + item.label, detail: item.availability === 'planned' ? item.label + ' · Planned' : item.label + ' · Available', href: item.href })),
   { id: 'theme-light', label: 'Set light theme', detail: 'Appearance', action: 'theme-light' },
   { id: 'theme-dark', label: 'Set dark theme', detail: 'Appearance', action: 'theme-dark' },
   { id: 'theme-system', label: 'Use system theme', detail: 'Appearance', action: 'theme-system' },
@@ -184,7 +184,7 @@ export function AppShell({ children, userEmail }: { children: ReactNode; userEma
   const navigation = <nav className="sidebar-navigation" aria-label="Application navigation">
     {navigationGroups.map(group => <section className="navigation-group" key={group.label}>
       <h2 className="navigation-group-label">{group.label}</h2>
-      {group.items.map(item => <Link key={item.href} href={item.href} title={collapsed ? item.label : undefined} aria-label={collapsed ? item.label : undefined} aria-current={isNavigationActive(pathname, item) ? 'page' : undefined} className={'navigation-link' + (isNavigationActive(pathname, item) ? ' active' : '')} onClick={() => setMobileOpen(false)}><ShellIcon name={item.icon} size={18} /><span>{item.label}</span></Link>)}
+      {group.items.map(item => <Link key={item.href} href={item.href} title={collapsed ? item.label + (item.availability === 'planned' ? ' · Planned' : '') : undefined} aria-label={collapsed ? item.label + (item.availability === 'planned' ? ' · Planned' : '') : undefined} aria-current={isNavigationActive(pathname, item) ? 'page' : undefined} className={'navigation-link' + (isNavigationActive(pathname, item) ? ' active' : '')} onClick={() => setMobileOpen(false)}><ShellIcon name={item.icon} size={18} /><span className="navigation-link-label">{item.label}</span>{item.availability === 'planned' && <span className="navigation-status" aria-label="Planned">Planned</span>}</Link>)}
     </section>)}
   </nav>;
 
