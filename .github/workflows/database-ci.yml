@@ -22,6 +22,13 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
+      - name: Ensure unzip is available for Supabase CLI setup
+        run: |
+          if ! command -v unzip >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install --yes unzip
+          fi
+          unzip -v | head -n 1
       - name: Install Supabase CLI
         uses: supabase/setup-cli@v3
         with:
