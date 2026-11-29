@@ -212,3 +212,10 @@ Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements i
 - Active-descendant IDs are now stable, valid result IDs rather than route-derived IDs.
 - Home/End keyboard controls move to the first/last filtered result; no-result state clears the active descendant and Enter cannot trigger navigation.
 - Added tests for result announcements, Home/End selection, and empty-result safety. **Not executed**; browser/screen-reader validation pending.
+
+
+## UX-07 modal isolation checkpoint (2026-11-29)
+
+- Command palette keyboard focus now wraps through its focusable controls in either direction and redirects focus back if it escapes.
+- While the palette is open, the app sidebar and main page are marked inert so background content is unavailable for keyboard interaction; these attributes are restored on close.
+- Added tests for inert background state and focus-loop boundaries. **Not executed**; browser and assistive technology verification pending.
