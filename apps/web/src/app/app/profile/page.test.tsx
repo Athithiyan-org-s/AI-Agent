@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import Profile from './page';
 
 describe('profile page UX states', () => {
@@ -38,10 +38,14 @@ describe('profile page UX states', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ profile: { display_name: 'Demo', preferences: {} } }) }));
     render(<Profile />);
     const prefs = await screen.findByLabelText('Preferences JSON');
+    fireEvent.change(prefs, { target: { value: '[]' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Preferences must be a JSON object');
     fireEvent.change(prefs, { target: { value: '{"theme":"dark","nested":{"enabled":true}}' } });
     fireEvent.click(screen.getByRole('button', { name: 'Format JSON' }));
     expect(prefs).toHaveValue(JSON.stringify({ theme: 'dark', nested: { enabled: true } }, null, 2));
     expect(await screen.findByRole('status')).toHaveTextContent('Preferences formatted');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('does not remove avatar when the confirmation is declined', async () => {
