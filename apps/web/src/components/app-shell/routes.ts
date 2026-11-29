@@ -26,12 +26,12 @@ export const navigationGroups: NavigationGroup[] = [
   ] },
   { label: 'Workspace', items: [
     { label: 'Workspaces', href: '/app/workspaces', icon: 'building', availability: 'available' },
-    { label: 'Team', href: '/app/team', icon: 'users', availability: 'planned', description: 'Workspace team management (select a workspace first)' },
-    { label: 'Workspace settings', href: '/app/settings', icon: 'settings', availability: 'planned', description: 'Workspace settings (select a workspace first)' },
+    { label: 'Team', phaseOwner: 'Phase 04', href: '/app/team', icon: 'users', availability: 'planned', description: 'Workspace team management (select a workspace first)' },
+    { label: 'Workspace settings', phaseOwner: 'Phase 04', href: '/app/settings', icon: 'settings', availability: 'planned', description: 'Workspace settings (select a workspace first)' },
   ] },
   { label: 'Account', items: [
     { label: 'Profile', href: '/app/profile', icon: 'user', availability: 'available' },
-    { label: 'Account settings', href: '/app/account-settings', icon: 'settings', availability: 'planned' },
+    { label: 'Account settings', phaseOwner: 'Phase 04', href: '/app/account-settings', icon: 'settings', availability: 'planned' },
   ] },
 ];
 
