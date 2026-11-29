@@ -29,6 +29,7 @@ export default function Profile() {
         const avatarResponse = await fetch('/api/profile/avatar');
         const avatarData = await avatarResponse.json();
         if (avatarResponse.ok) setAvatarUrl(avatarData.signedUrl || '');
+        else setAvatarUrl('');
       } catch {
         // Avatar preview is optional; the profile itself remains usable.
         setAvatarUrl('');
@@ -93,10 +94,15 @@ export default function Profile() {
       setAvatar(data.avatarPath);
       const avatarResponse = await fetch('/api/profile/avatar');
       const avatarData = await avatarResponse.json();
-      if (!avatarResponse.ok) throw new Error(avatarData.error || 'Avatar uploaded, but preview could not be refreshed.');
-      setAvatarUrl(avatarData.signedUrl || '');
-      setAvatarPreviewFailed(false);
-      setMsg('Avatar uploaded.');
+      if (!avatarResponse.ok) {
+        setAvatarUrl('');
+        setAvatarPreviewFailed(false);
+        setMsg('Avatar uploaded, but its preview could not be refreshed.');
+      } else {
+        setAvatarUrl(avatarData.signedUrl || '');
+        setAvatarPreviewFailed(false);
+        setMsg('Avatar uploaded.');
+      }
     } catch (cause) {
       setErr(cause instanceof Error ? cause.message : 'Avatar upload failed.');
     } finally {
