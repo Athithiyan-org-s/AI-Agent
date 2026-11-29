@@ -157,10 +157,10 @@ describe('workspace team UX states', () => {
       .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true }) });
     vi.stubGlobal('fetch', fetchMock);
     render(<Team params={Promise.resolve({ workspaceId: 'ws-1' })} />);
-    expect(await screen.findByText(/Member ID: remove-user/)).toBeTruthy();
+    expect(await screen.findByText(/Member ID: remove-u/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
     expect(await screen.findByRole('status')).toHaveTextContent('Member removed.');
-    expect(screen.queryByText(/Member ID: remove-user/)).toBeNull();
+    expect(screen.queryByText(/Member ID: remove-u/)).toBeNull();
   });
 
   it('revokes an invitation after confirmation and announces completion', async () => {
