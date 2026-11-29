@@ -17,6 +17,17 @@ describe('workspace settings UX states', () => {
     expect(await screen.findByLabelText('Workspace name')).toHaveValue('Personal');
   });
 
+  it('clears stale feedback on edit and associates slug guidance', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce({ ok: true, json: async () => ({ workspace: { id: 'ws-1', name: 'Org', kind: 'organization' }, organization: { name: 'Org', slug: 'org' } }) });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<WorkspaceSettings params={Promise.resolve({ workspaceId: 'ws-1' })} />);
+    const slugInput = await screen.findByLabelText('Organization slug');
+    expect(slugInput).toHaveAttribute('aria-describedby', 'organization-slug-help');
+    expect(screen.getByText('Use 2–80 lowercase letters, numbers, and single hyphens.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Workspace name'), { target: { value: 'Updated' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('shows success feedback after saving settings', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce({ ok: true, json: async () => ({ workspace: { id: 'ws-1', name: 'Personal', kind: 'personal' } }) })
