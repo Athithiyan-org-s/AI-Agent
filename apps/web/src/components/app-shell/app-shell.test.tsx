@@ -18,6 +18,7 @@ describe('authenticated application shell', () => {
     expect(screen.getByRole('navigation', { name: 'Application navigation' })).toBeTruthy();
     expect(screen.getByText('Protected content')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Dashboard' })).toBeTruthy();
+    expect(screen.getAllByText('Planned').length).toBeGreaterThan(0);
     expect(screen.getByLabelText('Active workspace')).toBeTruthy();
   });
 
@@ -25,6 +26,7 @@ describe('authenticated application shell', () => {
     const { container } = render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
     fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
     expect((container.firstChild as HTMLElement).className).toContain('sidebar-collapsed');
+    expect(screen.getByRole('link', { name: 'Agents · Planned' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
     expect((container.firstChild as HTMLElement).className).not.toContain('sidebar-collapsed');
   });
