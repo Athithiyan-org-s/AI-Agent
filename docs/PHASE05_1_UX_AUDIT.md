@@ -3,7 +3,7 @@
 **Audit date:** 2026-11-29  
 **Branch:** `feat/ai-platform-foundation`  
 **Audit type:** Repository-source review of the current UI (not a live browser/screenshot audit).  
-**Status:** Findings documented; implementation not started.
+**Status:** Source audit documented; UX-01 route/state inventory and UX-02 shared feedback styling implemented. Page-level adoption and browser verification remain pending.
 
 ## Evidence inspected
 
@@ -21,7 +21,7 @@
 
 This audit is intentionally limited to source inspection. Responsive browser verification, visual screenshots, real authenticated journeys, and rendered contrast measurements are still pending and remain Phase 05 acceptance work.
 
-## Current product snapshot
+## Implementation checkpoint\n\n- [Route and state inventory](./PHASE05_1_ROUTE_STATE_INVENTORY.md) added with existing routes, source-verified behavior, UX state requirements, phase ownership, and verification caveats.\n- Shared feedback CSS contract added in `globals.css` (`.feedback`, `.feedback-error`, `.feedback-success`, `.feedback-info`, `.feedback-warning`) while retaining legacy `.notice`, `.error`, and `.success` classes. This is additive and avoids breaking existing pages.\n- Remaining UX-02 work: migrate current pages to the shared classes, normalize loading/empty/retry states, add duplicate-action guards, and test these interactions.\n\n## Current product snapshot
 
 The application currently provides an authenticated workspace shell, a foundation dashboard, workspace switching and organization creation, profile editing/avatar upload, workspace team membership and invitation management, workspace settings, route placeholders, command palette, theme selector, account menu, and an honest disconnected-notifications state.
 
