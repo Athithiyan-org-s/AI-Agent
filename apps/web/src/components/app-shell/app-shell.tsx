@@ -92,9 +92,11 @@ function CommandPalette({ open, close, applyTheme }: { open: boolean; close: () 
 }
 
 function Notifications({ open, close }: { open: boolean; close: () => void }) {
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (open) closeButtonRef.current?.focus(); }, [open]);
   if (!open) return null;
   return <div className="popover-panel notification-panel" role="dialog" aria-labelledby="notifications-heading">
-    <div className="popover-heading"><h2 id="notifications-heading">Notifications</h2><button className="icon-button" aria-label="Close notifications" onClick={close}><ShellIcon name="close" /></button></div>
+    <div className="popover-heading"><h2 id="notifications-heading">Notifications</h2><button ref={closeButtonRef} className="icon-button" aria-label="Close notifications" onClick={close}><ShellIcon name="close" /></button></div>
     <div className="notification-empty"><span className="notification-icon"><ShellIcon name="bell" size={22} /></span><strong>You&apos;re all caught up</strong><p>Notifications are not connected yet. When this feature is available, updates will appear here.</p></div>
   </div>;
 }
