@@ -18,12 +18,16 @@ describe('workspace settings UX states', () => {
   });
 
   it('clears stale feedback on edit and associates slug guidance', async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce({ ok: true, json: async () => ({ workspace: { id: 'ws-1', name: 'Org', kind: 'organization' }, organization: { name: 'Org', slug: 'org' } }) });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ workspace: { id: 'ws-1', name: 'Org', kind: 'organization' }, organization: { name: 'Org', slug: 'org' } }) })
+      .mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'Save failed' }) });
     vi.stubGlobal('fetch', fetchMock);
     render(<WorkspaceSettings params={Promise.resolve({ workspaceId: 'ws-1' })} />);
     const slugInput = await screen.findByLabelText('Organization slug');
     expect(slugInput).toHaveAttribute('aria-describedby', 'organization-slug-help');
     expect(screen.getByText('Use 2–80 lowercase letters, numbers, and single hyphens.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Save failed');
     fireEvent.change(screen.getByLabelText('Workspace name'), { target: { value: 'Updated' } });
     expect(screen.queryByRole('alert')).toBeNull();
   });
