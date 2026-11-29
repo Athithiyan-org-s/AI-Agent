@@ -157,3 +157,10 @@ Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements i
 - Invitation email and role controls have explicit associated labels; editing them clears stale mutation feedback.
 - Member-removal and invitation-revocation confirmations use `window.confirm` explicitly.
 - Added regression coverage for invitation failure recovery and control labeling. Test execution and browser validation remain pending.
+
+
+## UX-07 app-shell accessibility checkpoint
+
+- Navigation links now always have explicit accessible names and matching title text, including at the tablet breakpoint where CSS turns the sidebar into icon-only navigation. Planned destinations retain their planned qualifier in those names.
+- Added focused regression coverage for explicit link names and the mobile drawer's initial focus, Escape dismissal, and focus restoration.
+- **Verification pending:** tests are committed but not executed; no browser/screen-reader evidence yet.
