@@ -171,3 +171,14 @@ Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements i
 - Workspace membership retrieval and active-workspace context lookup now fail independently. When membership succeeds but active context is unavailable, the selector remains usable with a warning and a safe first-membership fallback.
 - A retry action reloads workspace context after a loading failure. Switching is guarded against duplicate submissions and the selector reports loading/switching state via `aria-busy`.
 - Regression tests cover degraded active-context lookup and membership-load retry. Tests remain unexecuted; browser verification pending.
+
+
+## UX-07 application-shell keyboard checkpoint (2026-11-29)
+
+- Added a visible-on-focus **Skip to main content** link.
+- Account menu moves focus to its first item when opened and returns focus to its trigger when dismissed with Escape.
+- Notifications close action and Escape return focus to the notifications trigger.
+- Command palette regression test verifies search focus on open and focus restoration to its trigger after Escape.
+- Removed duplicate navigation title attribute while retaining explicit accessible names and planned-state titles.
+- Added focused regression tests for skip link, account menu, notification close and command palette focus lifecycle.
+- **Verification remains pending:** tests have been committed but not run; no authenticated browser, screen-reader, responsive, or CI evidence is available yet.
