@@ -94,3 +94,11 @@ These are source-level changes and test files. **The tests have not yet been exe
 - Invitation feedback distinguishes successful delivery, email-not-configured development delivery, and reported delivery failure. Resend reports token rotation separately from email delivery.
 - Role update success feedback and member removal confirmation remain explicit. Role controls are guarded during mutations; owner protections remain.
 - Tests added for independent invitation retry, role update, and declined removal confirmation. **Not executed** in this environment.
+
+
+## UX-04 workspace management refinement
+
+- The workspace list now confirms the active workspace when available and disables the current-workspace switch button.
+- Active-workspace context failure is presented as a warning without hiding memberships or disabling switching.
+- Switching shows a pending status and preserves the action after an API error; create-form slug guidance is associated with the field and stale errors clear during edits.
+- Added focused source tests for active state, retry, switching failure, and duplicate create prevention; tests remain unexecuted.
