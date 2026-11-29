@@ -23,10 +23,31 @@ describe('workspace selector', () => {
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     expect(fetch).toHaveBeenCalledWith('/api/workspaces/active', expect.objectContaining({ method: 'POST' }));
   });
-  it('shows a loading error instead of exposing an unverified selection', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, json: async () => ({ error: 'Denied' }) }));
+  it('keeps memberships selectable when active-workspace lookup fails', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(url => Promise.resolve(
+      url === '/api/workspaces'
+        ? { ok: true, json: async () => ({ workspaces: [{ workspace_id: 'personal-1', role: 'owner', workspaces: { name: 'Personal', kind: 'personal' } }] }) 
+        : { ok: false, json: async () => ({ error: 'Active lookup unavailable' }) },
+    )));
     render(<WorkspaceSelector />);
-    await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Personal · Personal' })).toBeTruthy());
+    expect(screen.getByRole('status').textContent).toMatch(/using the first available workspace/i);
+    expect((screen.getByRole('combobox') as HTMLSelectElement).disabled).toBe(false);
+  });
+
+  it('shows a loading error and provides a retry when membership loading fails', async () => {
+    let fail = true;
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(url => Promise.resolve(
+      url === '/api/workspaces'
+        ? { ok: !fail, json: async () => fail ? ({ error: 'Denied' }) : ({ workspaces: [{ workspace_id: 'personal-1', role: 'owner', workspaces: { name: 'Personal', kind: 'personal' } }] }) 
+        : { ok: true, json: async () => ({ activeWorkspaceId: 'personal-1' }) },
+    )));
+    render(<WorkspaceSelector />);
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Denied'));
     expect((screen.getByRole('combobox') as HTMLSelectElement).disabled).toBe(true);
+    fail = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry loading' }));
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Personal · Personal' })).toBeTruthy());
+    expect((screen.getByRole('combobox') as HTMLSelectElement).disabled).toBe(false);
   });
 });
