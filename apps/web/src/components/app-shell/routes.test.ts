@@ -2,6 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { getBreadcrumbs, getRouteTitle, isNavigationActive, navigationItems } from './routes';
 
 describe('application route metadata', () => {
+  it('labels foundation routes available and roadmap modules planned', () => {
+    expect(navigationItems.find(item => item.href === '/app')?.availability).toBe('available');
+    expect(navigationItems.find(item => item.href === '/app/workspaces')?.availability).toBe('available');
+    expect(navigationItems.find(item => item.href === '/app/profile')?.availability).toBe('available');
+    expect(navigationItems.find(item => item.href === '/app/agents')?.availability).toBe('planned');
+    expect(navigationItems.find(item => item.href === '/app/workflows')?.availability).toBe('planned');
+  });
+
   it('uses dashboard as exact root match', () => {
     expect(isNavigationActive('/app', navigationItems[0])).toBe(true);
     expect(isNavigationActive('/app/profile', navigationItems[0])).toBe(false);
