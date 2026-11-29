@@ -55,10 +55,10 @@ test.describe('authenticated Phase 05 shell', () => {
   test('command palette opens, filters, executes and closes', async ({ page }) => {
     await login(page);
     await expect(page.getByLabel('Theme')).toBeEnabled();
-    await page.keyboard.press('Control+k');
+    await page.keyboard.press('Control+K');
     const dialog = page.locator('[role="dialog"][aria-label="Search commands"]');
-    await expect(page.getByRole('button', { name: 'Open command palette' })).toHaveAttribute('aria-expanded', 'true');
     await expect(dialog).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Open command palette' })).toHaveAttribute('aria-expanded', 'true');
     const input = page.getByRole('combobox', { name: 'Search commands' });
     await input.fill('Profile');
     await expect(dialog.getByRole('option', { name: /Go to Profile/ })).toBeVisible();
@@ -87,8 +87,10 @@ test.describe('authenticated Phase 05 shell', () => {
   test('mobile drawer Escape restores trigger focus', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await login(page);
+    await expect(page.getByLabel('Theme')).toBeEnabled();
     const trigger = page.getByRole('button', { name: 'Open navigation' });
     await trigger.click();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
     const drawer = page.getByRole('dialog', { name: 'Application navigation' });
     await expect(drawer).toBeVisible();
     await expect(page.getByRole('button', { name: 'Close navigation' })).toBeFocused();
