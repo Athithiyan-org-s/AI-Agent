@@ -6,22 +6,61 @@ export default async function Dashboard() {
   const supabase = await createSupabaseServerClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
+
   const cookieStore = await cookies();
   const selectedWorkspace = cookieStore.get('active-workspace')?.value;
   const { data: profile } = await supabase.from('profiles').select('display_name').eq('user_id', user.id).maybeSingle();
   const { data: memberships } = await supabase.from('workspace_members').select('workspace_id,role').eq('user_id', user.id).eq('status', 'active');
   const workspaceIds = (memberships || []).map(member => member.workspace_id);
-  const { data: workspaces } = workspaceIds.length ? await supabase.from('workspaces').select('id,name,kind').in('id', workspaceIds) : { data: [] };
+  const { data: workspaces } = workspaceIds.length
+    ? await supabase.from('workspaces').select('id,name,kind').in('id', workspaceIds)
+    : { data: [] };
   const current = (memberships || []).find(member => member.workspace_id === selectedWorkspace) || memberships?.[0];
   const workspace = (workspaces || []).find(item => item.id === current?.workspace_id);
   const displayName = profile?.display_name || user.email?.split('@')[0] || 'there';
+
   return <section className="dashboard-content">
-    <div className="dashboard-welcome"><p className="muted">Your workspace overview</p><h2>Welcome back, {displayName}</h2><p>Manage your workspace foundation while AI capabilities are being built.</p></div>
-    <div className="dashboard-grid">
-      <article className="dashboard-card"><div className="card-icon"><span>⌂</span></div><h2>Active workspace</h2><strong>{workspace?.name || 'No workspace selected'}</strong><p className="muted">{current?.role || 'Membership unavailable'}{workspace?.kind ? ' · ' + workspace.kind : ''}</p><Link href="/app/workspaces">Manage workspaces <span aria-hidden>→</span></Link></article>
-      <article className="dashboard-card"><div className="card-icon"><span>◎</span></div><h2>Account profile</h2><strong>{user.email}</strong><p className="muted">{user.email_confirmed_at ? 'Verified email account' : 'Verification pending'}</p><Link href="/app/profile">Edit profile <span aria-hidden>→</span></Link></article>
-      <article className="dashboard-card"><div className="card-icon"><span>♧</span></div><h2>Team & access</h2><p>Manage membership, roles, and workspace invitations.</p><Link href="/app/workspaces">Workspace team <span aria-hidden>→</span></Link></article>
+    <div className="dashboard-welcome">
+      <p className="muted">Your workspace overview</p>
+      <h2>Welcome back, {displayName}</h2>
+      <p>Start with the account and workspace tools that are available today. AI features will be introduced as they are implemented and verified.</p>
     </div>
-    <div className="dashboard-next"><div><p className="page-eyebrow">Building next</p><h2>AI capabilities are on the roadmap</h2><p>Provider connections, chat, agents, workflows, and knowledge tools will appear as each module is implemented and verified.</p></div><Link className="button-secondary" href="/app/chat">Explore roadmap modules</Link></div>
+
+    <section aria-labelledby="dashboard-available-heading" className="dashboard-section">
+      <div className="dashboard-section-heading">
+        <div><p className="page-eyebrow">Available now</p><h2 id="dashboard-available-heading">Your workspace foundation</h2></div>
+      </div>
+      <div className="dashboard-grid">
+        <article className="dashboard-card">
+          <div className="card-icon" aria-hidden="true"><span>⌂</span></div>
+          <h3>Workspace</h3>
+          <strong>{workspace?.name || 'No workspace selected'}</strong>
+          <p className="muted">{current?.role || 'Membership unavailable'}{workspace?.kind ? ' · ' + workspace.kind : ''}</p>
+          <Link href="/app/workspaces">Manage workspaces <span aria-hidden>→</span></Link>
+        </article>
+        <article className="dashboard-card">
+          <div className="card-icon" aria-hidden="true"><span>◎</span></div>
+          <h3>Account profile</h3>
+          <strong>{user.email || 'Account email unavailable'}</strong>
+          <p className="muted">{user.email_confirmed_at ? 'Verified email account' : 'Verification pending'}</p>
+          <Link href="/app/profile">Edit profile <span aria-hidden>→</span></Link>
+        </article>
+        <article className="dashboard-card">
+          <div className="card-icon" aria-hidden="true"><span>♧</span></div>
+          <h3>Team & access</h3>
+          <p>Manage workspace members, roles, and invitations.</p>
+          <Link href={workspace ? `/app/workspaces/${workspace.id}/team` : '/app/workspaces'}>{workspace ? 'Manage team' : 'Choose a workspace'} <span aria-hidden>→</span></Link>
+        </article>
+      </div>
+    </section>
+
+    <section aria-labelledby="dashboard-next-heading" className="dashboard-next">
+      <div>
+        <p className="page-eyebrow">In development</p>
+        <h2 id="dashboard-next-heading">AI capabilities are planned—not active yet</h2>
+        <p>Chat, model selection, agent runtime, workflows, knowledge and integrations will be enabled as their roadmap phases ship. These links currently open informational placeholders, not working AI tools.</p>
+      </div>
+      <Link className="button-secondary" href="/app/agents">View planned capabilities</Link>
+    </section>
   </section>;
 }
