@@ -1,6 +1,7 @@
 'use client';
+
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 type Member = { user_id: string; role: string; status: string };
 type Invitation = { id: string; invited_email: string; role: string; expires_at: string };
@@ -13,85 +14,205 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
   const [role, setRole] = useState('member');
   const [preview, setPreview] = useState('');
   const [error, setError] = useState('');
+  const [invitationError, setInvitationError] = useState('');
   const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
 
-  useEffect(() => { params.then(p => setWorkspaceId(p.workspaceId)); }, [params]);
-  useEffect(() => {
+  useEffect(() => { params.then((value) => setWorkspaceId(value.workspaceId)); }, [params]);
+
+  const loadTeam = useCallback(async () => {
     if (!workspaceId) return;
-    Promise.all([
-      fetch('/api/workspaces/' + workspaceId + '/members'),
-      fetch('/api/workspaces/' + workspaceId + '/invitations'),
-    ]).then(async ([memberResponse, inviteResponse]) => {
+    setLoading(true);
+    setError('');
+    setInvitationError('');
+    try {
+      const [memberResponse, invitationResponse] = await Promise.all([
+        fetch('/api/workspaces/' + workspaceId + '/members'),
+        fetch('/api/workspaces/' + workspaceId + '/invitations'),
+      ]);
       const memberData = await memberResponse.json();
-      const inviteData = await inviteResponse.json();
-      if (!memberResponse.ok) throw new Error(memberData.error);
+      const invitationData = await invitationResponse.json();
+      if (!memberResponse.ok) throw new Error(memberData.error || 'Could not load members.');
       setMembers(memberData.members || []);
-      if (inviteResponse.ok) setInvitations(inviteData.invitations || []);
-    }).catch(cause => setError(cause instanceof Error ? cause.message : 'Could not load team'));
+      if (invitationResponse.ok) setInvitations(invitationData.invitations || []);
+      else setInvitationError(invitationData.error || 'Could not load invitations.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not load team.');
+    } finally {
+      setLoading(false);
+    }
   }, [workspaceId]);
 
+  useEffect(() => { void loadTeam(); }, [loadTeam]);
+
   async function invite(event: React.FormEvent) {
-    event.preventDefault(); setError(''); setMessage(''); setBusyId('create');
+    event.preventDefault();
+    if (busyId) return;
+    setError('');
+    setMessage('');
+    setBusyId('create');
     try {
       const response = await fetch('/api/workspaces/' + workspaceId + '/invitations', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, role }),
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, role }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error);
+      if (!response.ok) throw new Error(data.error || 'Invitation failed.');
       setMessage(data.delivery === 'sent' ? 'Invitation email sent.' : 'Invitation created; email delivery is not configured.');
       setPreview(data.developmentPreviewUrl || '');
       setEmail('');
-      setInvitations(current => [data.invitation, ...current]);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Invitation failed'); }
-    finally { setBusyId(''); }
+      if (data.invitation) setInvitations((current) => [data.invitation, ...current]);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Invitation failed.');
+    } finally {
+      setBusyId('');
+    }
   }
 
   async function updateRole(userId: string, newRole: string) {
+    const actionId = 'role:' + userId;
+    if (busyId || newRole === members.find((member) => member.user_id === userId)?.role) return;
     setError('');
-    const response = await fetch('/api/workspaces/' + workspaceId + '/members', {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId, role: newRole }),
-    });
-    const data = await response.json();
-    if (!response.ok) { setError(data.error); return; }
-    setMembers(current => current.map(member => member.user_id === userId ? { ...member, role: newRole } : member));
+    setMessage('');
+    setBusyId(actionId);
+    try {
+      const response = await fetch('/api/workspaces/' + workspaceId + '/members', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, role: newRole }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Role update failed.');
+      setMembers((current) => current.map((member) => member.user_id === userId ? { ...member, role: newRole } : member));
+      setMessage('Member role updated.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Role update failed.');
+    } finally {
+      setBusyId('');
+    }
   }
 
   async function removeMember(userId: string) {
-    if (!confirm('Remove this workspace member?')) return;
-    const response = await fetch('/api/workspaces/' + workspaceId + '/members', {
-      method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId }),
-    });
-    const data = await response.json();
-    if (!response.ok) { setError(data.error); return; }
-    setMembers(current => current.filter(member => member.user_id !== userId));
+    if (busyId || !confirm('Remove this workspace member?')) return;
+    setError('');
+    setMessage('');
+    setBusyId('remove:' + userId);
+    try {
+      const response = await fetch('/api/workspaces/' + workspaceId + '/members', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Member removal failed.');
+      setMembers((current) => current.filter((member) => member.user_id !== userId));
+      setMessage('Member removed.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Member removal failed.');
+    } finally {
+      setBusyId('');
+    }
   }
 
   async function revoke(id: string) {
-    const response = await fetch('/api/workspaces/' + workspaceId + '/invitations/' + id, { method: 'PATCH' });
-    const data = await response.json();
-    if (!response.ok) { setError(data.error); return; }
-    setInvitations(current => current.filter(invitation => invitation.id !== id));
+    if (busyId || !confirm('Revoke this invitation?')) return;
+    setError('');
+    setMessage('');
+    setBusyId('revoke:' + id);
+    try {
+      const response = await fetch('/api/workspaces/' + workspaceId + '/invitations/' + id, { method: 'PATCH' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Invitation revocation failed.');
+      setInvitations((current) => current.filter((invitation) => invitation.id !== id));
+      setMessage('Invitation revoked.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Invitation revocation failed.');
+    } finally {
+      setBusyId('');
+    }
   }
 
   async function resend(invitation: Invitation) {
-    setError(''); setMessage(''); setBusyId(invitation.id);
+    if (busyId) return;
+    setError('');
+    setMessage('');
+    setBusyId('resend:' + invitation.id);
     try {
       const response = await fetch('/api/workspaces/' + workspaceId + '/invitations/' + invitation.id + '/resend', { method: 'POST' });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error);
+      if (!response.ok) throw new Error(data.error || 'Resend failed.');
       setMessage(data.delivery === 'sent' ? 'Invitation resent.' : 'Invitation token rotated. Email is not configured.');
       setPreview(data.developmentPreviewUrl || '');
-      setInvitations(current => current.map(item => item.id === invitation.id ? { ...item, expires_at: data.expiresAt || item.expires_at } : item));
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Resend failed'); }
-    finally { setBusyId(''); }
+      setInvitations((current) => current.map((item) => item.id === invitation.id ? { ...item, expires_at: data.expiresAt || item.expires_at } : item));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Resend failed.');
+    } finally {
+      setBusyId('');
+    }
   }
 
-  return <section className="app-page"><section className="dashboard">
-    <h2>Workspace team</h2><p><Link href={'/app/workspaces/' + workspaceId + '/settings'}>Workspace settings →</Link></p><p className="muted">Database policies authorize every action.</p>
-    <article className="dashboard-card"><h2>Members</h2>{members.map(member => <div className="workspace-row" key={member.user_id}><div><strong>{member.user_id.slice(0, 8)}…</strong><p>{member.status}</p></div><select aria-label={'Role ' + member.user_id} value={member.role} onChange={event => updateRole(member.user_id, event.target.value)} disabled={member.role === 'owner'}><option value="admin">Admin</option><option value="manager">Manager</option><option value="member">Member</option><option value="viewer">Viewer</option></select><button className="secondary" disabled={member.role === 'owner'} onClick={() => removeMember(member.user_id)}>Remove</button></div>)}</article>
-    <article className="dashboard-card"><h2>Invite teammate</h2><form className="auth-form" onSubmit={invite}><label>Email<input type="email" value={email} onChange={event => setEmail(event.target.value)} required /></label><label>Role<select value={role} onChange={event => setRole(event.target.value)}><option value="member">Member</option><option value="viewer">Viewer</option><option value="manager">Manager</option><option value="admin">Admin</option></select></label><button className="primary" disabled={busyId === 'create'}>{busyId === 'create' ? 'Sending…' : 'Create invitation'}</button></form>{preview && <p>Development preview: <a href={preview}>Open invitation link</a></p>}</article>
-    <article className="dashboard-card"><h2>Pending invitations</h2>{invitations.map(invitation => <div className="workspace-row" key={invitation.id}><div><strong>{invitation.invited_email}</strong><p>{invitation.role} · expires {new Date(invitation.expires_at).toLocaleDateString()}</p></div><button className="secondary" disabled={busyId === invitation.id} onClick={() => resend(invitation)}>{busyId === invitation.id ? 'Sending…' : 'Resend'}</button><button className="secondary" onClick={() => revoke(invitation.id)}>Revoke</button></div>)}{!invitations.length && <p>No pending invitations visible.</p>}</article>
-    {message && <p role="status" className="notice success">{message}</p>}{error && <p role="alert" className="notice error">{error}</p>}
-  </section></section>;
+  return (
+    <section className="app-page">
+      <section className="dashboard">
+        <h2>Workspace team</h2>
+        <p><Link href={'/app/workspaces/' + workspaceId + '/settings'}>Workspace settings →</Link></p>
+        <p className="muted">Database policies authorize every action.</p>
+
+        {loading && <p role="status" aria-live="polite">Loading team…</p>}
+        {!loading && error && (
+          <div className="feedback feedback-error" role="alert">
+            <div><strong>Team could not be loaded.</strong><p>{error}</p></div>
+            <button className="secondary" type="button" onClick={() => void loadTeam()} disabled={loading}>Retry</button>
+          </div>
+        )}
+
+        {!loading && !error && (
+          <>
+            <article className="dashboard-card">
+              <h2>Members</h2>
+              {!members.length && <p className="muted">No members are currently listed for this workspace.</p>}
+              {members.map((member) => (
+                <div className="workspace-row" key={member.user_id}>
+                  <div><strong>{member.user_id.slice(0, 8)}…</strong><p className="muted">{member.status}</p></div>
+                  <select aria-label={'Role ' + member.user_id} value={member.role} onChange={(event) => void updateRole(member.user_id, event.target.value)} disabled={member.role === 'owner' || Boolean(busyId)}>
+                    <option value="admin">Admin</option><option value="manager">Manager</option><option value="member">Member</option><option value="viewer">Viewer</option>
+                  </select>
+                  <button className="secondary" disabled={member.role === 'owner' || Boolean(busyId)} onClick={() => void removeMember(member.user_id)}>
+                    {busyId === 'remove:' + member.user_id ? 'Removing…' : 'Remove'}
+                  </button>
+                </div>
+              ))}
+            </article>
+
+            <article className="dashboard-card">
+              <h2>Invite teammate</h2>
+              <form className="auth-form" onSubmit={invite}>
+                <label>Email<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
+                <label>Role<select value={role} onChange={(event) => setRole(event.target.value)} disabled={Boolean(busyId)}><option value="member">Member</option><option value="viewer">Viewer</option><option value="manager">Manager</option><option value="admin">Admin</option></select></label>
+                <button className="primary" disabled={Boolean(busyId)}>{busyId === 'create' ? 'Sending…' : 'Create invitation'}</button>
+              </form>
+              {preview && <p>Development preview: <a href={preview}>Open invitation link</a></p>}
+            </article>
+
+            <article className="dashboard-card">
+              <h2>Pending invitations</h2>
+              {invitationError && <div className="feedback feedback-error" role="alert"><p>{invitationError}</p><button className="secondary" type="button" onClick={() => void loadTeam()} disabled={loading}>Retry</button></div>}
+              {!invitationError && !invitations.length && <p className="muted">There are no pending invitations.</p>}
+              {invitations.map((invitation) => (
+                <div className="workspace-row" key={invitation.id}>
+                  <div><strong>{invitation.invited_email}</strong><p className="muted">{invitation.role} · expires {new Date(invitation.expires_at).toLocaleDateString()}</p></div>
+                  <button className="secondary" disabled={Boolean(busyId)} onClick={() => void resend(invitation)}>{busyId === 'resend:' + invitation.id ? 'Sending…' : 'Resend'}</button>
+                  <button className="secondary" disabled={Boolean(busyId)} onClick={() => void revoke(invitation.id)}>{busyId === 'revoke:' + invitation.id ? 'Revoking…' : 'Revoke'}</button>
+                </div>
+              ))}
+            </article>
+          </>
+        )}
+        {message && <p role="status" className="feedback feedback-success">{message}</p>}
+        {error && !loading && !members.length && !error.startsWith('Team could not be loaded') && <p role="alert" className="feedback feedback-error">{error}</p>}
+      </section>
+    </section>
+  );
 }
