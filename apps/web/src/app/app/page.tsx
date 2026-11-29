@@ -21,7 +21,7 @@ export default async function Dashboard() {
   const displayName = profile?.display_name || user.email?.split('@')[0] || 'there';
 
   return <section className="dashboard-content">
-    {dashboardReadFailed && <div className="feedback feedback-error" role="alert"><strong>Some dashboard details could not be loaded.</strong><p>Your account is still available. Refresh the page to retry the workspace and profile summary.</p><Link href="/app">Refresh dashboard</Link></div>}
+    {dashboardReadFailed && <div className="feedback feedback-error" role="alert"><strong>Some dashboard details could not be loaded.</strong><p>Your account is still available. Refresh the page to retry the workspace and profile summary.</p><a href="/app">Refresh dashboard</a></div>}
     <div className="dashboard-welcome">
       <p className="muted">Your workspace overview</p>
       <h2>Welcome back, {displayName}</h2>
