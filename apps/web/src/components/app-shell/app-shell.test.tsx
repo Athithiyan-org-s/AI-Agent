@@ -175,7 +175,8 @@ describe('authenticated application shell', () => {
     const trigger = screen.getByRole('button', { name: 'Notifications' });
     fireEvent.click(trigger);
     const close = screen.getByRole('button', { name: 'Close notifications' });
-    expect(screen.getByText(/Notifications are not connected yet/)).toBeTruthy();
+    expect(screen.getByRole('status')).toHaveTextContent('Notifications aren\'t available yet');
+    expect(screen.getByRole('status')).toHaveTextContent('Notification delivery is not connected');
     expect(document.activeElement).toBe(close);
     fireEvent.click(close);
     expect(screen.queryByRole('dialog', { name: 'Notifications' })).toBeNull();
