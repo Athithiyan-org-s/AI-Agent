@@ -13,6 +13,7 @@ export default function Workspaces() {
   const [items, setItems] = useState<WorkspaceMembership[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
+  const [loadError, setLoadError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [switchingId, setSwitchingId] = useState('');
   const [org, setOrg] = useState('');
@@ -22,12 +23,14 @@ export default function Workspaces() {
   const loadWorkspaces = useCallback(async () => {
     setLoading(true);
     setErr('');
+    setLoadError(false);
     try {
       const response = await fetch('/api/workspaces');
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Could not load workspaces.');
       setItems(data.workspaces || []);
     } catch (cause) {
+      setLoadError(true);
       setErr(cause instanceof Error ? cause.message : 'Could not load workspaces.');
     } finally {
       setLoading(false);
@@ -50,6 +53,7 @@ export default function Workspaces() {
       if (!response.ok) throw new Error(data.error || 'Could not switch workspace.');
       location.assign('/app');
     } catch (cause) {
+      setLoadError(false);
       setErr(cause instanceof Error ? cause.message : 'Could not switch workspace.');
       setSwitchingId('');
     }
@@ -60,6 +64,7 @@ export default function Workspaces() {
     if (busy || switchingId) return;
     setBusy(true);
     setErr('');
+    setLoadError(false);
     try {
       const response = await fetch('/api/workspaces', {
         method: 'POST',
@@ -70,6 +75,7 @@ export default function Workspaces() {
       if (!response.ok) throw new Error(data.error || 'Could not create organization.');
       location.assign('/app/workspaces');
     } catch (cause) {
+      setLoadError(false);
       setErr(cause instanceof Error ? cause.message : 'Could not create organization.');
     } finally {
       setBusy(false);
@@ -101,12 +107,13 @@ export default function Workspaces() {
             <Link href={'/app/workspaces/' + item.workspace_id + '/team'}>Team settings →</Link>
           </article>
         ))}
-        {!loading && err && (
+        {!loading && loadError && err && (
           <div className="feedback feedback-error" role="alert">
             <div><strong>Workspace list could not be loaded.</strong><p>{err}</p></div>
             <button className="secondary" type="button" onClick={() => void loadWorkspaces()} disabled={loading}>Retry</button>
           </div>
         )}
+        {err && !loading && !loadError && <p className="feedback feedback-error" role="alert">{err}</p>}
 
         <article className="dashboard-card">
           <h2>Create organization workspace</h2>
