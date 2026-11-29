@@ -100,6 +100,42 @@ describe('authenticated application shell', () => {
     expect(push).toHaveBeenCalledWith('/app/workspaces');
   });
 
+  it('announces command search result counts and selection changes', () => {
+    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    fireEvent.click(screen.getByRole('button', { name: 'Open command palette' }));
+    const input = screen.getByRole('combobox', { name: 'Search commands' });
+    const status = screen.getByRole('status');
+    expect(status.textContent).toContain('commands available');
+    fireEvent.change(input, { target: { value: 'Profile' } });
+    expect(status.textContent).toContain('1 commands available');
+    expect(status.textContent).toContain('Selected Go to Profile');
+  });
+
+  it('supports Home and End to move command selection', () => {
+    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    fireEvent.click(screen.getByRole('button', { name: 'Open command palette' }));
+    const input = screen.getByRole('combobox', { name: 'Search commands' });
+    fireEvent.keyDown(input, { key: 'End' });
+    expect(input.getAttribute('aria-activedescendant')).toBeTruthy();
+    const endId = input.getAttribute('aria-activedescendant');
+    expect(document.getElementById(endId!)?.getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(input, { key: 'Home' });
+    const startId = input.getAttribute('aria-activedescendant');
+    expect(document.getElementById(startId!)?.getAttribute('aria-selected')).toBe('true');
+    expect(startId).not.toBe(endId);
+  });
+
+  it('clears the active descendant when search has no results', () => {
+    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    fireEvent.click(screen.getByRole('button', { name: 'Open command palette' }));
+    const input = screen.getByRole('combobox', { name: 'Search commands' });
+    fireEvent.change(input, { target: { value: 'nothing-matches-this' } });
+    expect(input.getAttribute('aria-activedescendant')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('No matching commands.');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it('shows an honest notifications empty state and restores focus on close', () => {
     render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
     const trigger = screen.getByRole('button', { name: 'Notifications' });
