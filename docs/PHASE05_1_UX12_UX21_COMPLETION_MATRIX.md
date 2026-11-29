@@ -11,7 +11,7 @@
 | UX | Scope | Implementation / coverage | Regression coverage | Status |
 |---|---|---|---|---|
 | UX-12 | Team mutation reliability | Captures workspace target and mutation sequence for invitation create, role update, member remove, invitation revoke and resend. Route changes invalidate pending mutation state. Old success/error/finally responses cannot update the new workspace UI. | Role mutation stale across workspace change; invite create; role update; member removal; revoke; resend; declined confirmation. | Source implemented; tests authored; execution pending |
-| UX-13 | Dashboard data/async reliability | Profile, membership and workspace read errors are surfaced as a truthful partial-data alert and refresh link. Successful data can still render. No fabricated metrics. | No dedicated dashboard failure test added in this pass. | Source implemented; test gap |
+| UX-13 | Dashboard data/async reliability | Profile, membership and workspace read errors are surfaced as a truthful partial-data alert and refresh link. Successful data can still render. No fabricated metrics. | Dashboard partial-data failure test authored. | Source + test authored; execution pending |
 | UX-14 | Agent pages interaction/error handling | Agent destination remains a truthful placeholder and now identifies Phase 06; no fake agent form/run states. | Placeholder phase/status tests. | Source + tests authored; execution pending |
 | UX-15 | Workflow builder UX reliability | Workflow route clearly identifies Phase 10, non-availability, and no execution/saving/simulated records. | Placeholder phase/status tests. | Source + tests authored; execution pending |
 | UX-16 | Integrations/tools configuration UX | Integration/coding/approval destinations identify owning phases and remain non-functional placeholders until underlying capabilities ship. | Navigation phase-owner assertions; placeholder tests. | Source + tests authored; execution pending |
@@ -26,6 +26,7 @@
 - `apps/web/src/app/app/workspaces/[workspaceId]/team/page.tsx`
 - `apps/web/src/app/app/workspaces/[workspaceId]/team/page.test.tsx`
 - `apps/web/src/app/app/page.tsx`
+- `apps/web/src/app/app/page.test.tsx`
 - `apps/web/src/app/app/[module]/page.tsx`
 - `apps/web/src/app/app/[module]/page.test.tsx` (new)
 - `apps/web/src/components/app-shell/routes.ts`
