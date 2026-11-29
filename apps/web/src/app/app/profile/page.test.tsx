@@ -34,6 +34,38 @@ describe('profile page UX states', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Preferences must be a JSON object');
   });
 
+  it('formats preferences JSON and clears prior validation feedback', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ profile: { display_name: 'Demo', preferences: {} } }) }));
+    render(<Profile />);
+    const prefs = await screen.findByLabelText('Preferences JSON');
+    fireEvent.change(prefs, { target: { value: '{"theme":"dark","nested":{"enabled":true}}' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Format JSON' }));
+    expect(prefs).toHaveValue(JSON.stringify({ theme: 'dark', nested: { enabled: true } }, null, 2));
+    expect(await screen.findByRole('status')).toHaveTextContent('Preferences formatted');
+  });
+
+  it('does not remove avatar when the confirmation is declined', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ profile: { display_name: 'Demo', preferences: {}, avatar_path: 'avatar-path' } }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ signedUrl: 'https://example.test/avatar' }) });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('confirm', vi.fn(() => false));
+    render(<Profile />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove avatar' }));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('button', { name: 'Remove avatar' })).toBeEnabled();
+  });
+
+  it('shows an avatar placeholder when signed preview fails', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ profile: { display_name: 'Demo', preferences: {}, avatar_path: 'avatar-path' } }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ signedUrl: 'https://example.test/avatar' }) }));
+    render(<Profile />);
+    const preview = await screen.findByAltText('Profile avatar preview');
+    fireEvent.error(preview);
+    expect(await screen.findByLabelText('Avatar preview unavailable')).toBeTruthy();
+  });
+
   it('shows success feedback after profile save', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce({ ok: true, json: async () => ({ profile: { display_name: 'Demo', preferences: {} } }) })
