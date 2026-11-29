@@ -25,6 +25,7 @@
 
 For detailed evidence, audit findings and limitations, see:
 - [Phase 05.1 UX audit and implementation plan](PHASE05_1_UX_AUDIT.md)
+- [UX-12–UX-21 implementation and coverage matrix](PHASE05_1_UX12_UX21_COMPLETION_MATRIX.md)
 - [Phase 05.1 route and state inventory](PHASE05_1_ROUTE_STATE_INVENTORY.md)
 - [Phase 03 hosted implementation report](PHASE03_HOSTED_IMPLEMENTATION.md)
 - [Phase 04 hosted implementation report](PHASE04_HOSTED_IMPLEMENTATION.md)
@@ -89,12 +90,12 @@ Phase 05 must not be marked complete until all applicable items are verified and
 
 ### Phase 05.1 acceptance criteria
 
-- [ ] Audit is based on the actual current app and documented routes/screens.
+- [x] Audit is based on the actual current app and documented routes/screens (source inventory).
 - [x] Dashboard clearly separates existing account/workspace actions from planned AI capabilities (source implementation; visual verification pending).
-- [ ] Each change has defined scope, acceptance criteria and a dependency/phase owner.
+- [x] Each change has defined scope, acceptance criteria and a dependency/phase owner (UX-12–UX-21 matrix).
 - [ ] Core flows are usable and visually consistent across supported breakpoints.
 - [x] Dashboard and navigation distinguish implemented foundation actions from planned modules (source implementation; browser validation pending).
-- [ ] No duplicate feature scope or unsupported/fake functionality is introduced.
+- [x] No duplicate feature scope or unsupported/fake functionality is introduced in this UX checkpoint.
 - [ ] Existing flows and data access/security behavior are preserved.
 - [ ] Accessibility review and automated checks are completed; manual keyboard/focus/contrast checks are documented.
 - [ ] Screenshots/browser evidence and relevant automated tests are captured.
