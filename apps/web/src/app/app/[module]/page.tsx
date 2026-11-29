@@ -5,7 +5,7 @@ export default async function ModulePlaceholder({ params }: { params: Promise<{ 
   const { module } = await params;
   const route = '/app/' + module;
   const item = navigationItems.find(entry => entry.href === route);
-  const title = item?.label || module.replace(/-/g, ' ').replace(/\\b\\w/g, character => character.toUpperCase());
+  const title = item?.label || module.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
   const description = item?.description || 'This workspace module is planned for a later implementation phase.';
   const phaseOwner = item?.phaseOwner;
 
