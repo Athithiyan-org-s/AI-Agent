@@ -54,7 +54,8 @@ test.describe('authenticated Phase 05 shell', () => {
 
   test('command palette opens, filters, executes and closes', async ({ page }) => {
     await login(page);
-    await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })));
+    await expect(page.getByLabel('Theme')).toBeEnabled();
+    await page.keyboard.press('Control+k');
     const dialog = page.locator('[role="dialog"][aria-label="Search commands"]');
     await expect(page.getByRole('button', { name: 'Open command palette' })).toHaveAttribute('aria-expanded', 'true');
     await expect(dialog).toBeVisible();
@@ -71,6 +72,7 @@ test.describe('authenticated Phase 05 shell', () => {
 
   test('theme persists and notification empty state closes', async ({ page }) => {
     await login(page);
+    await expect(page.getByLabel('Theme')).toBeEnabled();
     await page.getByLabel('Theme').selectOption('dark');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.reload();
