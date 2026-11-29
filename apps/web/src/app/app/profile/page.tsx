@@ -1,1 +1,156 @@
-'use client';import{useEffect,useState}from'react';export default function Profile(){const[name,setName]=useState(''),[prefs,setPrefs]=useState('{}'),[avatar,setAvatar]=useState(''),[avatarUrl,setAvatarUrl]=useState(''),[err,setErr]=useState(''),[msg,setMsg]=useState('');useEffect(()=>{fetch('/api/profile').then(r=>r.json()).then(d=>{setName(d.profile?.display_name||'');setPrefs(JSON.stringify(d.profile?.preferences||{},null,2));setAvatar(d.profile?.avatar_path||'');fetch('/api/profile/avatar').then(r=>r.json()).then(v=>setAvatarUrl(v.signedUrl||''))}).catch(e=>setErr(e.message))},[]);async function save(e:React.FormEvent){e.preventDefault();try{const r=await fetch('/api/profile',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({display_name:name,preferences:JSON.parse(prefs)})});const d=await r.json();if(!r.ok)throw Error(d.error);setMsg('Profile saved')}catch(e){setErr(e instanceof Error?e.message:'Invalid data')}}async function upload(e:React.ChangeEvent<HTMLInputElement>){const f=e.target.files?.[0];if(!f)return;const form=new FormData();form.set('avatar',f);const r=await fetch('/api/profile/avatar',{method:'POST',body:form});const d=await r.json();if(!r.ok){setErr(d.error);return}setAvatar(d.avatarPath);const u=await fetch('/api/profile/avatar').then(r=>r.json());setAvatarUrl(u.signedUrl||'');setMsg('Avatar uploaded')}async function remove(){const r=await fetch('/api/profile/avatar',{method:'DELETE'});const d=await r.json();if(!r.ok){setErr(d.error);return}setAvatar('');setAvatarUrl('');setMsg('Avatar removed')}return <section className="app-page"><section className="dashboard"><h2>Profile details</h2><form className="auth-form dashboard-card" onSubmit={save}><label>Display name<input value={name} onChange={e=>setName(e.target.value)} required maxLength={120}/></label><label>Preferences JSON<textarea rows={6} value={prefs} onChange={e=>setPrefs(e.target.value)}/></label><label>Avatar (PNG, JPEG, WebP; 2 MB max)<input type="file" accept="image/png,image/jpeg,image/webp" onChange={upload}/></label>{avatar&&<div className="avatar-preview">{avatarUrl&&<img src={avatarUrl} alt="Profile avatar" width={72} height={72}/>}<p className="muted">Avatar stored: {avatar} <button type="button" className="secondary" onClick={remove}>Remove avatar</button></p></div>}<button className="primary">Save profile</button></form>{msg&&<p role="status" className="notice success">{msg}</p>}{err&&<p role="alert" className="notice error">{err}</p>}</section></section>}
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+
+export default function Profile() {
+  const [name, setName] = useState('');
+  const [prefs, setPrefs] = useState('{}');
+  const [avatar, setAvatar] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState('');
+  const [err, setErr] = useState('');
+  const [msg, setMsg] = useState('');
+
+  const loadProfile = useCallback(async () => {
+    setLoading(true);
+    setErr('');
+    try {
+      const response = await fetch('/api/profile');
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not load profile.');
+      setName(data.profile?.display_name || '');
+      setPrefs(JSON.stringify(data.profile?.preferences || {}, null, 2));
+      setAvatar(data.profile?.avatar_path || '');
+      try {
+        const avatarResponse = await fetch('/api/profile/avatar');
+        const avatarData = await avatarResponse.json();
+        if (avatarResponse.ok) setAvatarUrl(avatarData.signedUrl || '');
+      } catch {
+        // Avatar preview is optional; the profile itself remains usable.
+        setAvatarUrl('');
+      }
+    } catch (cause) {
+      setErr(cause instanceof Error ? cause.message : 'Could not load profile.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void loadProfile(); }, [loadProfile]);
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    setErr('');
+    setMsg('');
+    let preferences: unknown;
+    try {
+      preferences = JSON.parse(prefs);
+    } catch {
+      setErr('Preferences must be valid JSON.');
+      return;
+    }
+    if (!preferences || typeof preferences !== 'object' || Array.isArray(preferences)) {
+      setErr('Preferences must be a JSON object.');
+      return;
+    }
+
+    setBusy('save');
+    try {
+      const response = await fetch('/api/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ display_name: name, preferences }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not save profile.');
+      setMsg('Profile saved.');
+    } catch (cause) {
+      setErr(cause instanceof Error ? cause.message : 'Could not save profile.');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function upload(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file || busy) return;
+    setErr('');
+    setMsg('');
+    setBusy('upload');
+    try {
+      const form = new FormData();
+      form.set('avatar', file);
+      const response = await fetch('/api/profile/avatar', { method: 'POST', body: form });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Avatar upload failed.');
+      setAvatar(data.avatarPath);
+      const avatarResponse = await fetch('/api/profile/avatar');
+      const avatarData = await avatarResponse.json();
+      if (!avatarResponse.ok) throw new Error(avatarData.error || 'Avatar uploaded, but preview could not be refreshed.');
+      setAvatarUrl(avatarData.signedUrl || '');
+      setMsg('Avatar uploaded.');
+    } catch (cause) {
+      setErr(cause instanceof Error ? cause.message : 'Avatar upload failed.');
+    } finally {
+      setBusy('');
+      event.target.value = '';
+    }
+  }
+
+  async function removeAvatar() {
+    if (!avatar || busy) return;
+    setErr('');
+    setMsg('');
+    setBusy('remove');
+    try {
+      const response = await fetch('/api/profile/avatar', { method: 'DELETE' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not remove avatar.');
+      setAvatar('');
+      setAvatarUrl('');
+      setMsg('Avatar removed.');
+    } catch (cause) {
+      setErr(cause instanceof Error ? cause.message : 'Could not remove avatar.');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  return (
+    <section className="app-page">
+      <section className="dashboard">
+        <h2>Profile details</h2>
+        {loading && <p role="status" aria-live="polite">Loading profile…</p>}
+        {!loading && err && !name && (
+          <div className="feedback feedback-error" role="alert">
+            <div><strong>Profile could not be loaded.</strong><p>{err}</p></div>
+            <button className="secondary" type="button" onClick={() => void loadProfile()} disabled={loading}>Retry</button>
+          </div>
+        )}
+        {!loading && (
+          <form className="auth-form dashboard-card" onSubmit={save}>
+            <label>Display name<input value={name} onChange={(event) => setName(event.target.value)} required maxLength={120} /></label>
+            <label>Preferences JSON<textarea rows={6} value={prefs} onChange={(event) => setPrefs(event.target.value)} spellCheck={false} /></label>
+            <label>Avatar (PNG, JPEG, WebP; 2 MB max)<input type="file" accept="image/png,image/jpeg,image/webp" onChange={upload} disabled={Boolean(busy)} /></label>
+            {avatar && (
+              <div className="avatar-preview">
+                {avatarUrl && <img src={avatarUrl} alt="Profile avatar" width={72} height={72} />}
+                <p className="muted">Avatar stored: {avatar}</p>
+                <button type="button" className="secondary" onClick={() => void removeAvatar()} disabled={Boolean(busy)}>
+                  {busy === 'remove' ? 'Removing…' : 'Remove avatar'}
+                </button>
+              </div>
+            )}
+            <button className="primary" disabled={Boolean(busy)}>
+              {busy === 'save' ? 'Saving…' : 'Save profile'}
+            </button>
+          </form>
+        )}
+        {msg && <p role="status" className="feedback feedback-success">{msg}</p>}
+        {err && loading === false && name && <p role="alert" className="feedback feedback-error">{err}</p>}
+      </section>
+    </section>
+  );
+}
