@@ -120,7 +120,7 @@ export default function Workspaces() {
             <div>
               <strong>{item.workspaces?.name || 'Unnamed workspace'}</strong>
               <p className="muted">{item.workspaces?.kind || 'Workspace'} · {item.role}</p>
-              {activeId === item.workspace_id && <span className="page-status-pill" aria-label="Current active workspace">Active workspace</span>}
+              {activeId === item.workspace_id && <span className="workspace-active-badge" aria-label="Current active workspace">Active workspace</span>}
             </div>
             <button className="secondary" onClick={() => void select(item.workspace_id)} disabled={Boolean(switchingId) || busy || activeId === item.workspace_id}>
               {switchingId === item.workspace_id ? 'Switching…' : activeId === item.workspace_id ? 'Current' : 'Switch'}
