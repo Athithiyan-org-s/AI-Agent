@@ -12,6 +12,7 @@ export default function Profile() {
   const [err, setErr] = useState('');
   const [loadError, setLoadError] = useState(false);
   const [msg, setMsg] = useState('');
+  const [avatarPreviewFailed, setAvatarPreviewFailed] = useState(false);
 
   const loadProfile = useCallback(async () => {
     setLoading(true);
@@ -31,6 +32,7 @@ export default function Profile() {
       } catch {
         // Avatar preview is optional; the profile itself remains usable.
         setAvatarUrl('');
+        setAvatarPreviewFailed(false);
       }
     } catch (cause) {
       setLoadError(true);
@@ -93,6 +95,7 @@ export default function Profile() {
       const avatarData = await avatarResponse.json();
       if (!avatarResponse.ok) throw new Error(avatarData.error || 'Avatar uploaded, but preview could not be refreshed.');
       setAvatarUrl(avatarData.signedUrl || '');
+      setAvatarPreviewFailed(false);
       setMsg('Avatar uploaded.');
     } catch (cause) {
       setErr(cause instanceof Error ? cause.message : 'Avatar upload failed.');
@@ -103,7 +106,7 @@ export default function Profile() {
   }
 
   async function removeAvatar() {
-    if (!avatar || busy) return;
+    if (!avatar || busy || !window.confirm('Remove your profile avatar? This cannot be undone from this screen.')) return;
     setErr('');
     setMsg('');
     setBusy('remove');
@@ -132,15 +135,18 @@ export default function Profile() {
             <button className="secondary" type="button" onClick={() => void loadProfile()} disabled={loading}>Retry</button>
           </div>
         )}
-        {!loading && (
-          <form className="auth-form dashboard-card" onSubmit={save}>
-            <label>Display name<input value={name} onChange={(event) => setName(event.target.value)} required maxLength={120} /></label>
-            <label>Preferences JSON<textarea rows={6} value={prefs} onChange={(event) => setPrefs(event.target.value)} spellCheck={false} /></label>
-            <label>Avatar (PNG, JPEG, WebP; 2 MB max)<input type="file" accept="image/png,image/jpeg,image/webp" onChange={upload} disabled={Boolean(busy)} /></label>
+        {!loading && !loadError && (
+          <form className="auth-form dashboard-card profile-form" onSubmit={save} aria-busy={Boolean(busy)}>
+            <div className="profile-section-heading"><h3>Account information</h3><p className="muted">Your display name is used across the platform.</p></div>
+            <label>Display name<input value={name} onChange={(event) => { setName(event.target.value); setErr(''); setMsg(''); }} required maxLength={120} autoComplete="name" /></label>
+            <div className="profile-section-heading"><h3>Preferences</h3><p className="muted">Advanced settings are stored as a JSON object. Only keys supported by the application have an effect.</p></div>
+            <div className="profile-preferences-control"><label htmlFor="profile-preferences">Preferences JSON</label><textarea id="profile-preferences" rows={8} value={prefs} onChange={(event) => { setPrefs(event.target.value); setErr(''); setMsg(''); }} spellCheck={false} aria-describedby="profile-preferences-help" /><small id="profile-preferences-help" className="muted">Use valid JSON with an object at the top level.</small><button type="button" className="secondary profile-format-button" onClick={() => { try { const value = JSON.parse(prefs); if (!value || typeof value !== 'object' || Array.isArray(value)) { setErr('Preferences must be a JSON object.'); return; } setPrefs(JSON.stringify(value, null, 2)); setErr(''); setMsg('Preferences formatted.'); } catch { setErr('Preferences must be valid JSON before formatting.'); } }}>Format JSON</button></div>
+            <div className="profile-section-heading"><h3>Profile avatar</h3><p className="muted">PNG, JPEG or WebP. Maximum file size: 2 MB.</p></div>
+            <label>Upload avatar<input type="file" accept="image/png,image/jpeg,image/webp" onChange={upload} disabled={Boolean(busy)} aria-describedby="profile-avatar-help" /></label><small id="profile-avatar-help" className="muted">Uploading replaces your current avatar.</small>
             {avatar && (
               <div className="avatar-preview">
-                {avatarUrl && <img src={avatarUrl} alt="Profile avatar" width={72} height={72} />}
-                <p className="muted">Avatar stored: {avatar}</p>
+                {avatarUrl && !avatarPreviewFailed ? <img src={avatarUrl} alt="Profile avatar preview" width={72} height={72} onError={() => setAvatarPreviewFailed(true)} /> : <div className="avatar-placeholder" aria-label="Avatar preview unavailable">Avatar</div>}
+                <p className="muted">A profile avatar is currently set.</p>
                 <button type="button" className="secondary" onClick={() => void removeAvatar()} disabled={Boolean(busy)}>
                   {busy === 'remove' ? 'Removing…' : 'Remove avatar'}
                 </button>
