@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 type Workspace = { id: string; name: string; kind: 'personal' | 'organization' };
 
@@ -14,7 +14,7 @@ export default function WorkspaceSettings({ params }: { params: Promise<{ worksp
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false);\n  const loadRequestId = useRef(0);
 
   useEffect(() => { params.then((value) => setId(value.workspaceId)); }, [params]);
 
@@ -38,7 +38,7 @@ export default function WorkspaceSettings({ params }: { params: Promise<{ worksp
     }
   }, [id]);
 
-  useEffect(() => { void loadSettings(); }, [loadSettings]);
+  useEffect(() => {\n    void loadSettings();\n    return () => { loadRequestId.current += 1; };\n  }, [loadSettings]);
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
