@@ -4,20 +4,41 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - main
+      - '**'
+  pull_request:
+    branches:
+      - '**'
 
 jobs:
-  self-hosted:
-    name: Self-Hosted Linux x64
+  self-hosted-x64:
+    name: Self-Hosted Linux X64
     runs-on: [self-hosted, Linux, X64]
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify self-hosted runner
+      - name: Verify X64 runner
         run: |
-          echo "Running exclusively on the self-hosted runner."
+          echo "Running on the organization self-hosted X64 runner."
+          echo "Runner: $RUNNER_NAME"
+          echo "OS: $(uname -s)"
+          echo "Architecture: $(uname -m)"
+          echo "User: $(whoami)"
+          echo "Working directory: $(pwd)"
+          cat /etc/os-release
+
+  self-hosted-arm64:
+    name: Self-Hosted Linux ARM64
+    runs-on: [self-hosted, Linux, ARM64]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify ARM64 runner
+        run: |
+          echo "Running on the organization self-hosted ARM64 runner."
           echo "Runner: $RUNNER_NAME"
           echo "OS: $(uname -s)"
           echo "Architecture: $(uname -m)"
