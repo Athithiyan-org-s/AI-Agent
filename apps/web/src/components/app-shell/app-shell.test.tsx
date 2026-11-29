@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AppShell } from './app-shell';
 
 const { push, pathname } = vi.hoisted(() => ({ push: vi.fn(), pathname: { current: '/app' } }));
@@ -73,7 +73,7 @@ describe('authenticated application shell', () => {
     const main = screen.getByRole('main');
     pathname.current = '/app/profile';
     rerender(<AppShell userEmail="demo@example.test"><p>Profile content</p></AppShell>);
-    expect(document.activeElement).toBe(main);
+    await waitFor(() => expect(document.activeElement).toBe(main));
   });
 
   it('marks the dashboard route as current', () => {
