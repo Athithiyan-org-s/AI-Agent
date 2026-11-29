@@ -149,3 +149,11 @@ Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements i
 - Workspace settings now use the same busy-state semantics as profile/workspace flows (`aria-busy` on the form and containing section), clear stale success/error feedback as fields are edited, and provide slug format guidance associated with the input.
 - Focused tests cover the accessible slug help relationship and recovery after a save error. Tests have been added but remain unexecuted.
 - Remaining UX-07 review: inspect team invitation/mutation status consistency and shell/page heading hierarchy, then proceed to responsive browser and accessibility evidence. No browser verification was performed as part of this source-only change.
+
+
+## UX-07 team interaction consistency
+
+- Team screen now announces busy state for mutations at the page, member, invitation and invite-form levels using `aria-busy`.
+- Invitation email and role controls have explicit associated labels; editing them clears stale mutation feedback.
+- Member-removal and invitation-revocation confirmations use `window.confirm` explicitly.
+- Added regression coverage for invitation failure recovery and control labeling. Test execution and browser validation remain pending.
