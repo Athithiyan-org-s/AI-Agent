@@ -14,7 +14,7 @@
 | 03 | Supabase database foundation and security | **Complete** — hosted migrations 001–014 and security hardening documented |
 | 04 | Authentication, profiles, workspaces and invitations | **Partially complete** — implementation and automated CI pass; hosted Auth/email and live HTTPS acceptance remain outstanding |
 | 05 | Production readiness, responsive UX, accessibility and E2E validation | **In progress** — CI remediation underway; authenticated responsive viewport and accessibility/contrast verification remain outstanding |
-| 05.1 | Product experience and UI/UX enhancement | **Planned** — audit current UI, prioritize, and improve the existing experience without duplicating backend roadmap items |
+| 05.1 | Product experience and UI/UX enhancement | **In progress** — source audit, route/state inventory, and additive shared feedback styles committed; page-level adoption and browser validation remain |
 | 06 | Production-grade AI Agent Runtime | **Next** — not started |
 | 07 | Multi-agent orchestration and collaboration | Planned |
 | 08 | Memory and knowledge system | Planned |
@@ -24,7 +24,7 @@
 | 12 | Scale, observability and enterprise capabilities | Planned |
 
 For detailed evidence, audit findings and limitations, see:
-- [Phase 05.1 UX audit and implementation plan](PHASE05_1_UX_AUDIT.md)
+- [Phase 05.1 UX audit and implementation plan](PHASE05_1_UX_AUDIT.md)\n- [Phase 05.1 route and state inventory](PHASE05_1_ROUTE_STATE_INVENTORY.md)
 - [Phase 03 hosted implementation report](PHASE03_HOSTED_IMPLEMENTATION.md)
 - [Phase 04 hosted implementation report](PHASE04_HOSTED_IMPLEMENTATION.md)
 - [Phase 05 implementation report](PHASE05_IMPLEMENTATION.md)
