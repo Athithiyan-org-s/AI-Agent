@@ -85,3 +85,12 @@ These are source-level changes and test files. **The tests have not yet been exe
 - This status metadata is a product UX hint only and does not change route authorization or backend feature availability.
 - Added route metadata assertions and shell tests for badge visibility and collapsed accessible labels. **Tests are not executed yet.**
 - Browser inspection is still needed for badge wrapping, compact tablet navigation, mobile drawer and keyboard/screen-reader experience.
+
+
+## UX-04 team refinement checkpoint
+
+- Member rows explicitly identify truncated values as **Member ID** because the current API does not provide a safe human display name/email. Joined date is shown only when the API returns it.
+- Member and invitation retrieval are independent: invitation errors no longer hide a successfully loaded member list; invitations have their own retry action.
+- Invitation feedback distinguishes successful delivery, email-not-configured development delivery, and reported delivery failure. Resend reports token rotation separately from email delivery.
+- Role update success feedback and member removal confirmation remain explicit. Role controls are guarded during mutations; owner protections remain.
+- Tests added for independent invitation retry, role update, and declined removal confirmation. **Not executed** in this environment.
