@@ -9,7 +9,7 @@ vi.mock('next/headers', () => ({ cookies: vi.fn() }));
 
 describe('dashboard read resilience', () => {
   it('shows a partial-data alert when profile or workspace reads fail', async () => {
-    const profileQuery = { select: vi.fn(), eq: vi.fn(), maybeSingle: vi.fn().mockResolvedValue({ data: null, error: new Error('profile query failed') }) };
+    const profileQuery = { select: vi.fn(), eq: vi.fn(), maybeSingle: vi.fn().mockRejectedValue(new Error('profile query failed')) };
     profileQuery.select.mockReturnValue(profileQuery);
     profileQuery.eq.mockReturnValue(profileQuery);
     const membershipQuery = { select: vi.fn(), eq: vi.fn(), data: [{ workspace_id: 'ws-1', role: 'member' }], error: null };
