@@ -247,3 +247,10 @@ Start with a **TypeScript-first modular monolith** and clear package boundaries.
 - Workspace settings now ignores stale asynchronous load responses after a workspace route change, and invalidates pending reads on effect cleanup.
 - Added a regression test that resolves the old workspace request after the new workspace loads and verifies the new workspace data remains.
 - Tests not executed; browser/runtime validation pending.
+
+
+### UX-11 — Team stale-request protection (2026-11-29)
+
+- Member/invitation loads and invitation retry now ignore stale responses across workspace changes and overlapping requests; pending reads are invalidated during route cleanup.
+- Workspace change resets transient busy/feedback state. Added regression coverage for late member/invitation responses from the previous workspace.
+- Tests not executed; browser/runtime validation pending.
