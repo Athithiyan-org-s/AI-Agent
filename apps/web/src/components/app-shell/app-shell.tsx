@@ -15,10 +15,12 @@ function initials(email: string) {
 }
 
 function UserMenu({ email, close }: UserMenuProps) {
+  const firstItemRef = useRef<HTMLAnchorElement>(null);
+  useEffect(() => { firstItemRef.current?.focus(); }, []);
   return <div className="account-menu" role="menu" aria-label="Account menu" onKeyDown={event => { if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return; const items = event.currentTarget.querySelectorAll<HTMLElement>("[role=menuitem]"); if (!items.length) return; event.preventDefault(); const current = Array.from(items).indexOf(document.activeElement as HTMLElement); const next = event.key === "ArrowDown" ? (current + 1) % items.length : (current - 1 + items.length) % items.length; items[next].focus(); }}>
     <div className="account-menu-user"><span className="account-avatar">{initials(email)}</span><div><strong>{email || 'Signed in'}</strong><small>Authenticated account</small></div></div>
     <div className="account-menu-divider" />
-    <Link role="menuitem" href="/app/profile" onClick={close}><ShellIcon name="user" size={16} />Profile</Link>
+    <Link ref={firstItemRef} role="menuitem" href="/app/profile" onClick={close}><ShellIcon name="user" size={16} />Profile</Link>
     <Link role="menuitem" href="/app/workspaces" onClick={close}><ShellIcon name="building" size={16} />Workspace management</Link>
     <Link role="menuitem" href="/app/account-settings" onClick={close}><ShellIcon name="settings" size={16} />Account settings</Link>
     <div className="account-menu-divider" />
@@ -105,6 +107,8 @@ export function AppShell({ children, userEmail }: { children: ReactNode; userEma
   const [themeReady, setThemeReady] = useState(false);
   const paletteTrigger = useRef<HTMLElement | null>(null);
   const mobileTrigger = useRef<HTMLButtonElement | null>(null);
+  const accountTrigger = useRef<HTMLButtonElement | null>(null);
+  const notificationsTrigger = useRef<HTMLButtonElement | null>(null);
   const mobileDrawer = useRef<HTMLElement | null>(null);
   const mobileWasOpen = useRef(false);
   const previousPathname = useRef(pathname);
@@ -156,8 +160,8 @@ export function AppShell({ children, userEmail }: { children: ReactNode; userEma
       } else if (event.key === 'Escape') {
         if (paletteOpen) setPaletteOpen(false);
         else if (mobileOpen) setMobileOpen(false);
-        else if (notificationsOpen) setNotificationsOpen(false);
-        else if (accountOpen) setAccountOpen(false);
+        else if (notificationsOpen) { setNotificationsOpen(false); notificationsTrigger.current?.focus(); }
+        else if (accountOpen) { setAccountOpen(false); accountTrigger.current?.focus(); }
       } else if (!typing && event.key === '/' && !event.metaKey && !event.ctrlKey) {
         event.preventDefault();
         paletteTrigger.current = document.activeElement as HTMLElement;
@@ -184,11 +188,12 @@ export function AppShell({ children, userEmail }: { children: ReactNode; userEma
   const navigation = <nav className="sidebar-navigation" aria-label="Application navigation">
     {navigationGroups.map(group => <section className="navigation-group" key={group.label}>
       <h2 className="navigation-group-label">{group.label}</h2>
-      {group.items.map(item => <Link key={item.href} href={item.href} title={collapsed ? item.label + (item.availability === 'planned' ? ' · Planned' : '') : undefined} aria-label={item.label + (item.availability === 'planned' ? ' · Planned' : '')} title={item.label + (item.availability === 'planned' ? ' · Planned' : '')} aria-current={isNavigationActive(pathname, item) ? 'page' : undefined} className={'navigation-link' + (isNavigationActive(pathname, item) ? ' active' : '')} onClick={() => setMobileOpen(false)}><ShellIcon name={item.icon} size={18} /><span className="navigation-link-label">{item.label}</span>{item.availability === 'planned' && <span className="navigation-status" aria-label="Planned">Planned</span>}</Link>)}
+      {group.items.map(item => <Link key={item.href} href={item.href} aria-label={item.label + (item.availability === 'planned' ? ' · Planned' : '')} title={item.label + (item.availability === 'planned' ? ' · Planned' : '')} aria-current={isNavigationActive(pathname, item) ? 'page' : undefined} className={'navigation-link' + (isNavigationActive(pathname, item) ? ' active' : '')} onClick={() => setMobileOpen(false)}><ShellIcon name={item.icon} size={18} /><span className="navigation-link-label">{item.label}</span>{item.availability === 'planned' && <span className="navigation-status" aria-label="Planned">Planned</span>}</Link>)}
     </section>)}
   </nav>;
 
   return <div className={'app-frame' + (collapsed ? ' sidebar-collapsed' : '')}>
+    <a className="skip-to-content" href="#main-content">Skip to main content</a>
     <aside className="app-sidebar" aria-label="Sidebar">
       <div className="sidebar-brand"><Link href="/app" aria-label="AI Agent Platform dashboard"><span className="brand-mark"><ShellIcon name="sparkles" size={18} /></span><span className="brand-name">AI Workspace</span></Link><button className="icon-button sidebar-collapse" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setCollapsed(value => !value)}><ShellIcon name="panel" size={17} /></button></div>
       {navigation}
@@ -200,7 +205,7 @@ export function AppShell({ children, userEmail }: { children: ReactNode; userEma
     <div className="app-main">
       <header className="app-topbar">
         <div className="topbar-left"><button ref={mobileTrigger} className="icon-button mobile-menu-trigger" aria-label="Open navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><ShellIcon name="menu" /></button><Breadcrumbs pathname={pathname} /></div>
-        <div className="topbar-actions"><WorkspaceSelector /><button className="command-trigger" aria-label="Open command palette" aria-expanded={paletteOpen} aria-haspopup="dialog" onClick={() => { paletteTrigger.current = document.activeElement as HTMLElement; setPaletteOpen(true); }}><ShellIcon name="command" size={16} /><span>Search</span><kbd>⌘ K</kbd></button><div className="topbar-popover-wrap"><button className="icon-button" aria-label="Notifications" aria-expanded={notificationsOpen} onClick={() => { setNotificationsOpen(v => !v); setAccountOpen(false); }}><ShellIcon name="bell" /></button><Notifications open={notificationsOpen} close={() => setNotificationsOpen(false)} /></div><label className="theme-select-label"><ShellIcon name={themeMode === 'dark' ? 'moon' : themeMode === 'light' ? 'sun' : 'monitor'} size={16} /><select aria-label="Theme" value={themeMode} onChange={event => applyTheme(event.target.value as ThemeMode)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><div className="topbar-popover-wrap"><button className="account-trigger" aria-label="Open account menu" aria-expanded={accountOpen} onClick={() => { setAccountOpen(v => !v); setNotificationsOpen(false); }}><span className="account-avatar">{initials(userEmail)}</span><span className="account-email">{userEmail}</span><ShellIcon name="chevron-down" size={14} /></button>{accountOpen && <UserMenu email={userEmail} close={() => setAccountOpen(false)} />}</div></div>
+        <div className="topbar-actions"><WorkspaceSelector /><button className="command-trigger" aria-label="Open command palette" aria-expanded={paletteOpen} aria-haspopup="dialog" onClick={() => { paletteTrigger.current = document.activeElement as HTMLElement; setPaletteOpen(true); }}><ShellIcon name="command" size={16} /><span>Search</span><kbd>⌘ K</kbd></button><div className="topbar-popover-wrap"><button ref={notificationsTrigger} className="icon-button" aria-label="Notifications" aria-expanded={notificationsOpen} onClick={() => { setNotificationsOpen(v => !v); setAccountOpen(false); }}><ShellIcon name="bell" /></button><Notifications open={notificationsOpen} close={() => setNotificationsOpen(false)} /></div><label className="theme-select-label"><ShellIcon name={themeMode === 'dark' ? 'moon' : themeMode === 'light' ? 'sun' : 'monitor'} size={16} /><select aria-label="Theme" value={themeMode} onChange={event => applyTheme(event.target.value as ThemeMode)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><div className="topbar-popover-wrap"><button ref={accountTrigger} className="account-trigger" aria-label="Open account menu" aria-expanded={accountOpen} onClick={() => { setAccountOpen(v => !v); setNotificationsOpen(false); }}><span className="account-avatar">{initials(userEmail)}</span><span className="account-email">{userEmail}</span><ShellIcon name="chevron-down" size={14} /></button>{accountOpen && <UserMenu email={userEmail} close={() => setAccountOpen(false)} />}</div></div>
       </header>
       <main id="main-content" className="app-content" tabIndex={-1}><div className="page-title-row"><div><p className="page-eyebrow">AI workspace</p><h1>{title}</h1></div>{pathname === '/app' && <span className="page-status-pill"><span className="status-dot" />Foundation</span>}</div>{children}</main>
     </div>
