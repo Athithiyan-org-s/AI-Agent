@@ -128,7 +128,7 @@ Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements i
 
 ## UX-04 workspace management refinement checkpoint
 
-- Workspace management now fetches active-workspace context alongside the membership list and marks the current workspace explicitly; the current selection is not offered as a redundant switch action.
+- Workspace management now fetches active-workspace context alongside the membership list and marks the current workspace explicitly with a dedicated responsive badge (not hidden at mobile breakpoints); the current selection is not offered as a redundant switch action.
 - Active-context failure is non-blocking: the membership list remains usable, a warning is shown, and switching is still possible.
 - Workspace switching exposes an in-progress status, row-level `aria-busy`, and preserves retryability with inline error feedback when the server rejects the request.
 - Organization slug guidance is associated with the field; editing fields clears stale errors.
