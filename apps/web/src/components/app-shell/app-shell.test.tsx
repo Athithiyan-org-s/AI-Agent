@@ -13,6 +13,13 @@ describe('authenticated application shell', () => {
     vi.stubGlobal('fetch', vi.fn().mockImplementation(url => Promise.resolve({ ok: true, json: async () => url === '/api/workspaces' ? { workspaces: [{ workspace_id: 'w-1', role: 'owner', workspaces: { name: 'Personal', kind: 'personal' } }] } : { activeWorkspaceId: 'w-1' } })));
   });
 
+  it('provides a keyboard skip link to the main content', () => {
+    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    const skip = screen.getByRole('link', { name: 'Skip to main content' });
+    expect(skip.getAttribute('href')).toBe('#main-content');
+    expect(screen.getByRole('main').id).toBe('main-content');
+  });
+
   it('renders navigation and page content', () => {
     render(<AppShell userEmail="demo@example.test"><p>Protected content</p></AppShell>);
     expect(screen.getByRole('navigation', { name: 'Application navigation' })).toBeTruthy();
@@ -83,6 +90,17 @@ describe('authenticated application shell', () => {
     fireEvent.change(screen.getByLabelText('Theme'), { target: { value: 'dark' } });
     expect(localStorage.getItem('ai-platform-theme')).toBe('dark');
     expect(document.documentElement.dataset.theme).toBe('dark');
+  });
+
+  it('focuses the first account-menu item and restores the trigger on Escape', () => {
+    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    const trigger = screen.getByRole('button', { name: 'Open account menu' });
+    fireEvent.click(trigger);
+    const firstItem = screen.getByRole('menuitem', { name: /Profile/ });
+    expect(document.activeElement).toBe(firstItem);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('menu', { name: 'Account menu' })).toBeNull();
+    expect(document.activeElement).toBe(trigger);
   });
 
   it('user menu contains profile and server sign-out entry point', () => {
