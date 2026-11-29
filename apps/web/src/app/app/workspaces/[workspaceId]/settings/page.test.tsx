@@ -43,4 +43,23 @@ describe('workspace settings UX states', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Workspace settings saved');
     expect(fetchMock).toHaveBeenCalledWith('/api/workspaces/ws-1', expect.objectContaining({ method: 'PATCH' }));
   });
+  it('ignores a stale workspace settings response after the route changes', async () => {
+    let resolveFirst!: (response: { ok: boolean; json: () => Promise<unknown> }) => void;
+    const firstRequest = new Promise<{ ok: boolean; json: () => Promise<unknown> }>((resolve) => {
+      resolveFirst = resolve;
+    });
+    const fetchMock = vi.fn()
+      .mockReturnValueOnce(firstRequest)
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ workspace: { id: 'ws-2', name: 'Second workspace', kind: 'personal' } }) });
+    vi.stubGlobal('fetch', fetchMock);
+    const { rerender } = render(<WorkspaceSettings params={Promise.resolve({ workspaceId: 'ws-1' })} />);
+    rerender(<WorkspaceSettings params={Promise.resolve({ workspaceId: 'ws-2' })} />);
+
+    await screen.findByDisplayValue('Second workspace');
+    resolveFirst({ ok: true, json: async () => ({ workspace: { id: 'ws-1', name: 'First workspace', kind: 'personal' } }) });
+
+    await waitFor(() => expect(screen.getByLabelText('Workspace name')).toHaveValue('Second workspace'));
+    expect(screen.queryByDisplayValue('First workspace')).toBeNull();
+  });
+
 });
