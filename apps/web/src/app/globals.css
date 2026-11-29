@@ -309,3 +309,8 @@ kbd { border: 1px solid hsl(var(--border)); border-radius: .35rem; padding: .1re
 .avatar-preview p { flex: 1; min-width: 10rem; font-size: .78rem; }
 .avatar-preview img { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; }
 @media (max-width: 520px) { .profile-format-button { width: 100%; } .avatar-preview { align-items: flex-start; } .avatar-preview p { flex-basis: 100%; margin: 0; } }
+
+
+/* UX-07: workspace selector recovery action. */
+.workspace-selector-retry { width: fit-content; border: 1px solid hsl(var(--border)); border-radius: .45rem; padding: .25rem .45rem; background: hsl(var(--surface)); color: hsl(var(--foreground)); font-size: .65rem; }
+.workspace-selector-retry:hover { background: hsl(var(--secondary)); }
