@@ -1,8 +1,10 @@
 'use client';
+
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 type Workspace = { id: string; name: string; kind: 'personal' | 'organization' };
+
 export default function WorkspaceSettings({ params }: { params: Promise<{ workspaceId: string }> }) {
   const [id, setId] = useState('');
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
@@ -11,27 +13,88 @@ export default function WorkspaceSettings({ params }: { params: Promise<{ worksp
   const [slug, setSlug] = useState('');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { params.then(p => setId(p.workspaceId)); }, [params]);
-  useEffect(() => {
+
+  useEffect(() => { params.then((value) => setId(value.workspaceId)); }, [params]);
+
+  const loadSettings = useCallback(async () => {
     if (!id) return;
-    fetch('/api/workspaces/' + id).then(async r => {
-      const d = await r.json();
-      if (!r.ok) throw new Error(d.error);
-      setWorkspace(d.workspace); setWorkspaceName(d.workspace.name);
-      setOrganizationName(d.organization?.name || ''); setSlug(d.organization?.slug || '');
-    }).catch(e => setError(e instanceof Error ? e.message : 'Load failed'));
+    setLoading(true);
+    setError('');
+    setMessage('');
+    try {
+      const response = await fetch('/api/workspaces/' + id);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not load workspace settings.');
+      setWorkspace(data.workspace);
+      setWorkspaceName(data.workspace.name);
+      setOrganizationName(data.organization?.name || '');
+      setSlug(data.organization?.slug || '');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not load workspace settings.');
+    } finally {
+      setLoading(false);
+    }
   }, [id]);
-  async function save(e: React.FormEvent) {
-    e.preventDefault(); setBusy(true); setError(''); setMessage('');
+
+  useEffect(() => { void loadSettings(); }, [loadSettings]);
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    if (busy || !workspace) return;
+    setBusy(true);
+    setError('');
+    setMessage('');
     try {
       const body: Record<string, string> = { workspaceName };
-      if (workspace?.kind === 'organization') { body.organizationName = organizationName; body.organizationSlug = slug; }
-      const r = await fetch('/api/workspaces/' + id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      const d = await r.json(); if (!r.ok) throw new Error(d.error);
+      if (workspace.kind === 'organization') {
+        body.organizationName = organizationName;
+        body.organizationSlug = slug;
+      }
+      const response = await fetch('/api/workspaces/' + id, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not save settings.');
       setMessage('Workspace settings saved.');
-    } catch (e) { setError(e instanceof Error ? e.message : 'Save failed'); }
-    finally { setBusy(false); }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not save settings.');
+    } finally {
+      setBusy(false);
+    }
   }
-  return <section className="app-page"><section className="dashboard"><h2>Workspace settings</h2><p><Link href={'/app/workspaces/' + id + '/team'}>Manage team →</Link></p><form className="auth-form dashboard-card" onSubmit={save}><label>Workspace name<input value={workspaceName} onChange={e => setWorkspaceName(e.target.value)} required maxLength={160}/></label>{workspace?.kind === 'organization' && <><label>Organization name<input value={organizationName} onChange={e => setOrganizationName(e.target.value)} required maxLength={160}/></label><label>Organization slug<input value={slug} onChange={e => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g,''))} pattern="[a-z0-9]+(-[a-z0-9]+)*" minLength={2} maxLength={80} required/></label></>}<button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save settings'}</button></form>{message && <p role="status" className="notice success">{message}</p>}{error && <p role="alert" className="notice error">{error}</p>}</section></section>;
+
+  return (
+    <section className="app-page">
+      <section className="dashboard">
+        <h2>Workspace settings</h2>
+        <p><Link href={'/app/workspaces/' + id + '/team'}>Manage team →</Link></p>
+        {loading && <p role="status" aria-live="polite">Loading workspace settings…</p>}
+        {!loading && error && !workspace && (
+          <div className="feedback feedback-error" role="alert">
+            <div><strong>Settings could not be loaded.</strong><p>{error}</p></div>
+            <button className="secondary" type="button" onClick={() => void loadSettings()} disabled={loading}>Retry</button>
+          </div>
+        )}
+        {!loading && workspace && (
+          <form className="auth-form dashboard-card" onSubmit={save}>
+            <label>Workspace name<input value={workspaceName} onChange={(event) => setWorkspaceName(event.target.value)} required maxLength={160} /></label>
+            {workspace.kind === 'organization' && (
+              <>
+                <label>Organization name<input value={organizationName} onChange={(event) => setOrganizationName(event.target.value)} required maxLength={160} /></label>
+                <label>Organization slug<input value={slug} onChange={(event) => setSlug(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))} pattern="[a-z0-9]+(-[a-z0-9]+)*" minLength={2} maxLength={80} required /></label>
+                <p className="muted">The slug is used as the organization’s unique URL identifier.</p>
+              </>
+            )}
+            <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save settings'}</button>
+          </form>
+        )}
+        {message && <p role="status" className="feedback feedback-success">{message}</p>}
+        {error && !loading && workspace && <p role="alert" className="feedback feedback-error">{error}</p>}
+      </section>
+    </section>
+  );
 }
