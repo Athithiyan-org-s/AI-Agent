@@ -97,7 +97,7 @@ function Notifications({ open, close }: { open: boolean; close: () => void }) {
   if (!open) return null;
   return <div className="popover-panel notification-panel" role="dialog" aria-labelledby="notifications-heading">
     <div className="popover-heading"><h2 id="notifications-heading">Notifications</h2><button ref={closeButtonRef} className="icon-button" aria-label="Close notifications" onClick={close}><ShellIcon name="close" /></button></div>
-    <div className="notification-empty"><span className="notification-icon"><ShellIcon name="bell" size={22} /></span><strong>You&apos;re all caught up</strong><p>Notifications are not connected yet. When this feature is available, updates will appear here.</p></div>
+    <div className="notification-empty" role="status"><span className="notification-icon"><ShellIcon name="bell" size={22} /></span><strong>Notifications aren&apos;t available yet</strong><p>Notification delivery is not connected. No activity is being tracked or hidden here.</p></div>
   </div>;
 }
 
