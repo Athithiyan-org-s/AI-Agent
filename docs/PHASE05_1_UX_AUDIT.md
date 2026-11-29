@@ -197,3 +197,10 @@ Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements i
 - Account and notification popovers remain mutually exclusive.
 - Command-palette Arrow Up/Down selection wraps around the filtered result list and safely remains at index zero when there are no results.
 - Regression tests added for outside dismissal, mutual exclusion, and command selection wrapping. **Not executed**; keyboard and pointer behavior still require browser verification.
+
+
+## UX-07 mobile drawer checkpoint (2026-11-29)
+
+- Opening the mobile navigation drawer locks background body scrolling and restores the prior overflow style on dismissal/unmount.
+- Keyboard Tab/Shift+Tab wraps at both focus boundaries; if focus escapes the drawer, the next Tab cycle redirects back to its first/last control.
+- Regression tests added for body scroll restoration and focus trapping. **Not executed**; browser validation remains pending.
