@@ -57,6 +57,8 @@ describe('workspace team UX states', () => {
     fireEvent.change(email, { target: { value: 'person@example.com' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create invitation' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Email provider unavailable');
+    expect(screen.getByRole('heading', { name: 'Members' })).toBeTruthy();
+    expect(screen.getByLabelText('Email')).toBeTruthy();
     fireEvent.change(email, { target: { value: 'corrected@example.com' } });
     expect(screen.queryByRole('alert')).toBeNull();
   });
