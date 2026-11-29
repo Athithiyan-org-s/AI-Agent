@@ -1,4 +1,4 @@
-name: Test Both Runners
+name: Self-Hosted Runner Verification
 
 on:
   workflow_dispatch:
@@ -7,34 +7,20 @@ on:
       - main
 
 jobs:
-  github-hosted:
-    name: GitHub Hosted Runner
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Test GitHub runner
-        run: |
-          echo "GitHub-hosted runner is working!"
-          uname -a
-          whoami
-          pwd
-
   self-hosted:
-    name: Debian Self-Hosted Runner
-    runs-on: [self-hosted, Linux, ARM64]
+    name: Self-Hosted Linux x64
+    runs-on: [self-hosted, Linux, X64]
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Test Debian runner
+      - name: Verify self-hosted runner
         run: |
-          echo "Self-hosted Debian runner is working!"
-          uname -a
-          uname -m
-          whoami
-          pwd
+          echo "Running exclusively on the self-hosted runner."
+          echo "Runner: $RUNNER_NAME"
+          echo "OS: $(uname -s)"
+          echo "Architecture: $(uname -m)"
+          echo "User: $(whoami)"
+          echo "Working directory: $(pwd)"
           cat /etc/os-release
