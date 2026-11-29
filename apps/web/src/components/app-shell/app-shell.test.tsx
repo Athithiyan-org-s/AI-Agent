@@ -110,6 +110,30 @@ describe('authenticated application shell', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it('locks body scrolling while the mobile drawer is open and restores it after close', () => {
+    document.body.style.overflow = 'auto';
+    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
+    expect(document.body.style.overflow).toBe('hidden');
+    fireEvent.click(screen.getByRole('button', { name: 'Close navigation' }));
+    expect(document.body.style.overflow).toBe('auto');
+  });
+
+  it('traps focus at both ends of the mobile drawer navigation', () => {
+    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
+    const drawer = screen.getByRole('dialog', { name: 'Application navigation' });
+    const focusables = drawer.querySelectorAll('a[href],button:not([disabled])');
+    const first = focusables[0] as HTMLElement;
+    const last = focusables[focusables.length - 1] as HTMLElement;
+    last.focus();
+    fireEvent.keyDown(last, { key: 'Tab' });
+    expect(document.activeElement).toBe(first);
+    first.focus();
+    fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(last);
+  });
+
   it('dismisses notifications when pointer interaction occurs outside the popover', () => {
     render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
     fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
