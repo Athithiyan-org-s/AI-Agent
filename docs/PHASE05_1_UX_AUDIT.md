@@ -1,0 +1,122 @@
+# Phase 05.1 — UX Audit & Enhancement Plan
+
+**Audit date:** 2026-11-29  
+**Branch:** `feat/ai-platform-foundation`  
+**Audit type:** Repository-source review of the current UI (not a live browser/screenshot audit).  
+**Status:** Findings documented; implementation not started.
+
+## Evidence inspected
+
+- `apps/web/src/app/app/page.tsx` — dashboard
+- `apps/web/src/app/app/layout.tsx` — authenticated shell guard
+- `apps/web/src/components/app-shell/app-shell.tsx` — application shell, navigation, command palette, theme, account and notification surfaces
+- `apps/web/src/components/app-shell/routes.ts` — route/navigation metadata
+- `apps/web/src/app/app/[module]/page.tsx` — module placeholders
+- `apps/web/src/app/app/profile/page.tsx` — profile form/avatar
+- `apps/web/src/app/app/workspaces/page.tsx` — workspace list/create/switch
+- `apps/web/src/app/app/workspaces/[workspaceId]/team/page.tsx` — membership and invitations
+- `apps/web/src/app/app/workspaces/[workspaceId]/settings/page.tsx` — workspace settings
+- `apps/web/src/app/globals.css` — tokens, shell, page styling and breakpoints
+- `apps/web/src/components/app-shell/app-shell.test.tsx` — shell interaction tests
+
+This audit is intentionally limited to source inspection. Responsive browser verification, visual screenshots, real authenticated journeys, and rendered contrast measurements are still pending and remain Phase 05 acceptance work.
+
+## Current product snapshot
+
+The application currently provides an authenticated workspace shell, a foundation dashboard, workspace switching and organization creation, profile editing/avatar upload, workspace team membership and invitation management, workspace settings, route placeholders, command palette, theme selector, account menu, and an honest disconnected-notifications state.
+
+Most AI navigation destinations are placeholders. No real AI runtime, agent execution, workflow engine, knowledge ingestion, integration connections, approvals, or analytics should be implied by the UI yet.
+
+## Findings and priorities
+
+### P0 — Trust, usability and verification
+
+1. **The dashboard communicates foundation status but is not yet an operational command center.** It displays workspace/profile/team summary cards and a roadmap message; it does not expose task/agent/activity metrics. Keep it honest, but improve information hierarchy and make next steps actionable using implemented features only.
+2. **Authenticated visual acceptance is missing.** Source CSS contains responsive breakpoints, but the report confirms browser validation at six widths, accessibility scanning, and rendered contrast checks have not been performed. This is a Phase 05 blocker, not a Phase 05.1 redesign assumption.
+3. **Navigation is broad relative to implemented functionality.** The shell exposes many AI/operations destinations that lead to clear future-phase placeholders. Consider grouping or visually separating “Available” from “Planned” without hiding roadmap intent or pretending functionality exists.
+4. **Workspace/team flows need stronger loading and empty states.** Workspace listing, member list and invitations should explicitly render loading, empty, error and retry states; some pages currently show an empty array as a blank region or generic message.
+5. **Error and success feedback is inconsistent.** Profile/workspace/team pages use inline notices, but errors are not always cleared at the start of every action and some update/revoke/remove actions lack busy-state protection. Standardize feedback patterns and prevent duplicate submissions.
+
+### P1 — Core screen polish
+
+6. **Dashboard cards need a clearer action hierarchy.** Make primary actions (workspace management, profile, team) more obvious; improve the content density and responsive card layout while keeping the existing verified-data-only approach.
+7. **Profile form is technically functional but developer-oriented.** Exposing raw Preferences JSON is not approachable for typical users. Replace it with structured preference controls only after the supported preference schema is confirmed; retain safe validation and a fallback for advanced editing if needed. Improve avatar upload/remove feedback and busy states.
+8. **Workspace management needs lifecycle UX.** Add skeleton/loading, no-workspace state, refresh/retry, disabled state during switch, success/error feedback, and clearer organization creation validation. Preserve authorization behavior.
+9. **Team screen exposes truncated user IDs rather than human identity.** Where safe and available, display member names/email with role/status; otherwise make IDs explicitly labelled as identifiers. Add loading/empty/retry states and guard role/remove/revoke/resend operations against duplicate clicks. Confirm destructive actions and explain consequences.
+10. **Workspace settings need a stronger form structure.** Separate workspace and organization fields, explain slug constraints, show a save/loading state, and avoid losing edits on errors.
+11. **Shell information density and responsive actions.** At mobile widths, the workspace selector, command palette, theme, notifications and account actions compete for space. Browser-check the 375/430px layouts and adjust priorities, accessible labels and hit areas. At tablet widths the compact icon-only sidebar should offer a reliable accessible name/tooltip for each item.
+12. **Placeholder presentation needs consistency.** Ensure all future-module pages consistently identify phase/dependency, give a useful path back, and do not use labels like “Explore” if the target is only a placeholder. Consider showing a single short roadmap entry point rather than repeated generic CTA content.
+
+### P2 — Design system and quality
+
+13. **Design primitives are partly duplicated.** Auth/dashboard/app-shell patterns and shared UI package should be reviewed for consistent buttons, cards, field labels, badges, notices, spacing and typography. Avoid introducing a second component system.
+14. **Color and theme tokens require rendered audit.** Semantic variables exist for light/dark themes; measure contrast on actual combinations (muted text, sidebar active/hover, status colors, primary controls, focus states) and document failures/fixes.
+15. **Motion and state behavior.** Reduced-motion CSS exists. Confirm interactions do not rely on animation, and provide stable loading transitions without layout shifts.
+16. **Accessibility review should include keyboard and screen-reader semantics.** Source has labels, focus styles, route-current semantics and keyboard handlers; inspect dialog focus trapping/restoration, menus, listbox/combobox patterns, mobile drawer, notifications dialog, and status announcements with automated plus manual testing.
+
+## Recommended implementation sequence
+
+### UX-01 — Route and state inventory
+- Record every real route, placeholder, owner phase and available action.
+- For each existing screen, capture loading, empty, error, success and disabled states.
+- Confirm the source of every displayed value.
+
+**Acceptance:** inventory is reviewed; no placeholder is mistaken for a functional feature.
+
+### UX-02 — Shared interaction/feedback patterns
+- Standardize loading/skeleton, empty state, error/retry, success, disabled/busy, confirmation and field validation.
+- Reuse existing `@ai-platform/ui` primitives where possible.
+- Avoid introducing duplicate components.
+
+**Acceptance:** existing screens use consistent patterns; duplicate submission is prevented for mutation actions.
+
+### UX-03 — Dashboard refresh
+- Improve welcome, workspace context, action cards and roadmap/foundation status.
+- Show only data already backed by APIs.
+- Make CTA labels accurate to the target state.
+
+**Acceptance:** dashboard is responsive, data-truthful, and provides clear actions without mock metrics.
+
+### UX-04 — Workspace and team experience
+- Workspace list/create/switch; team member/invitation operations; workspace settings.
+- Add empty/loading/retry states, action busy states, validation, identity labels and destructive confirmations.
+- Keep server/database authorization as source of truth.
+
+**Acceptance:** existing workspace journeys are covered by controlled authenticated tests and no permission checks are weakened.
+
+### UX-05 — Profile experience
+- Replace raw JSON preference editing with schema-supported controls (schema discovery required first).
+- Improve upload/remove/save progress and errors.
+- Add accessible avatar and form feedback.
+
+**Acceptance:** valid preferences round-trip; invalid input is rejected safely; avatar actions have clear feedback.
+
+### UX-06 — Navigation and placeholder IA
+- Clarify implemented vs planned destinations.
+- Tune grouping/collapse behavior, tooltips, mobile drawer and command search.
+- Improve placeholder copy and CTA accuracy.
+
+**Acceptance:** every navigation link has a valid destination, status is clear, and keyboard/mobile navigation works.
+
+### UX-07 — Visual/accessibility acceptance
+- Browser screenshots at 375, 430, 768, 1024, 1440 and 1920px, authenticated test fixture.
+- Automated axe/WCAG scan plus manual keyboard, focus, screen-reader semantic and contrast review.
+- Test light/dark/system, reduced motion, overflow, sticky header and drawer.
+
+**Acceptance:** evidence and remediation results are recorded; all required checks pass or remaining issues are explicitly accepted.
+
+## Out of scope for this phase (owned by existing roadmap phases)
+
+- Agent runtime, model execution, streaming, task lifecycle, retry/cancel — **Phase 06**
+- Multi-agent delegation and task graph — **Phase 07**
+- Memory/knowledge ingestion, retrieval and citations — **Phase 08**
+- Tool connections, registry and permissions — **Phase 09**
+- Workflow execution/scheduling — **Phase 10**
+- Marketplace publishing and sharing — **Phase 11**
+- Operational metrics, tracing, scaling, enterprise controls — **Phase 12**
+
+Phase 05.1 may design UI patterns for these later capabilities, but must not implement duplicate backend scope or show fake data.
+
+## Immediate next implementation target
+
+Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements in small PR-sized changes. Complete the Phase 05 authenticated responsive/accessibility acceptance before claiming production readiness.
