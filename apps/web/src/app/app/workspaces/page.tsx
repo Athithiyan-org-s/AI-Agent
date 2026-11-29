@@ -35,9 +35,14 @@ export default function Workspaces() {
       if (!response.ok) throw new Error(data.error || 'Could not load workspaces.');
       setItems(data.workspaces || []);
       if (activeResponse?.ok) {
-        const activeData = await activeResponse.json();
-        setActiveId(activeData.activeWorkspaceId || '');
-        setActiveStatusError('');
+        try {
+          const activeData = await activeResponse.json();
+          setActiveId(activeData.activeWorkspaceId || '');
+          setActiveStatusError('');
+        } catch {
+          setActiveId('');
+          setActiveStatusError('Active workspace could not be confirmed. You can still switch workspaces.');
+        }
       } else {
         setActiveId('');
         setActiveStatusError('Active workspace could not be confirmed. You can still switch workspaces.');
