@@ -1,7 +1,5 @@
 name: Application CI
 on:
-  push:
-    branches: [feat/ai-platform-foundation]
   pull_request:
     branches: [main]
   workflow_dispatch:
