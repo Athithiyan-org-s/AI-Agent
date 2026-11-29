@@ -7,9 +7,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: database-ci-${{ github.ref }}
-  cancel-in-progress: true
+# Intentionally no concurrency group: every commit must get its own CI run.
 jobs:
   database:
     runs-on: ubuntu-latest
