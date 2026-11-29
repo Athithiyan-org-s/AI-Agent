@@ -13,34 +13,53 @@ export function WorkspaceSelector() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let mounted = true;
     async function load() {
+      setLoading(true);
+      setError('');
+      const [membershipsResult, activeResult] = await Promise.allSettled([
+        fetch('/api/workspaces', { credentials: 'same-origin' }),
+        fetch('/api/workspaces/active', { credentials: 'same-origin' }),
+      ]);
       try {
-        const [workspacesResponse, activeResponse] = await Promise.all([
-          fetch('/api/workspaces', { credentials: 'same-origin' }),
-          fetch('/api/workspaces/active', { credentials: 'same-origin' }),
-        ]);
-        const [workspacesData, activeData] = await Promise.all([workspacesResponse.json(), activeResponse.json()]);
-        if (!workspacesResponse.ok) throw new Error(workspacesData.error || 'Could not load workspaces');
-        if (!activeResponse.ok) throw new Error(activeData.error || 'Could not load active workspace');
+        if (membershipsResult.status === 'rejected') throw membershipsResult.reason;
+        const membershipsResponse = membershipsResult.value;
+        const membershipsData = await membershipsResponse.json();
+        if (!membershipsResponse.ok) throw new Error(membershipsData.error || 'Could not load workspaces');
+        const available: WorkspaceOption[] = membershipsData.workspaces || [];
+        let activeId = available[0]?.workspace_id || '';
+        let activeWarning = '';
+        if (activeResult.status === 'fulfilled') {
+          const activeResponse = activeResult.value;
+          const activeData = await activeResponse.json();
+          if (activeResponse.ok && activeData.activeWorkspaceId) activeId = activeData.activeWorkspaceId;
+          else activeWarning = activeData.error || 'Could not confirm active workspace; using the first available workspace.';
+        } else {
+          activeWarning = 'Could not confirm active workspace; using the first available workspace.';
+        }
         if (!mounted) return;
-        const available: WorkspaceOption[] = workspacesData.workspaces || [];
         setItems(available);
-        setActive(activeData.activeWorkspaceId || available[0]?.workspace_id || '');
+        setActive(available.some(item => item.workspace_id === activeId) ? activeId : (available[0]?.workspace_id || ''));
+        setError(activeWarning);
       } catch (cause) {
-        if (mounted) setError(cause instanceof Error ? cause.message : 'Workspace loading failed');
+        if (mounted) {
+          setItems([]);
+          setActive('');
+          setError(cause instanceof Error ? cause.message : 'Workspace loading failed');
+        }
       } finally {
         if (mounted) setLoading(false);
       }
     }
     void load();
     return () => { mounted = false; };
-  }, []);
+  }, [reloadKey]);
 
   async function switchWorkspace(workspaceId: string) {
-    if (!workspaceId || workspaceId === active) return;
+    if (!workspaceId || workspaceId === active || busy) return;
     setBusy(true);
     setError('');
     try {
@@ -62,7 +81,7 @@ export function WorkspaceSelector() {
   }
 
   const activeItem = items.find(item => item.workspace_id === active);
-  return <div className="workspace-select-wrap">
+  return <div className="workspace-select-wrap" aria-busy={loading || busy}>
     <label className="workspace-select-label" htmlFor="active-workspace">Workspace</label>
     <div className="workspace-select-control">
       <ShellIcon name="building" size={16} />
@@ -73,7 +92,8 @@ export function WorkspaceSelector() {
       </select>
       <ShellIcon name="chevron-down" size={14} />
     </div>
-    {error && <span role="alert" className="workspace-select-error">{error}</span>}
+    {error && <span role={items.length ? 'status' : 'alert'} className="workspace-select-error">{error}</span>}
+    {error && !loading && !busy && <button type="button" className="workspace-selector-retry" onClick={() => setReloadKey(key => key + 1)}>Retry loading</button>}
     {activeItem?.role && <span className="workspace-select-role">{activeItem.role}</span>}
   </div>;
 }
