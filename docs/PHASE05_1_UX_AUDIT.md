@@ -241,3 +241,10 @@ Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements i
 - Selector feedback is associated to the select with `aria-describedby`; the status/error region has a stable ID. Retry action is explicitly named “Retry workspace loading.”
 - Added regression coverage for mismatched switch response; existing membership-load retry test updated for the explicit button label.
 - Source changes committed. **Tests not executed**; browser/runtime validation remains pending.
+
+
+## UX-09 mutation error visibility checkpoint (2026-11-29)
+
+- Fixed the Team page conditional: member/invitation content remains rendered after a mutation-level error; only a team-load failure hides the content. This preserves context and lets the user correct/retry without losing the form/list.
+- Extended invitation failure regression test to assert the Members section and invitation email field remain available after a failed create request.
+- Source and regression test committed. **Tests not executed**; browser validation pending.
