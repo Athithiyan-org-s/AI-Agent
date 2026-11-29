@@ -39,13 +39,14 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
       const memberData = await memberResponse.json();
       if (!memberResponse.ok) throw new Error(memberData.error || 'Could not load members.');
       setMembers(memberData.members || []);
-      if (invitationResult.status === 'rejected') {
-        setInvitationError('Could not load invitations. Check your connection and retry.');
-      } else {
+      try {
+        if (invitationResult.status === 'rejected') throw invitationResult.reason;
         const invitationResponse = invitationResult.value;
         const invitationData = await invitationResponse.json();
-        if (invitationResponse.ok) setInvitations(invitationData.invitations || []);
-        else setInvitationError(invitationData.error || 'Could not load invitations.');
+        if (!invitationResponse.ok) throw new Error(invitationData.error || 'Could not load invitations.');
+        setInvitations(invitationData.invitations || []);
+      } catch (invitationCause) {
+        setInvitationError(invitationCause instanceof Error ? invitationCause.message : 'Could not load invitations.');
       }
     } catch (cause) {
       setLoadError(true);
@@ -87,6 +88,7 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Invitation failed.');
+      setInvitationError('');
       setMessage(data.delivery === 'sent' ? 'Invitation email sent successfully.' : data.delivery === 'failed' ? 'Invitation was created, but delivery failed. Use the resend action after checking email configuration.' : 'Invitation created; email delivery is not configured.');
       setPreview(data.developmentPreviewUrl || '');
       setEmail('');
@@ -170,6 +172,7 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
       const response = await fetch('/api/workspaces/' + workspaceId + '/invitations/' + invitation.id + '/resend', { method: 'POST' });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Resend failed.');
+      setInvitationError('');
       setMessage(data.delivery === 'sent' ? 'Invitation email resent successfully.' : data.delivery === 'failed' ? 'Invitation token was updated, but email delivery failed.' : 'Invitation token rotated. Email is not configured.');
       setPreview(data.developmentPreviewUrl || '');
       setInvitations((current) => current.map((item) => item.id === invitation.id ? { ...item, expires_at: data.expiresAt || item.expires_at } : item));
@@ -182,7 +185,7 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
 
   return (
     <section className="app-page">
-      <section className="dashboard">
+      <section className="dashboard" aria-busy={loading}>
         <h2>Workspace team</h2>
         <p><Link href={'/app/workspaces/' + workspaceId + '/settings'}>Workspace settings →</Link></p>
         <p className="muted">Database policies authorize every action.</p>
