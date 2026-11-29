@@ -1,28 +1,28 @@
 import type { ShellIconName } from './icons';
 
-export type NavigationItem = { label: string; href: string; icon: ShellIconName; description?: string; availability: 'available' | 'planned' };
+export type NavigationItem = { label: string; href: string; icon: ShellIconName; description?: string; availability: 'available' | 'planned'; phaseOwner?: string };
 export type NavigationGroup = { label: string; items: NavigationItem[] };
 
 export const navigationGroups: NavigationGroup[] = [
   { label: 'Main', items: [{ label: 'Dashboard', href: '/app', icon: 'home', availability: 'available' }] },
   { label: 'AI workspace', items: [
-    { label: 'Chat', href: '/app/chat', icon: 'message', description: 'AI conversations', availability: 'planned' },
-    { label: 'Models', href: '/app/models', icon: 'layers', description: 'Model catalog', availability: 'planned' },
-    { label: 'Compare', href: '/app/compare', icon: 'scale', description: 'Compare models', availability: 'planned' },
-    { label: 'Agents', href: '/app/agents', icon: 'bot', description: 'Agent builder', availability: 'planned' },
-    { label: 'Agent teams', href: '/app/agent-teams', icon: 'users', description: 'Multi-agent teams', availability: 'planned' },
-    { label: 'Workflows', href: '/app/workflows', icon: 'workflow', description: 'Workflow automation', availability: 'planned' },
+    { label: 'Chat', phaseOwner: 'Phase 06', href: '/app/chat', icon: 'message', description: 'AI conversations', availability: 'planned' },
+    { label: 'Models', phaseOwner: 'Phase 06', href: '/app/models', icon: 'layers', description: 'Model catalog', availability: 'planned' },
+    { label: 'Compare', phaseOwner: 'Phase 06', href: '/app/compare', icon: 'scale', description: 'Compare models', availability: 'planned' },
+    { label: 'Agents', phaseOwner: 'Phase 06', href: '/app/agents', icon: 'bot', description: 'Agent builder', availability: 'planned' },
+    { label: 'Agent teams', phaseOwner: 'Phase 07', href: '/app/agent-teams', icon: 'users', description: 'Multi-agent teams', availability: 'planned' },
+    { label: 'Workflows', phaseOwner: 'Phase 10', href: '/app/workflows', icon: 'workflow', description: 'Workflow automation', availability: 'planned' },
   ] },
   { label: 'Knowledge & productivity', items: [
-    { label: 'Knowledge', href: '/app/knowledge', icon: 'book', availability: 'planned' },
-    { label: 'Documents', href: '/app/documents', icon: 'file', availability: 'planned' },
-    { label: 'Research', href: '/app/research', icon: 'search', availability: 'planned' },
-    { label: 'Coding', href: '/app/coding', icon: 'code', availability: 'planned' },
+    { label: 'Knowledge', phaseOwner: 'Phase 08', href: '/app/knowledge', icon: 'book', availability: 'planned' },
+    { label: 'Documents', phaseOwner: 'Phase 08', href: '/app/documents', icon: 'file', availability: 'planned' },
+    { label: 'Research', phaseOwner: 'Phase 08', href: '/app/research', icon: 'search', availability: 'planned' },
+    { label: 'Coding', phaseOwner: 'Phase 09', href: '/app/coding', icon: 'code', availability: 'planned' },
   ] },
   { label: 'Operations', items: [
-    { label: 'Approvals', href: '/app/approvals', icon: 'check', availability: 'planned' },
-    { label: 'Integrations', href: '/app/integrations', icon: 'plug', availability: 'planned' },
-    { label: 'Activity', href: '/app/activity', icon: 'activity', availability: 'planned' },
+    { label: 'Approvals', phaseOwner: 'Phase 10', href: '/app/approvals', icon: 'check', availability: 'planned' },
+    { label: 'Integrations', phaseOwner: 'Phase 09', href: '/app/integrations', icon: 'plug', availability: 'planned' },
+    { label: 'Activity', phaseOwner: 'Phase 12', href: '/app/activity', icon: 'activity', availability: 'planned' },
   ] },
   { label: 'Workspace', items: [
     { label: 'Workspaces', href: '/app/workspaces', icon: 'building', availability: 'available' },
