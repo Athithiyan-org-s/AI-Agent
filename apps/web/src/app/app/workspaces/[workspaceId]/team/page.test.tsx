@@ -189,4 +189,19 @@ describe('workspace team UX states', () => {
     expect(screen.getByText(/Expires/)).toBeTruthy();
   });
 
+  it('prevents duplicate invitation submissions in the same event window', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ members: [] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ invitations: [] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ delivery: 'sent', invitation: { id: 'invite-one', invited_email: 'single@example.com', role: 'member', expires_at: '2030-01-01' } }) });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<Team params={Promise.resolve({ workspaceId: 'ws-1' })} />);
+    fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'single@example.com' } });
+    const submit = screen.getByRole('button', { name: 'Create invitation' });
+    fireEvent.click(submit);
+    fireEvent.click(submit);
+    await screen.findByText('single@example.com');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
 });
