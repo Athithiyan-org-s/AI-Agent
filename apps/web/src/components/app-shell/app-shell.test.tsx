@@ -107,7 +107,7 @@ describe('authenticated application shell', () => {
     const status = screen.getByRole('status');
     expect(status.textContent).toContain('commands available');
     fireEvent.change(input, { target: { value: 'Profile' } });
-    expect(status.textContent).toContain('1 commands available');
+    expect(status.textContent).toContain('1 command available');
     expect(status.textContent).toContain('Selected Go to Profile');
   });
 
