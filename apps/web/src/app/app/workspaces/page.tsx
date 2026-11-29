@@ -117,7 +117,7 @@ export default function Workspaces() {
             <button className="primary" disabled={busy || Boolean(switchingId)}>{busy ? 'Creating…' : 'Create organization'}</button>
           </form>
         </article>
-        {err && !loading && !items.length && <p className="feedback feedback-error" role="alert">{err}</p>}
+        {err && !loading && items.length > 0 && <p className="feedback feedback-error" role="alert">{err}</p>}
       </section>
     </section>
   );
