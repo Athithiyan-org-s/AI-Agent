@@ -1,0 +1,161 @@
+# AI Agent Platform Roadmap
+
+> **Roadmap owner:** Project maintainers  
+> **Primary stack:** TypeScript, Next.js App Router, React, pnpm/Turborepo, Tailwind CSS, Supabase (Auth, PostgreSQL, Storage, RLS), Vitest, Playwright, GitHub Actions.  
+> **Roadmap principle:** Preserve completed foundations, implement incrementally, and require CI evidence for completion. Do not mark a phase complete based on implementation alone.
+
+## Current status
+
+| Phase | Scope | Status |
+|---|---|---|
+| 01 | Project foundation and engineering standards | Foundation established; verify against current repo evidence before final acceptance |
+| 02 | Frontend platform and application shell | Foundation established; verify against current repo evidence before final acceptance |
+| 03 | Supabase database foundation and security | **Complete** — hosted migrations 001–014 and security hardening documented |
+| 04 | Authentication, profiles, workspaces and invitations | **Partially complete** — implementation and automated CI pass; hosted Auth/email and live HTTPS acceptance remain outstanding |
+| 05 | Production readiness, responsive UX, accessibility and E2E validation | **In progress** — CI remediation underway; authenticated responsive viewport and accessibility/contrast verification remain outstanding |
+| 06 | Production-grade AI Agent Runtime | **Next** — not started |
+| 07 | Multi-agent orchestration and collaboration | Planned |
+| 08 | Memory and knowledge system | Planned |
+| 09 | Tool registry and integrations | Planned |
+| 10 | Workflow automation and scheduling | Planned |
+| 11 | Agent marketplace and sharing | Planned |
+| 12 | Scale, observability and enterprise capabilities | Planned |
+
+For detailed evidence and limitations of the active phases, see:
+- [Phase 03 hosted implementation report](PHASE03_HOSTED_IMPLEMENTATION.md)
+- [Phase 04 hosted implementation report](PHASE04_HOSTED_IMPLEMENTATION.md)
+- [Phase 05 implementation report](PHASE05_IMPLEMENTATION.md)
+
+## Phase 05 exit criteria
+
+Phase 05 must not be marked complete until all applicable items are verified and the latest commit has green required CI checks:
+
+- [ ] CI workflow remediation is complete and latest required checks pass without unexplained cancellations or failures.
+- [ ] Authenticated Playwright journeys pass against the controlled test environment.
+- [ ] Responsive viewport verification passes at mobile, tablet and desktop sizes.
+- [ ] Automated accessibility checks pass; documented manual checks cover keyboard navigation, focus visibility, semantics and contrast.
+- [ ] Production build, formatting, lint, TypeScript, unit tests and database CI pass.
+- [ ] Test setup is deterministic, secrets are masked, and no test credentials or secrets are committed.
+- [ ] Phase report and README status accurately describe what was tested and what remains deferred.
+
+## Phase 06 — Production-grade AI Agent Runtime
+
+**Goal:** Build the safe, observable, testable execution foundation on which all agent features will depend.
+
+### Scope
+1. Agent registry and typed agent configuration, including instructions, model/provider settings, tool allowlists, memory scope, autonomy level and resource limits.
+2. Runtime interfaces and lifecycle/state machine for agent runs and tasks.
+3. Task creation, persistence, execution, cancellation, pause/resume where supported, retries and timeouts.
+4. Model-provider abstraction, streaming and structured-output validation.
+5. Context assembly and task-scoped conversation history.
+6. Planning/execution loop with bounded iterations and explicit completion criteria.
+7. Tool registry with schema validation, permission checks, risk classification, timeout, result validation and audit events.
+8. Human-approval gates for consequential or policy-restricted actions.
+9. Execution events and streaming updates to the UI.
+10. Usage tracking for model/token/cost/latency where provider data is available.
+11. Failure handling, idempotency, recovery and safe cancellation.
+12. Unit, integration and contract tests; CI gates for runtime behavior and security boundaries.
+
+### Proposed task lifecycle
+
+`queued → running → awaiting_approval → running → completed`
+
+Terminal/alternative states: `failed`, `cancelled`, `paused`, `retrying`.
+
+### Phase 06 acceptance criteria
+- Agent and task schemas are validated at boundaries.
+- Runtime enforces user/workspace isolation and least-privilege tool access.
+- Runs are bounded by time, iterations and configured resource budgets.
+- Tool execution is logged and errors are normalized; secrets are never exposed in logs.
+- A task can be observed, cancelled and safely retried where applicable.
+- Model output and tool input/output are validated.
+- CI passes with unit/integration tests for success, failure, retry, timeout, cancellation, approval and authorization cases.
+- Documentation describes runtime contracts and supported behavior.
+
+## Phase 07 — Multi-Agent Orchestration
+
+- Master orchestrator and task planner.
+- Specialized agent routing and delegation.
+- Dependency-aware task graph (DAG).
+- Parallel execution of independent subtasks with concurrency limits.
+- Shared task context with scoped access.
+- Supervisor and verifier/critic stages.
+- Agent-to-agent handoff contracts, structured results and failure propagation.
+- Human review checkpoints, budgets and stop controls.
+- Simulation and evaluation tests for collaboration, routing and recovery.
+
+**Acceptance:** Multi-agent tasks are traceable end-to-end, bounded, permission-safe and tested for partial failure and conflicting results.
+
+## Phase 08 — Memory and Knowledge
+
+- Working, conversation, user, agent, episodic and semantic memory types.
+- Explicit user consent and retention/deletion controls for persistent memory.
+- Workspace- and user-scoped knowledge sources.
+- File ingestion, parsing, chunking, embeddings and vector/keyword retrieval.
+- Metadata filters, relevance ranking and citation/source traceability.
+- Memory write policies, deduplication, expiration and sensitive-data safeguards.
+- Evaluation of retrieval quality and isolation.
+
+**Acceptance:** Retrieval respects authorization boundaries, supports source attribution, and has tested lifecycle and deletion behavior.
+
+## Phase 09 — Tool Registry and Integrations
+
+- Typed tool contracts and discoverable registry.
+- Per-agent and per-workspace allowlists.
+- Connector authorization and encrypted secret handling.
+- Tool risk classifications, approval policies, rate limits and timeouts.
+- Safe execution boundaries and output validation.
+- Initial integrations chosen by product priority; API, web/search, files and developer tools are candidates.
+- Integration health, reconnect and audit trail.
+
+**Acceptance:** Every tool has schema, permission, failure, logging and security tests; credentials cannot be read by unauthorized users or agents.
+
+## Phase 10 — Workflow Automation
+
+- Visual workflow builder and versioned definitions.
+- Triggers: manual, schedule, webhook and supported events.
+- Nodes: agent/task, tool, condition, branch, bounded loop, delay and approval.
+- Queue/worker execution, retry policies, idempotency and checkpointing.
+- Run history, pause/resume/cancel, notifications and failure recovery.
+- Workflow quotas and tenant isolation.
+
+**Acceptance:** Workflows are versioned, observable, bounded, recoverable and tested for trigger, branching, failure and authorization cases.
+
+## Phase 11 — Agent Marketplace and Sharing
+
+- Agent templates and versioned publishing.
+- Private, workspace and public sharing scopes (only where enabled).
+- Import/export with validation and safe defaults.
+- Review, discovery, ratings/feedback and usage analytics as appropriate.
+- No marketplace agent receives privileged access by default.
+
+**Acceptance:** Published agents are sandboxed by permission policy, validated, versioned and auditable.
+
+## Phase 12 — Scale, Observability and Enterprise
+
+- Structured logs, metrics, traces and alerting.
+- Agent/task dashboards and operational health.
+- Queue scaling, worker isolation and back-pressure.
+- Tenant quotas, rate limits, budgets and usage reporting.
+- Retention, export and administrative controls.
+- Enterprise roles, audit reporting and policy management.
+- Disaster recovery, backup/restore and load testing.
+- Security review and deployment hardening.
+
+**Acceptance:** Load, resilience, security, tenant isolation, backup/restore and operational runbooks are validated before production claims.
+
+## Cross-phase quality gates
+
+Every phase must:
+- Keep existing working functionality and avoid unrelated regressions.
+- Include implementation, tests, documentation and migrations when applicable.
+- Pass formatting, lint, type-check, unit tests, build, relevant integration/E2E, database/security checks and required GitHub Actions.
+- Use secrets only through approved environment/secret stores; never commit them or expose them in logs.
+- Include rollback/recovery guidance for data or infrastructure changes.
+- Update this roadmap and phase-specific report with evidence, commit SHA and any deferred acceptance.
+- Be reviewed for accessibility, security, privacy, reliability and cost implications.
+
+## Architecture direction
+
+Start with a **TypeScript-first modular monolith** and clear package boundaries. Use asynchronous workers/queues for long-running jobs when needed. Introduce additional services or languages only when a measured requirement justifies them. The platform should use provider abstractions, bounded agent autonomy, least-privilege tools, explicit approval gates and auditable execution.
+
