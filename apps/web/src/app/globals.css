@@ -229,7 +229,13 @@ kbd { border: 1px solid hsl(var(--border)); border-radius: .35rem; padding: .1re
   .dashboard-next { align-items: flex-start; }
 }
 @media (max-width: 430px) {
-  .workspace-select-wrap { max-width: 6rem; }
+  /* Dedicated mobile rows keep workspace and account actions from colliding. */
+  .app-topbar { flex-wrap: wrap; align-items: center; gap: .35rem; padding: .45rem .6rem; }
+  .topbar-left { width: 100%; flex: 1 1 100%; }
+  .topbar-actions { width: 100%; justify-content: space-between; flex: 1 1 100%; gap: .2rem; }
+  .workspace-select-wrap { max-width: 6rem; min-width: 0; flex: 1 1 auto; }
+  .workspace-select-control select { max-width: 100%; }
+  .command-trigger,.topbar-actions > .topbar-popover-wrap > .icon-button,.account-trigger { flex-shrink: 0; }
   .workspace-select-control > svg:first-child { display: none; }
   .breadcrumbs .breadcrumb-item:not(:last-child):not(:first-child) { display: none; }
   .page-status-pill { display: none; }
