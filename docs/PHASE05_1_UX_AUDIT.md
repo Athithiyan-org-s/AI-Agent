@@ -270,3 +270,21 @@ Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements i
 - Route cleanup invalidates pending team/invitation reads. Workspace changes reset transient mutation feedback and busy state. Workspace params resolution is guarded against updates after unmount.
 - Added regression coverage for delayed member and invitation responses from an old workspace arriving after the new workspace has loaded.
 - Source and test committed. **Tests not executed**; browser/runtime validation pending.
+
+
+## UX-12–UX-21 consolidated implementation checkpoint (2026-11-29)
+
+This checkpoint consolidates the remaining UX work into one reviewable coverage matrix. Source implementation and regression tests were added where the current platform has real behavior. Planned AI surfaces remain explicitly non-functional placeholders; no runtime, workflow, integration, memory, or analytics behavior was fabricated.
+
+- **UX-12 Team mutations:** workspace-scoped mutation sequence guards protect invite, role change, removal, revoke and resend. Stale responses and stale `finally` handlers cannot overwrite the new workspace's state. Tests cover mutation action outcomes and stale role update across a workspace switch.
+- **UX-13 Dashboard reliability:** partial Supabase profile/membership/workspace read failures now surface a truthful alert with refresh action while allowing available summary content to render. No metrics are invented.
+- **UX-14 Agent surfaces:** placeholder remains non-functional and clearly identifies the owning Phase 06.
+- **UX-15 Workflow builder:** placeholder identifies Phase 10 and states no workflow is executed/saved.
+- **UX-16 Integrations/tool surfaces:** placeholders remain explicit and phase-owned (Phase 09 or Phase 10 where appropriate); no fake connections.
+- **UX-17 Memory/knowledge:** knowledge/document/research placeholders are phase-owned (Phase 08). There is no separate memory route in current navigation; no route was fabricated.
+- **UX-18 Notifications/feedback:** disconnected notifications no longer imply the user is "all caught up"; the dialog states notification delivery is unavailable and exposes the message as a status.
+- **UX-19 Responsive source pass:** overflow guards and mobile CTA/placeholder wrapping added; existing breakpoint rules cover 1100, 767, 430, 480 and 520px. Rendered viewport acceptance remains pending.
+- **UX-20 Accessibility source pass:** status/alert semantics, explicit placeholder heading association, accessible status announcement for notifications and existing keyboard/focus regression tests reviewed. Automated axe and manual screen-reader/contrast checks remain pending.
+- **UX-21 Full regression readiness:** added route phase-owner assertions and placeholder state tests; consolidated matrix created. CI, test execution and authenticated browser evidence remain required before calling the phase complete.
+
+**Verification limitation:** GitHub source changes are committed. Vitest, TypeScript, lint, production build, Playwright, axe, rendered contrast, and responsive screenshots have not been executed in this session. See `PHASE05_1_UX12_UX21_COMPLETION_MATRIX.md` for the exact coverage and open verification gates.
