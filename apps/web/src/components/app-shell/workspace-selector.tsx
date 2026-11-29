@@ -75,7 +75,10 @@ export function WorkspaceSelector() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Workspace switch failed');
-      setActive(data.activeWorkspaceId);
+      if (data.activeWorkspaceId !== workspaceId) {
+        throw new Error('Workspace switch was not confirmed. Your current workspace remains selected.');
+      }
+      setActive(workspaceId);
       router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Workspace switch failed');
@@ -89,15 +92,15 @@ export function WorkspaceSelector() {
     <label className="workspace-select-label" htmlFor="active-workspace">Workspace</label>
     <div className="workspace-select-control">
       <ShellIcon name="building" size={16} />
-      <select id="active-workspace" aria-label="Active workspace" value={active} disabled={loading || busy || !items.length} onChange={event => void switchWorkspace(event.target.value)}>
+      <select id="active-workspace" aria-label="Active workspace" aria-describedby={error ? 'workspace-selector-feedback' : undefined} value={active} disabled={loading || busy || !items.length} onChange={event => void switchWorkspace(event.target.value)}>
         {loading && <option value="">Loading workspaces…</option>}
         {!loading && !items.length && <option value="">No available workspaces</option>}
         {items.map(item => <option key={item.workspace_id} value={item.workspace_id}>{item.workspaces?.name || 'Workspace'}{item.workspaces?.kind === 'personal' ? ' · Personal' : ''}</option>)}
       </select>
       <ShellIcon name="chevron-down" size={14} />
     </div>
-    {error && <span role={items.length ? 'status' : 'alert'} className="workspace-select-error">{error}</span>}
-    {error && !loading && !busy && <button type="button" className="workspace-selector-retry" onClick={() => setReloadKey(key => key + 1)}>Retry loading</button>}
+    {error && <span id="workspace-selector-feedback" role={items.length ? 'status' : 'alert'} className="workspace-select-error">{error}</span>}
+    {error && !loading && !busy && <button type="button" className="workspace-selector-retry" onClick={() => setReloadKey(key => key + 1)}>Retry workspace loading</button>}
     {activeItem?.role && <span className="workspace-select-role">{activeItem.role}</span>}
   </div>;
 }
