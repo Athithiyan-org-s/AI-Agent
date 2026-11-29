@@ -10,7 +10,7 @@ permissions:
 # Intentionally no concurrency group: every commit must get its own CI run.
 jobs:
   database:
-    runs-on: [self-hosted, Linux]
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4

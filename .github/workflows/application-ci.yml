@@ -10,7 +10,7 @@ permissions:
 # Intentionally no concurrency group: every commit must get its own CI run.
 jobs:
   verify:
-    runs-on: [self-hosted, Linux]
+    runs-on: [self-hosted, Linux, X64]
     env:
       NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
     steps:
@@ -22,6 +22,13 @@ jobs:
         with:
           node-version: 22
       - run: pnpm install --no-frozen-lockfile
+      - name: Ensure unzip is available for Supabase CLI setup
+        run: |
+          if ! command -v unzip >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install --yes unzip
+          fi
+          unzip -v | head -n 1
       - uses: supabase/setup-cli@v3
         with:
           version: v2.stable
