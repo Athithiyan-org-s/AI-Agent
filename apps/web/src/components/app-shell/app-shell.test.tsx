@@ -31,12 +31,23 @@ describe('authenticated application shell', () => {
     expect((container.firstChild as HTMLElement).className).not.toContain('sidebar-collapsed');
   });
 
-  it('opens the mobile navigation drawer and closes it with Escape', () => {
+  it('opens the mobile navigation drawer, focuses close, and restores trigger on Escape', () => {
     render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
-    fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
+    const trigger = screen.getByRole('button', { name: 'Open navigation' });
+    fireEvent.click(trigger);
     expect(screen.getByRole('dialog', { name: 'Application navigation' })).toBeTruthy();
+    const close = screen.getByRole('button', { name: 'Close navigation' });
+    expect(document.activeElement).toBe(close);
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: 'Application navigation' })).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('keeps navigation links explicitly named for assistive technology', () => {
+    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    const agents = screen.getByRole('link', { name: 'Agents · Planned' });
+    expect(agents.getAttribute('aria-label')).toBe('Agents · Planned');
+    expect(agents.getAttribute('title')).toBe('Agents · Planned');
   });
 
   it('marks the dashboard route as current', () => {
