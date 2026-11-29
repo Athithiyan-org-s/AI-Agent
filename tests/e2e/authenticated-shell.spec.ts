@@ -60,7 +60,8 @@ test.describe('authenticated Phase 05 shell', () => {
     await expect(dialog).toBeVisible();
     const input = page.getByRole('combobox', { name: 'Search commands' });
     await input.fill('Profile');
-    await input.press('Enter');
+    await expect(dialog.getByRole('option', { name: /Go to Profile/ })).toBeVisible();
+    await dialog.getByRole('option', { name: /Go to Profile/ }).click();
     await expect(page).toHaveURL(/\/app\/profile$/);
     await page.getByRole('button', { name: 'Open command palette' }).click();
     await expect(dialog).toBeVisible();
