@@ -8,6 +8,13 @@ describe('application route metadata', () => {
     expect(navigationItems.find(item => item.href === '/app/profile')?.availability).toBe('available');
     expect(navigationItems.find(item => item.href === '/app/agents')?.availability).toBe('planned');
     expect(navigationItems.find(item => item.href === '/app/workflows')?.availability).toBe('planned');
+    expect(navigationItems.filter(item => item.availability === 'planned' && item.href.startsWith('/app/')).every(item => Boolean(item.phaseOwner))).toBe(true);
+    expect(navigationItems.find(item => item.href === '/app/agents')?.phaseOwner).toBe('Phase 06');
+    expect(navigationItems.find(item => item.href === '/app/agent-teams')?.phaseOwner).toBe('Phase 07');
+    expect(navigationItems.find(item => item.href === '/app/knowledge')?.phaseOwner).toBe('Phase 08');
+    expect(navigationItems.find(item => item.href === '/app/integrations')?.phaseOwner).toBe('Phase 09');
+    expect(navigationItems.find(item => item.href === '/app/workflows')?.phaseOwner).toBe('Phase 10');
+    expect(navigationItems.find(item => item.href === '/app/activity')?.phaseOwner).toBe('Phase 12');
   });
 
   it('uses dashboard as exact root match', () => {
