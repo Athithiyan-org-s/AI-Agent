@@ -133,3 +133,12 @@ Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements i
 - Workspace switching exposes an in-progress status, row-level `aria-busy`, and preserves retryability with inline error feedback when the server rejects the request.
 - Organization slug guidance is associated with the field; editing fields clears stale errors.
 - Focused tests were added for active workspace state, list retry, switching failure, and duplicate creation prevention. **Not executed**; local dependencies and browser environment are unavailable.
+
+
+## UX-05 profile refinement checkpoint
+
+- Profile sections now have clearer hierarchy and explanatory copy for display name, preferences, and avatar.
+- Preferences JSON includes a format action; object-only validation remains enforced and corrections clear stale errors/success feedback.
+- Avatar storage paths are no longer exposed in the page copy. A failed signed-image preview falls back to a neutral placeholder instead of a broken image.
+- Avatar removal now requires confirmation. Avatar upload success is distinguished from a preview-refresh failure; upload and removal actions remain busy-guarded.
+- Added tests for preference formatting and corrected feedback, declined avatar removal, and broken-preview fallback. **Tests are not executed** in this environment.
