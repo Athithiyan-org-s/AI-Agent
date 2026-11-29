@@ -79,10 +79,14 @@ describe('authenticated application shell', () => {
     expect(push).toHaveBeenCalledWith('/app/workspaces');
   });
 
-  it('shows an honest notifications empty state', () => {
+  it('shows an honest notifications empty state and restores focus on close', () => {
     render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
-    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
+    const trigger = screen.getByRole('button', { name: 'Notifications' });
+    fireEvent.click(trigger);
     expect(screen.getByText(/Notifications are not connected yet/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Close notifications' }));
+    expect(screen.queryByRole('dialog', { name: 'Notifications' })).toBeNull();
+    expect(document.activeElement).toBe(trigger);
   });
 
   it('theme preference is selectable and persisted', () => {
