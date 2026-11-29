@@ -8,7 +8,7 @@ permissions:
 # Intentionally no concurrency group: every commit must get its own CI run.
 jobs:
   verify:
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: [self-hosted, Linux]
     env:
       NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
     steps:
