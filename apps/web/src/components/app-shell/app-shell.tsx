@@ -150,7 +150,7 @@ export function AppShell({ children, userEmail }: { children: ReactNode; userEma
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         if (!paletteOpen) paletteTrigger.current = document.activeElement as HTMLElement;
-        setPaletteOpen(value => !value);
+        setPaletteOpen(true);
       } else if (event.key === 'Escape') {
         if (paletteOpen) setPaletteOpen(false);
         else if (mobileOpen) setMobileOpen(false);
