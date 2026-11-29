@@ -71,6 +71,17 @@ describe('authenticated application shell', () => {
     expect(screen.queryByRole('option', { name: /Go to Agents/ })).toBeNull();
   });
 
+  it('restores focus to the command palette trigger when Escape closes it', () => {
+    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    const trigger = screen.getByRole('button', { name: 'Open command palette' });
+    fireEvent.click(trigger);
+    const search = screen.getByRole('combobox', { name: 'Search commands' });
+    expect(document.activeElement).toBe(search);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Search commands' })).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
   it('activates a filtered command with Enter', () => {
     render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
     fireEvent.keyDown(window, { key: 'k', metaKey: true });
