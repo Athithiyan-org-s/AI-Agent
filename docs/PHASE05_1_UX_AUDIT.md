@@ -142,3 +142,10 @@ Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements i
 - Avatar storage paths are no longer exposed in the page copy. A failed signed-image preview falls back to a neutral placeholder instead of a broken image.
 - Avatar removal now requires confirmation. Avatar upload success is distinguished from a preview-refresh failure; upload and removal actions remain busy-guarded.
 - Added tests for preference formatting and corrected feedback, declined avatar removal, and broken-preview fallback. **Tests are not executed** in this environment.
+
+
+## UX-07 cross-page consistency checkpoint
+
+- Workspace settings now use the same busy-state semantics as profile/workspace flows (`aria-busy` on the form and containing section), clear stale success/error feedback as fields are edited, and provide slug format guidance associated with the input.
+- Focused tests cover the accessible slug help relationship and recovery after a save error. Tests have been added but remain unexecuted.
+- Remaining UX-07 review: inspect team invitation/mutation status consistency and shell/page heading hierarchy, then proceed to responsive browser and accessibility evidence. No browser verification was performed as part of this source-only change.
