@@ -14,6 +14,7 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
   const [role, setRole] = useState('member');
   const [preview, setPreview] = useState('');
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState(false);
   const [invitationError, setInvitationError] = useState('');
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
@@ -25,6 +26,7 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
     if (!workspaceId) return;
     setLoading(true);
     setError('');
+    setLoadError(false);
     setInvitationError('');
     try {
       const [memberResponse, invitationResponse] = await Promise.all([
@@ -38,6 +40,7 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
       if (invitationResponse.ok) setInvitations(invitationData.invitations || []);
       else setInvitationError(invitationData.error || 'Could not load invitations.');
     } catch (cause) {
+      setLoadError(true);
       setError(cause instanceof Error ? cause.message : 'Could not load team.');
     } finally {
       setLoading(false);
@@ -161,7 +164,7 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
         <p className="muted">Database policies authorize every action.</p>
 
         {loading && <p role="status" aria-live="polite">Loading team…</p>}
-        {!loading && error && (
+        {!loading && loadError && error && (
           <div className="feedback feedback-error" role="alert">
             <div><strong>Team could not be loaded.</strong><p>{error}</p></div>
             <button className="secondary" type="button" onClick={() => void loadTeam()} disabled={loading}>Retry</button>
@@ -211,7 +214,7 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
           </>
         )}
         {message && <p role="status" className="feedback feedback-success">{message}</p>}
-        {error && !loading && !members.length && !error.startsWith('Team could not be loaded') && <p role="alert" className="feedback feedback-error">{error}</p>}
+        {error && !loading && !loadError && <p role="alert" className="feedback feedback-error">{error}</p>}
       </section>
     </section>
   );
