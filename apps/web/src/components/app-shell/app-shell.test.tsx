@@ -57,6 +57,16 @@ describe('authenticated application shell', () => {
     expect(agents.getAttribute('title')).toBe('Agents · Planned');
   });
 
+  it('keeps all topbar actions present for narrow responsive layouts', () => {
+    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    expect(screen.getByRole('button', { name: 'Open navigation' })).toBeTruthy();
+    expect(screen.getByLabelText('Active workspace')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open command palette' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Notifications' })).toBeTruthy();
+    expect(screen.getByLabelText('Theme')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open account menu' })).toBeTruthy();
+  });
+
   it('marks the dashboard route as current', () => {
     render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
     expect(screen.getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBe('page');
