@@ -69,7 +69,7 @@ export default function WorkspaceSettings({ params }: { params: Promise<{ worksp
 
   return (
     <section className="app-page">
-      <section className="dashboard">
+      <section className="dashboard" aria-busy={loading || busy}>
         <h2>Workspace settings</h2>
         <p><Link href={'/app/workspaces/' + id + '/team'}>Manage team →</Link></p>
         {loading && <p role="status" aria-live="polite">Loading workspace settings…</p>}
@@ -80,13 +80,13 @@ export default function WorkspaceSettings({ params }: { params: Promise<{ worksp
           </div>
         )}
         {!loading && workspace && (
-          <form className="auth-form dashboard-card" onSubmit={save}>
-            <label>Workspace name<input value={workspaceName} onChange={(event) => setWorkspaceName(event.target.value)} required maxLength={160} /></label>
+          <form className="auth-form dashboard-card" onSubmit={save} aria-busy={busy}>
+            <label>Workspace name<input value={workspaceName} onChange={(event) => { setWorkspaceName(event.target.value); setError(''); setMessage(''); }} required maxLength={160} /></label>
             {workspace.kind === 'organization' && (
               <>
-                <label>Organization name<input value={organizationName} onChange={(event) => setOrganizationName(event.target.value)} required maxLength={160} /></label>
-                <label>Organization slug<input value={slug} onChange={(event) => setSlug(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))} pattern="[a-z0-9]+(-[a-z0-9]+)*" minLength={2} maxLength={80} required /></label>
-                <p className="muted">The slug is used as the organization’s unique URL identifier.</p>
+                <label>Organization name<input value={organizationName} onChange={(event) => { setOrganizationName(event.target.value); setError(''); setMessage(''); }} required maxLength={160} /></label>
+                <label htmlFor="organization-slug">Organization slug<input id="organization-slug" value={slug} onChange={(event) => { setSlug(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '')); setError(''); setMessage(''); }} pattern="[a-z0-9]+(-[a-z0-9]+)*" minLength={2} maxLength={80} required aria-describedby="organization-slug-help" /></label>
+                <small id="organization-slug-help" className="muted">Use 2–80 lowercase letters, numbers, and single hyphens.</small>
               </>
             )}
             <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save settings'}</button>
