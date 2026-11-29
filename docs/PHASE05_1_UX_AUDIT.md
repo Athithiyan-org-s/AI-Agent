@@ -204,3 +204,11 @@ Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements i
 - Opening the mobile navigation drawer locks background body scrolling and restores the prior overflow style on dismissal/unmount.
 - Keyboard Tab/Shift+Tab wraps at both focus boundaries; if focus escapes the drawer, the next Tab cycle redirects back to its first/last control.
 - Regression tests added for body scroll restoration and focus trapping. **Not executed**; browser validation remains pending.
+
+
+## UX-07 command palette accessibility checkpoint (2026-11-29)
+
+- Search results are announced through a polite live status region; the combobox describes that region.
+- Active-descendant IDs are now stable, valid result IDs rather than route-derived IDs.
+- Home/End keyboard controls move to the first/last filtered result; no-result state clears the active descendant and Enter cannot trigger navigation.
+- Added tests for result announcements, Home/End selection, and empty-result safety. **Not executed**; browser/screen-reader validation pending.
