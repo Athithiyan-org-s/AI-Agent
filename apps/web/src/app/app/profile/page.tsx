@@ -92,16 +92,19 @@ export default function Profile() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Avatar upload failed.');
       setAvatar(data.avatarPath);
-      const avatarResponse = await fetch('/api/profile/avatar');
-      const avatarData = await avatarResponse.json();
-      if (!avatarResponse.ok) {
-        setAvatarUrl('');
-        setAvatarPreviewFailed(false);
-        setMsg('Avatar uploaded, but its preview could not be refreshed.');
-      } else {
+      // Upload success is independent of signed-preview refresh. A preview error
+      // must not incorrectly report that the upload itself failed.
+      try {
+        const avatarResponse = await fetch('/api/profile/avatar');
+        const avatarData = await avatarResponse.json();
+        if (!avatarResponse.ok) throw new Error('Preview refresh failed');
         setAvatarUrl(avatarData.signedUrl || '');
         setAvatarPreviewFailed(false);
         setMsg('Avatar uploaded.');
+      } catch {
+        setAvatarUrl('');
+        setAvatarPreviewFailed(false);
+        setMsg('Avatar uploaded, but its preview could not be refreshed.');
       }
     } catch (cause) {
       setErr(cause instanceof Error ? cause.message : 'Avatar upload failed.');
