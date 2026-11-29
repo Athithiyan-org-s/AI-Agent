@@ -182,3 +182,10 @@ Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements i
 - Removed duplicate navigation title attribute while retaining explicit accessible names and planned-state titles.
 - Added focused regression tests for skip link, account menu, notification close and command palette focus lifecycle.
 - **Verification remains pending:** tests have been committed but not run; no authenticated browser, screen-reader, responsive, or CI evidence is available yet.
+
+
+## UX-07 narrow mobile topbar checkpoint (2026-11-29)
+
+- At widths up to 430px, the topbar now wraps into a breadcrumb/navigation row and a dedicated actions row instead of forcing workspace, command, notification, theme and account controls to compete horizontally.
+- Workspace selector can shrink within the actions row; action buttons retain their touch-sized hit area and do not flex-collapse.
+- A source-level regression test asserts the mobile navigation and all topbar controls remain present and accessible. **Not executed**; this is not a substitute for viewport browser evidence at 320/375/430px.
