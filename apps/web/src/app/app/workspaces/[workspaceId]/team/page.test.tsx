@@ -44,6 +44,23 @@ describe('workspace team UX states', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
+  it('clears stale invitation feedback when correcting the email and exposes labeled fields', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ members: [] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ invitations: [] }) })
+      .mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'Email provider unavailable' }) });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<Team params={Promise.resolve({ workspaceId: 'ws-1' })} />);
+    const email = await screen.findByLabelText('Email');
+    expect(email).toHaveAttribute('id', 'team-invite-email');
+    expect(screen.getByLabelText('Role')).toHaveAttribute('id', 'team-invite-role');
+    fireEvent.change(email, { target: { value: 'person@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create invitation' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Email provider unavailable');
+    fireEvent.change(email, { target: { value: 'corrected@example.com' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('updates a member role and announces success', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce({ ok: true, json: async () => ({ members: [{ user_id: 'user-12345678', role: 'member', status: 'active' }] }) })
