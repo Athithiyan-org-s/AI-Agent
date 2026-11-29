@@ -54,3 +54,15 @@ Existing `.notice`, `.error`, and `.success` CSS classes are retained for compat
 ## Verification limitations
 
 This inventory is based on source inspection of route metadata and selected page files. It is **not** proof of rendered behavior. Authenticated browser testing, screenshots at responsive breakpoints, keyboard checks and automated accessibility checks remain acceptance work in Phase 05.1.
+
+
+## UX-02 implementation status (source checked after implementation)
+
+| Surface | Implemented feedback and safeguards | Test coverage added |
+|---|---|---|
+| Workspace list/create/switch | Loading, empty list, retry on list failure, separate action errors, create/switch busy guard | Loading, empty, retry, duplicate-create prevention |
+| Profile | Loading/retry, JSON object validation, save/upload/remove busy guards, mutation success/error, avatar preview failure is non-blocking during initial load | Loading, retry, validation, save success |
+| Team/membership | Loading/retry, empty members/invitations, invitation-load error, role/remove/revoke/resend busy guards, confirmations, action feedback | Loading/empty, member-load retry |
+| Workspace settings | Loading/retry, form only after data loaded, slug guidance, save busy/error/success | Loading/retry, save success |
+
+These are source-level changes and test files. **The tests have not yet been executed** because a local repository checkout/dependency environment is not available in this session. CI status is also not yet reported for the latest branch commit.
