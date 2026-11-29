@@ -14,7 +14,7 @@
 | 03 | Supabase database foundation and security | **Complete** — hosted migrations 001–014 and security hardening documented |
 | 04 | Authentication, profiles, workspaces and invitations | **Partially complete** — implementation and automated CI pass; hosted Auth/email and live HTTPS acceptance remain outstanding |
 | 05 | Production readiness, responsive UX, accessibility and E2E validation | **In progress** — CI remediation underway; authenticated responsive viewport and accessibility/contrast verification remain outstanding |
-| 05.1 | Product experience and UI/UX enhancement | **In progress** — UX-07 cross-page consistency audit underway; workspace settings now clear stale feedback on edits, associate slug help with the field, and expose saving/loading busy state; focused regression test added. Prior UX-01–06 dashboard/navigation/team/workspace/profile refinements remain implemented. Tests not executed; browser responsive/accessibility validation pending |
+| 05.1 | Product experience and UI/UX enhancement | **In progress** — UX-07 cross-page consistency audit underway; workspace settings now clear stale feedback on edits, associate slug help with the field, and expose busy state; team mutations expose contextual aria-busy, invite fields have explicit labels, and editing clears stale feedback; regression tests added. Prior UX-01–06 dashboard/navigation/team/workspace/profile refinements remain implemented. Tests not executed; browser responsive/accessibility validation pending |
 | 06 | Production-grade AI Agent Runtime | **Next** — not started |
 | 07 | Multi-agent orchestration and collaboration | Planned |
 | 08 | Memory and knowledge system | Planned |
