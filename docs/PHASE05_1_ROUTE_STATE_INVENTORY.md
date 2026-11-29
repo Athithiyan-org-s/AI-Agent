@@ -117,3 +117,10 @@ These are source-level changes and test files. **The tests have not yet been exe
 - Icon-only sidebar links at tablet/collapsed widths now provide explicit accessible names and title text, including the **Planned** status for planned modules.
 - Regression tests assert navigation naming and mobile drawer focus lifecycle (focus Close on open, return to trigger on Escape).
 - Tests and responsive browser validation are still pending execution.
+
+
+## UX-07 workspace selector recovery checkpoint
+
+- Active workspace context failure no longer discards successful membership data; selector remains available with a warning and first available workspace fallback.
+- Membership load errors disable selection and offer a retry; selector exposes busy state and guards duplicate switch submissions.
+- Tests added for degraded mode and retry. **Not executed**; browser/responsive verification remains pending.
