@@ -10,11 +10,13 @@ export default function Profile() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
+  const [loadError, setLoadError] = useState(false);
   const [msg, setMsg] = useState('');
 
   const loadProfile = useCallback(async () => {
     setLoading(true);
     setErr('');
+    setLoadError(false);
     try {
       const response = await fetch('/api/profile');
       const data = await response.json();
@@ -31,6 +33,7 @@ export default function Profile() {
         setAvatarUrl('');
       }
     } catch (cause) {
+      setLoadError(true);
       setErr(cause instanceof Error ? cause.message : 'Could not load profile.');
     } finally {
       setLoading(false);
@@ -123,7 +126,7 @@ export default function Profile() {
       <section className="dashboard">
         <h2>Profile details</h2>
         {loading && <p role="status" aria-live="polite">Loading profile…</p>}
-        {!loading && err && !name && (
+        {!loading && loadError && err && (
           <div className="feedback feedback-error" role="alert">
             <div><strong>Profile could not be loaded.</strong><p>{err}</p></div>
             <button className="secondary" type="button" onClick={() => void loadProfile()} disabled={loading}>Retry</button>
@@ -149,7 +152,7 @@ export default function Profile() {
           </form>
         )}
         {msg && <p role="status" className="feedback feedback-success">{msg}</p>}
-        {err && loading === false && name && <p role="alert" className="feedback feedback-error">{err}</p>}
+        {err && !loading && !loadError && <p role="alert" className="feedback feedback-error">{err}</p>}
       </section>
     </section>
   );
