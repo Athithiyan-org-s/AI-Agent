@@ -9,11 +9,11 @@ export default async function Dashboard() {
 
   const cookieStore = await cookies();
   const selectedWorkspace = cookieStore.get('active-workspace')?.value;
-  const { data: profile, error: profileError } = await supabase.from('profiles').select('display_name').eq('user_id', user.id).maybeSingle().catch(() => ({ data: null, error: true }));
-  const { data: memberships, error: membershipError } = await supabase.from('workspace_members').select('workspace_id,role').eq('user_id', user.id).eq('status', 'active').catch(() => ({ data: null, error: true }));
+  const { data: profile, error: profileError } = await Promise.resolve(supabase.from('profiles').select('display_name').eq('user_id', user.id).maybeSingle()).catch(() => ({ data: null, error: true }));
+  const { data: memberships, error: membershipError } = await Promise.resolve(supabase.from('workspace_members').select('workspace_id,role').eq('user_id', user.id).eq('status', 'active')).catch(() => ({ data: null, error: true }));
   const workspaceIds = (memberships || []).map(member => member.workspace_id);
   const { data: workspaces, error: workspaceError } = workspaceIds.length
-    ? await supabase.from('workspaces').select('id,name,kind').in('id', workspaceIds).catch(() => ({ data: null, error: true }))
+    ? await Promise.resolve(supabase.from('workspaces').select('id,name,kind').in('id', workspaceIds)).catch(() => ({ data: null, error: true }))
     : { data: [], error: null };
   const dashboardReadFailed = Boolean(profileError || membershipError || workspaceError);
   const current = (memberships || []).find(member => member.workspace_id === selectedWorkspace) || memberships?.[0];
