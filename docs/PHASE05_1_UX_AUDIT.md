@@ -226,3 +226,10 @@ Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements i
 - Notifications popover now moves keyboard focus to its explicit close control when opened, so keyboard users can immediately interact with the surface or dismiss it.
 - Closing through the close control restores focus to the notification trigger; Escape continues to restore focus, while outside-pointer dismissal does not steal focus from the outside target.
 - Regression test updated to assert focus on open and restoration on close. **Not executed**; keyboard and browser behavior remain unverified.
+
+
+## UX-07 route-change focus checkpoint (2026-11-29)
+
+- When the pathname changes, the application closes transient shell surfaces and programmatically focuses the main content container to provide a clear keyboard/screen-reader context after navigation.
+- Mobile drawer route changes suppress stale focus restoration to the drawer trigger so the new route's main content receives focus.
+- Added a regression test for route-change focus. **Not executed**; runtime/browser validation remains pending.
