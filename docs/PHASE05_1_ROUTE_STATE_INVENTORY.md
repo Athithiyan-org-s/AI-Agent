@@ -1,0 +1,56 @@
+# Phase 05.1 UX-01 — Route and State Inventory
+
+**Status:** Source inventory completed; browser validation not yet performed.
+**Branch:** `feat/ai-platform-foundation`
+**Scope:** Existing frontend surfaces only. No backend feature duplication.
+
+## Route inventory
+
+| Route | Surface | Current state / behavior | UX state requirements | Owning phase |
+|---|---|---|---|---|
+| `/app` | Dashboard | Reads profile, active membership, workspace; shows verified values and roadmap copy | Loading/error/empty workspace and profile fallback; never fabricate metrics | Phase 05.1 |
+| `/app/workspaces` | Workspace management | Fetches memberships; switch/create organization | Loading, empty, load error/retry, create validation, busy, success/error, switch busy | Phase 05.1 |
+| `/app/workspaces/[workspaceId]/team` | Team and invitations | Fetches members/invitations; invite, role change, remove, revoke, resend | Loading, member/invitation empty, errors, action busy, confirmations, success/error | Phase 05.1 |
+| `/app/workspaces/[workspaceId]/settings` | Workspace settings | Fetches and edits workspace/organization fields | Loading, fetch error/retry, validation, save busy, success/error | Phase 05.1 |
+| `/app/profile` | Profile | Profile name, preferences JSON, avatar upload/removal | Loading, load error, save/upload/remove busy, validation, success/error | Phase 05.1 |
+| `/app/[module]` | Module placeholder | Dynamic placeholder route uses navigation metadata; clearly states no implementation | Accurate planned label, no false CTA, accessible explanation | UX navigation clarity; backend phase owner below |
+| `/app/chat` | Chat placeholder | Planned, not functional | Clearly marked planned; no simulated chat | Phase 06 |
+| `/app/models` | Model catalog placeholder | Planned, not functional | Clearly marked planned | Phase 06 |
+| `/app/compare` | Model comparison placeholder | Planned, not functional | Clearly marked planned | Phase 06 |
+| `/app/agents` | Agent builder placeholder | Planned, not functional | Clearly marked planned | Phase 06 |
+| `/app/agent-teams` | Multi-agent placeholder | Planned, not functional | Clearly marked planned | Phase 07 |
+| `/app/workflows` | Workflow placeholder | Planned, not functional | Clearly marked planned | Phase 10 |
+| `/app/knowledge` | Knowledge placeholder | Planned, not functional | Clearly marked planned | Phase 08 |
+| `/app/documents` | Documents placeholder | Planned, not functional | Clearly marked planned | Phase 08 |
+| `/app/research` | Research placeholder | Planned, not functional | Clearly marked planned | Phase 08/09 (capability boundary to be finalized) |
+| `/app/coding` | Coding placeholder | Planned, not functional | Clearly marked planned | Phase 09 |
+| `/app/approvals` | Approvals placeholder | Planned, not functional | Clearly marked planned | Phase 10 |
+| `/app/integrations` | Integrations placeholder | Planned, not functional | Clearly marked planned | Phase 09 |
+| `/app/activity` | Activity placeholder | Planned, not functional | Clearly marked planned | Phase 12 |
+| `/app/team`, `/app/settings` | Navigation aliases | Route metadata points to workspace management; verify redirect/behavior in browser | Avoid broken route or misleading global scope | Phase 05.1 |
+| `/app/account-settings` | Account settings | Navigation destination; source route implementation not verified in this audit | Confirm route exists; otherwise replace with explicit placeholder/redirect | Phase 05.1 |
+
+## Global shell surfaces
+
+- Navigation groups, breadcrumbs, active-route state, command palette, theme preference, account menu, notifications panel, mobile drawer and collapsed sidebar are implemented in the shell.
+- Notification panel is explicitly empty and says notifications are not connected.
+- Command palette includes navigation destinations; planned modules must remain clearly identified as planned.
+- Theme modes: light, dark and system. Browser validation is outstanding.
+
+## Shared interaction contract (UX-02)
+
+All mutation/fetch surfaces should use consistent feedback:
+1. **Loading:** announce with `aria-busy` or status text; don't show misleading empty state while loading.
+2. **Empty:** describe what is empty and provide a relevant next action if one exists.
+3. **Error:** visible error with `role="alert"`; retry when the operation is safely retryable.
+4. **Success:** announce completion with `role="status"`; clear stale error feedback.
+5. **Busy mutation:** disable the action that is in progress; prevent duplicate submits/actions.
+6. **Validation:** associate field feedback with its control; retain user input.
+7. **Destructive action:** confirm before removal/revocation and clearly label the target.
+8. **Accessibility:** preserve keyboard focus, visible focus, labels and reduced-motion behavior.
+
+Existing `.notice`, `.error`, and `.success` CSS classes are retained for compatibility. UX-02 adds semantic aliases rather than breaking legacy pages.
+
+## Verification limitations
+
+This inventory is based on source inspection of route metadata and selected page files. It is **not** proof of rendered behavior. Authenticated browser testing, screenshots at responsive breakpoints, keyboard checks and automated accessibility checks remain acceptance work in Phase 05.1.
