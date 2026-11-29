@@ -2,12 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { AppShell } from './app-shell';
 
-const { push } = vi.hoisted(() => ({ push: vi.fn() }));
-vi.mock('next/navigation', () => ({ usePathname: () => '/app', useRouter: () => ({ push, refresh: vi.fn() }) }));
+const { push, pathname } = vi.hoisted(() => ({ push: vi.fn(), pathname: { current: '/app' } }));
+vi.mock('next/navigation', () => ({ usePathname: () => pathname.current, useRouter: () => ({ push, refresh: vi.fn() }) }));
 
 describe('authenticated application shell', () => {
   beforeEach(() => {
     push.mockClear();
+    pathname.current = '/app';
     localStorage.clear();
     window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as unknown as typeof window.matchMedia;
     vi.stubGlobal('fetch', vi.fn().mockImplementation(url => Promise.resolve({ ok: true, json: async () => url === '/api/workspaces' ? { workspaces: [{ workspace_id: 'w-1', role: 'owner', workspaces: { name: 'Personal', kind: 'personal' } }] } : { activeWorkspaceId: 'w-1' } })));
@@ -65,6 +66,14 @@ describe('authenticated application shell', () => {
     expect(screen.getByRole('button', { name: 'Notifications' })).toBeTruthy();
     expect(screen.getByLabelText('Theme')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open account menu' })).toBeTruthy();
+  });
+
+  it('moves focus to main content after pathname changes', () => {
+    const { rerender } = render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    const main = screen.getByRole('main');
+    pathname.current = '/app/profile';
+    rerender(<AppShell userEmail="demo@example.test"><p>Profile content</p></AppShell>);
+    expect(document.activeElement).toBe(main);
   });
 
   it('marks the dashboard route as current', () => {
