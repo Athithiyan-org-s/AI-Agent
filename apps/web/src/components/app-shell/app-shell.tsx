@@ -162,8 +162,8 @@ export function AppShell({ children, userEmail }: { children: ReactNode; userEma
         setPaletteOpen(true);
       }
     }
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [paletteOpen, mobileOpen, notificationsOpen, accountOpen]);
 
   useEffect(() => {
