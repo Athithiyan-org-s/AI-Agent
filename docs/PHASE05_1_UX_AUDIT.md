@@ -255,3 +255,10 @@ Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements i
 - Avatar upload success is now reported independently from signed-preview refresh. If the preview endpoint fails or returns invalid JSON after a successful upload, the UI accurately reports that the avatar was uploaded while its preview could not refresh; it no longer misreports the upload as failed.
 - Added regression test for successful upload followed by malformed preview response.
 - Source and test committed. **Tests not executed**; browser/runtime validation pending.
+
+
+## UX-10 — Workspace settings stale-request protection (2026-11-29)
+
+- Workspace settings loading now uses a request sequence guard and invalidates pending reads when the route effect is cleaned up. A delayed response for a previous workspace can no longer overwrite the current workspace form or clear its loading state.
+- Added a regression test that changes the workspace route while the first request remains pending, then resolves the old request and asserts the current workspace remains displayed.
+- Source and test committed. **Tests not executed**; browser/runtime validation pending.
