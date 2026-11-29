@@ -198,7 +198,7 @@ export default function Team({ params }: { params: Promise<{ workspaceId: string
           </div>
         )}
 
-        {!loading && !error && (
+        {!loading && !loadError && (
           <>
             <article className="dashboard-card" aria-busy={Boolean(busyId)}>
               <h2>Members</h2>
