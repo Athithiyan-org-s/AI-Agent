@@ -2,7 +2,13 @@
 
 Unified workspace for multi-model AI, agents, workflows, knowledge and tools.
 
-**Status:** Phase 03 hosted database foundation is complete. Phase 04 authentication and workspace management is **partially complete**: implementation, hosted database hardening, automated application checks, and database CI have passed. Live hosted Auth/SMTP and Resend email acceptance remain outstanding. The Vercel deployment step is intentionally deferred for a later deployment pass. The platform is not production-ready.
+**Status:** Phase 03 hosted database foundation is complete. Phase 04 authentication and workspace management is **partially complete**: implementation, hosted database hardening, automated application checks, and database CI have passed. Live hosted Auth/SMTP and Resend email acceptance remain outstanding. The Vercel deployment step is intentionally deferred for a later deployment pass. Phase 05 production-readiness work is **in progress**; authenticated responsive viewport and automated accessibility/contrast verification, plus a passing acceptance CI run on the latest remediation, remain outstanding. The platform is not production-ready.
+
+## Roadmap
+
+The complete phased plan, statuses, exit criteria, acceptance gates and architecture direction are maintained in **[docs/ROADMAP.md](docs/ROADMAP.md)**.
+
+Upcoming milestone: **Phase 06 — Production-grade AI Agent Runtime**, including the typed agent registry, runtime/task lifecycle, model-provider abstraction, planning/execution loop, secure tool registry, approvals, streaming events, retry/timeout/cancellation, output validation, observability and tests. Phase 06 should begin after Phase 05 exit criteria are met.
 
 ## Stack
 
@@ -28,18 +34,15 @@ Application CI passed on code snapshot `6f28473`: formatting, lint, TypeScript, 
 
 Real hosted signup confirmation, Auth SMTP delivery, password-recovery email, Resend invitation delivery, and live account-to-account invitation journeys have not been run. They require a deployed HTTPS app, hosted Supabase Auth configuration, separate Auth SMTP and Resend sender configuration, and controlled test inboxes.
 
-Vercel deployment is deferred by the owner and will be revisited during the final hosting/deployment stage. No Vercel project or application deployment was created. The owner explicitly approved a sequencing exception: Phase 05 shell development proceeds while Phase 04 external acceptance remains outstanding. Phase 04 stays partially complete; Phase 05 is tracked independently and remains partially complete. On remediation commit `5cdbe84`, formatting, lint, type-check, 61 unit tests, production build, and 6 Playwright smoke tests passed; database CI passed. Authenticated responsive viewport and automated accessibility/contrast verification remain outstanding. Authenticated responsive viewport and automated accessibility/contrast verification remain outstanding. See docs/PHASE05_IMPLEMENTATION.md.
+Vercel deployment is deferred by the owner and will be revisited during the final hosting/deployment stage. No Vercel project or application deployment was created. The owner explicitly approved a sequencing exception: Phase 05 shell development proceeds while Phase 04 external acceptance remains outstanding. Phase 04 stays partially complete; Phase 05 is tracked independently and remains partially complete. On remediation commit `5cdbe84`, formatting, lint, type-check, 61 unit tests, production build, and 6 Playwright smoke tests passed; database CI passed. Authenticated responsive viewport and automated accessibility/contrast verification remain outstanding. See [Phase 05 implementation report](docs/PHASE05_IMPLEMENTATION.md).
 
 ## Development
 
 Local CLI/Docker is optional. GitHub Actions validates application and database changes using disposable CI services. CI does not deploy the web app or configure hosted Auth/email settings.
 
-
 Phase 05 CI first validated the disposable Supabase/test-user setup, then stopped on a Prettier parse error in the accessibility test before executing tests. Fixed in `f1f4b0a80bcd405d18732371861d6005e6eb3f91`; acceptance CI is pending.
 
-
 CI security refinement: local Supabase startup output is suppressed to avoid printing generated service keys, and the ephemeral anon/service keys and generated E2E password are masked in GitHub Actions logs. No secrets are committed.
-
 
 ## Authenticated E2E remediation update
 
