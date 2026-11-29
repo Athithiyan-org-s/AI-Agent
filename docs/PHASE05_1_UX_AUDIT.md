@@ -219,3 +219,10 @@ Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements i
 - Command palette keyboard focus now wraps through its focusable controls in either direction and redirects focus back if it escapes.
 - While the palette is open, the app sidebar and main page are marked inert so background content is unavailable for keyboard interaction; these attributes are restored on close.
 - Added tests for inert background state and focus-loop boundaries. **Not executed**; browser and assistive technology verification pending.
+
+
+## UX-07 notification popover focus checkpoint (2026-11-29)
+
+- Notifications popover now moves keyboard focus to its explicit close control when opened, so keyboard users can immediately interact with the surface or dismiss it.
+- Closing through the close control restores focus to the notification trigger; Escape continues to restore focus, while outside-pointer dismissal does not steal focus from the outside target.
+- Regression test updated to assert focus on open and restoration on close. **Not executed**; keyboard and browser behavior remain unverified.
