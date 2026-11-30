@@ -10,7 +10,7 @@ permissions:
 # Intentionally no concurrency group: every commit must get its own CI run.
 jobs:
   database:
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: [self-hosted, Linux, ARM64]
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
@@ -38,7 +38,17 @@ jobs:
             exit 1
           fi
       - name: Apply migrations and synthetic seed
-        run: supabase db reset --local
+        run: |
+          if ! supabase db reset --local > /tmp/supabase-reset.log 2>&1; then
+            echo '::error::Database reset failed. Sanitized diagnostic tail follows.'
+            sed -E 's/(eyJ[A-Za-z0-9._-]{20,})/[REDACTED_JWT]/g; s/(password|secret|token|key)([=: ]+)[^[:space:]]+/\\1\\2[REDACTED]/Ig' /tmp/supabase-reset.log | tail -n 100
+            db_container=$(docker ps -a --format '{{.Names}}' | grep -E '^supabase_db_' | head -n 1 || true)
+            if [ -n "$db_container" ]; then
+              echo "Database container diagnostics ($db_container):"
+              docker logs --tail 100 "$db_container" 2>&1 | sed -E 's/(eyJ[A-Za-z0-9._-]{20,})/[REDACTED_JWT]/g; s/(password|secret|token|key)([=: ]+)[^[:space:]]+/\\1\\2[REDACTED]/Ig'
+            fi
+            exit 1
+          fi
       - name: Database lint
         run: supabase db lint --local --schema public,private
       - name: Run pgTAP security tests
