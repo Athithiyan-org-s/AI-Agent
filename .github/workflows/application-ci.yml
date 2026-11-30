@@ -76,3 +76,27 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
           retention-days: 14
+  arm64-compatibility:
+    name: ARM64 Compatibility (Lint, Types, Tests, Build)
+    runs-on: [self-hosted, Linux, ARM64]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.22.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile
+      - name: Formatting and whitespace
+        run: pnpm format && git diff --check
+      - name: Lint
+        run: pnpm lint
+      - name: Type-check
+        run: pnpm typecheck
+      - name: Unit tests
+        run: pnpm test
+      - name: Build
+        run: pnpm build
