@@ -68,7 +68,7 @@ describe('authenticated application shell', () => {
     expect(screen.getByRole('button', { name: 'Open account menu' })).toBeTruthy();
   });
 
-  it('moves focus to main content after pathname changes', () => {
+  it('moves focus to main content after pathname changes', async () => {
     const { rerender } = render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
     const main = screen.getByRole('main');
     pathname.current = '/app/profile';
