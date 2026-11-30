@@ -60,7 +60,7 @@ jobs:
             --data "$(jq -n --arg email "$email" --arg password "$password" '{email:$email,password:$password,email_confirm:true,user_metadata:{display_name:"Phase 05 E2E"}}')" > /tmp/e2e-user.json
           test "$(jq -r .email /tmp/e2e-user.json)" = "$email"
       - name: Format and whitespace
-        run: pnpm exec prettier --write apps packages docs README.md package.json tsconfig.json turbo.json pnpm-workspace.yaml eslint.config.mjs playwright.config.ts .github/workflows/*.yml tests/e2e/*.ts && git diff --check
+        run: pnpm format && git diff --check
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
