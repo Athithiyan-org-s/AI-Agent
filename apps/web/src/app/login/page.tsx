@@ -77,7 +77,22 @@ export default function Login() {
           </button>
         </form>
         <p className="center muted">
-          New? <Link href="/signup">Create account</Link>
+          New?{' '}
+          <Link
+            href="/signup"
+            onClick={(event) => {
+              const requested = new URLSearchParams(window.location.search).get(
+                'next',
+              );
+              if (!requested) return;
+              event.preventDefault();
+              window.location.assign(
+                `/signup?next=${encodeURIComponent(safeNextPath(requested))}`,
+              );
+            }}
+          >
+            Create account
+          </Link>
         </p>
       </section>
     </main>

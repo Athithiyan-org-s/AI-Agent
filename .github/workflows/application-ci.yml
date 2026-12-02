@@ -7,8 +7,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-# Run application checks on GitHub-hosted X64 so database CI can use the
-# organization’s single self-hosted runner without serializing both workflows.
+# Run application checks on hosted X64 and retain a separate native ARM64 check.
 jobs:
   verify:
     runs-on: ubuntu-24.04
@@ -79,6 +78,9 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
           retention-days: 14
+      - name: Stop disposable Supabase
+        if: always()
+        run: supabase stop >/dev/null 2>&1 || true
   arm64-compatibility:
     name: ARM64 Compatibility (GitHub-hosted)
     runs-on: ubuntu-24.04-arm

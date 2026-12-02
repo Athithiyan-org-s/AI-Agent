@@ -58,6 +58,7 @@ class ResendInvitationProvider implements InvitationEmailProvider {
         Authorization: 'Bearer ' + this.apiKey,
         'Content-Type': 'application/json',
       },
+      signal: AbortSignal.timeout(10_000),
       body: JSON.stringify({
         from: this.from,
         to: [input.to],

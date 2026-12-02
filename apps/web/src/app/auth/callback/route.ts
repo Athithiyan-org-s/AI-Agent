@@ -16,7 +16,7 @@ export async function GET(request: Request) {
       new URL('/auth/error?reason=expired', url.origin),
     );
   const destination = safeNextPath(url.searchParams.get('next'));
-  if (destination === '/auth/verified') {
+  if (new URL(destination, url.origin).pathname === '/auth/verified') {
     const {
       data: { user },
     } = await supabase.auth.getUser();

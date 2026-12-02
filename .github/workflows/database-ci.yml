@@ -7,8 +7,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-# Run database validation on GitHub-hosted X64 to avoid queueing behind the
-# single organization self-hosted runner.
+# Run database validation on GitHub-hosted X64.
 jobs:
   database:
     runs-on: ubuntu-24.04

@@ -66,12 +66,14 @@ export async function DELETE(req: Request, ctx: C) {
   const b = await req.json().catch(() => null);
   if (typeof b?.userId !== 'string')
     return NextResponse.json({ error: 'Member id required' }, { status: 400 });
-  const { error } = await s
+  const { data, error } = await s
     .from('workspace_members')
     .delete()
     .eq('workspace_id', workspaceId)
-    .eq('user_id', b.userId);
-  if (error)
+    .eq('user_id', b.userId)
+    .select('user_id')
+    .maybeSingle();
+  if (error || !data)
     return NextResponse.json(
       { error: 'Removal denied by policy' },
       { status: 403 },

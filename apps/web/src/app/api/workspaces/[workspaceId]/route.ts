@@ -18,12 +18,29 @@ export async function GET(_request: Request, context: Context) {
   if (error || !workspace)
     return NextResponse.json({ error: 'Workspace not found' }, { status: 404 });
   let organization = null;
-  if (workspace.organization_id) {
-    const { data } = await supabase
+  if (workspace.kind === 'organization') {
+    if (!workspace.organization_id) {
+      return NextResponse.json(
+        { error: 'Organization not found' },
+        { status: 404 },
+      );
+    }
+    const { data, error: organizationError } = await supabase
       .from('organizations')
       .select('id,name,slug')
       .eq('id', workspace.organization_id)
       .maybeSingle();
+    if (organizationError) {
+      return NextResponse.json(
+        { error: 'Organization settings unavailable' },
+        { status: 500 },
+      );
+    }
+    if (!data)
+      return NextResponse.json(
+        { error: 'Organization not found' },
+        { status: 404 },
+      );
     organization = data;
   }
   return NextResponse.json({ workspace, organization });

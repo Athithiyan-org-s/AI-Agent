@@ -1,8 +1,14 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { safeNextPath } from '@/server/auth-redirect';
 import { createSupabaseServerClient } from '@/server/supabase/server';
 
-export default async function Verified() {
+export default async function Verified({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const { next } = await searchParams;
   const supabase = await createSupabaseServerClient();
   const {
     data: { user },
@@ -18,8 +24,8 @@ export default async function Verified() {
           Supabase Auth confirmed your email address. You can continue to your
           workspace.
         </p>
-        <Link className="primary" href="/app">
-          Open workspace
+        <Link className="primary" href={safeNextPath(next ?? null)}>
+          Continue
         </Link>
       </section>
     </main>

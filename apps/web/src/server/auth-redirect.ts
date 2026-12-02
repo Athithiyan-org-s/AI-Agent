@@ -21,7 +21,12 @@ export function safeNextPath(value: string | null): string {
 
   try {
     const destination = new URL(value, REDIRECT_ORIGIN);
-    if (destination.origin !== REDIRECT_ORIGIN) return FALLBACK_PATH;
+    if (
+      destination.origin !== REDIRECT_ORIGIN ||
+      destination.pathname.startsWith('//')
+    ) {
+      return FALLBACK_PATH;
+    }
     return `${destination.pathname}${destination.search}${destination.hash}`;
   } catch {
     return FALLBACK_PATH;

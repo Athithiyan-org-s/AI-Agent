@@ -45,6 +45,7 @@ describe('invitation email provider', () => {
       'https://api.resend.com/emails',
       expect.objectContaining({
         method: 'POST',
+        signal: expect.any(AbortSignal),
         headers: expect.objectContaining({
           Authorization: 'Bearer synthetic-test-key',
         }),

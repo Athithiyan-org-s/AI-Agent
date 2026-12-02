@@ -1,6 +1,6 @@
 # Environment variables
 
-Copy `.env.example` to `.env.local`; never commit it.
+Copy `.env.example` to `apps/web/.env.local`; never commit it.
 
 - `NODE_ENV`: runtime mode.
 - `NEXT_PUBLIC_APP_URL`: public optional app URL.

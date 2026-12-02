@@ -76,6 +76,22 @@ describe('authentication callback', () => {
     expect(auth.getUser).toHaveBeenCalledTimes(1);
   });
 
+  it('preserves the validated continuation through email verification', async () => {
+    const next = encodeURIComponent(
+      '/auth/verified?next=%2Finvite%2Faccept%3Ftoken%3Dtest-token',
+    );
+    const response = await GET(
+      new Request(
+        `https://app.example.test/auth/callback?code=valid&next=${next}`,
+      ),
+    );
+    const destination = new URL(locationOf(response));
+    expect(destination.pathname).toBe('/auth/verified');
+    expect(destination.searchParams.get('next')).toBe(
+      '/invite/accept?token=test-token',
+    );
+  });
+
   it('falls back to the application when a callback asks for an external redirect', async () => {
     const response = await GET(
       new Request(
@@ -100,6 +116,7 @@ describe('safe authentication continuation paths', () => {
   it('blocks external, protocol-relative, backslash, and control-character redirects', () => {
     expect(safeNextPath('https://evil.example')).toBe('/app');
     expect(safeNextPath('//evil.example')).toBe('/app');
+    expect(safeNextPath('/.//evil.example')).toBe('/app');
     expect(safeNextPath('/\\evil.example')).toBe('/app');
     expect(safeNextPath('/app\nLocation: https://evil.example')).toBe('/app');
     expect(safeNextPath(null)).toBe('/app');
