@@ -1,4 +1,5 @@
 # Development setup
+
 Requires Node 22, pnpm 10.22.0, and Docker for local Supabase.
 
 ```bash
@@ -16,6 +17,7 @@ pnpm dev
 Set the local Supabase URL and anon/publishable key printed by `supabase start`. Do not put service-role or provider credentials in public variables.
 
 ## Commands
+
 Application: `pnpm dev/build/lint/typecheck/test/format/e2e`.
 Database: `pnpm db:start/stop/reset/test/lint/types`.
 

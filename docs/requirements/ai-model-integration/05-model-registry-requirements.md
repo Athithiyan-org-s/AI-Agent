@@ -1,6 +1,7 @@
 # 05 — Model Registry Requirements
 
 ## Registry scale and counting
+
 - MR-001: Maintain at least 200 distinct normalized model records.
 - MR-002: Report total registered models separately from verified hosted-free models.
 - MR-003: Only individually verified, callable hosted endpoints that satisfy the strict-free policy count toward the hosted-free target.
@@ -8,7 +9,9 @@
 - MR-005: A provider catalogue entry without a verified callable endpoint MUST NOT count as an active model.
 
 ## Required model fields
+
 Each model record MUST include:
+
 - Stable internal ID and unique provider/model key.
 - Provider ID and exact upstream model identifier.
 - Display name, description and model family where known.
@@ -23,20 +26,28 @@ Each model record MUST include:
 - Operational status, last successful health check and last verification time.
 
 ## Suggested TypeScript shape
+
 ```ts
 type AccessClass =
-  | "permanent_free"
-  | "limited_free"
-  | "trial"
-  | "local"
-  | "paid"
-  | "unknown";
+  | 'permanent_free'
+  | 'limited_free'
+  | 'trial'
+  | 'local'
+  | 'paid'
+  | 'unknown';
 
 type Capability =
-  | "chat" | "coding" | "reasoning" | "vision"
-  | "image_generation" | "audio_input" | "audio_output"
-  | "embeddings" | "reranking"
-  | "video_input" | "video_generation";
+  | 'chat'
+  | 'coding'
+  | 'reasoning'
+  | 'vision'
+  | 'image_generation'
+  | 'audio_input'
+  | 'audio_output'
+  | 'embeddings'
+  | 'reranking'
+  | 'video_input'
+  | 'video_generation';
 
 interface ModelRegistryEntry {
   id: string;
@@ -49,18 +60,20 @@ interface ModelRegistryEntry {
     eligible: boolean;
     evidenceUrl: string | null;
     verifiedAt: string | null;
-    verificationStatus: "verified" | "stale" | "failed" | "unknown";
+    verificationStatus: 'verified' | 'stale' | 'failed' | 'unknown';
   };
-  commercialUse: "allowed" | "disallowed" | "unknown";
-  paymentMethodRequired: boolean | "unknown";
+  commercialUse: 'allowed' | 'disallowed' | 'unknown';
+  paymentMethodRequired: boolean | 'unknown';
   quota: Record<string, unknown> | null;
   limits: Record<string, unknown> | null;
-  status: "active" | "degraded" | "disabled";
+  status: 'active' | 'degraded' | 'disabled';
 }
 ```
 
 ## Eligibility derivation
+
 Strict-free eligibility MUST require all applicable checks: supported account configuration, qualifying free access, non-expired evidence, available quota, allowed endpoint pricing and active status. Unknown data MUST resolve to ineligible.
 
 ## Lifecycle
+
 Discovery, verification, enablement, degradation, quota exhaustion, deprecation and removal MUST be auditable. Stale entries MUST be excluded from automatic strict-free routing until reverified.

@@ -1,4 +1,5 @@
 # Technology Evaluation
+
 Status: Phase 01 recommendations; owner approval pending. Reviewed 2026-11-28.
 
 Proposed: Next.js App Router/React/TypeScript; Route Handlers BFF; Supabase Postgres/Auth/private Storage/Realtime/RLS; pgvector later; platform-owned AI adapter contracts with AI SDK/native SDK selective transport; custom bounded agent runtime; Trigger.dev MVP with Temporal later candidate; Tauri 2 desktop; React Native/Expo mobile; pnpm/Turborepo; Tailwind accessible primitives; React Hook Form/Zod; TanStack Query; Vitest/Testing Library/Playwright/pgTAP; Vercel candidate plus separate worker and portable container.

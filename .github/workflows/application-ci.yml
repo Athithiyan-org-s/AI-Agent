@@ -3,7 +3,7 @@ on:
   push:
     branches: [feat/ai-platform-foundation]
   pull_request:
-    branches: [main]
+    branches: [main, feat/ai-platform-foundation]
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm install --frozen-lockfile
       - uses: supabase/setup-cli@v3
         with:
           version: v2.stable
@@ -89,7 +89,7 @@ jobs:
         with:
           node-version: 22
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
       - name: Formatting and whitespace
         run: pnpm format && git diff --check
       - name: Lint

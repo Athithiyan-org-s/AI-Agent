@@ -1,10 +1,15 @@
 import 'server-only';
 import { z } from 'zod';
 const schema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  NODE_ENV: z
+    .enum(['development', 'test', 'production'])
+    .default('development'),
   SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
-  WORKER_ENABLED: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
+  WORKER_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
   WORKER_SECRET: z.string().optional(),
   OPENAI_API_KEY: z.string().optional(),
   ANTHROPIC_API_KEY: z.string().optional(),
@@ -12,6 +17,12 @@ const schema = z.object({
 });
 export function getServerEnv() {
   const parsed = schema.safeParse(process.env);
-  if (!parsed.success) throw new Error('Invalid server environment: ' + [...new Set(parsed.error.issues.map((issue) => issue.path.join('.')))].join(', '));
+  if (!parsed.success)
+    throw new Error(
+      'Invalid server environment: ' +
+        [
+          ...new Set(parsed.error.issues.map((issue) => issue.path.join('.'))),
+        ].join(', '),
+    );
   return parsed.data;
 }

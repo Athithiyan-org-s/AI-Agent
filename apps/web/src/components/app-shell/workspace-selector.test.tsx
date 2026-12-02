@@ -35,7 +35,11 @@ describe('workspace selector', () => {
           return Promise.resolve(response({ activeWorkspaceId: 'org-2' }));
         }
         return Promise.resolve(
-          response(url === '/api/workspaces' ? memberships : { activeWorkspaceId: 'personal-1' }),
+          response(
+            url === '/api/workspaces'
+              ? memberships
+              : { activeWorkspaceId: 'personal-1' },
+          ),
         );
       }),
     );
@@ -44,7 +48,9 @@ describe('workspace selector', () => {
   it('lists memberships and switches using the authorized endpoint', async () => {
     render(<WorkspaceSelector />);
     await waitFor(() =>
-      expect(screen.getByRole('option', { name: 'Personal · Personal' })).toBeTruthy(),
+      expect(
+        screen.getByRole('option', { name: 'Personal · Personal' }),
+      ).toBeTruthy(),
     );
     fireEvent.change(screen.getByLabelText('Active workspace'), {
       target: { value: 'org-2' },
@@ -59,21 +65,33 @@ describe('workspace selector', () => {
   it('does not accept an unconfirmed workspace switch response', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockImplementation((url: string, options?: RequestInit) =>
-        Promise.resolve(
-          options?.method === 'POST'
-            ? response({ activeWorkspaceId: 'unexpected-id' })
-            : response(url === '/api/workspaces' ? memberships : { activeWorkspaceId: 'personal-1' }),
+      vi
+        .fn()
+        .mockImplementation((url: string, options?: RequestInit) =>
+          Promise.resolve(
+            options?.method === 'POST'
+              ? response({ activeWorkspaceId: 'unexpected-id' })
+              : response(
+                  url === '/api/workspaces'
+                    ? memberships
+                    : { activeWorkspaceId: 'personal-1' },
+                ),
+          ),
         ),
-      ),
     );
     render(<WorkspaceSelector />);
-    await waitFor(() => expect(screen.getByRole('option', { name: 'Acme' })).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByRole('option', { name: 'Acme' })).toBeTruthy(),
+    );
     fireEvent.change(screen.getByLabelText('Active workspace'), {
       target: { value: 'org-2' },
     });
-    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/not confirmed/i));
-    expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('personal-1');
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toMatch(/not confirmed/i),
+    );
+    expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe(
+      'personal-1',
+    );
     expect(refresh).not.toHaveBeenCalled();
   });
 
@@ -92,37 +110,55 @@ describe('workspace selector', () => {
     );
     render(<WorkspaceSelector />);
     await waitFor(() =>
-      expect(screen.getByRole('option', { name: 'Personal · Personal' })).toBeTruthy(),
+      expect(
+        screen.getByRole('option', { name: 'Personal · Personal' }),
+      ).toBeTruthy(),
     );
-    expect(screen.getByRole('status').textContent).toMatch(/using the first available workspace/i);
-    expect((screen.getByRole('combobox') as HTMLSelectElement).disabled).toBe(false);
+    expect(screen.getByRole('status').textContent).toMatch(
+      /using the first available workspace/i,
+    );
+    expect((screen.getByRole('combobox') as HTMLSelectElement).disabled).toBe(
+      false,
+    );
   });
 
   it('shows a loading error and provides a retry when membership loading fails', async () => {
     let fail = true;
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockImplementation((url: string) =>
-        Promise.resolve(
-          url === '/api/workspaces'
-            ? response(
-                fail
-                  ? { error: 'Denied' }
-                  : { workspaces: [memberships.workspaces[0]] },
-                !fail,
-              )
-            : response({ activeWorkspaceId: 'personal-1' }),
+      vi
+        .fn()
+        .mockImplementation((url: string) =>
+          Promise.resolve(
+            url === '/api/workspaces'
+              ? response(
+                  fail
+                    ? { error: 'Denied' }
+                    : { workspaces: [memberships.workspaces[0]] },
+                  !fail,
+                )
+              : response({ activeWorkspaceId: 'personal-1' }),
+          ),
         ),
-      ),
     );
     render(<WorkspaceSelector />);
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Denied'));
-    expect((screen.getByRole('combobox') as HTMLSelectElement).disabled).toBe(true);
-    fail = false;
-    fireEvent.click(screen.getByRole('button', { name: 'Retry workspace loading' }));
     await waitFor(() =>
-      expect(screen.getByRole('option', { name: 'Personal · Personal' })).toBeTruthy(),
+      expect(screen.getByRole('alert').textContent).toBe('Denied'),
     );
-    expect((screen.getByRole('combobox') as HTMLSelectElement).disabled).toBe(false);
+    expect((screen.getByRole('combobox') as HTMLSelectElement).disabled).toBe(
+      true,
+    );
+    fail = false;
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Retry workspace loading' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('option', { name: 'Personal · Personal' }),
+      ).toBeTruthy(),
+    );
+    expect((screen.getByRole('combobox') as HTMLSelectElement).disabled).toBe(
+      false,
+    );
   });
 });

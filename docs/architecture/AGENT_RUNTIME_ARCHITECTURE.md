@@ -1,10 +1,12 @@
 # Agent Runtime
+
 Status: Proposed.
 
 ## Decision
+
 Custom bounded TypeScript runtime/state machine for MVP. Persist runs and steps. Graph/DAG semantics later; evaluate LangGraph if branching, checkpoint and interrupt/resume complexity warrants.
 
-~~~mermaid
+```mermaid
 flowchart TD
  Start[Create run] --> Validate[Validate version, grants, budget]
  Validate --> Model[Model proposes action]
@@ -20,7 +22,7 @@ flowchart TD
  Limits -->|Stop| Stop[Terminate]
  Wait --> Resume[Resume after decision]
  Resume --> Model
-~~~
+```
 
 Run fields: workspace/owner, pinned agent version, model/connection ref, objective/context ref, status, step count, worker ID, lease/heartbeat, attempts, cancellation, max steps/deadline/token/cost/concurrency, reservation, idempotency and trace IDs.
 

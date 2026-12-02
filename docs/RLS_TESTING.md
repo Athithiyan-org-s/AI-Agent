@@ -1,6 +1,7 @@
 # RLS testing
 
 Use the disposable local stack:
+
 ```bash
 pnpm db:start
 pnpm db:reset

@@ -6,29 +6,29 @@
 
 ## Route inventory
 
-| Route | Surface | Current state / behavior | UX state requirements | Owning phase |
-|---|---|---|---|---|
-| `/app` | Dashboard | Reads profile, active membership, workspace; shows verified values and roadmap copy | Loading/error/empty workspace and profile fallback; never fabricate metrics | Phase 05.1 |
-| `/app/workspaces` | Workspace management | Fetches memberships; switch/create organization | Loading, empty, load error/retry, create validation, busy, success/error, switch busy | Phase 05.1 |
-| `/app/workspaces/[workspaceId]/team` | Team and invitations | Fetches members/invitations; invite, role change, remove, revoke, resend | Loading, member/invitation empty, errors, action busy, confirmations, success/error | Phase 05.1 |
-| `/app/workspaces/[workspaceId]/settings` | Workspace settings | Fetches and edits workspace/organization fields | Loading, fetch error/retry, validation, save busy, success/error | Phase 05.1 |
-| `/app/profile` | Profile | Profile name, preferences JSON, avatar upload/removal | Loading, load error, save/upload/remove busy, validation, success/error | Phase 05.1 |
-| `/app/[module]` | Module placeholder | Dynamic placeholder route uses navigation metadata; clearly states no implementation | Accurate planned label, no false CTA, accessible explanation | UX navigation clarity; backend phase owner below |
-| `/app/chat` | Chat placeholder | Planned, not functional | Clearly marked planned; no simulated chat | Phase 06 |
-| `/app/models` | Model catalog placeholder | Planned, not functional | Clearly marked planned | Phase 06 |
-| `/app/compare` | Model comparison placeholder | Planned, not functional | Clearly marked planned | Phase 06 |
-| `/app/agents` | Agent builder placeholder | Planned, not functional | Clearly marked planned | Phase 06 |
-| `/app/agent-teams` | Multi-agent placeholder | Planned, not functional | Clearly marked planned | Phase 07 |
-| `/app/workflows` | Workflow placeholder | Planned, not functional | Clearly marked planned | Phase 10 |
-| `/app/knowledge` | Knowledge placeholder | Planned, not functional | Clearly marked planned | Phase 08 |
-| `/app/documents` | Documents placeholder | Planned, not functional | Clearly marked planned | Phase 08 |
-| `/app/research` | Research placeholder | Planned, not functional | Clearly marked planned | Phase 08/09 (capability boundary to be finalized) |
-| `/app/coding` | Coding placeholder | Planned, not functional | Clearly marked planned | Phase 09 |
-| `/app/approvals` | Approvals placeholder | Planned, not functional | Clearly marked planned | Phase 10 |
-| `/app/integrations` | Integrations placeholder | Planned, not functional | Clearly marked planned | Phase 09 |
-| `/app/activity` | Activity placeholder | Planned, not functional | Clearly marked planned | Phase 12 |
-| `/app/team`, `/app/settings` | Navigation aliases | Route metadata points to workspace management; verify redirect/behavior in browser | Avoid broken route or misleading global scope | Phase 05.1 |
-| `/app/account-settings` | Account settings | Navigation destination; source route implementation not verified in this audit | Confirm route exists; otherwise replace with explicit placeholder/redirect | Phase 05.1 |
+| Route                                    | Surface                      | Current state / behavior                                                             | UX state requirements                                                                 | Owning phase                                      |
+| ---------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `/app`                                   | Dashboard                    | Reads profile, active membership, workspace; shows verified values and roadmap copy  | Loading/error/empty workspace and profile fallback; never fabricate metrics           | Phase 05.1                                        |
+| `/app/workspaces`                        | Workspace management         | Fetches memberships; switch/create organization                                      | Loading, empty, load error/retry, create validation, busy, success/error, switch busy | Phase 05.1                                        |
+| `/app/workspaces/[workspaceId]/team`     | Team and invitations         | Fetches members/invitations; invite, role change, remove, revoke, resend             | Loading, member/invitation empty, errors, action busy, confirmations, success/error   | Phase 05.1                                        |
+| `/app/workspaces/[workspaceId]/settings` | Workspace settings           | Fetches and edits workspace/organization fields                                      | Loading, fetch error/retry, validation, save busy, success/error                      | Phase 05.1                                        |
+| `/app/profile`                           | Profile                      | Profile name, preferences JSON, avatar upload/removal                                | Loading, load error, save/upload/remove busy, validation, success/error               | Phase 05.1                                        |
+| `/app/[module]`                          | Module placeholder           | Dynamic placeholder route uses navigation metadata; clearly states no implementation | Accurate planned label, no false CTA, accessible explanation                          | UX navigation clarity; backend phase owner below  |
+| `/app/chat`                              | Chat placeholder             | Planned, not functional                                                              | Clearly marked planned; no simulated chat                                             | Phase 06                                          |
+| `/app/models`                            | Model catalog placeholder    | Planned, not functional                                                              | Clearly marked planned                                                                | Phase 06                                          |
+| `/app/compare`                           | Model comparison placeholder | Planned, not functional                                                              | Clearly marked planned                                                                | Phase 06                                          |
+| `/app/agents`                            | Agent builder placeholder    | Planned, not functional                                                              | Clearly marked planned                                                                | Phase 06                                          |
+| `/app/agent-teams`                       | Multi-agent placeholder      | Planned, not functional                                                              | Clearly marked planned                                                                | Phase 07                                          |
+| `/app/workflows`                         | Workflow placeholder         | Planned, not functional                                                              | Clearly marked planned                                                                | Phase 10                                          |
+| `/app/knowledge`                         | Knowledge placeholder        | Planned, not functional                                                              | Clearly marked planned                                                                | Phase 08                                          |
+| `/app/documents`                         | Documents placeholder        | Planned, not functional                                                              | Clearly marked planned                                                                | Phase 08                                          |
+| `/app/research`                          | Research placeholder         | Planned, not functional                                                              | Clearly marked planned                                                                | Phase 08/09 (capability boundary to be finalized) |
+| `/app/coding`                            | Coding placeholder           | Planned, not functional                                                              | Clearly marked planned                                                                | Phase 09                                          |
+| `/app/approvals`                         | Approvals placeholder        | Planned, not functional                                                              | Clearly marked planned                                                                | Phase 10                                          |
+| `/app/integrations`                      | Integrations placeholder     | Planned, not functional                                                              | Clearly marked planned                                                                | Phase 09                                          |
+| `/app/activity`                          | Activity placeholder         | Planned, not functional                                                              | Clearly marked planned                                                                | Phase 12                                          |
+| `/app/team`, `/app/settings`             | Navigation aliases           | Route metadata points to workspace management; verify redirect/behavior in browser   | Avoid broken route or misleading global scope                                         | Phase 05.1                                        |
+| `/app/account-settings`                  | Account settings             | Navigation destination; source route implementation not verified in this audit       | Confirm route exists; otherwise replace with explicit placeholder/redirect            | Phase 05.1                                        |
 
 ## Global shell surfaces
 
@@ -40,6 +40,7 @@
 ## Shared interaction contract (UX-02)
 
 All mutation/fetch surfaces should use consistent feedback:
+
 1. **Loading:** announce with `aria-busy` or status text; don't show misleading empty state while loading.
 2. **Empty:** describe what is empty and provide a relevant next action if one exists.
 3. **Error:** visible error with `role="alert"`; retry when the operation is safely retryable.
@@ -55,18 +56,16 @@ Existing `.notice`, `.error`, and `.success` CSS classes are retained for compat
 
 This inventory is based on source inspection of route metadata and selected page files. It is **not** proof of rendered behavior. Authenticated browser testing, screenshots at responsive breakpoints, keyboard checks and automated accessibility checks remain acceptance work in Phase 05.1.
 
-
 ## UX-02 implementation status (source checked after implementation)
 
-| Surface | Implemented feedback and safeguards | Test coverage added |
-|---|---|---|
-| Workspace list/create/switch | Loading, empty list, retry on list failure, separate action errors, create/switch busy guard | Loading, empty, retry, duplicate-create prevention |
-| Profile | Loading/retry, JSON object validation, save/upload/remove busy guards, mutation success/error, avatar preview failure is non-blocking during initial load | Loading, retry, validation, save success |
-| Team/membership | Loading/retry, empty members/invitations, invitation-load error, role/remove/revoke/resend busy guards, confirmations, action feedback | Loading/empty, member-load retry |
-| Workspace settings | Loading/retry, form only after data loaded, slug guidance, save busy/error/success | Loading/retry, save success |
+| Surface                      | Implemented feedback and safeguards                                                                                                                       | Test coverage added                                |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Workspace list/create/switch | Loading, empty list, retry on list failure, separate action errors, create/switch busy guard                                                              | Loading, empty, retry, duplicate-create prevention |
+| Profile                      | Loading/retry, JSON object validation, save/upload/remove busy guards, mutation success/error, avatar preview failure is non-blocking during initial load | Loading, retry, validation, save success           |
+| Team/membership              | Loading/retry, empty members/invitations, invitation-load error, role/remove/revoke/resend busy guards, confirmations, action feedback                    | Loading/empty, member-load retry                   |
+| Workspace settings           | Loading/retry, form only after data loaded, slug guidance, save busy/error/success                                                                        | Loading/retry, save success                        |
 
 These are source-level changes and test files. **The tests have not yet been executed** because a local repository checkout/dependency environment is not available in this session. CI status is also not yet reported for the latest branch commit.
-
 
 ## UX-03 dashboard refresh (source checkpoint)
 
@@ -77,7 +76,6 @@ These are source-level changes and test files. **The tests have not yet been exe
 - No fabricated task, agent, usage or activity metrics were introduced.
 - **Verification pending:** source changes are committed, but the dashboard has not been rendered in an authenticated browser or run through test/lint/typecheck/build.
 
-
 ## UX-06 navigation status checkpoint
 
 - Route metadata now declares each navigation destination as `available` or `planned`. Verified foundation links are dashboard, workspace management and profile; planned destinations are labelled rather than presented as active AI functionality.
@@ -85,7 +83,6 @@ These are source-level changes and test files. **The tests have not yet been exe
 - This status metadata is a product UX hint only and does not change route authorization or backend feature availability.
 - Added route metadata assertions and shell tests for badge visibility and collapsed accessible labels. **Tests are not executed yet.**
 - Browser inspection is still needed for badge wrapping, compact tablet navigation, mobile drawer and keyboard/screen-reader experience.
-
 
 ## UX-04 team refinement checkpoint
 
@@ -95,14 +92,12 @@ These are source-level changes and test files. **The tests have not yet been exe
 - Role update success feedback and member removal confirmation remain explicit. Role controls are guarded during mutations; owner protections remain.
 - Tests added for independent invitation retry, role update, and declined removal confirmation. **Not executed** in this environment.
 
-
 ## UX-04 workspace management refinement
 
 - The workspace list now confirms the active workspace when available using a mobile-visible status badge and disables the current-workspace switch button.
 - Active-workspace context failure is presented as a warning without hiding memberships or disabling switching.
 - Switching shows a pending status and preserves the action after an API error; create-form slug guidance is associated with the field and stale errors clear during edits.
 - Added focused source tests for active state, retry, switching failure, and duplicate create prevention; tests remain unexecuted.
-
 
 ## UX-05 profile refinement
 
@@ -111,20 +106,17 @@ These are source-level changes and test files. **The tests have not yet been exe
 - Avatar preview failure displays a placeholder. Avatar path is not shown, removal confirmation is required, and upload feedback distinguishes storage success from preview refresh.
 - Focused tests added; not executed.
 
-
 ## UX-07 app-shell accessibility checkpoint
 
 - Icon-only sidebar links at tablet/collapsed widths now provide explicit accessible names and title text, including the **Planned** status for planned modules.
 - Regression tests assert navigation naming and mobile drawer focus lifecycle (focus Close on open, return to trigger on Escape).
 - Tests and responsive browser validation are still pending execution.
 
-
 ## UX-07 workspace selector recovery checkpoint
 
 - Active workspace context failure no longer discards successful membership data; selector remains available with a warning and first available workspace fallback.
 - Membership load errors disable selection and offer a retry; selector exposes busy state and guards duplicate switch submissions.
 - Tests added for degraded mode and retry. **Not executed**; browser/responsive verification remains pending.
-
 
 ## UX-07 application-shell keyboard checkpoint (2026-11-29)
 

@@ -22,6 +22,7 @@
 This audit is intentionally limited to source inspection. Responsive browser verification, visual screenshots, real authenticated journeys, and rendered contrast measurements are still pending and remain Phase 05 acceptance work.
 
 ## Implementation checkpoint\n\n- [Route and state inventory](./PHASE05_1_ROUTE_STATE_INVENTORY.md) added with existing routes, source-verified behavior, UX state requirements, phase ownership, and verification caveats.\n- Shared feedback CSS contract added in `globals.css` (`.feedback`, `.feedback-error`, `.feedback-success`, `.feedback-info`, `.feedback-warning`) while retaining legacy `.notice`, `.error`, and `.success` classes. This is additive and avoids breaking existing pages.\n- Workspace management, profile, team, and workspace settings pages now have loading/empty/error/retry feedback, mutation success/error messaging, and busy-state guards for duplicate actions.\n- Added focused Vitest coverage for profile, workspace, team, and workspace settings loading/retry/validation/busy/success states. These tests are committed but have not yet been executed in this environment.\n- Dashboard UX-03 refresh committed: available account/workspace/team actions are grouped separately from roadmap capabilities; team CTA routes to the selected workspace's team page when a workspace is known; copy explicitly states planned AI links are informational placeholders. Responsive styling added for section hierarchy and full-width mobile CTA.
+
 - Remaining UX-02 work: complete settings/team mutation tests, improve per-action confirmations and stale-feedback handling, and run the full app test/typecheck/lint/build CI suite.
 - UX-03 implementation is source-only and not yet browser-verified or covered by executed tests.
 - UX-06 navigation clarity increment: navigation metadata distinguishes available foundation routes from planned modules; sidebar badges and command-palette descriptions identify planned destinations; collapsed navigation provides accessible labels that include planned status. Focused metadata/shell tests were added but not executed.
@@ -61,6 +62,7 @@ Most AI navigation destinations are placeholders. No real AI runtime, agent exec
 ## Recommended implementation sequence
 
 ### UX-01 — Route and state inventory
+
 - Record every real route, placeholder, owner phase and available action.
 - For each existing screen, capture loading, empty, error, success and disabled states.
 - Confirm the source of every displayed value.
@@ -68,6 +70,7 @@ Most AI navigation destinations are placeholders. No real AI runtime, agent exec
 **Acceptance:** inventory is reviewed; no placeholder is mistaken for a functional feature.
 
 ### UX-02 — Shared interaction/feedback patterns
+
 - Standardize loading/skeleton, empty state, error/retry, success, disabled/busy, confirmation and field validation.
 - Reuse existing `@ai-platform/ui` primitives where possible.
 - Avoid introducing duplicate components.
@@ -75,6 +78,7 @@ Most AI navigation destinations are placeholders. No real AI runtime, agent exec
 **Acceptance:** existing screens use consistent patterns; duplicate submission is prevented for mutation actions.
 
 ### UX-03 — Dashboard refresh
+
 - Improve welcome, workspace context, action cards and roadmap/foundation status.
 - Show only data already backed by APIs.
 - Make CTA labels accurate to the target state.
@@ -82,6 +86,7 @@ Most AI navigation destinations are placeholders. No real AI runtime, agent exec
 **Acceptance:** dashboard is responsive, data-truthful, and provides clear actions without mock metrics.
 
 ### UX-04 — Workspace and team experience
+
 - Workspace list/create/switch; team member/invitation operations; workspace settings.
 - Add empty/loading/retry states, action busy states, validation, identity labels and destructive confirmations.
 - Keep server/database authorization as source of truth.
@@ -89,6 +94,7 @@ Most AI navigation destinations are placeholders. No real AI runtime, agent exec
 **Acceptance:** existing workspace journeys are covered by controlled authenticated tests and no permission checks are weakened.
 
 ### UX-05 — Profile experience
+
 - Replace raw JSON preference editing with schema-supported controls (schema discovery required first).
 - Improve upload/remove/save progress and errors.
 - Add accessible avatar and form feedback.
@@ -96,6 +102,7 @@ Most AI navigation destinations are placeholders. No real AI runtime, agent exec
 **Acceptance:** valid preferences round-trip; invalid input is rejected safely; avatar actions have clear feedback.
 
 ### UX-06 — Navigation and placeholder IA
+
 - Clarify implemented vs planned destinations.
 - Tune grouping/collapse behavior, tooltips, mobile drawer and command search.
 - Improve placeholder copy and CTA accuracy.
@@ -103,6 +110,7 @@ Most AI navigation destinations are placeholders. No real AI runtime, agent exec
 **Acceptance:** every navigation link has a valid destination, status is clear, and keyboard/mobile navigation works.
 
 ### UX-07 — Visual/accessibility acceptance
+
 - Browser screenshots at 375, 430, 768, 1024, 1440 and 1920px, authenticated test fixture.
 - Automated axe/WCAG scan plus manual keyboard, focus, screen-reader semantic and contrast review.
 - Test light/dark/system, reduced motion, overflow, sticky header and drawer.
@@ -125,7 +133,6 @@ Phase 05.1 may design UI patterns for these later capabilities, but must not imp
 
 Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements in small PR-sized changes. Complete the Phase 05 authenticated responsive/accessibility acceptance before claiming production readiness.
 
-
 ## UX-04 workspace management refinement checkpoint
 
 - Workspace management now fetches active-workspace context alongside the membership list and marks the current workspace explicitly with a dedicated responsive badge (not hidden at mobile breakpoints); the current selection is not offered as a redundant switch action.
@@ -133,7 +140,6 @@ Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements i
 - Workspace switching exposes an in-progress status, row-level `aria-busy`, and preserves retryability with inline error feedback when the server rejects the request.
 - Organization slug guidance is associated with the field; editing fields clears stale errors.
 - Focused tests were added for active workspace state, list retry, switching failure, and duplicate creation prevention. **Not executed**; local dependencies and browser environment are unavailable.
-
 
 ## UX-05 profile refinement checkpoint
 
@@ -143,13 +149,11 @@ Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements i
 - Avatar removal now requires confirmation. Avatar upload success is distinguished from a preview-refresh failure; upload and removal actions remain busy-guarded.
 - Added tests for preference formatting and corrected feedback, declined avatar removal, and broken-preview fallback. **Tests are not executed** in this environment.
 
-
 ## UX-07 cross-page consistency checkpoint
 
 - Workspace settings now use the same busy-state semantics as profile/workspace flows (`aria-busy` on the form and containing section), clear stale success/error feedback as fields are edited, and provide slug format guidance associated with the input.
 - Focused tests cover the accessible slug help relationship and recovery after a save error. Tests have been added but remain unexecuted.
 - Remaining UX-07 review: inspect team invitation/mutation status consistency and shell/page heading hierarchy, then proceed to responsive browser and accessibility evidence. No browser verification was performed as part of this source-only change.
-
 
 ## UX-07 team interaction consistency
 
@@ -158,20 +162,17 @@ Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements i
 - Member-removal and invitation-revocation confirmations use `window.confirm` explicitly.
 - Added regression coverage for invitation failure recovery and control labeling. Test execution and browser validation remain pending.
 
-
 ## UX-07 app-shell accessibility checkpoint
 
 - Navigation links now always have explicit accessible names and matching title text, including at the tablet breakpoint where CSS turns the sidebar into icon-only navigation. Planned destinations retain their planned qualifier in those names.
 - Added focused regression coverage for explicit link names and the mobile drawer's initial focus, Escape dismissal, and focus restoration.
 - **Verification pending:** tests are committed but not executed; no browser/screen-reader evidence yet.
 
-
 ## UX-07 workspace selector recovery checkpoint
 
 - Workspace membership retrieval and active-workspace context lookup now fail independently. When membership succeeds but active context is unavailable, the selector remains usable with a warning and a safe first-membership fallback.
 - A retry action reloads workspace context after a loading failure. Switching is guarded against duplicate submissions and the selector reports loading/switching state via `aria-busy`.
 - Regression tests cover degraded active-context lookup and membership-load retry. Tests remain unexecuted; browser verification pending.
-
 
 ## UX-07 application-shell keyboard checkpoint (2026-11-29)
 
@@ -183,13 +184,11 @@ Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements i
 - Added focused regression tests for skip link, account menu, notification close and command palette focus lifecycle.
 - **Verification remains pending:** tests have been committed but not run; no authenticated browser, screen-reader, responsive, or CI evidence is available yet.
 
-
 ## UX-07 narrow mobile topbar checkpoint (2026-11-29)
 
 - At widths up to 430px, the topbar now wraps into a breadcrumb/navigation row and a dedicated actions row instead of forcing workspace, command, notification, theme and account controls to compete horizontally.
 - Workspace selector can shrink within the actions row; action buttons retain their touch-sized hit area and do not flex-collapse.
 - A source-level regression test asserts the mobile navigation and all topbar controls remain present and accessible. **Not executed**; this is not a substitute for viewport browser evidence at 320/375/430px.
-
 
 ## UX-07 popover and command-palette behavior checkpoint (2026-11-29)
 
@@ -198,13 +197,11 @@ Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements i
 - Command-palette Arrow Up/Down selection wraps around the filtered result list and safely remains at index zero when there are no results.
 - Regression tests added for outside dismissal, mutual exclusion, and command selection wrapping. **Not executed**; keyboard and pointer behavior still require browser verification.
 
-
 ## UX-07 mobile drawer checkpoint (2026-11-29)
 
 - Opening the mobile navigation drawer locks background body scrolling and restores the prior overflow style on dismissal/unmount.
 - Keyboard Tab/Shift+Tab wraps at both focus boundaries; if focus escapes the drawer, the next Tab cycle redirects back to its first/last control.
 - Regression tests added for body scroll restoration and focus trapping. **Not executed**; browser validation remains pending.
-
 
 ## UX-07 command palette accessibility checkpoint (2026-11-29)
 
@@ -213,13 +210,11 @@ Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements i
 - Home/End keyboard controls move to the first/last filtered result; no-result state clears the active descendant and Enter cannot trigger navigation.
 - Added tests for result announcements, Home/End selection, and empty-result safety. **Not executed**; browser/screen-reader validation pending.
 
-
 ## UX-07 modal isolation checkpoint (2026-11-29)
 
 - Command palette keyboard focus now wraps through its focusable controls in either direction and redirects focus back if it escapes.
 - While the palette is open, the app sidebar and main page are marked inert so background content is unavailable for keyboard interaction; these attributes are restored on close.
 - Added tests for inert background state and focus-loop boundaries. **Not executed**; browser and assistive technology verification pending.
-
 
 ## UX-07 notification popover focus checkpoint (2026-11-29)
 
@@ -227,13 +222,11 @@ Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements i
 - Closing through the close control restores focus to the notification trigger; Escape continues to restore focus, while outside-pointer dismissal does not steal focus from the outside target.
 - Regression test updated to assert focus on open and restoration on close. **Not executed**; keyboard and browser behavior remain unverified.
 
-
 ## UX-07 route-change focus checkpoint (2026-11-29)
 
 - When the pathname changes, the application closes transient shell surfaces and programmatically focuses the main content container to provide a clear keyboard/screen-reader context after navigation.
 - Mobile drawer route changes suppress stale focus restoration to the drawer trigger so the new route's main content receives focus.
 - Added a regression test for route-change focus. **Not executed**; runtime/browser validation remains pending.
-
 
 ## UX-08 workspace selector resilience checkpoint (2026-11-29)
 
@@ -242,13 +235,11 @@ Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements i
 - Added regression coverage for mismatched switch response; existing membership-load retry test updated for the explicit button label.
 - Source changes committed. **Tests not executed**; browser/runtime validation remains pending.
 
-
 ## UX-09 mutation error visibility checkpoint (2026-11-29)
 
 - Fixed the Team page conditional: member/invitation content remains rendered after a mutation-level error; only a team-load failure hides the content. This preserves context and lets the user correct/retry without losing the form/list.
 - Extended invitation failure regression test to assert the Members section and invitation email field remain available after a failed create request.
 - Source and regression test committed. **Tests not executed**; browser validation pending.
-
 
 ## UX-09 profile avatar feedback integrity checkpoint (2026-11-29)
 
@@ -256,13 +247,11 @@ Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements i
 - Added regression test for successful upload followed by malformed preview response.
 - Source and test committed. **Tests not executed**; browser/runtime validation pending.
 
-
 ## UX-10 — Workspace settings stale-request protection (2026-11-29)
 
 - Workspace settings loading now uses a request sequence guard and invalidates pending reads when the route effect is cleaned up. A delayed response for a previous workspace can no longer overwrite the current workspace form or clear its loading state.
 - Added a regression test that changes the workspace route while the first request remains pending, then resolves the old request and asserts the current workspace remains displayed.
 - Source and test committed. **Tests not executed**; browser/runtime validation pending.
-
 
 ## UX-11 — Team stale-request protection (2026-11-29)
 
@@ -270,7 +259,6 @@ Start with **UX-01 + UX-02**, then proceed to dashboard/workspace improvements i
 - Route cleanup invalidates pending team/invitation reads. Workspace changes reset transient mutation feedback and busy state. Workspace params resolution is guarded against updates after unmount.
 - Added regression coverage for delayed member and invitation responses from an old workspace arriving after the new workspace has loaded.
 - Source and test committed. **Tests not executed**; browser/runtime validation pending.
-
 
 ## UX-12–UX-21 consolidated implementation checkpoint (2026-11-29)
 

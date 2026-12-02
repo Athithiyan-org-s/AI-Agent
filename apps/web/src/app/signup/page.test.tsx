@@ -20,9 +20,15 @@ describe('signup form', () => {
     render(<Signup />);
 
     await user.type(screen.getByLabelText(/full name/i), 'Test Person');
-    await user.type(screen.getByLabelText(/email/i), '  NEW.USER@EXAMPLE.TEST ');
+    await user.type(
+      screen.getByLabelText(/email/i),
+      '  NEW.USER@EXAMPLE.TEST ',
+    );
     await user.type(screen.getAllByLabelText(/password/i)[0], 'PassWord123!!');
-    await user.type(screen.getByLabelText(/confirm password/i), 'PassWord123!!');
+    await user.type(
+      screen.getByLabelText(/confirm password/i),
+      'PassWord123!!',
+    );
     await user.click(screen.getByRole('button', { name: 'Create account' }));
 
     await waitFor(() => expect(auth.signUp).toHaveBeenCalledTimes(1));
@@ -44,10 +50,15 @@ describe('signup form', () => {
     await user.type(screen.getByLabelText(/full name/i), 'Test Person');
     await user.type(screen.getByLabelText(/email/i), 'new.user@example.test');
     await user.type(screen.getAllByLabelText(/password/i)[0], 'PassWord123!!');
-    await user.type(screen.getByLabelText(/confirm password/i), 'Different123!!');
+    await user.type(
+      screen.getByLabelText(/confirm password/i),
+      'Different123!!',
+    );
     await user.click(screen.getByRole('button', { name: 'Create account' }));
 
-    expect(screen.getByRole('alert').textContent).toMatch(/passwords do not match/i);
+    expect(screen.getByRole('alert').textContent).toMatch(
+      /passwords do not match/i,
+    );
     expect(createSupabaseBrowserClient).not.toHaveBeenCalled();
   });
 
@@ -60,9 +71,14 @@ describe('signup form', () => {
     await user.type(screen.getByLabelText(/full name/i), 'Test Person');
     await user.type(screen.getByLabelText(/email/i), 'new.user@example.test');
     await user.type(screen.getAllByLabelText(/password/i)[0], 'PassWord123!!');
-    await user.type(screen.getByLabelText(/confirm password/i), 'PassWord123!!');
+    await user.type(
+      screen.getByLabelText(/confirm password/i),
+      'PassWord123!!',
+    );
     await user.click(screen.getByRole('button', { name: 'Create account' }));
-    await user.click(await screen.findByRole('button', { name: /resend verification email/i }));
+    await user.click(
+      await screen.findByRole('button', { name: /resend verification email/i }),
+    );
 
     expect(auth.resend).toHaveBeenCalledWith({
       type: 'signup',
@@ -71,6 +87,8 @@ describe('signup form', () => {
         emailRedirectTo: `${window.location.origin}/auth/callback?next=/auth/verified`,
       },
     });
-    expect(screen.getByRole('status').textContent).toMatch(/new email was sent/i);
+    expect(screen.getByRole('status').textContent).toMatch(
+      /new email was sent/i,
+    );
   });
 });

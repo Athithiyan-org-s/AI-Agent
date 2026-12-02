@@ -13,7 +13,9 @@ export async function createSupabaseServerClient() {
       getAll: () => store.getAll(),
       setAll: (items) => {
         try {
-          items.forEach(({ name, value, options }) => store.set(name, value, options));
+          items.forEach(({ name, value, options }) =>
+            store.set(name, value, options),
+          );
         } catch {
           // Server components cannot set cookies.
         }

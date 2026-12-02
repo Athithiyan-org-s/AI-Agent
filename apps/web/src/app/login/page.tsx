@@ -59,12 +59,19 @@ export default function Login() {
               required
               autoComplete="current-password"
             />
-            <button type="button" onClick={() => setShowPassword((value) => !value)}>
+            <button
+              type="button"
+              onClick={() => setShowPassword((value) => !value)}
+            >
               {showPassword ? 'Hide' : 'Show'} password
             </button>
           </label>
           <Link href="/forgot-password">Forgot password?</Link>
-          {error && <p className="notice error" role="alert">{error}</p>}
+          {error && (
+            <p className="notice error" role="alert">
+              {error}
+            </p>
+          )}
           <button className="primary full" disabled={busy}>
             {busy ? 'Signing in…' : 'Sign in'}
           </button>

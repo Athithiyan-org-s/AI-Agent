@@ -3,7 +3,9 @@
 Migration SQL under `supabase/migrations` is the source of truth.
 
 ## Hosted deployment record
+
 The hosted project was inspected before DDL: no public application tables and no migration history. Applied:
+
 - `20261128000100_workspace_security_foundation.sql`
 - `20261128000200_invitation_expiry_and_privilege_grants.sql`
 - `20261128000300_storage_viewer_permissions.sql`
@@ -21,7 +23,9 @@ The hosted project was inspected before DDL: no public application tables and no
 All listed migrations are recorded in the hosted project. The Phase 04 migrations provide Auth signup provisioning, invitation lifecycle RPCs, and workspace settings. Hosted migration history uses generated version timestamps, so the migration 004 name appears later than 008 in the remote history.
 
 ## Remote workflow
+
 Inspect health/history/schema; review SQL and privileges; commit migration; apply through authorized integration; verify catalog/history/advisors; generate hosted types and commit; run CI on disposable DB. Never use CI against hosted.
 
 ## Optional local contributor workflow
+
 `pnpm db:start`, `pnpm db:reset`, `pnpm db:test`, `pnpm db:lint`, `pnpm db:types`. Never reset hosted DB.

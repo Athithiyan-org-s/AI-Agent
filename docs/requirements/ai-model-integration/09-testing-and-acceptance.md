@@ -1,6 +1,7 @@
 # 09 — Testing and Acceptance Criteria
 
 ## Required automated tests
+
 - AT-001: Provider adapter contract tests cover authentication mapping, request/response normalization, streaming, errors and usage extraction.
 - AT-002: Free-policy unit tests reject paid, trial-only, unknown, stale and disabled endpoints.
 - AT-003: Routing tests select only capability-compatible, quota-available free endpoints.
@@ -13,6 +14,7 @@
 - AT-010: API integration tests cover authentication, validation, errors, streaming and request correlation.
 
 ## Acceptance checklist
+
 - [ ] Existing repository architecture and Phase 06 roadmap alignment are documented.
 - [ ] Both unified gateway and direct provider adapters are implemented and tested.
 - [ ] At least 200 distinct model records exist.
@@ -32,4 +34,5 @@
 - [ ] Latest required Application CI and Database CI workflows pass on the implementation commit.
 
 ## Release gate
+
 The feature MUST NOT be described as complete or production-ready while any mandatory acceptance item is unchecked. If a modality lacks a qualifying free endpoint, document it as unavailable/local-only rather than weakening the free-only policy.

@@ -10,13 +10,28 @@ describe('planned module placeholders', () => {
     ['integrations', 'Integrations', 'Phase 09'],
     ['workflows', 'Workflows', 'Phase 10'],
     ['activity', 'Activity', 'Phase 12'],
-  ])('shows the accurate status and owning phase for %s', async (module, title, phase) => {
-    const page = await ModulePlaceholder({ params: Promise.resolve({ module }) });
-    render(page);
-    expect(screen.getByRole('heading', { name: title + ' is not available yet' })).toBeTruthy();
-    expect(screen.getByText(new RegExp('Planned capability.*' + phase))).toBeTruthy();
-    expect(screen.getByRole('note')).toHaveTextContent(phase);
-    expect(screen.getByText(/does not execute, save, connect, or display simulated records/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Return to dashboard' })).toHaveAttribute('href', '/app');
-  });
+  ])(
+    'shows the accurate status and owning phase for %s',
+    async (module, title, phase) => {
+      const page = await ModulePlaceholder({
+        params: Promise.resolve({ module }),
+      });
+      render(page);
+      expect(
+        screen.getByRole('heading', { name: title + ' is not available yet' }),
+      ).toBeTruthy();
+      expect(
+        screen.getByText(new RegExp('Planned capability.*' + phase)),
+      ).toBeTruthy();
+      expect(screen.getByRole('note')).toHaveTextContent(phase);
+      expect(
+        screen.getByText(
+          /does not execute, save, connect, or display simulated records/,
+        ),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('link', { name: 'Return to dashboard' }),
+      ).toHaveAttribute('href', '/app');
+    },
+  );
 });

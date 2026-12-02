@@ -8,12 +8,16 @@ const schema = z.object({
 
 export type PublicEnv = z.infer<typeof schema>;
 
-export function validatePublicEnv(input: Record<string, string | undefined>): PublicEnv {
+export function validatePublicEnv(
+  input: Record<string, string | undefined>,
+): PublicEnv {
   const parsed = schema.safeParse(input);
   if (!parsed.success) {
     throw new Error(
       'Invalid environment: ' +
-        [...new Set(parsed.error.issues.map((issue) => issue.path.join('.')))].join(', '),
+        [
+          ...new Set(parsed.error.issues.map((issue) => issue.path.join('.'))),
+        ].join(', '),
     );
   }
   return parsed.data;

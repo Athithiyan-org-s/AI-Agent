@@ -3,7 +3,7 @@ on:
   push:
     branches: [feat/ai-platform-foundation]
   pull_request:
-    branches: [main]
+    branches: [main, feat/ai-platform-foundation]
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: 22
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
       - name: Install runner prerequisite (unzip)
         run: |
           if ! command -v unzip >/dev/null 2>&1; then

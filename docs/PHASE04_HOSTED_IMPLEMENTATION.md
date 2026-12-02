@@ -65,6 +65,7 @@ Application CI passed on code snapshot `6f28473ddab7dca21a8346c1cdf351803ee05c3c
 https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/46139799192
 
 The verified job completed formatting/whitespace, lint, TypeScript, 38 unit tests, the Next.js production build, Playwright Chromium installation and 5 Playwright browser tests. The browser suite covered:
+
 1. Existing landing-page smoke test.
 2. Signup page identity and confirmation controls.
 3. Password-recovery page request controls (no email was sent).
@@ -86,6 +87,7 @@ The verified job completed disposable local Supabase startup, migration replay a
 The repository contains Application CI, Database CI, and a runner-check workflow; it does not contain an application deployment workflow. A successful Next.js production build is not a deployment. The Vercel deployment step is intentionally deferred by the owner for a later hosting/deployment pass; no Vercel project or application deployment was created.
 
 The production web app needs the following values in its hosting platform:
+
 - `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`: required by the Supabase server/browser clients. The anon/publishable key is public by design and remains protected by RLS; do not substitute the service-role key.
 - `NEXT_PUBLIC_APP_URL`: set this to the deployed HTTPS application origin. Production invitation creation fails closed unless this is a valid HTTPS origin.
 - `NODE_ENV=production`.
@@ -97,6 +99,7 @@ Supabase Auth email confirmation and password recovery use Supabase Auth's email
 ## External acceptance still outstanding
 
 The connected Supabase tools available for this work expose project/database operations but not the hosted Auth control-plane configuration. Therefore this continuation could not inspect or verify:
+
 - Hosted Auth Site URL and redirect allowlist.
 - Email confirmation setting.
 - SMTP provider configuration and sender/domain verification.
@@ -107,6 +110,7 @@ The connected Supabase tools available for this work expose project/database ope
 No real signup, confirmation email, password recovery email, invitation email, or live invite acceptance was triggered. The mocked Resend tests and browser smoke tests are not proof of email delivery. Supabase Auth SMTP and the application's Resend invitation adapter are separate delivery paths and must both be validated.
 
 Before Phase 04 can be accepted, run a controlled live test after the production app URL and Auth/SMTP configuration are available:
+
 1. Register a dedicated test account and confirm the verification email returns through `/auth/callback`.
 2. Sign in and verify protected pages reject an unconfirmed account.
 3. Request a password recovery email, follow the callback, and set a new password.

@@ -1,6 +1,7 @@
 # Architecture Review
 
 ## Existing design strengths
+
 - Client/API/backend/provider/worker boundaries are already expressed.
 - Supabase is explicitly primary; RLS and server-side secrets are called out.
 - Provider adapters declare capabilities instead of assuming API parity.
@@ -8,6 +9,7 @@
 - Trust boundaries and realtime-as-notification (not source of truth) are described.
 
 ## Gaps and required refinements
+
 1. **API boundary:** define endpoint contracts, request schemas, authorization middleware, versioning, streaming protocol and idempotency keys.
 2. **Credential vault:** decide managed secret store or envelope encryption; include rotation, access audit and provider connection test isolation.
 3. **Provider gateway:** typed operations, feature-specific adapters, normalized errors, retry classification, circuit breakers, model entitlement and capability validation.
@@ -24,9 +26,11 @@
 14. **Deployment:** separate dev/staging/prod Supabase, migrations promotion, worker scaling, backup/restore, secrets rotation and rollback.
 
 ## MVP architecture boundary
+
 Keep the first release as a modular monolith with separable services: identity/workspaces, provider connections, catalog, chat, comparison, basic agent execution, tools/approval, usage. Do not prematurely deploy every bounded context as a microservice. Worker execution is a separate process/service because durability and resource isolation matter.
 
 ## Logical architecture
+
 ```mermaid
 flowchart TD
   C[Web / Desktop / Mobile] --> API[Application BFF / API]
@@ -50,6 +54,7 @@ flowchart TD
 ```
 
 ## Request data flow
+
 1. Client authenticates; API validates session and workspace membership/role.
 2. API validates payload and idempotency key; creates durable request/usage reservation as needed.
 3. Gateway resolves provider connection and model availability; capability checks precede routing.
@@ -60,4 +65,3 @@ flowchart TD
 8. Tool handler executes in a scoped environment; results are stored safely and trace events persisted.
 9. Worker updates durable state and emits Realtime events; client can reconnect and fetch authoritative state.
 10. Completion, cancellation, failure or timeout is persisted with safe error category and cost/usage.
-

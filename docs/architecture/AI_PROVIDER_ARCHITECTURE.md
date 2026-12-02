@@ -1,11 +1,12 @@
 # AI Provider Gateway
+
 Status: Proposed.
 
 The platform owns provider contracts, capability truth, access state, routing, policy, usage and errors. SDKs are transport helpers.
 
 Provider classes: first-party APIs (OpenAI, Anthropic, Gemini, Azure, Bedrock, Mistral, DeepSeek, xAI, Cohere, Groq, Perplexity); aggregators (OpenRouter, Together, Fireworks, Hugging Face); OpenAI-compatible custom endpoints; local runtimes (Ollama, LM Studio, vLLM) through an explicit local connector/gateway.
 
-~~~mermaid
+```mermaid
 flowchart TD
  Feature[Chat / Compare / Agent / Media] --> UseCase[Use case]
  UseCase --> Policy[Capability + auth + budget]
@@ -18,40 +19,65 @@ flowchart TD
  Adapter --> Normalize[Normalized stream, usage, errors]
  Normalize --> Ledger[Usage ledger]
  Normalize --> Feature
-~~~
+```
 
 Illustrative contracts:
-~~~ts
-type Capability = "supported" | "unsupported" | "unknown" | "beta";
+
+```ts
+type Capability = 'supported' | 'unsupported' | 'unknown' | 'beta';
 type ModelCapabilities = {
- input: { text: boolean; image: boolean; audio: boolean; video: boolean; file: boolean };
- output: { text: boolean; image: boolean; audio: boolean; video: boolean };
- tools: { functionCalling: Capability; parallel: Capability; strictSchema: Capability };
- structuredOutput: Capability; streaming: Capability;
- contextWindow?: number; maxOutputTokens?: number;
- embeddings?: { dimensions?: number; modalities: string[] };
+  input: {
+    text: boolean;
+    image: boolean;
+    audio: boolean;
+    video: boolean;
+    file: boolean;
+  };
+  output: { text: boolean; image: boolean; audio: boolean; video: boolean };
+  tools: {
+    functionCalling: Capability;
+    parallel: Capability;
+    strictSchema: Capability;
+  };
+  structuredOutput: Capability;
+  streaming: Capability;
+  contextWindow?: number;
+  maxOutputTokens?: number;
+  embeddings?: { dimensions?: number; modalities: string[] };
 };
 type ProviderEvent =
- | { type: "text_delta"; text: string }
- | { type: "reasoning_delta"; text?: string; opaque?: unknown }
- | { type: "tool_call_delta"; id: string; name: string; argumentsDelta: string }
- | { type: "tool_call"; id: string; name: string; arguments: unknown }
- | { type: "usage"; usage: Usage }
- | { type: "metadata"; data: Record<string, unknown> }
- | { type: "finish"; reason: FinishReason }
- | { type: "error"; error: NormalizedProviderError };
+  | { type: 'text_delta'; text: string }
+  | { type: 'reasoning_delta'; text?: string; opaque?: unknown }
+  | {
+      type: 'tool_call_delta';
+      id: string;
+      name: string;
+      argumentsDelta: string;
+    }
+  | { type: 'tool_call'; id: string; name: string; arguments: unknown }
+  | { type: 'usage'; usage: Usage }
+  | { type: 'metadata'; data: Record<string, unknown> }
+  | { type: 'finish'; reason: FinishReason }
+  | { type: 'error'; error: NormalizedProviderError };
 interface ProviderAdapter {
- validateConnection(c: ProviderConnection): Promise<ConnectionTestResult>;
- discoverModels?(c: ProviderConnection): Promise<ModelDiscoveryResult>;
- capabilitiesFor(model: string, c: ProviderConnection): Promise<ModelCapabilities>;
- generate(r: GenerateRequest, c: ProviderConnection): AsyncIterable<ProviderEvent>;
- embed?(r: EmbeddingRequest, c: ProviderConnection): Promise<EmbeddingResult>;
- generateImage?(r: ImageRequest, c: ProviderConnection): Promise<MediaJob>;
- transcribe?(r: AudioRequest, c: ProviderConnection): Promise<Transcript>;
- generateAudio?(r: AudioRequest, c: ProviderConnection): Promise<MediaJob>;
- generateVideo?(r: VideoRequest, c: ProviderConnection): Promise<MediaJob>;
+  validateConnection(c: ProviderConnection): Promise<ConnectionTestResult>;
+  discoverModels?(c: ProviderConnection): Promise<ModelDiscoveryResult>;
+  capabilitiesFor(
+    model: string,
+    c: ProviderConnection,
+  ): Promise<ModelCapabilities>;
+  generate(
+    r: GenerateRequest,
+    c: ProviderConnection,
+  ): AsyncIterable<ProviderEvent>;
+  embed?(r: EmbeddingRequest, c: ProviderConnection): Promise<EmbeddingResult>;
+  generateImage?(r: ImageRequest, c: ProviderConnection): Promise<MediaJob>;
+  transcribe?(r: AudioRequest, c: ProviderConnection): Promise<Transcript>;
+  generateAudio?(r: AudioRequest, c: ProviderConnection): Promise<MediaJob>;
+  generateVideo?(r: VideoRequest, c: ProviderConnection): Promise<MediaJob>;
 }
-~~~
+```
+
 Design only; modality methods optional.
 
 Catalog: provider/model ID, display name, source, discovery timestamps/revision, availability/deprecation, capability schema/version, limits, pricing/currency/unit/effective date/source, connection access, tags/favorites and provider-options schema. States: discovered, manual, verified-access, unverified, restricted, disabled, deprecated, unavailable. Catalog presence ≠ access.

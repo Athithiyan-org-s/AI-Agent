@@ -30,29 +30,47 @@ describe('authentication callback', () => {
   });
 
   it('rejects callbacks without an authorization code', async () => {
-    const response = await GET(new Request('https://app.example.test/auth/callback'));
+    const response = await GET(
+      new Request('https://app.example.test/auth/callback'),
+    );
     expect(new URL(locationOf(response)).pathname).toBe('/auth/error');
-    expect(new URL(locationOf(response)).searchParams.get('reason')).toBe('missing');
+    expect(new URL(locationOf(response)).searchParams.get('reason')).toBe(
+      'missing',
+    );
     expect(createSupabaseServerClient).not.toHaveBeenCalled();
   });
 
   it('sends failed code exchanges to the expired-link page', async () => {
-    auth.exchangeCodeForSession.mockResolvedValueOnce({ error: new Error('expired') });
-    const response = await GET(new Request('https://app.example.test/auth/callback?code=invalid'));
-    expect(new URL(locationOf(response)).searchParams.get('reason')).toBe('expired');
+    auth.exchangeCodeForSession.mockResolvedValueOnce({
+      error: new Error('expired'),
+    });
+    const response = await GET(
+      new Request('https://app.example.test/auth/callback?code=invalid'),
+    );
+    expect(new URL(locationOf(response)).searchParams.get('reason')).toBe(
+      'expired',
+    );
   });
 
   it('requires a confirmed email before showing the verified page', async () => {
-    auth.getUser.mockResolvedValueOnce({ data: { user: { email_confirmed_at: null } } });
+    auth.getUser.mockResolvedValueOnce({
+      data: { user: { email_confirmed_at: null } },
+    });
     const response = await GET(
-      new Request('https://app.example.test/auth/callback?code=valid&next=%2Fauth%2Fverified'),
+      new Request(
+        'https://app.example.test/auth/callback?code=valid&next=%2Fauth%2Fverified',
+      ),
     );
-    expect(new URL(locationOf(response)).searchParams.get('reason')).toBe('unverified');
+    expect(new URL(locationOf(response)).searchParams.get('reason')).toBe(
+      'unverified',
+    );
   });
 
   it('allows a confirmed account to continue to the verified page', async () => {
     const response = await GET(
-      new Request('https://app.example.test/auth/callback?code=valid&next=%2Fauth%2Fverified'),
+      new Request(
+        'https://app.example.test/auth/callback?code=valid&next=%2Fauth%2Fverified',
+      ),
     );
     expect(new URL(locationOf(response)).pathname).toBe('/auth/verified');
     expect(auth.getUser).toHaveBeenCalledTimes(1);
@@ -60,7 +78,9 @@ describe('authentication callback', () => {
 
   it('falls back to the application when a callback asks for an external redirect', async () => {
     const response = await GET(
-      new Request('https://app.example.test/auth/callback?code=valid&next=https%3A%2F%2Fevil.example'),
+      new Request(
+        'https://app.example.test/auth/callback?code=valid&next=https%3A%2F%2Fevil.example',
+      ),
     );
     expect(new URL(locationOf(response)).pathname).toBe('/app');
   });
@@ -68,8 +88,12 @@ describe('authentication callback', () => {
 
 describe('safe authentication continuation paths', () => {
   it('preserves local paths and their query strings', () => {
-    expect(safeNextPath('/app/profile?tab=security')).toBe('/app/profile?tab=security');
-    expect(safeNextPath('/invite/accept?token=invite-token')).toBe('/invite/accept?token=invite-token');
+    expect(safeNextPath('/app/profile?tab=security')).toBe(
+      '/app/profile?tab=security',
+    );
+    expect(safeNextPath('/invite/accept?token=invite-token')).toBe(
+      '/invite/accept?token=invite-token',
+    );
     expect(safeNextPath('/reset-password')).toBe('/reset-password');
   });
 

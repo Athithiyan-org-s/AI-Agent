@@ -1,1 +1,80 @@
-import{NextResponse}from'next/server';import{createSupabaseServerClient}from'@/server/supabase/server';type C={params:Promise<{workspaceId:string}>};export async function GET(_:Request,ctx:C){const s=await createSupabaseServerClient();const{data:{user}}=await s.auth.getUser();if(!user)return NextResponse.json({error:'Unauthorized'},{status:401});const{workspaceId}=await ctx.params;const{data:m}=await s.from('workspace_members').select('role').eq('workspace_id',workspaceId).eq('user_id',user.id).eq('status','active').maybeSingle();if(!m||!['owner','admin'].includes(m.role))return NextResponse.json({error:'Forbidden'},{status:403});const{data,error}=await s.from('workspace_members').select('id,user_id,role,status,joined_at').eq('workspace_id',workspaceId);if(error)return NextResponse.json({error:'Unavailable'},{status:500});return NextResponse.json({members:data})}export async function PATCH(req:Request,ctx:C){const s=await createSupabaseServerClient();const{data:{user}}=await s.auth.getUser();if(!user)return NextResponse.json({error:'Unauthorized'},{status:401});const{workspaceId}=await ctx.params;const b=await req.json().catch(()=>null);if(!b||typeof b.userId!=='string'||!['admin','manager','member','viewer'].includes(b.role))return NextResponse.json({error:'Invalid role change'},{status:400});const{data,error}=await s.from('workspace_members').update({role:b.role}).eq('workspace_id',workspaceId).eq('user_id',b.userId).select().maybeSingle();if(error||!data)return NextResponse.json({error:'Role change denied by policy'},{status:403});return NextResponse.json({member:data})}export async function DELETE(req:Request,ctx:C){const s=await createSupabaseServerClient();const{data:{user}}=await s.auth.getUser();if(!user)return NextResponse.json({error:'Unauthorized'},{status:401});const{workspaceId}=await ctx.params;const b=await req.json().catch(()=>null);if(typeof b?.userId!=='string')return NextResponse.json({error:'Member id required'},{status:400});const{error}=await s.from('workspace_members').delete().eq('workspace_id',workspaceId).eq('user_id',b.userId);if(error)return NextResponse.json({error:'Removal denied by policy'},{status:403});return NextResponse.json({ok:true})}
+import { NextResponse } from 'next/server';
+import { createSupabaseServerClient } from '@/server/supabase/server';
+type C = { params: Promise<{ workspaceId: string }> };
+export async function GET(_: Request, ctx: C) {
+  const s = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await s.auth.getUser();
+  if (!user)
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const { workspaceId } = await ctx.params;
+  const { data: m } = await s
+    .from('workspace_members')
+    .select('role')
+    .eq('workspace_id', workspaceId)
+    .eq('user_id', user.id)
+    .eq('status', 'active')
+    .maybeSingle();
+  if (!m || !['owner', 'admin'].includes(m.role))
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  const { data, error } = await s
+    .from('workspace_members')
+    .select('id,user_id,role,status,joined_at')
+    .eq('workspace_id', workspaceId);
+  if (error)
+    return NextResponse.json({ error: 'Unavailable' }, { status: 500 });
+  return NextResponse.json({ members: data });
+}
+export async function PATCH(req: Request, ctx: C) {
+  const s = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await s.auth.getUser();
+  if (!user)
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const { workspaceId } = await ctx.params;
+  const b = await req.json().catch(() => null);
+  if (
+    !b ||
+    typeof b.userId !== 'string' ||
+    !['admin', 'manager', 'member', 'viewer'].includes(b.role)
+  )
+    return NextResponse.json({ error: 'Invalid role change' }, { status: 400 });
+  const { data, error } = await s
+    .from('workspace_members')
+    .update({ role: b.role })
+    .eq('workspace_id', workspaceId)
+    .eq('user_id', b.userId)
+    .select()
+    .maybeSingle();
+  if (error || !data)
+    return NextResponse.json(
+      { error: 'Role change denied by policy' },
+      { status: 403 },
+    );
+  return NextResponse.json({ member: data });
+}
+export async function DELETE(req: Request, ctx: C) {
+  const s = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await s.auth.getUser();
+  if (!user)
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const { workspaceId } = await ctx.params;
+  const b = await req.json().catch(() => null);
+  if (typeof b?.userId !== 'string')
+    return NextResponse.json({ error: 'Member id required' }, { status: 400 });
+  const { error } = await s
+    .from('workspace_members')
+    .delete()
+    .eq('workspace_id', workspaceId)
+    .eq('user_id', b.userId);
+  if (error)
+    return NextResponse.json(
+      { error: 'Removal denied by policy' },
+      { status: 403 },
+    );
+  return NextResponse.json({ ok: true });
+}

@@ -2,28 +2,67 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AppShell } from './app-shell';
 
-const { push, pathname } = vi.hoisted(() => ({ push: vi.fn(), pathname: { current: '/app' } }));
-vi.mock('next/navigation', () => ({ usePathname: () => pathname.current, useRouter: () => ({ push, refresh: vi.fn() }) }));
+const { push, pathname } = vi.hoisted(() => ({
+  push: vi.fn(),
+  pathname: { current: '/app' },
+}));
+vi.mock('next/navigation', () => ({
+  usePathname: () => pathname.current,
+  useRouter: () => ({ push, refresh: vi.fn() }),
+}));
 
 describe('authenticated application shell', () => {
   beforeEach(() => {
     push.mockClear();
     pathname.current = '/app';
     localStorage.clear();
-    window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as unknown as typeof window.matchMedia;
-    vi.stubGlobal('fetch', vi.fn().mockImplementation(url => Promise.resolve({ ok: true, json: async () => url === '/api/workspaces' ? { workspaces: [{ workspace_id: 'w-1', role: 'owner', workspaces: { name: 'Personal', kind: 'personal' } }] } : { activeWorkspaceId: 'w-1' } })));
+    window.matchMedia = vi.fn().mockReturnValue({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }) as unknown as typeof window.matchMedia;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url) =>
+        Promise.resolve({
+          ok: true,
+          json: async () =>
+            url === '/api/workspaces'
+              ? {
+                  workspaces: [
+                    {
+                      workspace_id: 'w-1',
+                      role: 'owner',
+                      workspaces: { name: 'Personal', kind: 'personal' },
+                    },
+                  ],
+                }
+              : { activeWorkspaceId: 'w-1' },
+        }),
+      ),
+    );
   });
 
   it('provides a keyboard skip link to the main content', () => {
-    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    render(
+      <AppShell userEmail="demo@example.test">
+        <p>Content</p>
+      </AppShell>,
+    );
     const skip = screen.getByRole('link', { name: 'Skip to main content' });
     expect(skip.getAttribute('href')).toBe('#main-content');
     expect(screen.getByRole('main').id).toBe('main-content');
   });
 
   it('renders navigation and page content', () => {
-    render(<AppShell userEmail="demo@example.test"><p>Protected content</p></AppShell>);
-    expect(screen.getByRole('navigation', { name: 'Application navigation' })).toBeTruthy();
+    render(
+      <AppShell userEmail="demo@example.test">
+        <p>Protected content</p>
+      </AppShell>,
+    );
+    expect(
+      screen.getByRole('navigation', { name: 'Application navigation' }),
+    ).toBeTruthy();
     expect(screen.getByText('Protected content')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Dashboard' })).toBeTruthy();
     expect(screen.getAllByText('Planned').length).toBeGreaterThan(0);
@@ -31,87 +70,166 @@ describe('authenticated application shell', () => {
   });
 
   it('supports collapsing and expanding the desktop sidebar', () => {
-    const { container } = render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    const { container } = render(
+      <AppShell userEmail="demo@example.test">
+        <p>Content</p>
+      </AppShell>,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
-    expect((container.firstChild as HTMLElement).className).toContain('sidebar-collapsed');
+    expect((container.firstChild as HTMLElement).className).toContain(
+      'sidebar-collapsed',
+    );
     expect(screen.getByRole('link', { name: 'Agents · Planned' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
-    expect((container.firstChild as HTMLElement).className).not.toContain('sidebar-collapsed');
+    expect((container.firstChild as HTMLElement).className).not.toContain(
+      'sidebar-collapsed',
+    );
   });
 
   it('opens the mobile navigation drawer, focuses close, and restores trigger on Escape', () => {
-    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    render(
+      <AppShell userEmail="demo@example.test">
+        <p>Content</p>
+      </AppShell>,
+    );
     const trigger = screen.getByRole('button', { name: 'Open navigation' });
     fireEvent.click(trigger);
-    expect(screen.getByRole('dialog', { name: 'Application navigation' })).toBeTruthy();
+    expect(
+      screen.getByRole('dialog', { name: 'Application navigation' }),
+    ).toBeTruthy();
     const close = screen.getByRole('button', { name: 'Close navigation' });
     expect(document.activeElement).toBe(close);
     fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Application navigation' })).toBeNull();
+    expect(
+      screen.queryByRole('dialog', { name: 'Application navigation' }),
+    ).toBeNull();
     expect(document.activeElement).toBe(trigger);
   });
 
   it('keeps navigation links explicitly named for assistive technology', () => {
-    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    render(
+      <AppShell userEmail="demo@example.test">
+        <p>Content</p>
+      </AppShell>,
+    );
     const agents = screen.getByRole('link', { name: 'Agents · Planned' });
     expect(agents.getAttribute('aria-label')).toBe('Agents · Planned');
     expect(agents.getAttribute('title')).toBe('Agents · Planned');
   });
 
   it('keeps all topbar actions present for narrow responsive layouts', () => {
-    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
-    expect(screen.getByRole('button', { name: 'Open navigation' })).toBeTruthy();
+    render(
+      <AppShell userEmail="demo@example.test">
+        <p>Content</p>
+      </AppShell>,
+    );
+    expect(
+      screen.getByRole('button', { name: 'Open navigation' }),
+    ).toBeTruthy();
     expect(screen.getByLabelText('Active workspace')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Open command palette' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Open command palette' }),
+    ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Notifications' })).toBeTruthy();
     expect(screen.getByLabelText('Theme')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Open account menu' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Open account menu' }),
+    ).toBeTruthy();
   });
 
   it('moves focus to main content after pathname changes', async () => {
-    const { rerender } = render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    const { rerender } = render(
+      <AppShell userEmail="demo@example.test">
+        <p>Content</p>
+      </AppShell>,
+    );
     const main = screen.getByRole('main');
     pathname.current = '/app/profile';
-    rerender(<AppShell userEmail="demo@example.test"><p>Profile content</p></AppShell>);
+    rerender(
+      <AppShell userEmail="demo@example.test">
+        <p>Profile content</p>
+      </AppShell>,
+    );
     await waitFor(() => expect(document.activeElement).toBe(main));
   });
 
   it('marks the dashboard route as current', () => {
-    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
-    expect(screen.getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBe('page');
+    render(
+      <AppShell userEmail="demo@example.test">
+        <p>Content</p>
+      </AppShell>,
+    );
+    expect(
+      screen
+        .getByRole('link', { name: 'Dashboard' })
+        .getAttribute('aria-current'),
+    ).toBe('page');
   });
 
   it('opens and filters the command palette using keyboard shortcut', () => {
-    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    render(
+      <AppShell userEmail="demo@example.test">
+        <p>Content</p>
+      </AppShell>,
+    );
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
-    expect(screen.getByRole('dialog', { name: 'Search commands' })).toBeTruthy();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Search commands' }), { target: { value: 'Profile' } });
+    expect(
+      screen.getByRole('dialog', { name: 'Search commands' }),
+    ).toBeTruthy();
+    fireEvent.change(
+      screen.getByRole('combobox', { name: 'Search commands' }),
+      { target: { value: 'Profile' } },
+    );
     expect(screen.getByRole('option', { name: /Go to Profile/ })).toBeTruthy();
     expect(screen.queryByRole('option', { name: /Go to Agents/ })).toBeNull();
   });
 
   it('restores focus to the command palette trigger when Escape closes it', () => {
-    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
-    const trigger = screen.getByRole('button', { name: 'Open command palette' });
+    render(
+      <AppShell userEmail="demo@example.test">
+        <p>Content</p>
+      </AppShell>,
+    );
+    const trigger = screen.getByRole('button', {
+      name: 'Open command palette',
+    });
     fireEvent.click(trigger);
     const search = screen.getByRole('combobox', { name: 'Search commands' });
     expect(document.activeElement).toBe(search);
     fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Search commands' })).toBeNull();
+    expect(
+      screen.queryByRole('dialog', { name: 'Search commands' }),
+    ).toBeNull();
     expect(document.activeElement).toBe(trigger);
   });
 
   it('activates a filtered command with Enter', () => {
-    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    render(
+      <AppShell userEmail="demo@example.test">
+        <p>Content</p>
+      </AppShell>,
+    );
     fireEvent.keyDown(window, { key: 'k', metaKey: true });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Search commands' }), { target: { value: 'Workspaces' } });
-    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search commands' }), { key: 'Enter' });
+    fireEvent.change(
+      screen.getByRole('combobox', { name: 'Search commands' }),
+      { target: { value: 'Workspaces' } },
+    );
+    fireEvent.keyDown(
+      screen.getByRole('combobox', { name: 'Search commands' }),
+      { key: 'Enter' },
+    );
     expect(push).toHaveBeenCalledWith('/app/workspaces');
   });
 
   it('makes the background app shell inert while the command palette is open', () => {
-    const { container } = render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
-    fireEvent.click(screen.getByRole('button', { name: 'Open command palette' }));
+    const { container } = render(
+      <AppShell userEmail="demo@example.test">
+        <p>Content</p>
+      </AppShell>,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Open command palette' }),
+    );
     const sidebar = container.querySelector('.app-sidebar') as HTMLElement;
     const main = container.querySelector('.app-main') as HTMLElement;
     expect(sidebar.hasAttribute('inert')).toBe(true);
@@ -122,8 +240,14 @@ describe('authenticated application shell', () => {
   });
 
   it('traps command palette focus when tabbing past the close button', () => {
-    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
-    fireEvent.click(screen.getByRole('button', { name: 'Open command palette' }));
+    render(
+      <AppShell userEmail="demo@example.test">
+        <p>Content</p>
+      </AppShell>,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Open command palette' }),
+    );
     const input = screen.getByRole('combobox', { name: 'Search commands' });
     const close = screen.getByRole('button', { name: 'Close command palette' });
     close.focus();
@@ -135,8 +259,14 @@ describe('authenticated application shell', () => {
   });
 
   it('announces command search result counts and selection changes', () => {
-    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
-    fireEvent.click(screen.getByRole('button', { name: 'Open command palette' }));
+    render(
+      <AppShell userEmail="demo@example.test">
+        <p>Content</p>
+      </AppShell>,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Open command palette' }),
+    );
     const input = screen.getByRole('combobox', { name: 'Search commands' });
     const status = screen.getByRole('status');
     expect(status.textContent).toContain('commands available');
@@ -146,37 +276,63 @@ describe('authenticated application shell', () => {
   });
 
   it('supports Home and End to move command selection', () => {
-    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
-    fireEvent.click(screen.getByRole('button', { name: 'Open command palette' }));
+    render(
+      <AppShell userEmail="demo@example.test">
+        <p>Content</p>
+      </AppShell>,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Open command palette' }),
+    );
     const input = screen.getByRole('combobox', { name: 'Search commands' });
     fireEvent.keyDown(input, { key: 'End' });
     expect(input.getAttribute('aria-activedescendant')).toBeTruthy();
     const endId = input.getAttribute('aria-activedescendant');
-    expect(document.getElementById(endId!)?.getAttribute('aria-selected')).toBe('true');
+    expect(document.getElementById(endId!)?.getAttribute('aria-selected')).toBe(
+      'true',
+    );
     fireEvent.keyDown(input, { key: 'Home' });
     const startId = input.getAttribute('aria-activedescendant');
-    expect(document.getElementById(startId!)?.getAttribute('aria-selected')).toBe('true');
+    expect(
+      document.getElementById(startId!)?.getAttribute('aria-selected'),
+    ).toBe('true');
     expect(startId).not.toBe(endId);
   });
 
   it('clears the active descendant when search has no results', () => {
-    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
-    fireEvent.click(screen.getByRole('button', { name: 'Open command palette' }));
+    render(
+      <AppShell userEmail="demo@example.test">
+        <p>Content</p>
+      </AppShell>,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Open command palette' }),
+    );
     const input = screen.getByRole('combobox', { name: 'Search commands' });
     fireEvent.change(input, { target: { value: 'nothing-matches-this' } });
     expect(input.getAttribute('aria-activedescendant')).toBeNull();
-    expect(screen.getByRole('status').textContent).toBe('No matching commands.');
+    expect(screen.getByRole('status').textContent).toBe(
+      'No matching commands.',
+    );
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(push).not.toHaveBeenCalled();
   });
 
   it('focuses the notification close control when the popover opens and restores trigger on close', () => {
-    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    render(
+      <AppShell userEmail="demo@example.test">
+        <p>Content</p>
+      </AppShell>,
+    );
     const trigger = screen.getByRole('button', { name: 'Notifications' });
     fireEvent.click(trigger);
     const close = screen.getByRole('button', { name: 'Close notifications' });
-    expect(screen.getByRole('status')).toHaveTextContent('Notifications aren\'t available yet');
-    expect(screen.getByRole('status')).toHaveTextContent('Notification delivery is not connected');
+    expect(screen.getByRole('status')).toHaveTextContent(
+      "Notifications aren't available yet",
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Notification delivery is not connected',
+    );
     expect(document.activeElement).toBe(close);
     fireEvent.click(close);
     expect(screen.queryByRole('dialog', { name: 'Notifications' })).toBeNull();
@@ -185,7 +341,11 @@ describe('authenticated application shell', () => {
 
   it('locks body scrolling while the mobile drawer is open and restores it after close', () => {
     document.body.style.overflow = 'auto';
-    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    render(
+      <AppShell userEmail="demo@example.test">
+        <p>Content</p>
+      </AppShell>,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
     expect(document.body.style.overflow).toBe('hidden');
     fireEvent.click(screen.getByRole('button', { name: 'Close navigation' }));
@@ -193,10 +353,18 @@ describe('authenticated application shell', () => {
   });
 
   it('traps focus at both ends of the mobile drawer navigation', () => {
-    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    render(
+      <AppShell userEmail="demo@example.test">
+        <p>Content</p>
+      </AppShell>,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
-    const drawer = screen.getByRole('dialog', { name: 'Application navigation' });
-    const focusables = drawer.querySelectorAll('a[href],button:not([disabled])');
+    const drawer = screen.getByRole('dialog', {
+      name: 'Application navigation',
+    });
+    const focusables = drawer.querySelectorAll(
+      'a[href],button:not([disabled])',
+    );
     const first = focusables[0] as HTMLElement;
     const last = focusables[focusables.length - 1] as HTMLElement;
     last.focus();
@@ -208,7 +376,11 @@ describe('authenticated application shell', () => {
   });
 
   it('dismisses notifications when pointer interaction occurs outside the popover', () => {
-    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    render(
+      <AppShell userEmail="demo@example.test">
+        <p>Content</p>
+      </AppShell>,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
     expect(screen.getByRole('dialog', { name: 'Notifications' })).toBeTruthy();
     fireEvent.pointerDown(document.body);
@@ -216,7 +388,11 @@ describe('authenticated application shell', () => {
   });
 
   it('dismisses the account menu on outside pointer interaction without stealing focus', () => {
-    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    render(
+      <AppShell userEmail="demo@example.test">
+        <p>Content</p>
+      </AppShell>,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Open account menu' }));
     expect(screen.getByRole('menu', { name: 'Account menu' })).toBeTruthy();
     fireEvent.pointerDown(document.body);
@@ -224,7 +400,11 @@ describe('authenticated application shell', () => {
   });
 
   it('keeps account and notifications popovers mutually exclusive', () => {
-    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    render(
+      <AppShell userEmail="demo@example.test">
+        <p>Content</p>
+      </AppShell>,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
     fireEvent.click(screen.getByRole('button', { name: 'Open account menu' }));
     expect(screen.queryByRole('dialog', { name: 'Notifications' })).toBeNull();
@@ -232,25 +412,43 @@ describe('authenticated application shell', () => {
   });
 
   it('wraps command palette selection with arrow keys', () => {
-    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
-    fireEvent.click(screen.getByRole('button', { name: 'Open command palette' }));
+    render(
+      <AppShell userEmail="demo@example.test">
+        <p>Content</p>
+      </AppShell>,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Open command palette' }),
+    );
     const input = screen.getByRole('combobox', { name: 'Search commands' });
     fireEvent.keyDown(input, { key: 'ArrowUp' });
     const options = screen.getAllByRole('option');
-    expect(options[options.length - 1].getAttribute('aria-selected')).toBe('true');
+    expect(options[options.length - 1].getAttribute('aria-selected')).toBe(
+      'true',
+    );
     fireEvent.keyDown(input, { key: 'ArrowDown' });
     expect(options[0].getAttribute('aria-selected')).toBe('true');
   });
 
   it('theme preference is selectable and persisted', () => {
-    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
-    fireEvent.change(screen.getByLabelText('Theme'), { target: { value: 'dark' } });
+    render(
+      <AppShell userEmail="demo@example.test">
+        <p>Content</p>
+      </AppShell>,
+    );
+    fireEvent.change(screen.getByLabelText('Theme'), {
+      target: { value: 'dark' },
+    });
     expect(localStorage.getItem('ai-platform-theme')).toBe('dark');
     expect(document.documentElement.dataset.theme).toBe('dark');
   });
 
   it('focuses the first account-menu item and restores the trigger on Escape', () => {
-    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    render(
+      <AppShell userEmail="demo@example.test">
+        <p>Content</p>
+      </AppShell>,
+    );
     const trigger = screen.getByRole('button', { name: 'Open account menu' });
     fireEvent.click(trigger);
     const firstItem = screen.getByRole('menuitem', { name: /Profile/ });
@@ -261,7 +459,11 @@ describe('authenticated application shell', () => {
   });
 
   it('user menu contains profile and server sign-out entry point', () => {
-    render(<AppShell userEmail="demo@example.test"><p>Content</p></AppShell>);
+    render(
+      <AppShell userEmail="demo@example.test">
+        <p>Content</p>
+      </AppShell>,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Open account menu' }));
     expect(screen.getByRole('menuitem', { name: /Profile/ })).toBeTruthy();
     expect(screen.getByRole('menuitem', { name: /Sign out/ })).toBeTruthy();

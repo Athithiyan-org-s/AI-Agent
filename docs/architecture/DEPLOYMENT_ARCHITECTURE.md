@@ -1,9 +1,10 @@
 # Deployment Architecture
+
 Status: Proposed.
 
 Environments: isolated development/staging/production app secrets and Supabase projects. No production data in dev. Promote reviewed migrations.
 
-~~~mermaid
+```mermaid
 flowchart TD
  Dev[Developer] --> CI[GitHub Actions]
  CI --> Preview[PR preview]
@@ -19,7 +20,7 @@ flowchart TD
  Worker --> Storage
  Web --> Obs[Logs/traces/metrics/errors]
  Worker --> Obs
-~~~
+```
 
 Web host: Vercel candidate for Next previews/streaming; validate region, function duration, stream, bandwidth and price. Keep container path; avoid vendor-specific domain code. Worker: Trigger.dev initially, self-host feasibility documented. Supabase managed and environment-separated. Observability OpenTelemetry-compatible, Sentry candidate, redacted structured logs.
 
