@@ -10,8 +10,8 @@ permissions:
 # Intentionally no concurrency group: every commit must get its own CI run.
 jobs:
   database:
-    runs-on: [self-hosted, Linux, ARM64]
-    timeout-minutes: 35
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -22,17 +22,11 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Install runner prerequisite (unzip)
+      - name: Verify runner prerequisite (unzip)
         run: |
           if ! command -v unzip >/dev/null 2>&1; then
-            if ! sudo -n timeout 60s apt-get install -y --no-install-recommends unzip; then
-              sudo -n timeout 120s apt-get \
-                -o Acquire::Retries=0 \
-                -o Acquire::http::Timeout=15 \
-                -o Acquire::https::Timeout=15 \
-                update
-              sudo -n timeout 60s apt-get install -y --no-install-recommends unzip
-            fi
+            echo "::error::unzip is missing on the X64 self-hosted runner. Install it on the runner host before running CI."
+            exit 1
           fi
       - name: Install Supabase CLI
         uses: supabase/setup-cli@v3

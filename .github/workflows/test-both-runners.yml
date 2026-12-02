@@ -25,17 +25,18 @@ jobs:
           echo "Working directory: $(pwd)"
           cat /etc/os-release
 
-  self-hosted-arm64:
-    name: Self-Hosted Linux ARM64
-    runs-on: [self-hosted, Linux, ARM64]
+  github-hosted-arm64:
+    name: GitHub-hosted Linux ARM64
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify ARM64 runner
+      - name: Verify GitHub-hosted ARM64 runner
         run: |
-          echo "Running on the organization self-hosted ARM64 runner."
+          echo "Running on the GitHub-hosted ARM64 runner."
           echo "Runner: $RUNNER_NAME"
           echo "OS: $(uname -s)"
           echo "Architecture: $(uname -m)"

@@ -77,9 +77,12 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
   arm64-compatibility:
-    name: ARM64 Compatibility (Lint, Types, Tests, Build)
-    runs-on: [self-hosted, Linux, ARM64]
+    name: ARM64 Compatibility (GitHub-hosted)
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
