@@ -37,8 +37,12 @@ describe('protected application layout', () => {
 
   it('renders protected content for a confirmed account', async () => {
     getUser.mockResolvedValueOnce({
-      data: { user: { id: 'user-1', email_confirmed_at: '2026-11-28T00:00:00.000Z' } },
+      data: {
+        user: { id: 'user-1', email_confirmed_at: '2026-11-28T00:00:00.000Z' },
+      },
     });
-    await expect(AppLayout({ children: 'protected content' })).resolves.toBeTruthy();
+    await expect(
+      AppLayout({ children: 'protected content' }),
+    ).resolves.toBeTruthy();
   });
 });

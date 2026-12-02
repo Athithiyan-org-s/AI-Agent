@@ -1,4 +1,5 @@
 # Architecture Overview
+
 Goals: secure multi-tenant AI workspace, provider portability, extensibility, bounded observable execution, cost controls, accessibility and resilience.
 Logical path: clients → Next BFF → Supabase → AI gateway → durable workers → providers/approved integrations. Long work persists state and supports cancel/retry/timeout/recovery.
 Phase 01 owner-approved 2026-11-28; see stack, system design and ADRs. Phase 02 implements web, TypeScript, pnpm/Turbo, Tailwind, contracts and Supabase clients.

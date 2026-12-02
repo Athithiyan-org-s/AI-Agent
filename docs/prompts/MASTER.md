@@ -15,6 +15,7 @@ This is an extensible integration platform. Do not promise literal access to eve
 ## Fixed backend decision
 
 Supabase is mandatory as the primary backend:
+
 - PostgreSQL for relational data
 - Supabase Auth
 - Row Level Security
@@ -82,7 +83,7 @@ Every screen needs real loading, empty, error, success, and permission states. N
 3. Do not overwrite uncommitted user work or existing workflows.
 4. Complete Phase 00 and Phase 01 from docs/roadmap.md before committing to a framework.
 5. Record stack decisions in ADRs.
-6. Work one roadmap phase at a time, using docs/prompts/PHASES-*.md.
+6. Work one roadmap phase at a time, using docs/prompts/PHASES-\*.md.
 7. Before each phase, create a feature branch from the current approved base.
 8. Implement actual frontend, backend, schema/migrations, policies, tests, and documentation required by the phase.
 9. Run formatting, lint, type checks, unit/integration/e2e tests, migrations checks, and build as applicable.
@@ -95,6 +96,7 @@ Every screen needs real loading, empty, error, success, and permission states. N
 ## Definition of done
 
 A feature is done only when it works end to end, is permission-protected, handles failure/cancellation, has automated coverage, is documented, and is verified in the target environment. Clearly distinguish:
+
 - Implemented: code exists.
 - Tested: automated or manual tests ran.
 - Verified: acceptance checks passed.

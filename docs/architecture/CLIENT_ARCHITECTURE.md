@@ -1,4 +1,5 @@
 # Client Architecture
+
 Status: Proposed; desktop/mobile deferred.
 
 Web: Next.js App Router + React + TypeScript. Server Components for server-rendered data; Client Components for interaction/browser APIs. Route Handlers are versioned BFF. Server-only boundaries guard secrets. Chat streams normalized events; persisted state is server truth.

@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { auth, from, createSupabaseServerClient, deliverInvitation, isInvitationEmailConfigured } = vi.hoisted(() => ({
+const {
+  auth,
+  from,
+  createSupabaseServerClient,
+  deliverInvitation,
+  isInvitationEmailConfigured,
+} = vi.hoisted(() => ({
   auth: { getUser: vi.fn() },
   from: vi.fn(),
   createSupabaseServerClient: vi.fn(),
@@ -17,11 +23,14 @@ vi.mock('@/server/invitations/email-provider', () => ({
 import { POST } from './route';
 
 const request = (body: unknown) =>
-  new Request('https://app.example.test/api/workspaces/workspace-1/invitations', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+  new Request(
+    'https://app.example.test/api/workspaces/workspace-1/invitations',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    },
+  );
 
 describe('workspace invitation creation endpoint', () => {
   beforeEach(() => {
@@ -43,17 +52,23 @@ describe('workspace invitation creation endpoint', () => {
 
   it('rejects unauthenticated callers', async () => {
     auth.getUser.mockResolvedValueOnce({ data: { user: null } });
-    const response = await POST(request({ email: 'invitee@example.test', role: 'member' }), {
-      params: Promise.resolve({ workspaceId: 'workspace-1' }),
-    });
+    const response = await POST(
+      request({ email: 'invitee@example.test', role: 'member' }),
+      {
+        params: Promise.resolve({ workspaceId: 'workspace-1' }),
+      },
+    );
     expect(response.status).toBe(401);
     expect(from).not.toHaveBeenCalled();
   });
 
   it('fails closed before inserting an invitation when production email is not configured', async () => {
-    const response = await POST(request({ email: 'invitee@example.test', role: 'member' }), {
-      params: Promise.resolve({ workspaceId: 'workspace-1' }),
-    });
+    const response = await POST(
+      request({ email: 'invitee@example.test', role: 'member' }),
+      {
+        params: Promise.resolve({ workspaceId: 'workspace-1' }),
+      },
+    );
     expect(response.status).toBe(503);
     expect(from).not.toHaveBeenCalled();
     expect(deliverInvitation).not.toHaveBeenCalled();
@@ -61,9 +76,12 @@ describe('workspace invitation creation endpoint', () => {
 
   it('rejects unsupported roles before querying the database', async () => {
     isInvitationEmailConfigured.mockReturnValue(true);
-    const response = await POST(request({ email: 'invitee@example.test', role: 'owner' }), {
-      params: Promise.resolve({ workspaceId: 'workspace-1' }),
-    });
+    const response = await POST(
+      request({ email: 'invitee@example.test', role: 'owner' }),
+      {
+        params: Promise.resolve({ workspaceId: 'workspace-1' }),
+      },
+    );
     expect(response.status).toBe(400);
     expect(from).not.toHaveBeenCalled();
   });

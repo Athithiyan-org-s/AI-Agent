@@ -3,6 +3,7 @@
 The current `docs/architecture/data-model.md` is a logical model only; it is not migration-ready and does not prove that schemas, constraints, indexes or policies exist.
 
 ## Missing or underspecified entities
+
 - Workspace ownership/membership: role enum, membership status transitions, invitation acceptance, unique membership constraints, organization/workspace lifecycle.
 - Provider secrets: credential vault metadata, encryption key version, rotation status, last-access audit; never plaintext.
 - Model catalog: source/discovery timestamp, provider model ID uniqueness, capability schema/version, availability state, deprecation, pricing provenance/effective dates.
@@ -17,6 +18,7 @@ The current `docs/architecture/data-model.md` is a logical model only; it is not
 - Billing/analytics: ledger-style usage, reconciliation, entitlement snapshots, webhook idempotency and budget reservations.
 
 ## Indexes/constraints to design
+
 - Unique provider key; unique provider connection per workspace/provider (subject to multi-account requirement).
 - Unique model provider/model identifier; index provider, availability, modality and updated/discovered time.
 - Workspace + created_at indexes for conversations, agents, executions, collections, workflows and usage.
@@ -30,6 +32,7 @@ The current `docs/architecture/data-model.md` is a logical model only; it is not
 - Numeric/decimal cost types, not floating point; timestamps in UTC; currency codes.
 
 ## Tenant and RLS requirements
+
 - Every tenant-owned row must have a direct workspace_id or a provable parent path; direct workspace_id is preferred for policy simplicity.
 - Define helper functions for membership/role checks with careful SECURITY DEFINER search_path and execute grants.
 - Policies separately for SELECT/INSERT/UPDATE/DELETE; no blanket allow.
@@ -41,9 +44,11 @@ The current `docs/architecture/data-model.md` is a logical model only; it is not
 - Test anon, user A, user B, workspace admin, service role and revoked member cases.
 
 ## Audit and execution state
+
 Audit events should be append-only, actor/system identity explicit, event category and target stable, redacted metadata, trace ID and timestamp. Execution records should retain transitions, attempts and terminal reasons. Consider an outbox table to atomically persist events before dispatch.
 
 ## Prioritized DB plan
+
 **P0 before first tenant feature:** migrations setup, auth/profile/workspace membership, explicit constraints, indexes, RLS baseline and policy tests.
 **P1 MVP:** provider connections (credential references), models, conversations/messages, attachments metadata, usage events, model comparison jobs, agent versions/executions/steps, tool permissions, approvals, audit.
 **P2:** knowledge/document/chunks/vector, workflows, integrations, schedules, orgs.

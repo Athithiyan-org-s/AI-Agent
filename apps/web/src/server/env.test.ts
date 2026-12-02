@@ -7,9 +7,9 @@ describe('environment validation', () => {
   });
 
   it('rejects malformed URLs and names the variable', () => {
-    expect(() => validatePublicEnv({ NEXT_PUBLIC_SUPABASE_URL: 'invalid' })).toThrow(
-      /NEXT_PUBLIC_SUPABASE_URL/,
-    );
+    expect(() =>
+      validatePublicEnv({ NEXT_PUBLIC_SUPABASE_URL: 'invalid' }),
+    ).toThrow(/NEXT_PUBLIC_SUPABASE_URL/);
   });
 
   it('reads public configuration from explicit environment references', () => {

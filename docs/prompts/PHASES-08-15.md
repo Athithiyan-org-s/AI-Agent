@@ -33,6 +33,7 @@ Implement a visual node editor with typed nodes and edges, validation, draft/pub
 ## Phase 15 — Research, coding, documents, and data modules
 
 Implement specialized modules using the shared provider gateway, tools, knowledge, and agent runtime:
+
 - Research: search, source review, evidence summary, citations, report export.
 - Coding: repository context, code explanation, debugging, refactoring, review, tests; require explicit permission before writing to repositories or executing commands.
 - Documents: create, summarize, rewrite, translate, analyze, export.

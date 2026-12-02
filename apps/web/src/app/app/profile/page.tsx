@@ -21,7 +21,8 @@ export default function Profile() {
     try {
       const response = await fetch('/api/profile');
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Could not load profile.');
+      if (!response.ok)
+        throw new Error(data.error || 'Could not load profile.');
       setName(data.profile?.display_name || '');
       setPrefs(JSON.stringify(data.profile?.preferences || {}, null, 2));
       setAvatar(data.profile?.avatar_path || '');
@@ -37,13 +38,17 @@ export default function Profile() {
       }
     } catch (cause) {
       setLoadError(true);
-      setErr(cause instanceof Error ? cause.message : 'Could not load profile.');
+      setErr(
+        cause instanceof Error ? cause.message : 'Could not load profile.',
+      );
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => { void loadProfile(); }, [loadProfile]);
+  useEffect(() => {
+    void loadProfile();
+  }, [loadProfile]);
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -57,7 +62,11 @@ export default function Profile() {
       setErr('Preferences must be valid JSON.');
       return;
     }
-    if (!preferences || typeof preferences !== 'object' || Array.isArray(preferences)) {
+    if (
+      !preferences ||
+      typeof preferences !== 'object' ||
+      Array.isArray(preferences)
+    ) {
       setErr('Preferences must be a JSON object.');
       return;
     }
@@ -70,10 +79,13 @@ export default function Profile() {
         body: JSON.stringify({ display_name: name, preferences }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Could not save profile.');
+      if (!response.ok)
+        throw new Error(data.error || 'Could not save profile.');
       setMsg('Profile saved.');
     } catch (cause) {
-      setErr(cause instanceof Error ? cause.message : 'Could not save profile.');
+      setErr(
+        cause instanceof Error ? cause.message : 'Could not save profile.',
+      );
     } finally {
       setBusy('');
     }
@@ -88,7 +100,10 @@ export default function Profile() {
     try {
       const form = new FormData();
       form.set('avatar', file);
-      const response = await fetch('/api/profile/avatar', { method: 'POST', body: form });
+      const response = await fetch('/api/profile/avatar', {
+        method: 'POST',
+        body: form,
+      });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Avatar upload failed.');
       setAvatar(data.avatarPath);
@@ -115,19 +130,29 @@ export default function Profile() {
   }
 
   async function removeAvatar() {
-    if (!avatar || busy || !window.confirm('Remove your profile avatar? This cannot be undone from this screen.')) return;
+    if (
+      !avatar ||
+      busy ||
+      !window.confirm(
+        'Remove your profile avatar? This cannot be undone from this screen.',
+      )
+    )
+      return;
     setErr('');
     setMsg('');
     setBusy('remove');
     try {
       const response = await fetch('/api/profile/avatar', { method: 'DELETE' });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Could not remove avatar.');
+      if (!response.ok)
+        throw new Error(data.error || 'Could not remove avatar.');
       setAvatar('');
       setAvatarUrl('');
       setMsg('Avatar removed.');
     } catch (cause) {
-      setErr(cause instanceof Error ? cause.message : 'Could not remove avatar.');
+      setErr(
+        cause instanceof Error ? cause.message : 'Could not remove avatar.',
+      );
     } finally {
       setBusy('');
     }
@@ -137,26 +162,146 @@ export default function Profile() {
     <section className="app-page">
       <section className="dashboard">
         <h2>Profile details</h2>
-        {loading && <p role="status" aria-live="polite">Loading profile…</p>}
+        {loading && (
+          <p role="status" aria-live="polite">
+            Loading profile…
+          </p>
+        )}
         {!loading && loadError && err && (
           <div className="feedback feedback-error" role="alert">
-            <div><strong>Profile could not be loaded.</strong><p>{err}</p></div>
-            <button className="secondary" type="button" onClick={() => void loadProfile()} disabled={loading}>Retry</button>
+            <div>
+              <strong>Profile could not be loaded.</strong>
+              <p>{err}</p>
+            </div>
+            <button
+              className="secondary"
+              type="button"
+              onClick={() => void loadProfile()}
+              disabled={loading}
+            >
+              Retry
+            </button>
           </div>
         )}
         {!loading && !loadError && (
-          <form className="auth-form dashboard-card profile-form" onSubmit={save} aria-busy={Boolean(busy)}>
-            <div className="profile-section-heading"><h3>Account information</h3><p className="muted">Your display name is used across the platform.</p></div>
-            <label>Display name<input value={name} onChange={(event) => { setName(event.target.value); setErr(''); setMsg(''); }} required maxLength={120} autoComplete="name" /></label>
-            <div className="profile-section-heading"><h3>Preferences</h3><p className="muted">Advanced settings are stored as a JSON object. Only keys supported by the application have an effect.</p></div>
-            <div className="profile-preferences-control"><label htmlFor="profile-preferences">Preferences JSON</label><textarea id="profile-preferences" rows={8} value={prefs} onChange={(event) => { setPrefs(event.target.value); setErr(''); setMsg(''); }} spellCheck={false} aria-describedby="profile-preferences-help" /><small id="profile-preferences-help" className="muted">Use valid JSON with an object at the top level.</small><button type="button" className="secondary profile-format-button" onClick={() => { try { const value = JSON.parse(prefs); if (!value || typeof value !== 'object' || Array.isArray(value)) { setErr('Preferences must be a JSON object.'); return; } setPrefs(JSON.stringify(value, null, 2)); setErr(''); setMsg('Preferences formatted.'); } catch { setErr('Preferences must be valid JSON before formatting.'); } }}>Format JSON</button></div>
-            <div className="profile-section-heading"><h3>Profile avatar</h3><p className="muted">PNG, JPEG or WebP. Maximum file size: 2 MB.</p></div>
-            <label>Upload avatar<input type="file" accept="image/png,image/jpeg,image/webp" onChange={upload} disabled={Boolean(busy)} aria-describedby="profile-avatar-help" /></label><small id="profile-avatar-help" className="muted">Uploading replaces your current avatar.</small>
+          <form
+            className="auth-form dashboard-card profile-form"
+            onSubmit={save}
+            aria-busy={Boolean(busy)}
+          >
+            <div className="profile-section-heading">
+              <h3>Account information</h3>
+              <p className="muted">
+                Your display name is used across the platform.
+              </p>
+            </div>
+            <label>
+              Display name
+              <input
+                value={name}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  setErr('');
+                  setMsg('');
+                }}
+                required
+                maxLength={120}
+                autoComplete="name"
+              />
+            </label>
+            <div className="profile-section-heading">
+              <h3>Preferences</h3>
+              <p className="muted">
+                Advanced settings are stored as a JSON object. Only keys
+                supported by the application have an effect.
+              </p>
+            </div>
+            <div className="profile-preferences-control">
+              <label htmlFor="profile-preferences">Preferences JSON</label>
+              <textarea
+                id="profile-preferences"
+                rows={8}
+                value={prefs}
+                onChange={(event) => {
+                  setPrefs(event.target.value);
+                  setErr('');
+                  setMsg('');
+                }}
+                spellCheck={false}
+                aria-describedby="profile-preferences-help"
+              />
+              <small id="profile-preferences-help" className="muted">
+                Use valid JSON with an object at the top level.
+              </small>
+              <button
+                type="button"
+                className="secondary profile-format-button"
+                onClick={() => {
+                  try {
+                    const value = JSON.parse(prefs);
+                    if (
+                      !value ||
+                      typeof value !== 'object' ||
+                      Array.isArray(value)
+                    ) {
+                      setErr('Preferences must be a JSON object.');
+                      return;
+                    }
+                    setPrefs(JSON.stringify(value, null, 2));
+                    setErr('');
+                    setMsg('Preferences formatted.');
+                  } catch {
+                    setErr('Preferences must be valid JSON before formatting.');
+                  }
+                }}
+              >
+                Format JSON
+              </button>
+            </div>
+            <div className="profile-section-heading">
+              <h3>Profile avatar</h3>
+              <p className="muted">
+                PNG, JPEG or WebP. Maximum file size: 2 MB.
+              </p>
+            </div>
+            <label>
+              Upload avatar
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={upload}
+                disabled={Boolean(busy)}
+                aria-describedby="profile-avatar-help"
+              />
+            </label>
+            <small id="profile-avatar-help" className="muted">
+              Uploading replaces your current avatar.
+            </small>
             {avatar && (
               <div className="avatar-preview">
-                {avatarUrl && !avatarPreviewFailed ? <img src={avatarUrl} alt="Profile avatar preview" width={72} height={72} onError={() => setAvatarPreviewFailed(true)} /> : <div className="avatar-placeholder" aria-label="Avatar preview unavailable">Avatar</div>}
+                {avatarUrl && !avatarPreviewFailed ? (
+                  <img
+                    src={avatarUrl}
+                    alt="Profile avatar preview"
+                    width={72}
+                    height={72}
+                    onError={() => setAvatarPreviewFailed(true)}
+                  />
+                ) : (
+                  <div
+                    className="avatar-placeholder"
+                    aria-label="Avatar preview unavailable"
+                  >
+                    Avatar
+                  </div>
+                )}
                 <p className="muted">A profile avatar is currently set.</p>
-                <button type="button" className="secondary" onClick={() => void removeAvatar()} disabled={Boolean(busy)}>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => void removeAvatar()}
+                  disabled={Boolean(busy)}
+                >
                   {busy === 'remove' ? 'Removing…' : 'Remove avatar'}
                 </button>
               </div>
@@ -166,8 +311,16 @@ export default function Profile() {
             </button>
           </form>
         )}
-        {msg && <p role="status" className="feedback feedback-success">{msg}</p>}
-        {err && !loading && !loadError && <p role="alert" className="feedback feedback-error">{err}</p>}
+        {msg && (
+          <p role="status" className="feedback feedback-success">
+            {msg}
+          </p>
+        )}
+        {err && !loading && !loadError && (
+          <p role="alert" className="feedback feedback-error">
+            {err}
+          </p>
+        )}
       </section>
     </section>
   );

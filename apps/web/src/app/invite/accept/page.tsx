@@ -20,7 +20,9 @@ export default function AcceptInvitation() {
 
     try {
       const response = await fetch(
-        kind === 'accept' ? '/api/invitations/accept' : '/api/invitations/reject',
+        kind === 'accept'
+          ? '/api/invitations/accept'
+          : '/api/invitations/reject',
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -28,12 +30,19 @@ export default function AcceptInvitation() {
         },
       );
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Invitation action failed');
+      if (!response.ok)
+        throw new Error(result.error || 'Invitation action failed');
 
-      setMessage(kind === 'accept' ? 'Invitation accepted. Redirecting…' : 'Invitation declined.');
+      setMessage(
+        kind === 'accept'
+          ? 'Invitation accepted. Redirecting…'
+          : 'Invitation declined.',
+      );
       if (kind === 'accept') window.location.assign('/app');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Invitation action failed');
+      setError(
+        cause instanceof Error ? cause.message : 'Invitation action failed',
+      );
     } finally {
       setBusy(false);
     }
@@ -47,14 +56,30 @@ export default function AcceptInvitation() {
         <p className="muted">
           <Link href={loginHref}>Sign in to continue with this invitation</Link>
         </p>
-        <button className="primary" disabled={!token || busy} onClick={() => action('accept')}>
+        <button
+          className="primary"
+          disabled={!token || busy}
+          onClick={() => action('accept')}
+        >
           {busy ? 'Processing…' : 'Accept invitation'}
         </button>
-        <button className="secondary full" disabled={!token || busy} onClick={() => action('reject')}>
+        <button
+          className="secondary full"
+          disabled={!token || busy}
+          onClick={() => action('reject')}
+        >
           Decline invitation
         </button>
-        {message && <p role="status" className="notice success">{message}</p>}
-        {error && <p role="alert" className="notice error">{error}</p>}
+        {message && (
+          <p role="status" className="notice success">
+            {message}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="notice error">
+            {error}
+          </p>
+        )}
       </section>
     </main>
   );

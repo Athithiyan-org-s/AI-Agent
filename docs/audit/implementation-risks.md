@@ -1,6 +1,7 @@
 # Implementation Risks and Decision Log
 
 ## Risks
+
 - **Scope expansion:** platform vision spans many product domains. Use phased releases and acceptance criteria; no advanced module should be added to MVP without a written trade-off.
 - **Provider API divergence:** model catalog, streaming, tool calling, structured outputs and usage vary. Adapter contract tests and capability checks are mandatory.
 - **Availability assumptions:** account/region/credential entitlements differ. Catalog must represent access status and discovery source, not promise universal access.
@@ -14,6 +15,7 @@
 - **Unverified repo state:** connector access cannot inspect local status/tree or run CI. Audit statements are limited to remotely fetched files and PR metadata.
 
 ## Open decisions before Phase 02
+
 1. Final web/API framework and hosting regions.
 2. Durable worker provider: Trigger.dev vs Temporal (proof-of-concept, pricing, portability).
 3. Provider adapter SDK policy and first two providers.
@@ -26,4 +28,5 @@
 10. License and contribution policy (README says no license selected).
 
 ## Risk acceptance
+
 No critical/high risk is accepted in this phase. Each accepted exception later must include owner, expiry, compensating control and approval.

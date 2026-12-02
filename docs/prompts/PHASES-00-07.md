@@ -7,6 +7,7 @@ Run one phase at a time. Do not paste all phases into an agent at once. Each pha
 Inspect the repository and Git history without modifying user work. Record current branch, default branch, status, tracked files, workflows, existing conventions, dependencies, environment files, tests, and deployment configuration. Inspect the current runner workflow and preserve it.
 
 Create:
+
 - docs/audit/repository-inventory.md
 - docs/audit/product-requirements.md
 - docs/audit/mvp-backlog.md
@@ -33,6 +34,7 @@ Create safe .env.example. Add no secrets. Preserve the existing runner workflow;
 Configure local and remote environment strategy, migrations, generated database types, auth integration foundations, storage buckets, RLS, and seed data limited to non-sensitive development fixtures. Create initial identity/tenancy tables from docs/architecture/data-model.md.
 
 For every exposed table:
+
 - Enable RLS.
 - Write explicit policies for each supported operation.
 - Validate membership and role.

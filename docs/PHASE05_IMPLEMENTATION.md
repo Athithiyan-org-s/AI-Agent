@@ -21,14 +21,14 @@ Excluded: AI provider integrations, chat execution, agent/workflow runtime, know
 
 ## Navigation
 
-| Group | Routes |
-|---|---|
-| Main | /app |
-| AI workspace | /app/chat, /app/models, /app/compare, /app/agents, /app/agent-teams, /app/workflows |
-| Knowledge & productivity | /app/knowledge, /app/documents, /app/research, /app/coding |
-| Operations | /app/approvals, /app/integrations, /app/activity |
-| Workspace | /app/workspaces, /app/team, /app/settings |
-| Account | /app/profile, /app/account-settings |
+| Group                    | Routes                                                                              |
+| ------------------------ | ----------------------------------------------------------------------------------- |
+| Main                     | /app                                                                                |
+| AI workspace             | /app/chat, /app/models, /app/compare, /app/agents, /app/agent-teams, /app/workflows |
+| Knowledge & productivity | /app/knowledge, /app/documents, /app/research, /app/coding                          |
+| Operations               | /app/approvals, /app/integrations, /app/activity                                    |
+| Workspace                | /app/workspaces, /app/team, /app/settings                                           |
+| Account                  | /app/profile, /app/account-settings                                                 |
 
 Dashboard, profile, workspace list, team, and workspace settings remain implemented. Future modules and Account Settings/Help are clearly labelled placeholders without fake records or inert operational controls.
 
@@ -59,21 +59,22 @@ The duplicate Playwright test title found on the previous commit was removed. CI
 
 ### Automated checks on failing CI snapshot
 
-| Check | Result |
-|---|---|
-| Format/whitespace | Passed |
-| ESLint | Passed |
-| TypeScript | Passed |
-| Unit tests | Passed (61 tests) |
-| Production build | Passed |
+| Check                          | Result                                   |
+| ------------------------------ | ---------------------------------------- |
+| Format/whitespace              | Passed                                   |
+| ESLint                         | Passed                                   |
+| TypeScript                     | Passed                                   |
+| Unit tests                     | Passed (61 tests)                        |
+| Production build               | Passed                                   |
 | Playwright browser smoke suite | **Passed: 6 tests** (remediation commit) |
-| Database CI | Passed |
+| Database CI                    | Passed                                   |
 
 ## Responsive and accessibility verification
 
 The six requested viewport sizes (375, 430, 768, 1024, 1440, 1920px) have **not been browser-verified against the authenticated shell**. No controlled authenticated Playwright session/test account fixture exists in this repository's CI. CSS breakpoints and responsive behavior were reviewed; component tests cover shell interaction, but this is not equivalent to screenshot/browser verification.
 
 Accessibility review of source and component behavior:
+
 - Landmarks/headings, labelled icon controls, aria-current, labelled theme/workspace controls, command dialog/listbox semantics and visible focus styles are present.
 - Keyboard command navigation, Escape dismissal, mobile drawer focus return and focus boundaries are implemented.
 - Reduced-motion CSS exists.
@@ -83,27 +84,27 @@ Accessibility review of source and component behavior:
 
 ## Acceptance checklist
 
-| Criterion | Status | Evidence / gap |
-|---|---|---|
-| Authenticated shell/server guard | Implemented; partially verified | Server layout inspected; unauthenticated redirect smoke test pending rerun |
-| Desktop/tablet/mobile navigation | Implemented; not fully verified | CSS/component coverage; authenticated viewport browser checks missing |
-| Active sidebar route | Implemented and unit-tested | Route metadata tests |
-| Authorized workspace switching | Implemented and unit-tested | Existing APIs and membership checks; browser session test unavailable |
-| Account menu/server sign-out | Implemented; not fully verified | Component coverage; authenticated browser test unavailable |
-| Light/dark/system persistence | Implemented and unit-tested | Browser-local preference; shell browser test unavailable |
-| Command palette keyboard behavior | Implemented and unit-tested | CI browser suite not yet passed |
-| Notification empty state | Implemented and unit-tested | No backend by design |
-| Breadcrumb mapping | Implemented and unit-tested | Dynamic ID redaction |
-| Shared UI/tokens | Implemented | Source review and CI build |
-| Existing dashboard/profile/workspace/team/settings | Preserved; not fully browser-verified | Existing tests and source; authenticated journey unavailable |
-| Responsive browser tests at six widths | **Not verified** | Requires controlled auth fixture or session |
-| Accessibility review | Partially reviewed | Source review only; automated scan and contrast testing outstanding |
-| Unit tests | Passed: 61 | Remediation CI |
-| Playwright | **Passed: 6 tests** | Application CI run 46145021305 |
-| Format/lint/type/build | **Passed** | Application CI run 46145021305 |
-| Database CI | Passed | Run 46145016160 on remediation SHA; duplicate infra-collision run noted above |
-| Docs and tracking | Updated | Current remediation commit |
-| Commit/push and PR | In progress for remediation | Verify new SHA and workflow |
+| Criterion                                          | Status                                | Evidence / gap                                                                |
+| -------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------- |
+| Authenticated shell/server guard                   | Implemented; partially verified       | Server layout inspected; unauthenticated redirect smoke test pending rerun    |
+| Desktop/tablet/mobile navigation                   | Implemented; not fully verified       | CSS/component coverage; authenticated viewport browser checks missing         |
+| Active sidebar route                               | Implemented and unit-tested           | Route metadata tests                                                          |
+| Authorized workspace switching                     | Implemented and unit-tested           | Existing APIs and membership checks; browser session test unavailable         |
+| Account menu/server sign-out                       | Implemented; not fully verified       | Component coverage; authenticated browser test unavailable                    |
+| Light/dark/system persistence                      | Implemented and unit-tested           | Browser-local preference; shell browser test unavailable                      |
+| Command palette keyboard behavior                  | Implemented and unit-tested           | CI browser suite not yet passed                                               |
+| Notification empty state                           | Implemented and unit-tested           | No backend by design                                                          |
+| Breadcrumb mapping                                 | Implemented and unit-tested           | Dynamic ID redaction                                                          |
+| Shared UI/tokens                                   | Implemented                           | Source review and CI build                                                    |
+| Existing dashboard/profile/workspace/team/settings | Preserved; not fully browser-verified | Existing tests and source; authenticated journey unavailable                  |
+| Responsive browser tests at six widths             | **Not verified**                      | Requires controlled auth fixture or session                                   |
+| Accessibility review                               | Partially reviewed                    | Source review only; automated scan and contrast testing outstanding           |
+| Unit tests                                         | Passed: 61                            | Remediation CI                                                                |
+| Playwright                                         | **Passed: 6 tests**                   | Application CI run 46145021305                                                |
+| Format/lint/type/build                             | **Passed**                            | Application CI run 46145021305                                                |
+| Database CI                                        | Passed                                | Run 46145016160 on remediation SHA; duplicate infra-collision run noted above |
+| Docs and tracking                                  | Updated                               | Current remediation commit                                                    |
+| Commit/push and PR                                 | In progress for remediation           | Verify new SHA and workflow                                                   |
 
 ## Known limitations
 
@@ -120,14 +121,11 @@ Accessibility review of source and component behavior:
 
 **Phase 05 remains PARTIALLY COMPLETE** until the remediation CI succeeds and outstanding authenticated responsive/accessibility verification is addressed or explicitly accepted. Phase 04 remains **Partially complete**; hosted Auth URL/redirect/email-confirmation/SMTP, Resend delivery, and controlled live invitation acceptance remain external. No Vercel deployment was performed.
 
-
 ## Acceptance remediation update
 
 The first Application CI attempt on documentation commit `d39ea15` successfully started disposable Supabase, applied migrations, and provisioned the synthetic confirmed user. It then failed during Prettier parsing of the new accessibility test (TypeScript type syntax). This was corrected in code commit `f1f4b0a80bcd405d18732371861d6005e6eb3f91`. No browser tests had executed on the failed attempt. Application CI and Database CI are rerunning; evidence on the final documentation SHA is still pending.
 
-
 CI security refinement: local Supabase startup output is suppressed to avoid printing generated service keys, and the ephemeral anon/service keys and generated E2E password are masked in GitHub Actions logs. No secrets are committed.
-
 
 ## Authenticated E2E remediation update
 

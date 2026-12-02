@@ -21,7 +21,9 @@ export default async function AuthError({
         <Link href="/login">Return to sign in</Link>
         {reason === 'unverified' && (
           <form action="/auth/signout" method="post">
-            <button className="secondary full" type="submit">Sign out</button>
+            <button className="secondary full" type="submit">
+              Sign out
+            </button>
           </form>
         )}
       </section>

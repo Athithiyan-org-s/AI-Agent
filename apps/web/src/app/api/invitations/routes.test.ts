@@ -79,6 +79,9 @@ describe('invitation acceptance and rejection endpoints', () => {
     expect(rpc).toHaveBeenCalledWith('reject_workspace_invitation', {
       invitation_token: 'a'.repeat(40),
     });
-    expect(await response.json()).toEqual({ workspaceId: 'workspace-1', rejected: true });
+    expect(await response.json()).toEqual({
+      workspaceId: 'workspace-1',
+      rejected: true,
+    });
   });
 });

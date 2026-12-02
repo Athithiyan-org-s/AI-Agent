@@ -6,9 +6,11 @@
 **Project alignment:** Coordinate implementation with the platform's Phase 06 AI Agent Runtime. This requirements package does not declare Phase 06 started or complete.
 
 ## Purpose
+
 Define testable product, functional, security, data, provider, API, operational and acceptance requirements for a multi-provider AI integration supporting unified gateways and direct provider APIs, with a strict zero-paid-API-usage policy.
 
 ## Documents
+
 1. [Business requirements](01-business-requirements.md)
 2. [Functional requirements](02-functional-requirements.md)
 3. [Non-functional requirements](03-non-functional-requirements.md)
@@ -21,11 +23,13 @@ Define testable product, functional, security, data, provider, API, operational 
 10. [Implementation roadmap](10-implementation-roadmap.md)
 
 ## Normative language
+
 - **MUST / MUST NOT:** mandatory acceptance requirement.
 - **SHOULD / SHOULD NOT:** expected unless an approved, documented exception exists.
 - **MAY:** optional capability.
 
 ## Key scope boundaries
+
 - The target is **200+ registered model records** and, separately, a goal of **200+ individually verified hosted models callable under a free tier**. Do not report the latter until evidence supports it.
 - A provider catalogue entry, open model weights, trial credit, local model, or paid endpoint does not count as a verified free hosted API model.
 - Free access may have quotas, eligibility restrictions, payment-method requirements, regional restrictions or commercial-use limitations. Record these per provider/model and revalidate them.
@@ -35,7 +39,9 @@ Define testable product, functional, security, data, provider, API, operational 
 - When no eligible free capacity exists, fail closed with a stable error. Never silently invoke a paid route.
 
 ## Source of truth
+
 These requirements govern Issue #2 implementation. If repository architecture differs from an example in these documents, preserve established repository conventions and document the mapping rather than introducing duplicate infrastructure.
 
 ## Change control
+
 Changes to free eligibility rules, provider scope, data handling, security boundaries or acceptance criteria require review and an update to this requirements package and linked issue.
