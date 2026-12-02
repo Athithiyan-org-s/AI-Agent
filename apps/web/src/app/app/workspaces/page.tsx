@@ -226,6 +226,23 @@ export default function Workspaces() {
                 maxLength={160}
               />
             </label>
+            <label>
+              Slug
+              <input
+                value={slug}
+                onChange={(event) => {
+                  setSlug(
+                    event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''),
+                  );
+                  setErr('');
+                }}
+                required
+                pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                minLength={2}
+                maxLength={80}
+                aria-describedby="workspace-slug-help"
+              />
+            </label>
             <label htmlFor="workspace-slug">Slug</label>
             <input
               id="workspace-slug"

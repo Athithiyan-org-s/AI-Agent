@@ -253,6 +253,9 @@ describe('workspace team UX states', () => {
     });
 
     await waitFor(() =>
+      expect(screen.getByText(/Member ID: new-member/)).toBeTruthy(),
+    );
+    expect(screen.queryByText(/Member ID: old-member/)).toBeNull();
       expect(screen.getByText(/Member ID: new-memb/)).toBeTruthy(),
     );
     expect(screen.queryByText(/Member ID: old-memb/)).toBeNull();

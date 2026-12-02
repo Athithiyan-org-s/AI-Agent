@@ -456,6 +456,7 @@ export default function Team({
                   }
                 >
                   <div>
+                    <strong>Member ID: {member.user_id.slice(0, 12)}…</strong>
                     <strong>Member ID: {member.user_id.slice(0, 8)}…</strong>
                     <p className="muted">
                       {member.status}

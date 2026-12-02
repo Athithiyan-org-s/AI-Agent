@@ -173,6 +173,7 @@ function CommandPalette({
       setSelected(0);
       return;
     }
+    inputRef.current?.focus();
     const timer = window.setTimeout(() => inputRef.current?.focus(), 0);
     return () => window.clearTimeout(timer);
   }, [open]);
@@ -238,6 +239,9 @@ function CommandPalette({
                 'input:not([disabled]),button:not([disabled]),[href],select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])',
               ),
             ).filter(
+              (element) =>
+                element.getAttribute('aria-hidden') !== 'true' &&
+                element.tabIndex >= 0,
               (element) => element.getAttribute('aria-hidden') !== 'true',
             );
             if (!focusable.length) {
@@ -313,6 +317,7 @@ function CommandPalette({
               key={command.id}
               role="option"
               aria-selected={index === selected}
+              tabIndex={-1}
               className={
                 'command-option' + (index === selected ? ' selected' : '')
               }
