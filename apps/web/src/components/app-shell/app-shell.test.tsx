@@ -435,9 +435,6 @@ describe('authenticated application shell', () => {
     );
     const input = screen.getByRole('combobox', { name: 'Search commands' });
     fireEvent.keyDown(input, { key: 'ArrowUp' });
-    const options = within(
-      screen.getByRole('listbox', { name: 'Commands' }),
-    ).getAllByRole('option');
     const options = screen
       .getByRole('listbox', { name: 'Commands' })
       .querySelectorAll('[role="option"]');

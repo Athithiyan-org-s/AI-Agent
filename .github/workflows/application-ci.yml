@@ -1,12 +1,16 @@
 name: Application CI
 on:
   push:
-    branches: [feat/ai-platform-foundation]
+    branches: [Develop, feat/ai-platform-foundation]
   pull_request:
-    branches: [main, feat/ai-platform-foundation]
+    branches: [Develop, feat/ai-platform-foundation]
   workflow_dispatch:
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
 # Run application checks on hosted X64 and retain a separate native ARM64 check.
 jobs:
   verify:
