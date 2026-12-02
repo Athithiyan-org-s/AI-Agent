@@ -4,16 +4,43 @@ type Context = { params: Promise<{ workspaceId: string }> };
 
 export async function GET(_request: Request, context: Context) {
   const supabase = await createSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user)
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { workspaceId } = await context.params;
-  const { data: workspace, error } = await supabase.from('workspaces')
+  const { data: workspace, error } = await supabase
+    .from('workspaces')
     .select('id,name,kind,organization_id,created_by,updated_at')
-    .eq('id', workspaceId).maybeSingle();
-  if (error || !workspace) return NextResponse.json({ error: 'Workspace not found' }, { status: 404 });
+    .eq('id', workspaceId)
+    .maybeSingle();
+  if (error || !workspace)
+    return NextResponse.json({ error: 'Workspace not found' }, { status: 404 });
   let organization = null;
-  if (workspace.organization_id) {
-    const { data } = await supabase.from('organizations').select('id,name,slug').eq('id', workspace.organization_id).maybeSingle();
+  if (workspace.kind === 'organization') {
+    if (!workspace.organization_id) {
+      return NextResponse.json(
+        { error: 'Organization not found' },
+        { status: 404 },
+      );
+    }
+    const { data, error: organizationError } = await supabase
+      .from('organizations')
+      .select('id,name,slug')
+      .eq('id', workspace.organization_id)
+      .maybeSingle();
+    if (organizationError) {
+      return NextResponse.json(
+        { error: 'Organization settings unavailable' },
+        { status: 500 },
+      );
+    }
+    if (!data)
+      return NextResponse.json(
+        { error: 'Organization not found' },
+        { status: 404 },
+      );
     organization = data;
   }
   return NextResponse.json({ workspace, organization });
@@ -21,26 +48,64 @@ export async function GET(_request: Request, context: Context) {
 
 export async function PATCH(request: Request, context: Context) {
   const supabase = await createSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user)
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { workspaceId } = await context.params;
   const body = await request.json().catch(() => null);
-  if (!body || typeof body.workspaceName !== 'string') return NextResponse.json({ error: 'Workspace name required' }, { status: 400 });
-  const { data: workspace, error: lookupError } = await supabase.from('workspaces').select('kind').eq('id', workspaceId).maybeSingle();
-  if (lookupError || !workspace) return NextResponse.json({ error: 'Workspace not found' }, { status: 404 });
+  if (!body || typeof body.workspaceName !== 'string')
+    return NextResponse.json(
+      { error: 'Workspace name required' },
+      { status: 400 },
+    );
+  const { data: workspace, error: lookupError } = await supabase
+    .from('workspaces')
+    .select('kind')
+    .eq('id', workspaceId)
+    .maybeSingle();
+  if (lookupError || !workspace)
+    return NextResponse.json({ error: 'Workspace not found' }, { status: 404 });
   const orgName = body.organizationName;
   const slug = body.organizationSlug;
-  if (workspace.kind === 'organization' && (typeof orgName !== 'string' || typeof slug !== 'string')) {
-    return NextResponse.json({ error: 'Organization name and slug are required.' }, { status: 400 });
+  if (
+    workspace.kind === 'organization' &&
+    (typeof orgName !== 'string' || typeof slug !== 'string')
+  ) {
+    return NextResponse.json(
+      { error: 'Organization name and slug are required.' },
+      { status: 400 },
+    );
   }
-  if (workspace.kind === 'personal' && (orgName !== undefined || slug !== undefined)) {
-    return NextResponse.json({ error: 'Personal workspaces have no organization settings.' }, { status: 400 });
+  if (
+    workspace.kind === 'personal' &&
+    (orgName !== undefined || slug !== undefined)
+  ) {
+    return NextResponse.json(
+      { error: 'Personal workspaces have no organization settings.' },
+      { status: 400 },
+    );
   }
   const { data, error } = await supabase.rpc('update_workspace_settings', {
     p_workspace_id: workspaceId,
     p_workspace_name: body.workspaceName.trim(),
-    ...(workspace.kind === 'organization' ? { p_organization_name: orgName.trim(), p_organization_slug: slug.trim().toLowerCase() } : {}),
+    ...(workspace.kind === 'organization'
+      ? {
+          p_organization_name: orgName.trim(),
+          p_organization_slug: slug.trim().toLowerCase(),
+        }
+      : {}),
   });
-  if (error) return NextResponse.json({ error: error.code === '23505' ? 'Organization slug already exists.' : 'Workspace settings update denied.' }, { status: 403 });
+  if (error)
+    return NextResponse.json(
+      {
+        error:
+          error.code === '23505'
+            ? 'Organization slug already exists.'
+            : 'Workspace settings update denied.',
+      },
+      { status: 403 },
+    );
   return NextResponse.json({ workspaceId: data });
 }

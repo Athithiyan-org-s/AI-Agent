@@ -22,18 +22,23 @@ class NoopInvitationProvider implements InvitationEmailProvider {
 }
 
 class ResendInvitationProvider implements InvitationEmailProvider {
-  constructor(private readonly apiKey: string, private readonly from: string) {}
+  constructor(
+    private readonly apiKey: string,
+    private readonly from: string,
+  ) {}
 
   async send(input: InvitationEmail): Promise<DeliveryResult> {
     const escapeHtml = (value: string) =>
-      value.replace(/[&<>"']/g, (character) =>
-        ({
-          '&': '&amp;',
-          '<': '&lt;',
-          '>': '&gt;',
-          '"': '&quot;',
-          "'": '&#39;',
-        })[character]!,
+      value.replace(
+        /[&<>"']/g,
+        (character) =>
+          ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;',
+          })[character]!,
       );
 
     const html =
@@ -53,6 +58,7 @@ class ResendInvitationProvider implements InvitationEmailProvider {
         Authorization: 'Bearer ' + this.apiKey,
         'Content-Type': 'application/json',
       },
+      signal: AbortSignal.timeout(10_000),
       body: JSON.stringify({
         from: this.from,
         to: [input.to],
@@ -61,21 +67,29 @@ class ResendInvitationProvider implements InvitationEmailProvider {
       }),
     });
 
-    if (!response.ok) throw new Error('Invitation email provider rejected the request');
+    if (!response.ok)
+      throw new Error('Invitation email provider rejected the request');
     return { status: 'sent', provider: 'resend' };
   }
 }
 
 export function isInvitationEmailConfigured(): boolean {
-  return Boolean(process.env.RESEND_API_KEY?.trim() && process.env.INVITATION_FROM_EMAIL?.trim());
+  return Boolean(
+    process.env.RESEND_API_KEY?.trim() &&
+      process.env.INVITATION_FROM_EMAIL?.trim(),
+  );
 }
 
 export function invitationEmailProvider(): InvitationEmailProvider {
   const key = process.env.RESEND_API_KEY?.trim();
   const from = process.env.INVITATION_FROM_EMAIL?.trim();
-  return key && from ? new ResendInvitationProvider(key, from) : new NoopInvitationProvider();
+  return key && from
+    ? new ResendInvitationProvider(key, from)
+    : new NoopInvitationProvider();
 }
 
-export async function deliverInvitation(input: InvitationEmail): Promise<DeliveryResult> {
+export async function deliverInvitation(
+  input: InvitationEmail,
+): Promise<DeliveryResult> {
   return invitationEmailProvider().send(input);
 }

@@ -59,18 +59,40 @@ export default function Login() {
               required
               autoComplete="current-password"
             />
-            <button type="button" onClick={() => setShowPassword((value) => !value)}>
+            <button
+              type="button"
+              onClick={() => setShowPassword((value) => !value)}
+            >
               {showPassword ? 'Hide' : 'Show'} password
             </button>
           </label>
           <Link href="/forgot-password">Forgot password?</Link>
-          {error && <p className="notice error" role="alert">{error}</p>}
+          {error && (
+            <p className="notice error" role="alert">
+              {error}
+            </p>
+          )}
           <button className="primary full" disabled={busy}>
             {busy ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
         <p className="center muted">
-          New? <Link href="/signup">Create account</Link>
+          New?{' '}
+          <Link
+            href="/signup"
+            onClick={(event) => {
+              const requested = new URLSearchParams(window.location.search).get(
+                'next',
+              );
+              if (!requested) return;
+              event.preventDefault();
+              window.location.assign(
+                `/signup?next=${encodeURIComponent(safeNextPath(requested))}`,
+              );
+            }}
+          >
+            Create account
+          </Link>
         </p>
       </section>
     </main>

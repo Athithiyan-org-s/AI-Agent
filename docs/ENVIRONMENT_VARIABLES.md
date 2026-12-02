@@ -1,5 +1,7 @@
 # Environment variables
-Copy `.env.example` to `.env.local`; never commit it.
+
+Copy `.env.example` to `apps/web/.env.local`; never commit it.
+
 - `NODE_ENV`: runtime mode.
 - `NEXT_PUBLIC_APP_URL`: public optional app URL.
 - `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`: public Supabase endpoint/key; local values are printed by `supabase start`.

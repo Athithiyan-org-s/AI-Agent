@@ -15,7 +15,7 @@ permissions:
 jobs:
   recover:
     if: github.event.workflow_run.head_branch == 'feat/ai-platform-foundation' && github.event.workflow_run.conclusion == 'failure'
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Inspect failure and retry failed jobs (maximum 3 attempts)

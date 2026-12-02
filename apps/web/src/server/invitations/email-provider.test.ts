@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { deliverInvitation, isInvitationEmailConfigured } from './email-provider';
+import {
+  deliverInvitation,
+  isInvitationEmailConfigured,
+} from './email-provider';
 
 const invitation = {
   to: 'member@example.test',
@@ -33,13 +36,19 @@ describe('invitation email provider', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     expect(isInvitationEmailConfigured()).toBe(true);
-    await expect(deliverInvitation(invitation)).resolves.toEqual({ status: 'sent', provider: 'resend' });
+    await expect(deliverInvitation(invitation)).resolves.toEqual({
+      status: 'sent',
+      provider: 'resend',
+    });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith(
       'https://api.resend.com/emails',
       expect.objectContaining({
         method: 'POST',
-        headers: expect.objectContaining({ Authorization: 'Bearer synthetic-test-key' }),
+        signal: expect.any(AbortSignal),
+        headers: expect.objectContaining({
+          Authorization: 'Bearer synthetic-test-key',
+        }),
       }),
     );
   });

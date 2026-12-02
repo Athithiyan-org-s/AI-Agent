@@ -1,4 +1,4 @@
-name: Self-Hosted Runner Verification
+name: Runner Verification
 
 on:
   workflow_dispatch:
@@ -7,16 +7,16 @@ on:
       - '**'
 
 jobs:
-  self-hosted-x64:
-    name: Single Self-Hosted Linux X64 Runner
-    runs-on: [self-hosted, Linux, X64]
+  github-hosted:
+    name: GitHub-Hosted Linux Runner
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      - name: Verify the single organization runner
+      - name: Verify the GitHub-hosted runner
         run: |
-          echo "Running on the single organization self-hosted X64 runner."
+          echo "Running on an ephemeral GitHub-hosted runner."
           echo "Runner: $RUNNER_NAME"
           echo "OS: $(uname -s)"
           echo "Architecture: $(uname -m)"

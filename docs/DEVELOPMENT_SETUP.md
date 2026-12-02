@@ -1,11 +1,12 @@
 # Development setup
+
 Requires Node 22, pnpm 10.22.0, and Docker for local Supabase.
 
 ```bash
 corepack enable
 corepack prepare pnpm@10.22.0 --activate
 pnpm install
-cp .env.example .env.local
+cp .env.example apps/web/.env.local
 pnpm db:start
 pnpm db:reset
 pnpm db:test
@@ -13,9 +14,10 @@ pnpm db:types
 pnpm dev
 ```
 
-Set the local Supabase URL and anon/publishable key printed by `supabase start`. Do not put service-role or provider credentials in public variables.
+Set the local Supabase URL and anon/publishable key printed by `supabase start` in `apps/web/.env.local`. Do not put service-role or provider credentials in public variables.
 
 ## Commands
+
 Application: `pnpm dev/build/lint/typecheck/test/format/e2e`.
 Database: `pnpm db:start/stop/reset/test/lint/types`.
 
