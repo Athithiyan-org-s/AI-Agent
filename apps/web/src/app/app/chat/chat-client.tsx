@@ -1,6 +1,7 @@
 'use client';
 
-import { FormEvent, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import type { FormEvent } from 'react';
 
 type ChatMessage = { role: 'user' | 'assistant'; content: string };
 const models = [
