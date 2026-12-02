@@ -224,6 +224,7 @@ describe('workspace team UX states', () => {
     const { rerender } = render(
       <Team params={Promise.resolve({ workspaceId: 'ws-old' })} />,
     );
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     rerender(<Team params={Promise.resolve({ workspaceId: 'ws-new' })} />);
 
     expect(await screen.findByText(/Member ID: new-member/)).toBeTruthy();

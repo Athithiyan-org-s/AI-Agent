@@ -46,7 +46,6 @@ export function WorkspaceSelector() {
               activeId = activeData.activeWorkspaceId;
             else
               activeWarning =
-                activeData.error ||
                 'Could not confirm active workspace; using the first available workspace.';
           } catch {
             activeWarning =

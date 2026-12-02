@@ -173,8 +173,7 @@ function CommandPalette({
       setSelected(0);
       return;
     }
-    const timer = window.setTimeout(() => inputRef.current?.focus(), 0);
-    return () => window.clearTimeout(timer);
+    inputRef.current?.focus();
   }, [open]);
 
   useEffect(() => {
@@ -238,7 +237,9 @@ function CommandPalette({
                 'input:not([disabled]),button:not([disabled]),[href],select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])',
               ),
             ).filter(
-              (element) => element.getAttribute('aria-hidden') !== 'true',
+              (element) =>
+                element.getAttribute('aria-hidden') !== 'true' &&
+                element.tabIndex >= 0,
             );
             if (!focusable.length) {
               event.preventDefault();
@@ -313,6 +314,7 @@ function CommandPalette({
               key={command.id}
               role="option"
               aria-selected={index === selected}
+              tabIndex={-1}
               className={
                 'command-option' + (index === selected ? ' selected' : '')
               }
@@ -708,8 +710,8 @@ export function AppShell({
               aria-label="Open command palette"
               aria-expanded={paletteOpen}
               aria-haspopup="dialog"
-              onClick={() => {
-                paletteTrigger.current = document.activeElement as HTMLElement;
+              onClick={(event) => {
+                paletteTrigger.current = event.currentTarget;
                 setPaletteOpen(true);
               }}
             >

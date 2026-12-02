@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { AppShell } from './app-shell';
 
 const { push, pathname } = vi.hoisted(() => ({
@@ -422,7 +428,9 @@ describe('authenticated application shell', () => {
     );
     const input = screen.getByRole('combobox', { name: 'Search commands' });
     fireEvent.keyDown(input, { key: 'ArrowUp' });
-    const options = screen.getAllByRole('option');
+    const options = within(
+      screen.getByRole('listbox', { name: 'Commands' }),
+    ).getAllByRole('option');
     expect(options[options.length - 1].getAttribute('aria-selected')).toBe(
       'true',
     );

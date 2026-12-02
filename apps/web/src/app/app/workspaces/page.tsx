@@ -242,10 +242,10 @@ export default function Workspaces() {
                 maxLength={80}
                 aria-describedby="workspace-slug-help"
               />
-              <small id="workspace-slug-help" className="muted">
-                Use 2–80 lowercase letters, numbers, and single hyphens.
-              </small>
             </label>
+            <small id="workspace-slug-help" className="muted">
+              Use 2–80 lowercase letters, numbers, and single hyphens.
+            </small>
             <label>
               Workspace name
               <input
