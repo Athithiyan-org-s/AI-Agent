@@ -243,6 +243,22 @@ export default function Workspaces() {
                 aria-describedby="workspace-slug-help"
               />
             </label>
+            <label htmlFor="workspace-slug">Slug</label>
+            <input
+              id="workspace-slug"
+              value={slug}
+              onChange={(event) => {
+                setSlug(
+                  event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''),
+                );
+                setErr('');
+              }}
+              required
+              pattern="[a-z0-9]+(-[a-z0-9]+)*"
+              minLength={2}
+              maxLength={80}
+              aria-describedby="workspace-slug-help"
+            />
             <small id="workspace-slug-help" className="muted">
               Use 2–80 lowercase letters, numbers, and single hyphens.
             </small>

@@ -191,6 +191,7 @@ describe('authenticated application shell', () => {
   });
 
   it('restores focus to the command palette trigger when Escape closes it', () => {
+  it('restores focus to the command palette trigger when Escape closes it', async () => {
     render(
       <AppShell userEmail="demo@example.test">
         <p>Content</p>
@@ -201,7 +202,7 @@ describe('authenticated application shell', () => {
     });
     fireEvent.click(trigger);
     const search = screen.getByRole('combobox', { name: 'Search commands' });
-    expect(document.activeElement).toBe(search);
+    await waitFor(() => expect(document.activeElement).toBe(search));
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(
       screen.queryByRole('dialog', { name: 'Search commands' }),
@@ -246,6 +247,7 @@ describe('authenticated application shell', () => {
   });
 
   it('traps command palette focus when tabbing past the close button', () => {
+  it('wraps tab focus around the command palette controls', () => {
     render(
       <AppShell userEmail="demo@example.test">
         <p>Content</p>
@@ -255,13 +257,18 @@ describe('authenticated application shell', () => {
       screen.getByRole('button', { name: 'Open command palette' }),
     );
     const input = screen.getByRole('combobox', { name: 'Search commands' });
-    const close = screen.getByRole('button', { name: 'Close command palette' });
-    close.focus();
-    fireEvent.keyDown(close, { key: 'Tab' });
+    const options = Array.from(
+      screen
+        .getByRole('listbox', { name: 'Commands' })
+        .querySelectorAll<HTMLButtonElement>('[role="option"]'),
+    );
+    const lastOption = options[options.length - 1];
+    lastOption.focus();
+    fireEvent.keyDown(lastOption, { key: 'Tab' });
     expect(document.activeElement).toBe(input);
     input.focus();
     fireEvent.keyDown(input, { key: 'Tab', shiftKey: true });
-    expect(document.activeElement).toBe(close);
+    expect(document.activeElement).toBe(lastOption);
   });
 
   it('announces command search result counts and selection changes', () => {
@@ -431,6 +438,9 @@ describe('authenticated application shell', () => {
     const options = within(
       screen.getByRole('listbox', { name: 'Commands' }),
     ).getAllByRole('option');
+    const options = screen
+      .getByRole('listbox', { name: 'Commands' })
+      .querySelectorAll('[role="option"]');
     expect(options[options.length - 1].getAttribute('aria-selected')).toBe(
       'true',
     );

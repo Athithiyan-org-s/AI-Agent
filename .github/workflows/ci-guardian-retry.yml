@@ -9,13 +9,15 @@ on:
       - completed
 
 permissions:
-  actions: write
   contents: read
 
 jobs:
   recover:
     if: github.event.workflow_run.head_branch == 'feat/ai-platform-foundation' && github.event.workflow_run.conclusion == 'failure'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+      contents: read
     timeout-minutes: 10
     steps:
       - name: Inspect failure and retry failed jobs (maximum 3 attempts)

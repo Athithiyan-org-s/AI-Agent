@@ -3,13 +3,14 @@ on:
   push:
     branches: [feat/ai-platform-foundation]
   pull_request:
-    branches: [main]
+    branches: [main, feat/ai-platform-foundation]
   workflow_dispatch:
 permissions:
   contents: read
+# Run database validation on GitHub-hosted X64.
 jobs:
   database:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -19,12 +20,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: pnpm
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
-      - name: Check runner prerequisite (unzip)
+        run: pnpm install --frozen-lockfile
+      - name: Verify runner prerequisite (unzip)
         run: |
           if ! command -v unzip >/dev/null 2>&1; then
-            echo "::error::unzip is missing on the GitHub-hosted Ubuntu runner."
+            echo "::error::unzip is missing on the GitHub-hosted X64 runner."
             exit 1
           fi
       - name: Install Supabase CLI
@@ -34,7 +36,7 @@ jobs:
       - name: Start required local Supabase services
         run: |
           if ! docker info >/dev/null 2>&1; then
-            echo "::error::Docker daemon is unavailable on the GitHub-hosted Ubuntu runner."
+            echo "::error::Docker daemon is unavailable to the GitHub-hosted Linux X64 runner."
             exit 1
           fi
           if ! supabase start -x studio,mailpit,edge-runtime,imgproxy > /tmp/supabase-start.log 2>&1; then
@@ -68,6 +70,3 @@ jobs:
           name: supabase-database-types
           path: packages/db/src/database.types.ts
           if-no-files-found: error
-      - name: Stop disposable Supabase
-        if: always()
-        run: supabase stop >/dev/null 2>&1 || true

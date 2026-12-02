@@ -1,4 +1,4 @@
-name: Runner Verification
+name: Self-Hosted Runner Verification
 
 on:
   workflow_dispatch:
@@ -6,17 +6,20 @@ on:
     branches:
       - '**'
 
+permissions:
+  contents: read
+
 jobs:
-  github-hosted:
-    name: GitHub-Hosted Linux Runner
-    runs-on: ubuntu-latest
+  github-hosted-x64:
+    name: GitHub-hosted Linux X64
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      - name: Verify the GitHub-hosted runner
+      - name: Verify GitHub-hosted X64 runner
         run: |
-          echo "Running on an ephemeral GitHub-hosted runner."
+          echo "Running on a GitHub-hosted X64 runner."
           echo "Runner: $RUNNER_NAME"
           echo "OS: $(uname -s)"
           echo "Architecture: $(uname -m)"
@@ -27,3 +30,22 @@ jobs:
           docker --version
           echo "Docker daemon:"
           docker info
+
+  github-hosted-arm64:
+    name: GitHub-hosted Linux ARM64
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify GitHub-hosted ARM64 runner
+        run: |
+          echo "Running on the GitHub-hosted ARM64 runner."
+          echo "Runner: $RUNNER_NAME"
+          echo "OS: $(uname -s)"
+          echo "Architecture: $(uname -m)"
+          echo "User: $(whoami)"
+          echo "Working directory: $(pwd)"
+          cat /etc/os-release

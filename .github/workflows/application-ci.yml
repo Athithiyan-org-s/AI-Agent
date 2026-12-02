@@ -3,13 +3,14 @@ on:
   push:
     branches: [feat/ai-platform-foundation]
   pull_request:
-    branches: [main]
+    branches: [main, feat/ai-platform-foundation]
   workflow_dispatch:
 permissions:
   contents: read
+# Run application checks on hosted X64 and retain a separate native ARM64 check.
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
       NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
@@ -21,14 +22,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: pnpm install --no-frozen-lockfile
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - uses: supabase/setup-cli@v3
         with:
           version: v2.stable
       - name: Start disposable Supabase and apply migrations
         run: |
           if ! docker info >/dev/null 2>&1; then
-            echo "::error::Docker daemon is unavailable on the GitHub-hosted Ubuntu runner."
+            echo "::error::Docker daemon is unavailable to the GitHub-hosted Linux X64 runner."
             exit 1
           fi
           if ! supabase start -x studio,mailpit,edge-runtime,imgproxy > /tmp/supabase-start.log 2>&1; then
@@ -65,7 +67,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright install chromium
       - name: Browser, authenticated, responsive and accessibility tests
         run: pnpm e2e
       - name: Upload browser evidence
@@ -79,3 +81,30 @@ jobs:
       - name: Stop disposable Supabase
         if: always()
         run: supabase stop >/dev/null 2>&1 || true
+  arm64-compatibility:
+    name: ARM64 Compatibility (GitHub-hosted)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.22.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Formatting and whitespace
+        run: pnpm format && git diff --check
+      - name: Lint
+        run: pnpm lint
+      - name: Type-check
+        run: pnpm typecheck
+      - name: Unit tests
+        run: pnpm test
+      - name: Build
+        run: pnpm build
