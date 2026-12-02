@@ -42,3 +42,6 @@ port = 55434
 enabled = true
 port = 55435
 smtp_port = 55436
+
+[functions.deepseek-chat]
+verify_jwt = true
