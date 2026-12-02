@@ -7,11 +7,12 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-# Intentionally no concurrency group: every commit must get its own CI run.
+# All jobs use the single organization Linux X64 self-hosted runner.
+# A single self-hosted runner executes one job at a time; GitHub queues the rest.
 jobs:
   database:
-    runs-on: [self-hosted, Linux, ARM64]
-    timeout-minutes: 35
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -20,13 +21,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: pnpm
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
-      - name: Install runner prerequisite (unzip)
+      - name: Check runner prerequisite (unzip)
         run: |
           if ! command -v unzip >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y unzip
+            echo "::error::unzip is missing on the X64 self-hosted runner. Install it on the runner host before running CI."
+            exit 1
           fi
       - name: Install Supabase CLI
         uses: supabase/setup-cli@v3
@@ -35,7 +37,7 @@ jobs:
       - name: Start required local Supabase services
         run: |
           if ! docker info >/dev/null 2>&1; then
-            echo "::error::Docker daemon is unavailable to this self-hosted runner."
+            echo "::error::Docker daemon is unavailable to the single Linux X64 self-hosted runner."
             exit 1
           fi
           if ! supabase start -x studio,mailpit,edge-runtime,imgproxy > /tmp/supabase-start.log 2>&1; then
