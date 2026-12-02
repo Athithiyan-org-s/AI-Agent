@@ -14,6 +14,7 @@ export default [
       '**/dist/**',
       '**/coverage/**',
       '**/node_modules/**',
+      '**/next-env.d.ts',
     ],
   },
 ];

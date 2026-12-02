@@ -115,6 +115,9 @@ describe('workspace settings UX states', () => {
     const { rerender } = render(
       <WorkspaceSettings params={Promise.resolve({ workspaceId: 'ws-1' })} />,
     );
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith('/api/workspaces/ws-1'),
+    );
     rerender(
       <WorkspaceSettings params={Promise.resolve({ workspaceId: 'ws-2' })} />,
     );

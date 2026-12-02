@@ -708,8 +708,8 @@ export function AppShell({
               aria-label="Open command palette"
               aria-expanded={paletteOpen}
               aria-haspopup="dialog"
-              onClick={() => {
-                paletteTrigger.current = document.activeElement as HTMLElement;
+              onClick={(event) => {
+                paletteTrigger.current = event.currentTarget;
                 setPaletteOpen(true);
               }}
             >

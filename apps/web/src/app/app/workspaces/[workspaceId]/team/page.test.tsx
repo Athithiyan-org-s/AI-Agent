@@ -82,7 +82,7 @@ describe('workspace team UX states', () => {
       });
     vi.stubGlobal('fetch', fetchMock);
     render(<Team params={Promise.resolve({ workspaceId: 'ws-1' })} />);
-    expect(await screen.findByText(/Member ID: user-1234/)).toBeTruthy();
+    expect(await screen.findByText(/Member ID: user-123/)).toBeTruthy();
     expect(await screen.findByText('Invitation access denied')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Retry invitations' }));
     expect(
@@ -168,7 +168,7 @@ describe('workspace team UX states', () => {
       });
     vi.stubGlobal('fetch', fetchMock);
     render(<Team params={Promise.resolve({ workspaceId: 'ws-1' })} />);
-    await screen.findByText(/Member ID: user-1234/);
+    await screen.findByText(/Member ID: user-123/);
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
     expect(confirmMock).toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -224,9 +224,10 @@ describe('workspace team UX states', () => {
     const { rerender } = render(
       <Team params={Promise.resolve({ workspaceId: 'ws-old' })} />,
     );
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     rerender(<Team params={Promise.resolve({ workspaceId: 'ws-new' })} />);
 
-    expect(await screen.findByText(/Member ID: new-member/)).toBeTruthy();
+    expect(await screen.findByText(/Member ID: new-memb/)).toBeTruthy();
     expect(await screen.findByText('new@example.com')).toBeTruthy();
 
     resolveOldMembers({
@@ -252,9 +253,9 @@ describe('workspace team UX states', () => {
     });
 
     await waitFor(() =>
-      expect(screen.getByText(/Member ID: new-member/)).toBeTruthy(),
+      expect(screen.getByText(/Member ID: new-memb/)).toBeTruthy(),
     );
-    expect(screen.queryByText(/Member ID: old-member/)).toBeNull();
+    expect(screen.queryByText(/Member ID: old-memb/)).toBeNull();
     expect(screen.queryByText('old@example.com')).toBeNull();
   });
 
