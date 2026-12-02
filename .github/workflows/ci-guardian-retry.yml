@@ -1,0 +1,43 @@
+name: CI Guardian - Event Driven Retry
+
+on:
+  workflow_run:
+    workflows:
+      - Application CI
+      - Supabase Database CI
+    types:
+      - completed
+
+permissions:
+  contents: read
+
+jobs:
+  recover:
+    if: github.event.workflow_run.head_branch == 'feat/ai-platform-foundation' && github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+      contents: read
+    timeout-minutes: 10
+    steps:
+      - name: Inspect failure and retry failed jobs (maximum 3 attempts)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          REPO: ${{ github.repository }}
+          WORKFLOW: ${{ github.event.workflow_run.name }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          echo "Workflow: $WORKFLOW"
+          echo "Commit: $COMMIT"
+          echo "Run attempt: $RUN_ATTEMPT"
+
+          if [ "$RUN_ATTEMPT" -lt 3 ]; then
+            echo "Retrying failed jobs for this workflow run..."
+            gh api --method POST \
+              "repos/$REPO/actions/runs/$RUN_ID/rerun-failed-jobs"
+            echo "Retry request submitted."
+          else
+            echo "Retry limit reached (3 attempts). Manual investigation is required."
+          fi

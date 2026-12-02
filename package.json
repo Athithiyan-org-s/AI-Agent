@@ -1,0 +1,38 @@
+{
+  "name": "ai-agent-platform",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.22.0",
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "typecheck": "turbo typecheck",
+    "test": "turbo test",
+    "format": "prettier --check apps packages docs README.md package.json tsconfig.json turbo.json pnpm-workspace.yaml eslint.config.mjs playwright.config.ts .github/workflows/*.yml",
+    "format:write": "prettier --write apps packages docs README.md package.json tsconfig.json turbo.json pnpm-workspace.yaml eslint.config.mjs playwright.config.ts .github/workflows/*.yml",
+    "e2e": "playwright test",
+    "clean": "turbo clean && rm -rf node_modules",
+    "db:types": "supabase gen types typescript --local --schema public > packages/db/src/database.types.ts && prettier --write packages/db/src/database.types.ts",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset --local",
+    "db:test": "supabase test db",
+    "db:lint": "supabase db lint --local --schema public,private"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.29.0",
+    "@eslint/eslintrc": "3.3.1",
+    "@playwright/test": "1.55.0",
+    "eslint": "9.29.0",
+    "eslint-config-next": "15.5.6",
+    "prettier": "3.6.2",
+    "prettier-plugin-tailwindcss": "0.6.14",
+    "turbo": "2.5.6",
+    "typescript": "5.9.2",
+    "vitest": "3.2.4"
+  }
+}

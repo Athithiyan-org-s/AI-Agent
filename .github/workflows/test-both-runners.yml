@@ -1,40 +1,51 @@
-name: Test Both Runners
+name: Self-Hosted Runner Verification
 
 on:
   workflow_dispatch:
-  push:
+  pull_request:
     branches:
-      - main
+      - '**'
+
+permissions:
+  contents: read
 
 jobs:
-  github-hosted:
-    name: GitHub Hosted Runner
-    runs-on: ubuntu-latest
+  github-hosted-x64:
+    name: GitHub-hosted Linux X64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Verify GitHub-hosted X64 runner
+        run: |
+          echo "Running on a GitHub-hosted X64 runner."
+          echo "Runner: $RUNNER_NAME"
+          echo "OS: $(uname -s)"
+          echo "Architecture: $(uname -m)"
+          echo "User: $(whoami)"
+          echo "Working directory: $(pwd)"
+          cat /etc/os-release
+          echo "Docker CLI:"
+          docker --version
+          echo "Docker daemon:"
+          docker info
+
+  github-hosted-arm64:
+    name: GitHub-hosted Linux ARM64
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Test GitHub runner
+      - name: Verify GitHub-hosted ARM64 runner
         run: |
-          echo "GitHub-hosted runner is working!"
-          uname -a
-          whoami
-          pwd
-
-  self-hosted:
-    name: Debian Self-Hosted Runner
-    runs-on: [self-hosted, Linux, ARM64]
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Test Debian runner
-        run: |
-          echo "Self-hosted Debian runner is working!"
-          uname -a
-          uname -m
-          whoami
-          pwd
+          echo "Running on the GitHub-hosted ARM64 runner."
+          echo "Runner: $RUNNER_NAME"
+          echo "OS: $(uname -s)"
+          echo "Architecture: $(uname -m)"
+          echo "User: $(whoami)"
+          echo "Working directory: $(pwd)"
           cat /etc/os-release
