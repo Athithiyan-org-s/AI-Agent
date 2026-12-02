@@ -27,7 +27,7 @@ jobs:
       - name: Verify runner prerequisite (unzip)
         run: |
           if ! command -v unzip >/dev/null 2>&1; then
-            echo "::error::unzip is missing on the X64 self-hosted runner. Install it on the runner host before running CI."
+            echo "::error::unzip is missing on the GitHub-hosted X64 runner."
             exit 1
           fi
       - name: Install Supabase CLI
@@ -37,7 +37,7 @@ jobs:
       - name: Start required local Supabase services
         run: |
           if ! docker info >/dev/null 2>&1; then
-            echo "::error::Docker daemon is unavailable to the single Linux X64 self-hosted runner."
+            echo "::error::Docker daemon is unavailable to the GitHub-hosted Linux X64 runner."
             exit 1
           fi
           if ! supabase start -x studio,mailpit,edge-runtime,imgproxy > /tmp/supabase-start.log 2>&1; then

@@ -6,17 +6,20 @@ on:
     branches:
       - '**'
 
+permissions:
+  contents: read
+
 jobs:
-  self-hosted-x64:
-    name: Single Self-Hosted Linux X64 Runner
-    runs-on: [self-hosted, Linux, X64]
+  github-hosted-x64:
+    name: GitHub-hosted Linux X64
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      - name: Verify the single organization runner
+      - name: Verify GitHub-hosted X64 runner
         run: |
-          echo "Running on the single organization self-hosted X64 runner."
+          echo "Running on a GitHub-hosted X64 runner."
           echo "Runner: $RUNNER_NAME"
           echo "OS: $(uname -s)"
           echo "Architecture: $(uname -m)"

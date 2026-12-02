@@ -31,7 +31,7 @@ jobs:
       - name: Start disposable Supabase and apply migrations
         run: |
           if ! docker info >/dev/null 2>&1; then
-            echo "::error::Docker daemon is unavailable to the single Linux X64 self-hosted runner."
+            echo "::error::Docker daemon is unavailable to the GitHub-hosted Linux X64 runner."
             exit 1
           fi
           if ! supabase start -x studio,mailpit,edge-runtime,imgproxy > /tmp/supabase-start.log 2>&1; then
