@@ -7,11 +7,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-# All jobs use the single organization Linux X64 self-hosted runner.
-# A single self-hosted runner executes one job at a time; GitHub queues the rest.
+# Run database validation on GitHub-hosted X64 to avoid queueing behind the
+# single organization self-hosted runner.
 jobs:
   database:
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
