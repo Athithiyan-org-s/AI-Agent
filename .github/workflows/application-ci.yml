@@ -7,10 +7,12 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-# Intentionally no concurrency group: every commit must get its own CI run.
+# All jobs use the single organization Linux X64 self-hosted runner.
+# A single self-hosted runner executes one job at a time; GitHub queues the rest.
 jobs:
   verify:
     runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 60
     env:
       NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
     steps:
@@ -21,6 +23,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: pnpm
       - run: pnpm install --frozen-lockfile
       - uses: supabase/setup-cli@v3
         with:
@@ -28,7 +31,7 @@ jobs:
       - name: Start disposable Supabase and apply migrations
         run: |
           if ! docker info >/dev/null 2>&1; then
-            echo "::error::Docker daemon is unavailable to this self-hosted runner."
+            echo "::error::Docker daemon is unavailable to the single Linux X64 self-hosted runner."
             exit 1
           fi
           if ! supabase start -x studio,mailpit,edge-runtime,imgproxy > /tmp/supabase-start.log 2>&1; then

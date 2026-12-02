@@ -8,22 +8,25 @@ on:
 
 jobs:
   self-hosted-x64:
-    name: Self-Hosted Linux X64
+    name: Single Self-Hosted Linux X64 Runner
     runs-on: [self-hosted, Linux, X64]
-
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Verify X64 runner
+      - name: Verify the single organization runner
         run: |
-          echo "Running on the organization self-hosted X64 runner."
+          echo "Running on the single organization self-hosted X64 runner."
           echo "Runner: $RUNNER_NAME"
           echo "OS: $(uname -s)"
           echo "Architecture: $(uname -m)"
           echo "User: $(whoami)"
           echo "Working directory: $(pwd)"
           cat /etc/os-release
+          echo "Docker CLI:"
+          docker --version
+          echo "Docker daemon:"
+          docker info
 
   github-hosted-arm64:
     name: GitHub-hosted Linux ARM64
