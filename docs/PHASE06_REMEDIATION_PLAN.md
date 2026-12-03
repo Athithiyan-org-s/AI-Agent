@@ -18,9 +18,9 @@
 
 | Requirement | Current status | Required work |
 |---|---|---|
-| Agent definition | Typed contracts and create/list API; budget and allowlist metadata exist | Add versioning, memory scope persistence, update/delete and provider registry reference validation |
+| Agent definition | Typed contracts, memory-scope persistence and create/list API; budget and allowlist metadata exist | Add versioning, update/delete and provider registry reference validation |
 | Durable runs | Tables and authenticated APIs exist | Worker lease, heartbeat, queue claiming and recovery |
-| Lifecycle | Queued/running/approval/terminal states and DB trigger exist | Worker-driven transitions, approval/resume endpoint and race tests |
+| Lifecycle | Queued/running/awaiting_approval/terminal states and DB trigger exist | Worker-driven transitions, approval/resume endpoint and race tests |
 | Budgets | Step/time/output values are bounded in schema | Enforce actual deadline, steps, tokens, concurrency and workspace/user quotas during execution |
 | Tenant isolation | Server Supabase client and workspace RLS | Cross-tenant API/event tests for all routes |
 | Provider abstraction | Blocked on Issue #2 | Evidence-backed free-only adapters, routing, quota reservation and paid/trial/unknown negative tests |
@@ -41,14 +41,19 @@
 ## File-level implementation evidence
 
 - `supabase/migrations/20261203000100_agent_runtime_foundation.sql`: migration normalized to three table definitions, two valid PL/pgSQL bodies and one policy set.
-- `packages/db/src/database.types.ts`: run/event table types and relationships added.
+- `packages/db/src/database.types.ts`: run/event table types and relationships added; agent memory-scope field typed.
 - `apps/web/src/app/api/agent-runs/route.ts`: authenticated create/list, schema validation, idempotent replay and conflict handling.
 - `apps/web/src/app/api/agent-runs/route.test.ts`: authentication, validation, workspace list, creation and idempotent replay cases.
-- `apps/web/src/app/api/agent-runs/[runId]/route.ts`: run retrieval and creator-only cancellation.
+- `apps/web/src/app/api/agent-runs/[runId]/route.ts`: run retrieval and creator-only cancellation; lifecycle uses `awaiting_approval`.
 - `apps/web/src/app/api/agent-runs/[runId]/events/route.ts`: ordered event replay with a sequence cursor.
 - `supabase/functions/deepseek-chat/index.ts`: authenticated fail-closed provider gate; no provider call.
 - `apps/web/src/app/app/chat/chat-client.tsx`: honest disabled provider state.
 - `docs/integrations/deepseek.md`: updated provider safety instructions.
+
+## Additional contract alignment
+
+- Agent configuration persists a bounded `memory_scope` value (`conversation` or `run`). This is context scoping metadata, not a persistent memory implementation.
+- Lifecycle status/event naming is standardized to `awaiting_approval`.
 
 ## Actual test and CI status
 

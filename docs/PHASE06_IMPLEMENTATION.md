@@ -103,3 +103,11 @@ This report follows the newer, explicit Issue #5 / Issue #11 workstream mapping 
 ### Current verification state
 
 No local package, database or edge-function test command has been executed. The connector session does not provide a checked-out repository, pnpm installation, Supabase CLI or PostgreSQL service. The current commits therefore require Application CI and Database CI before acceptance. No live inference or deployment is claimed.
+
+
+## 9. Agent context and lifecycle contract alignment
+
+- Added `memory_scope` to agent definitions with the bounded values `conversation` and `run`. This identifies context boundaries only; it does not implement persistent Phase 08 memory.
+- Standardized the approval-waiting status/event identifier to `awaiting_approval` across the migration, shared contracts and cancellation API, matching the roadmap terminology.
+- Updated generated database types and agent create API to persist and return the context scope.
+- Commit: `b592bc5d63a7fc4f46fffe897d11545453d34d09`.
