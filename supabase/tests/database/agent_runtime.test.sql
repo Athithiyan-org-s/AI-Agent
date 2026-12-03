@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(16);
 
 select ok(to_regclass('public.agents') is not null, 'agent definitions table exists');
 select ok(to_regclass('public.agent_runs') is not null, 'durable agent runs table exists');
