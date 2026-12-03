@@ -71,3 +71,9 @@ This report follows the newer, explicit Issue #5 / Issue #11 workstream mapping 
 ## 7. Completion decision
 
 **Phase 06 is not complete.** The current increment establishes initial contracts and persistence foundations only. The provider dependency, worker, authenticated APIs, full streaming/cancellation behavior, generated DB types, comprehensive tests and successful Application/Database CI remain outstanding.
+
+### CI correction log (2026-12-03)
+
+- Database CI run [47147823902](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47147823902) reached migration replay and reported a syntax error in the new `agent_runs.idempotency_key` check expression. The migration line was corrected in commit `9f866e78e669eb9dfa11b6e81a69a1403f7ccf8a` to use a bounded length constraint; the API contract retains the allowed-character validation.
+- The failed run stopped during Supabase startup/migration application, before DB lint, pgTAP, type generation or application type-check. A successful rerun is still required.
+- Application CI run [47147823890](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47147823890) failed its ARM64 formatting job on the two pre-existing Phase 05 TSX syntax errors listed above. Its X64 job later failed at the same disposable Supabase migration startup because it used the pre-fix commit.
