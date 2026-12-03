@@ -41,6 +41,7 @@ create table public.agent_runs (
   finished_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
+  constraint agent_runs_id_workspace_unique unique (id, workspace_id),
   constraint agent_runs_agent_workspace_fk
     foreign key (agent_id, workspace_id) references public.agents(id, workspace_id) on delete cascade,
   constraint agent_runs_idempotency_unique unique (workspace_id, created_by, idempotency_key),
@@ -91,13 +92,20 @@ alter table public.agent_runs force row level security;
 alter table public.agent_run_events enable row level security;
 alter table public.agent_run_events force row level security;
 
-grant select, insert, delete on public.agents to authenticated;
+grant select, delete on public.agents to authenticated;
+grant insert (
+  workspace_id, created_by, name, instructions, provider_id, model_id,
+  tool_allowlist, autonomy_level, max_steps, timeout_ms, max_output_tokens
+) on public.agents to authenticated;
 grant update (
   name, instructions, provider_id, model_id, tool_allowlist, autonomy_level,
   max_steps, timeout_ms, max_output_tokens
 ) on public.agents to authenticated;
-grant select, insert on public.agent_runs to authenticated;
-grant update (status) on public.agent_runs to authenticated;
+grant select on public.agent_runs to authenticated;
+grant insert (
+  workspace_id, agent_id, created_by, idempotency_key, input, correlation_id
+) on public.agent_runs to authenticated;
+grant update (status, finished_at) on public.agent_runs to authenticated;
 grant select on public.agent_run_events to authenticated;
 
 grant all on public.agents, public.agent_runs, public.agent_run_events to service_role;
@@ -148,7 +156,7 @@ create policy agent_runs_insert_creator
     and (select private.is_workspace_member(workspace_id))
     and exists (
       select 1 from public.agents a
-      where a.id = agent_id and a.workspace_id = workspace_id
+      where a.id = agent_runs.agent_id and a.workspace_id = agent_runs.workspace_id
     )
   );
 
