@@ -30,7 +30,8 @@ create table public.agent_runs (
   workspace_id uuid not null references public.workspaces(id) on delete cascade,
   agent_id uuid not null,
   created_by uuid not null references auth.users(id) on delete restrict,
-  idempotency_key text not null check (idempotency_key ~ '^[a-zA-Z0-9._:-]{1,128}  input text not null check (length(btrim(input)) between 1 and 32000),
+  idempotency_key text not null check (length(idempotency_key) between 1 and 128),
+  input text not null check (length(btrim(input)) between 1 and 32000),
   status text not null default 'queued'
     check (status in ('queued', 'running', 'waiting_approval', 'completed', 'failed', 'cancelled')),
   output text,
