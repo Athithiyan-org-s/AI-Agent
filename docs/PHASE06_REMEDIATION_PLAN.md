@@ -71,7 +71,7 @@ No test command has been executed in this GitHub-only session. The connector can
 Do not mark Phase 06 complete until these checks pass on the final PR head and the worker/provider requirements are implemented.
 
 
-## Evidence-based blocker register — PR #27 head `2ba2dbdde358284d43e477906ef591ed2e690068`
+## Evidence-based blocker register — PR #27 pre-register baseline `2ba2dbdde358284d43e477906ef591ed2e690068` (register committed at `bf313ccc663187778cc494c7d8ca8188e8c94bde`)
 
 This register separates confirmed source/repository facts from execution results that are unavailable. “Unverified” is not a pass and is not described as a confirmed runtime failure.
 
@@ -94,7 +94,7 @@ This register separates confirmed source/repository facts from execution results
 
 ### Live review metadata snapshot
 
-- PR #27 is open, draft, targets `Develop`, head `2ba2dbdde358284d43e477906ef591ed2e690068`, and is not merged.
+- PR #27 is open, draft, targets `Develop`, and is not merged. The blocker-register commit is `bf313ccc663187778cc494c7d8ca8188e8c94bde`.
 - GitHub returned zero submitted PR reviews and zero inline review threads. No formal requested-change review or unresolved inline thread was returned. This does **not** remove the acceptance criteria in Issue #5.
 - Current-head PR-triggered workflow query returned Self-Hosted Runner Verification run `47157471460` only; it completed successfully. It is infrastructure verification, not application/database validation.
 - Combined commit status query returned an empty status list. Required branch-protection checks could not be inspected because the branch-protection API returned 403.
