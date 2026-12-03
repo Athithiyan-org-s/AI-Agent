@@ -21,6 +21,7 @@ export type Database = {
           created_by: string;
           id: string;
           instructions: string;
+          memory_scope: string;
           max_output_tokens: number;
           max_steps: number;
           model_id: string;
@@ -37,6 +38,7 @@ export type Database = {
           created_by: string;
           id?: string;
           instructions: string;
+          memory_scope?: string;
           max_output_tokens?: number;
           max_steps?: number;
           model_id: string;
@@ -53,6 +55,7 @@ export type Database = {
           created_by?: string;
           id?: string;
           instructions?: string;
+          memory_scope?: string;
           max_output_tokens?: number;
           max_steps?: number;
           model_id?: string;

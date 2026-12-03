@@ -57,7 +57,7 @@ export async function PATCH(_request: Request, context: RouteContext) {
   if (current.data.status === 'cancelled') {
     return NextResponse.json({ run: current.data, cancelled: true });
   }
-  if (!['queued', 'running', 'waiting_approval'].includes(current.data.status)) {
+  if (!['queued', 'running', 'awaiting_approval'].includes(current.data.status)) {
     return NextResponse.json({ error: 'A terminal run cannot be cancelled.' }, { status: 409 });
   }
 
@@ -65,7 +65,7 @@ export async function PATCH(_request: Request, context: RouteContext) {
     .from('agent_runs')
     .update({ status: 'cancelled' })
     .eq('id', runId)
-    .in('status', ['queued', 'running', 'waiting_approval'])
+    .in('status', ['queued', 'running', 'awaiting_approval'])
     .select(runFields)
     .maybeSingle();
 

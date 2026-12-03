@@ -106,6 +106,7 @@ describe('agent definitions API', () => {
         workspace_id: workspaceId,
         created_by: 'user-id',
         name: 'Support agent',
+        memory_scope: 'conversation',
         autonomy_level: 'supervised',
         max_steps: 8,
       }),

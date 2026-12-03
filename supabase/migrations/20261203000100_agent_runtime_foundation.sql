@@ -11,6 +11,7 @@ create table public.agents (
   provider_id text not null check (length(btrim(provider_id)) between 1 and 80),
   model_id text not null check (length(btrim(model_id)) between 1 and 160),
   tool_allowlist text[] not null default '{}',
+  memory_scope text not null default 'conversation' check (memory_scope in ('conversation', 'run')),
   autonomy_level text not null default 'supervised'
     check (autonomy_level in ('supervised', 'assisted', 'autonomous')),
   max_steps integer not null default 8 check (max_steps between 1 and 25),
@@ -33,7 +34,7 @@ create table public.agent_runs (
   idempotency_key text not null check (length(idempotency_key) between 1 and 128),
   input text not null check (length(btrim(input)) between 1 and 32000),
   status text not null default 'queued'
-    check (status in ('queued', 'running', 'waiting_approval', 'completed', 'failed', 'cancelled')),
+    check (status in ('queued', 'running', 'awaiting_approval', 'completed', 'failed', 'cancelled')),
   output text,
   error_code text,
   correlation_id uuid not null default gen_random_uuid(),
@@ -66,7 +67,7 @@ create table public.agent_run_events (
   correlation_id uuid not null,
   event_type text not null check (event_type in (
     'run.started', 'run.progress', 'run.output.delta', 'run.output.completed',
-    'run.waiting_approval', 'run.failed', 'run.cancelled'
+    'run.awaiting_approval', 'run.failed', 'run.cancelled'
   )),
   payload jsonb not null default '{}'::jsonb,
   occurred_at timestamptz not null default now(),
@@ -115,8 +116,8 @@ begin
 
   if not (
     (old.status = 'queued' and new.status in ('running', 'cancelled'))
-    or (old.status = 'running' and new.status in ('waiting_approval', 'completed', 'failed', 'cancelled'))
-    or (old.status = 'waiting_approval' and new.status in ('running', 'failed', 'cancelled'))
+    or (old.status = 'running' and new.status in ('awaiting_approval', 'completed', 'failed', 'cancelled'))
+    or (old.status = 'awaiting_approval' and new.status in ('running', 'failed', 'cancelled'))
   ) then
     raise exception 'invalid agent run status transition: % -> %', old.status, new.status
       using errcode = '23514';
@@ -149,10 +150,10 @@ alter table public.agent_run_events force row level security;
 grant select, delete on public.agents to authenticated;
 grant insert (
   workspace_id, created_by, name, instructions, provider_id, model_id,
-  tool_allowlist, autonomy_level, max_steps, timeout_ms, max_output_tokens
+  tool_allowlist, memory_scope, autonomy_level, max_steps, timeout_ms, max_output_tokens
 ) on public.agents to authenticated;
 grant update (
-  name, instructions, provider_id, model_id, tool_allowlist, autonomy_level,
+  name, instructions, provider_id, model_id, tool_allowlist, memory_scope, autonomy_level,
   max_steps, timeout_ms, max_output_tokens
 ) on public.agents to authenticated;
 grant select on public.agent_runs to authenticated;
@@ -220,7 +221,7 @@ create policy agent_runs_cancel_own
   on public.agent_runs for update to authenticated
   using (
     created_by = (select auth.uid())
-    and status in ('queued', 'running', 'waiting_approval')
+    and status in ('queued', 'running', 'awaiting_approval')
     and (select private.is_workspace_member(workspace_id))
   )
   with check (

@@ -18,6 +18,7 @@ export const agentDefinitionSchema = z.object({
     modelId: z.string().trim().min(1).max(160),
   }).strict(),
   toolAllowlist: z.array(z.string().trim().min(1).max(100)).max(50).default([]),
+  memoryScope: z.enum(['conversation', 'run']).default('conversation'),
   autonomy: agentAutonomySchema.default('supervised'),
   budget: agentBudgetSchema.default({}),
 }).strict();
@@ -33,7 +34,7 @@ export const agentRunCreateSchema = z.object({
 export const agentRunStatusSchema = z.enum([
   'queued',
   'running',
-  'waiting_approval',
+  'awaiting_approval',
   'completed',
   'failed',
   'cancelled',
@@ -48,7 +49,7 @@ export const agentRunEventSchema = z.object({
     'run.progress',
     'run.output.delta',
     'run.output.completed',
-    'run.waiting_approval',
+    'run.awaiting_approval',
     'run.failed',
     'run.cancelled',
   ]),
@@ -64,8 +65,8 @@ export type AgentRunEvent = z.infer<typeof agentRunEventSchema>;
 
 const allowedTransitions: Record<AgentRunStatus, readonly AgentRunStatus[]> = {
   queued: ['running', 'cancelled'],
-  running: ['waiting_approval', 'completed', 'failed', 'cancelled'],
-  waiting_approval: ['running', 'failed', 'cancelled'],
+  running: ['awaiting_approval', 'completed', 'failed', 'cancelled'],
+  awaiting_approval: ['running', 'failed', 'cancelled'],
   completed: [],
   failed: [],
   cancelled: [],

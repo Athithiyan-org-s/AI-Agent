@@ -6,7 +6,7 @@ import { createSupabaseServerClient } from '@/server/supabase/server';
 const createAgentSchema = agentDefinitionSchema.omit({ id: true });
 const workspaceIdSchema = z.string().uuid();
 const agentFields =
-  'id,workspace_id,created_by,name,instructions,provider_id,model_id,tool_allowlist,autonomy_level,max_steps,timeout_ms,max_output_tokens,created_at,updated_at';
+  'id,workspace_id,created_by,name,instructions,provider_id,model_id,tool_allowlist,memory_scope,autonomy_level,max_steps,timeout_ms,max_output_tokens,created_at,updated_at';
 
 export async function GET(request: Request) {
   const supabase = await createSupabaseServerClient();
@@ -76,6 +76,7 @@ export async function POST(request: Request) {
       provider_id: definition.model.providerId,
       model_id: definition.model.modelId,
       tool_allowlist: definition.toolAllowlist,
+      memory_scope: definition.memoryScope,
       autonomy_level: definition.autonomy,
       max_steps: definition.budget.maxSteps,
       timeout_ms: definition.budget.timeoutMs,

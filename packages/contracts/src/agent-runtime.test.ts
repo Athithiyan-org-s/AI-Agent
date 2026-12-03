@@ -22,6 +22,7 @@ describe('agent runtime contracts', () => {
     expect(parsed.budget.timeoutMs).toBe(60_000);
     expect(parsed.autonomy).toBe('supervised');
     expect(parsed.toolAllowlist).toEqual([]);
+    expect(parsed.memoryScope).toBe('conversation');
   });
 
   it('rejects unbounded execution budgets and unknown fields', () => {
@@ -72,8 +73,8 @@ describe('agent runtime contracts', () => {
 
   it('allows only forward lifecycle transitions and keeps terminal states final', () => {
     expect(canTransitionAgentRun('queued', 'running')).toBe(true);
-    expect(canTransitionAgentRun('running', 'waiting_approval')).toBe(true);
-    expect(canTransitionAgentRun('waiting_approval', 'running')).toBe(true);
+    expect(canTransitionAgentRun('running', 'awaiting_approval')).toBe(true);
+    expect(canTransitionAgentRun('awaiting_approval', 'running')).toBe(true);
     expect(canTransitionAgentRun('completed', 'running')).toBe(false);
     expect(canTransitionAgentRun('failed', 'completed')).toBe(false);
     expect(canTransitionAgentRun('cancelled', 'running')).toBe(false);
