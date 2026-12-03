@@ -190,7 +190,6 @@ describe('authenticated application shell', () => {
     expect(screen.queryByRole('option', { name: /Go to Agents/ })).toBeNull();
   });
 
-  it('restores focus to the command palette trigger when Escape closes it', () => {
   it('restores focus to the command palette trigger when Escape closes it', async () => {
     render(
       <AppShell userEmail="demo@example.test">
@@ -246,7 +245,6 @@ describe('authenticated application shell', () => {
     expect(main.hasAttribute('inert')).toBe(false);
   });
 
-  it('traps command palette focus when tabbing past the close button', () => {
   it('wraps tab focus around the command palette controls', () => {
     render(
       <AppShell userEmail="demo@example.test">
@@ -438,9 +436,6 @@ describe('authenticated application shell', () => {
     const options = within(
       screen.getByRole('listbox', { name: 'Commands' }),
     ).getAllByRole('option');
-    const options = screen
-      .getByRole('listbox', { name: 'Commands' })
-      .querySelectorAll('[role="option"]');
     expect(options[options.length - 1].getAttribute('aria-selected')).toBe(
       'true',
     );
