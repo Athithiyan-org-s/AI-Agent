@@ -14,6 +14,65 @@ export type Database = {
   };
   public: {
     Tables: {
+      agents: {
+        Row: {
+          autonomy_level: string;
+          created_at: string;
+          created_by: string;
+          id: string;
+          instructions: string;
+          max_output_tokens: number;
+          max_steps: number;
+          model_id: string;
+          name: string;
+          provider_id: string;
+          timeout_ms: number;
+          tool_allowlist: string[];
+          updated_at: string;
+          workspace_id: string;
+        };
+        Insert: {
+          autonomy_level?: string;
+          created_at?: string;
+          created_by: string;
+          id?: string;
+          instructions: string;
+          max_output_tokens?: number;
+          max_steps?: number;
+          model_id: string;
+          name: string;
+          provider_id: string;
+          timeout_ms?: number;
+          tool_allowlist?: string[];
+          updated_at?: string;
+          workspace_id: string;
+        };
+        Update: {
+          autonomy_level?: string;
+          created_at?: string;
+          created_by?: string;
+          id?: string;
+          instructions?: string;
+          max_output_tokens?: number;
+          max_steps?: number;
+          model_id?: string;
+          name?: string;
+          provider_id?: string;
+          timeout_ms?: number;
+          tool_allowlist?: string[];
+          updated_at?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'agents_workspace_id_fkey';
+            columns: ['workspace_id'];
+            isOneToOne: false;
+            referencedRelation: 'workspaces';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       audit_events: {
         Row: {
           actor_user_id: string | null;
