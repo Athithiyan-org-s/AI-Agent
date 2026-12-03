@@ -11,7 +11,7 @@
 - Existing app API routes on Develop cover health/readiness, invitations, profile and workspace operations. No durable agent-run API or worker was present in the inspected Develop API route tree.
 - The app shell explicitly presents AI modules as planned placeholders. Phase 05 documentation says AI execution and provider integrations were excluded from that phase.
 - Existing workspace authorization helpers include `private.is_workspace_member` and `private.can_manage_workspace`; the Phase 06 migration reuses them instead of adding a parallel membership model.
-- Existing open PR #27 adds an authenticated DeepSeek chat route/UI and Vault-backed credential access. Its own description lists persistence, cancellation, retries and usage metering as out of scope; live inference and full Application/Database CI are not verified.
+- The current PR #27 branch contains authenticated agent/run persistence APIs and a DeepSeek Edge Function that deliberately fails closed with `FREE_PROVIDER_NOT_VERIFIED`. The chat surface is disabled; there is no verified provider gateway, worker, live inference, or production-ready AI execution path.
 - Issue #2 remains open and requires a provider abstraction with strict free-only routing. The DeepSeek-specific route is not evidence of a verified free-only provider gateway and must not be used as a paid fallback.
 
 ## 2. Phase ownership conflict — requires roadmap reconciliation
@@ -51,13 +51,13 @@ This report follows the newer, explicit Issue #5 / Issue #11 workstream mapping 
 - `apps/web/src/app/api/agents/route.ts`: authenticated workspace-scoped agent listing and creation API. User identity is derived from the verified Supabase session; workspace access remains enforced by RLS; request bodies are validated against the shared Zod contract.
 - `apps/web/src/app/api/agents/route.test.ts`: route tests for unauthenticated access, workspace input validation, RLS-scoped listing, invalid definitions, authenticated creation and permission denial.
 
-- `.github/workflows/application-ci.yml` and `.github/workflows/database-ci.yml`: add Develop as a pull-request target so those checks can validate PRs into the integration branch.
+- `.github/workflows/application-ci.yml` and `.github/workflows/database-ci.yml`: on the current branch they still target `main` and `feat/ai-platform-foundation`, not `Develop`. PR #25 owns the trigger correction and remains a separate dependency; this PR must not claim that Develop-target CI is enabled until the base workflow configuration is corrected and verified.
 
 ## 5. Verification status
 
 - GitHub commits exist on the implementation branch; no direct commit was made to Develop.
 - Self-Hosted Runner Verification passed on the branch's intermediate commits. This workflow only validates runner prerequisites; it does not run the application or database test suites.
-- Application CI and Database CI have not yet produced runs for the current PR head. The Develop branch versions of those workflows did not include Develop as a pull-request target, which prevented the PR from receiving those checks. The trigger correction is committed in this PR branch but still needs to be present on the base branch for reliable subsequent PR validation.
+- The only workflow observed on the latest PR head was Self-Hosted Runner Verification (run `47156994659`), whose X64 and ARM64 runner jobs passed. It does not run application or database checks. Application CI and Database CI did not produce runs for the current PR head because the checked-in workflow filters still omit `Develop`. PR #25 is the separate owner of that correction and remains open/draft.
 - No local build, lint, typecheck, unit test, migration replay, pgTAP, deployment or live inference result is claimed in this report. The newly added agent-definition API tests are committed but have not yet been executed.
 - The hosted database has not been modified by this migration.
 
