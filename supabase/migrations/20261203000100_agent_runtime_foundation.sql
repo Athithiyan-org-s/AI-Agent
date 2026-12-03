@@ -105,6 +105,39 @@ create trigger agent_runs_cancelled_at
   before update of status on public.agent_runs
   for each row execute function private.set_agent_run_cancelled_at();
 
+create or replace function private.guard_agent_run_status_transition()
+returns trigger language plpgsql security definer set search_path=''
+as $
+begin
+  if new.status = old.status then
+    return new;
+  end if;
+
+  if not (
+    (old.status = 'queued' and new.status in ('running', 'cancelled'))
+    or (old.status = 'running' and new.status in ('waiting_approval', 'completed', 'failed', 'cancelled'))
+    or (old.status = 'waiting_approval' and new.status in ('running', 'failed', 'cancelled'))
+  ) then
+    raise exception 'invalid agent run status transition: % -> %', old.status, new.status
+      using errcode = '23514';
+  end if;
+
+  if new.status = 'running' and new.started_at is null then
+    new.started_at := now();
+  end if;
+  if new.status in ('completed', 'failed', 'cancelled') and new.finished_at is null then
+    new.finished_at := now();
+  end if;
+  return new;
+end;
+$;
+revoke all on function private.guard_agent_run_status_transition() from public, anon, authenticated;
+
+create trigger agent_runs_status_transition
+  before update of status on public.agent_runs
+  for each row execute function private.guard_agent_run_status_transition();
+
+
 
 alter table public.agents enable row level security;
 alter table public.agents force row level security;
