@@ -27,11 +27,11 @@ This report follows the newer, explicit Issue #5 / Issue #11 workstream mapping 
 
 | Requirement | Priority | Dependencies | Baseline status | Current branch status | Acceptance evidence still required |
 |---|---|---|---|---|---|
-| P06-01 Typed agent definitions/configuration | Critical | Shared contracts | Missing | Partial: Zod schema and unit tests added | Application CI, contract review, API integration |
+| P06-01 Typed agent definitions/configuration | Critical | Shared contracts | Missing | Partial: Zod schema, unit tests and authenticated list/create API added | Application CI, contract review, update/delete API coverage |
 | P06-02 Durable agent/task persistence | Critical | Supabase/RLS | Missing | Partial: agents, agent_runs and agent_run_events migration added | Database CI, generated DB types, migration replay |
 | P06-03 Lifecycle state machine | Critical | P06-02 | Missing | Partial: transition contract and DB transition trigger | pgTAP transition matrix, worker integration |
 | P06-04 Bounded execution budgets | Critical | P06-01, P06-06 | Missing | Partial: bounded schema and DB constraints | Runtime enforcement for duration, steps, concurrency and output |
-| P06-05 User/workspace isolation | Critical | Existing Auth/RLS | Foundation exists | Partial: new RLS policies reuse workspace membership helpers | Cross-tenant pgTAP and API authorization tests |
+| P06-05 User/workspace isolation | Critical | Existing Auth/RLS | Foundation exists | Partial: agent API uses authenticated Supabase server client and existing workspace RLS | Cross-tenant pgTAP and API authorization tests |
 | P06-06 Free-only provider integration | Critical | Issue #2 | Not verified | Blocked: no verified free-only gateway contract in this branch | Issue #2 adapter, eligibility evidence and paid-route negative tests |
 | P06-07 Context assembly/history | High | P06-02, P06-06 | Missing | Not started | Conversation persistence and context isolation tests |
 | P06-08 Ordered correlated streaming | High | P06-02, P06-06 | Missing | Partial: event contract/table only | Worker event append, replay, ordering and reconnect tests |
@@ -47,6 +47,10 @@ This report follows the newer, explicit Issue #5 / Issue #11 workstream mapping 
 - `packages/contracts/src/index.ts`: exports runtime contracts.
 - `supabase/migrations/20261203000100_agent_runtime_foundation.sql`: tenant-scoped agent definitions, durable runs/events, constraints, indexes, forced RLS, restricted grants, cancellation and transition triggers.
 - `supabase/tests/database/agent_runtime.test.sql`: pgTAP checks for RLS, privileges, run creation, invalid transition rejection, cancellation and tenant isolation.
+- `packages/db/src/database.types.ts`: add the Phase 06 agent-definition table types so the application API can use the typed Supabase client.
+- `apps/web/src/app/api/agents/route.ts`: authenticated workspace-scoped agent listing and creation API. User identity is derived from the verified Supabase session; workspace access remains enforced by RLS; request bodies are validated against the shared Zod contract.
+- `apps/web/src/app/api/agents/route.test.ts`: route tests for unauthenticated access, workspace input validation, RLS-scoped listing, invalid definitions, authenticated creation and permission denial.
+
 - `.github/workflows/application-ci.yml` and `.github/workflows/database-ci.yml`: add Develop as a pull-request target so those checks can validate PRs into the integration branch.
 
 ## 5. Verification status
@@ -54,7 +58,7 @@ This report follows the newer, explicit Issue #5 / Issue #11 workstream mapping 
 - GitHub commits exist on the implementation branch; no direct commit was made to Develop.
 - Self-Hosted Runner Verification passed on the branch's intermediate commits. This workflow only validates runner prerequisites; it does not run the application or database test suites.
 - Application CI and Database CI have not yet produced runs for the current PR head. The Develop branch versions of those workflows did not include Develop as a pull-request target, which prevented the PR from receiving those checks. The trigger correction is committed in this PR branch but still needs to be present on the base branch for reliable subsequent PR validation.
-- No local build, lint, typecheck, unit test, migration replay, pgTAP, deployment or live inference result is claimed in this report.
+- No local build, lint, typecheck, unit test, migration replay, pgTAP, deployment or live inference result is claimed in this report. The newly added agent-definition API tests are committed but have not yet been executed.
 - The hosted database has not been modified by this migration.
 
 ## 6. Remaining implementation
