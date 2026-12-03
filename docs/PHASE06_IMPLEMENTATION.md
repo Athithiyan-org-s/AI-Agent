@@ -81,3 +81,25 @@ This report follows the newer, explicit Issue #5 / Issue #11 workstream mapping 
 - Database CI run [47147823902](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47147823902) reached migration replay and reported a syntax error in the new `agent_runs.idempotency_key` check expression. The migration line was corrected in commit `9f866e78e669eb9dfa11b6e81a69a1403f7ccf8a` to use a bounded length constraint; the API contract retains the allowed-character validation.
 - The failed run stopped during Supabase startup/migration application, before DB lint, pgTAP, type generation or application type-check. A successful rerun is still required.
 - Application CI run [47147823890](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47147823890) failed its ARM64 formatting job on the two pre-existing Phase 05 TSX syntax errors listed above. Its X64 job later failed at the same disposable Supabase migration startup because it used the pre-fix commit.
+
+
+## 8. Full remediation review — 2026-12-03
+
+### Confirmed source defects
+
+- The Phase 06 migration contained repeated trailing SQL fragments, duplicate policy/comment definitions and invalid single-dollar PL/pgSQL delimiters. It was rebuilt as one canonical migration.
+- Generated database types omitted `agent_runs` and `agent_run_events`. Both table definitions and relationships have now been added.
+- The branch had no authenticated run API. Run creation/listing, detail, creator-only cancellation and ordered event replay routes have now been added.
+- The DeepSeek Edge Function bypassed Issue #2's free-only provider gate. It now authenticates the caller and returns `FREE_PROVIDER_NOT_VERIFIED` before Vault access or provider network calls. The chat interface is visibly disabled.
+- No durable worker, execution loop, lease/heartbeat, recovery, context assembler, retry scheduler, concurrency enforcement or runtime usage accounting exists yet.
+- CI trigger changes remain owned by PR #25; this branch does not duplicate them.
+- `docs/roadmap.md`, `docs/ROADMAP.md` and Issues #5/#11 still disagree on phase numbering. Owner reconciliation is required.
+
+### Remediation commits
+
+- `6c9c43b915d517f21e5a01ad03b43789c9821614`: canonical migration repair and generated run/event database types.
+- `8bc9a71d66027c858ae30ad6f9c16ad55669c6a8`: authenticated run APIs, idempotency handling, cancellation and ordered event replay.
+
+### Current verification state
+
+No local package, database or edge-function test command has been executed. The connector session does not provide a checked-out repository, pnpm installation, Supabase CLI or PostgreSQL service. The current commits therefore require Application CI and Database CI before acceptance. No live inference or deployment is claimed.

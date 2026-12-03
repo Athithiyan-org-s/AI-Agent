@@ -82,19 +82,19 @@ export function DeepSeekChat() {
     <section style={{ display: 'grid', gap: '1rem', maxWidth: '58rem', margin: '0 auto', minHeight: '65vh' }}>
       <header className="page-title-row">
         <div>
-          <p className="page-eyebrow">AI workspace · Live provider</p>
+          <p className="page-eyebrow">AI workspace · Provider access restricted</p>
           <h1>DeepSeek Chat</h1>
-          <p className="muted" style={{ marginTop: '.4rem' }}>Requests use your authenticated Supabase session. The provider key never reaches the browser.</p>
+          <p className="muted" style={{ marginTop: '.4rem' }}>Provider requests are disabled until free-only eligibility is verified.</p>
         </div>
-        <span className="page-status-pill"><span className="status-dot" /> Backend configured</span>
+        <span className="page-status-pill" role="status">Provider access disabled</span>
       </header>
 
       <div aria-live="polite" style={{ display: 'grid', alignContent: 'start', gap: '.85rem', flex: 1, minHeight: '20rem', padding: '1rem', border: '1px solid hsl(var(--border))', borderRadius: '1rem', background: 'hsl(var(--surface))' }}>
         {messages.length === 0 ? (
           <div style={{ margin: 'auto', textAlign: 'center', maxWidth: '26rem', padding: '2rem 1rem' }}>
             <div className="placeholder-illustration" style={{ margin: '0 auto 1rem' }}>✦</div>
-            <h2 style={{ margin: 0 }}>Start a conversation</h2>
-            <p className="muted">Choose a DeepSeek model and send a message. Responses stream from the provider.</p>
+            <h2 style={{ margin: 0 }}>Provider verification pending</h2>
+            <p className="muted">Chat will be available after a provider passes the free-only verification checks.</p>
           </div>
         ) : messages.map((message, index) => (
           <article key={index} style={{ justifySelf: message.role === 'user' ? 'end' : 'stretch', width: message.role === 'user' ? 'fit-content' : '100%', maxWidth: '90%', padding: '.85rem 1rem', borderRadius: '.9rem', background: message.role === 'user' ? 'hsl(var(--accent))' : 'hsl(var(--secondary))', overflowWrap: 'anywhere', whiteSpace: 'pre-wrap', lineHeight: 1.65 }}>
@@ -110,15 +110,15 @@ export function DeepSeekChat() {
       <form onSubmit={submit} style={{ display: 'grid', gap: '.65rem', border: '1px solid hsl(var(--border))', borderRadius: '1rem', padding: '.85rem', background: 'hsl(var(--surface))' }}>
         <label style={{ display: 'grid', gap: '.35rem', maxWidth: '18rem', fontSize: '.78rem', fontWeight: 600 }}>
           Model
-          <select value={model} onChange={(event) => setModel(event.target.value as typeof model)} disabled={busy} style={{ border: '1px solid hsl(var(--border))', borderRadius: '.65rem', padding: '.6rem', background: 'hsl(var(--surface))', color: 'hsl(var(--foreground))' }}>
+          <select value={model} onChange={(event) => setModel(event.target.value as typeof model)} disabled style={{ border: '1px solid hsl(var(--border))', borderRadius: '.65rem', padding: '.6rem', background: 'hsl(var(--surface))', color: 'hsl(var(--foreground))' }}>
             {models.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
           </select>
         </label>
         <label htmlFor="deepseek-prompt" className="muted" style={{ fontSize: '.75rem' }}>Message</label>
-        <textarea id="deepseek-prompt" value={draft} onChange={(event) => setDraft(event.target.value)} rows={3} maxLength={32000} placeholder="Ask DeepSeek anything…" disabled={busy} style={{ width: '100%', resize: 'vertical', border: '1px solid hsl(var(--border))', borderRadius: '.7rem', padding: '.8rem', background: 'hsl(var(--surface))', color: 'hsl(var(--foreground))' }} />
+        <textarea id="deepseek-prompt" value={draft} onChange={(event) => setDraft(event.target.value)} rows={3} maxLength={32000} placeholder="Ask DeepSeek anything…" disabled style={{ width: '100%', resize: 'vertical', border: '1px solid hsl(var(--border))', borderRadius: '.7rem', padding: '.8rem', background: 'hsl(var(--surface))', color: 'hsl(var(--foreground))' }} />
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.75rem', flexWrap: 'wrap' }}>
-          <small className="muted">Up to 32,000 characters per message</small>
-          <button className="button-primary" type="submit" disabled={busy || !draft.trim()}>{busy ? 'Generating…' : 'Send message'}</button>
+          <small className="muted">Provider access is disabled pending free-tier verification.</small>
+          <button className="button-primary" type="submit" disabled>{busy ? 'Generating…' : 'Send message'}</button>
         </div>
       </form>
     </section>
