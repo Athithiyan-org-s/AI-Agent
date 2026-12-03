@@ -3,7 +3,7 @@ on:
   push:
     branches: [feat/ai-platform-foundation]
   pull_request:
-    branches: [Develop, main, feat/ai-platform-foundation]
+    branches: [main, feat/ai-platform-foundation]
   workflow_dispatch:
 permissions:
   contents: read
