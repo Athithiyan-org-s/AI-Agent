@@ -10,26 +10,33 @@ permissions:
   contents: read
 
 jobs:
-  github-hosted-x64:
-    name: GitHub-hosted Linux X64
-    runs-on: [self-hosted, linux, x64]
+  self-hosted-linux-x64:
+    name: Self-hosted Linux X64
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      - name: Verify GitHub-hosted X64 runner
+
+      - name: Verify Linux self-hosted runner
+        shell: bash
         run: |
-          echo "Running on a GitHub-hosted X64 runner."
+          set -euo pipefail
+          echo "Running on the Linux self-hosted runner."
           echo "Runner: $RUNNER_NAME"
-          echo "OS: $(uname -s)"
-          echo "Architecture: $(uname -m)"
+          echo "OS: $RUNNER_OS"
+          echo "Architecture: $RUNNER_ARCH"
           echo "User: $(whoami)"
           echo "Working directory: $(pwd)"
           cat /etc/os-release
           echo "Docker CLI:"
-          docker --version
-          echo "Docker daemon:"
-          docker info
+          if command -v docker >/dev/null 2>&1; then
+            docker --version
+            echo "Docker daemon:"
+            docker info
+          else
+            echo "Docker CLI is not installed on this runner."
+          fi
 
   github-hosted-arm64:
     name: GitHub-hosted Linux ARM64
