@@ -1,0 +1,13 @@
+# Product Requirements
+
+## Current product-wide requirements
+
+- [Competitor-Gap Requirements Addendum](COMPETITOR_GAP_REQUIREMENTS.md) — draft requirements for the full AI Agent ecosystem, competitor capability coverage, advanced differentiation, architecture boundaries, acceptance gates and traceability to existing issues #2–#17.
+
+## Related specifications
+
+- [200+ Free AI Models Integration Requirements](../requirements/ai-model-integration/README.md) — provider, model registry, strict free-only policy, API, data and integration acceptance requirements.
+- [Product requirements parent issue #16](https://github.com/Athithiyan-org-s/AI-Agent/issues/16) — authoritative PRD and end-to-end traceability coordination.
+- [Capability gap register issue #11](https://github.com/Athithiyan-org-s/AI-Agent/issues/11) — cross-phase implementation ownership and completion roadmap.
+
+**Governance:** New requirements in the addendum are proposed until approved. Existing issues retain implementation ownership; do not create duplicate issues for already-owned work.

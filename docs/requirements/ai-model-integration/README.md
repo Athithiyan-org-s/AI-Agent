@@ -5,6 +5,10 @@
 **Target branch:** `feat/ai-platform-foundation`  
 **Project alignment:** Coordinate implementation with the platform's Phase 06 AI Agent Runtime. This requirements package does not declare Phase 06 started or complete.
 
+## Related product-wide requirements
+
+The broader multi-model workspace, agent collaboration, research, knowledge, MCP/tools, workflows, evaluation, privacy and developer ecosystem requirements are maintained in the [Competitor-Gap Requirements Addendum](../../product/COMPETITOR_GAP_REQUIREMENTS.md). This addendum extends existing issue ownership; it does not duplicate the provider/model requirements in this package.
+
 ## Purpose
 
 Define testable product, functional, security, data, provider, API, operational and acceptance requirements for a multi-provider AI integration supporting unified gateways and direct provider APIs, with a strict zero-paid-API-usage policy.
