@@ -242,7 +242,6 @@ function CommandPalette({
               (element) =>
                 element.getAttribute('aria-hidden') !== 'true' &&
                 element.tabIndex >= 0,
-              (element) => element.getAttribute('aria-hidden') !== 'true',
             );
             if (!focusable.length) {
               event.preventDefault();
