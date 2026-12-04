@@ -10,36 +10,33 @@ permissions:
   contents: read
 
 jobs:
-  self-hosted-windows-x64:
-    name: Self-hosted Windows X64
-    runs-on: [self-hosted, windows, x64]
+  self-hosted-linux-x64:
+    name: Self-hosted Linux X64
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify Windows self-hosted runner
-        shell: pwsh
+      - name: Verify Linux self-hosted runner
+        shell: bash
         run: |
-          Write-Host "Running on the Windows self-hosted runner."
-          Write-Host "Runner: $env:RUNNER_NAME"
-          Write-Host "OS: $env:RUNNER_OS"
-          Write-Host "Architecture: $env:RUNNER_ARCH"
-          Write-Host "User: $(whoami)"
-          Write-Host "Working directory: $(Get-Location)"
-          Get-ComputerInfo | Select-Object OsName, OsVersion, WindowsVersion
-
-          if (Get-Command docker -ErrorAction SilentlyContinue) {
-            Write-Host "Docker CLI:"
+          set -euo pipefail
+          echo "Running on the Linux self-hosted runner."
+          echo "Runner: $RUNNER_NAME"
+          echo "OS: $RUNNER_OS"
+          echo "Architecture: $RUNNER_ARCH"
+          echo "User: $(whoami)"
+          echo "Working directory: $(pwd)"
+          cat /etc/os-release
+          echo "Docker CLI:"
+          if command -v docker >/dev/null 2>&1; then
             docker --version
-            Write-Host "Docker daemon:"
+            echo "Docker daemon:"
             docker info
-            if ($LASTEXITCODE -ne 0) {
-              Write-Warning "Docker CLI is installed, but the Docker daemon is not available."
-            }
-          } else {
-            Write-Warning "Docker CLI is not installed on this runner."
-          }
+          else
+            echo "Docker CLI is not installed on this runner."
+          fi
 
   github-hosted-arm64:
     name: GitHub-hosted Linux ARM64
