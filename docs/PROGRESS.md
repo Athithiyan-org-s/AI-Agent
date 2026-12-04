@@ -1,9 +1,11 @@
 # Project Progress
 
 ## Current Phase
+
 **Phase 00 — Planning and Architecture**
 
 ## Status
+
 - [x] Repository inspected
 - [x] Project vision documented
 - [x] High-level architecture drafted
@@ -17,10 +19,13 @@
 - [ ] Phase 01 implementation started
 
 ## Verification
+
 Documentation changes were committed to the `project-foundation` branch and compared against `main`. No application code or runtime tests were executed in this documentation-only phase.
 
 ## Next Action
+
 Review the architecture and technology options, then approve the stack and MVP scope before beginning implementation.
+
 # Development Progress
 
 Updated 2026-11-28.
@@ -64,3 +69,4 @@ CI security refinement: local Supabase startup output is suppressed to avoid pri
 The first full CI browser execution exposed a real public-environment bundling defect: the client helper passed the complete `process.env` object to validation, preventing Next.js from statically replacing `NEXT_PUBLIC_*` variables in the client bundle. The authenticated browser therefore displayed a missing Supabase configuration alert and all login-dependent scenarios failed before authentication. Fixed in `env.ts` by referencing each public variable directly, with a regression unit test. Re-run CI on the fix commit is required before acceptance. Responsive and axe tests did not reach their intended authenticated states in the failed run; no responsive/accessibility pass is claimed.
 
 The latest Application CI attempt failed during Supabase CLI setup because `supabase/setup-cli@v1` resolved `latest` through GitHub and encountered an API rate limit. Both CI workflows have been updated to `supabase/setup-cli@v3` pinned to `v2.stable`; final workflow-fix SHA verification is pending.
+
