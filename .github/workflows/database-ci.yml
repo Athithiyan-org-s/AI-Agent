@@ -1,12 +1,16 @@
 name: Supabase Database CI
 on:
   push:
-    branches: [feat/ai-platform-foundation]
+    branches: [Develop, feat/ai-platform-foundation]
   pull_request:
-    branches: [main, feat/ai-platform-foundation]
+    branches: [Develop, feat/ai-platform-foundation]
   workflow_dispatch:
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
 # Run database validation on GitHub-hosted X64.
 jobs:
   database:

@@ -3,6 +3,7 @@
 Protect prompts, documents, credentials, identities, organization data, agent actions, tool outputs, and execution infrastructure.
 
 ## Baseline
+
 - Supabase Auth, server-side authorization, RLS and tenant isolation.
 - Least-privilege roles and tool allowlists.
 - Secrets server-side; never commit secrets or expose service-role keys.
@@ -18,6 +19,7 @@ Protect prompts, documents, credentials, identities, organization data, agent ac
 - Dependency scanning and secure deployment.
 
 ## Risk classes
+
 Low: read-only/reversible. Medium: limited change. High: external side effect, sensitive data, destructive, or financial. Critical: irreversible/high impact. High/Critical require explicit approval unless a narrow, auditable policy is approved. Approval must preview the action and parameters.
 
 Agent instructions cannot override platform permission policies. Tool outputs are untrusted. Do not claim production-ready until auth, RLS, secrets, files, sandboxing, SSRF, prompt injection, budgets, audits, backups, monitoring and recovery are reviewed.
