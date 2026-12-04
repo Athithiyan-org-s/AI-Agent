@@ -279,38 +279,6 @@ The phase classifications remain conservative and unchanged: Phase 01 `IMPLEMENT
 
 ## Final CI verification sprint update — 2026-12-04
 
-### Latest-head and trigger findings
-
-- PR #25 latest head at final inspection: `410fae48d4ef22f29412b71a4912f3e4b79f5eab`.
-- PR #25 remains open, draft and unmerged.
-- Application CI and Database CI source both contain `push` and `pull_request` filters for `Develop`, `feat/ai-platform-foundation`, and `workflow_dispatch`.
-- CI Guardian listens for completed Application CI/Database CI runs and now includes both `Develop` and `feat/ai-platform-foundation` in its failure condition.
-- Test Both Runners is intentionally `workflow_dispatch` only; no run was observed for this sprint.
-- The concurrency group uses the PR number/ref and `cancel-in-progress: false`. GitHub showed Application CI run #760 in progress while run #761 waited for the serialized run. This explains the apparent absence of a current result, but does not establish verification for the final head.
-- The final API-authored commit `410fae4…` has no workflow run and no combined status checks. The available CLI was not installed, and the available browser session could not be safely confirmed as authenticated for manual dispatch. No access-control bypass was attempted.
-
-### Actual workflow evidence
-
-| Workflow/run | Job | Result | Exact evidence |
-|---|---|---|---|
-| Application CI [47377733049](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47377733049), run #760 | ARM64 [145197266442](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47377733049/job/145197266442) | Failed | Dependency installation passed; `Formatting and whitespace` failed; lint, typecheck, unit tests and build skipped. Log reported 15 files out of Prettier compliance. |
-| Application CI [47377733049](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47377733049), run #760 | X64 verify [145197267233](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47377733049/job/145197267233) | Failed | Supabase startup and synthetic E2E-user provisioning passed; `Format and whitespace` failed; lint, typecheck, unit tests, build, Playwright and browser evidence were skipped. |
-| Application CI [47378300610](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47378300610), run #761 | ARM64 [145209121544](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47378300610/job/145209121544) | Failed | Dependency installation passed; `Formatting and whitespace` failed on `docs/prompts/master.md`, `docs/roadmap.md`, and the three workflow files; later ARM gates skipped. |
-| Application CI [47378300610](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47378300610), run #761 | X64 verify [145209122299](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47378300610/job/145209122299) | Cancelled | No steps ran after the ARM64 failure; no Application CI acceptance evidence was produced. |
-| Supabase Database CI [47378300655](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47378300655), run #740 | database [145204416224](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47378300655/job/145204416224) | Passed | Startup, migration application, database lint, pgTAP security tests, generated TypeScript types, application typecheck and artifact upload all passed. The job checked out PR merge ref `3806985f…`, corresponding to an earlier PR state based on `a49e8410…`, not final head `00bbfd5…`. |
-
-The final head therefore has no completed Application CI or Database CI result. The passing Database CI result is useful evidence for the reviewed merge ref but cannot be promoted to final-head evidence.
-
-### Authenticated E2E and accessibility
-
-Neither Application CI run reached Playwright. Consequently, there are no new authenticated test totals, six-viewport results, axe results or contrast results. The seven historical command-palette failures and one historical axe failure remain unverified; no tests were skipped or weakened in source to obtain a pass.
-
-### Final decision for PR #25
-
-PR #25 is **still blocked and not ready for review approval**. A maintainer with authenticated GitHub Actions access must dispatch or otherwise produce Application CI and Database CI runs whose checkout explicitly contains final head `410fae48d4ef22f29412b71a4912f3e4b79f5eab`. Application CI must then pass formatting, lint, typecheck, unit tests, build, authenticated Playwright, six viewport checks, axe and contrast checks. Database CI should be repeated on that same final head, even though its preceding merge-ref run passed. Phase 04 live infrastructure verification and the two hosted-only migration reconciliation also remain outstanding.
-
-## Final CI verification sprint update — 2026-12-04
-
 The latest PR #25 head at the time of this verification is `410fae48d4ef22f29412b71a4912f3e4b79f5eab`. All four inspected workflows are enabled (`state: active`): Application CI workflow ID `433487148`, Supabase Database CI workflow ID `433503746`, CI Guardian workflow ID `438455442`, and Self-Hosted Runner Verification workflow ID `433407685`.
 
 ### Trigger and merge-ref diagnosis

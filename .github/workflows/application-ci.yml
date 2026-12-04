@@ -14,7 +14,7 @@ concurrency:
 # Run application checks on hosted X64 and retain a separate native ARM64 check.
 jobs:
   verify:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04 # GitHub-hosted Linux X64
     timeout-minutes: 60
     env:
       NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
@@ -87,7 +87,7 @@ jobs:
         run: supabase stop >/dev/null 2>&1 || true
   arm64-compatibility:
     name: ARM64 Compatibility (GitHub-hosted)
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-24.04-arm # GitHub-hosted Linux ARM64
     timeout-minutes: 30
     env:
       NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
