@@ -1,8 +1,11 @@
 # AI Agent Platform Roadmap
 
-> **Roadmap owner:** Project maintainers  
-> **Primary stack:** TypeScript, Next.js App Router, React, pnpm/Turborepo, Tailwind CSS, Supabase (Auth, PostgreSQL, Storage, RLS), Vitest, Playwright, GitHub Actions.  
-> **Roadmap principle:** Preserve completed foundations, implement incrementally, and require CI evidence for completion. Do not mark a phase complete based on implementation alone.  
+> **Roadmap owner:** Project maintainers
+>
+> **Primary stack:** TypeScript, Next.js App Router, React, pnpm/Turborepo, Tailwind CSS, Supabase (Auth, PostgreSQL, Storage, RLS), Vitest, Playwright, GitHub Actions.
+>
+> **Roadmap principle:** Preserve completed foundations, implement incrementally, and require CI evidence for completion. Do not mark a phase complete based on implementation alone.
+>
 > **Scope rule:** Product/UI enhancements are tracked in Phase 05.1. Backend capabilities remain owned by their existing phases (06–12); do not duplicate those feature scopes in UI work.
 
 ## Current status
