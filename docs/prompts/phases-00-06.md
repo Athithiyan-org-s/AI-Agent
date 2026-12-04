@@ -27,4 +27,3 @@ Use real backend data for quick actions, chats, model favorites, agent/workflow 
 ## 06 Provider Engine
 
 Adapter contract, server-side credential setup/validation, health, discovery where supported, streaming, tool calls, embeddings/capability hooks, normalized errors, retry/rate limits, usage/pricing. Begin with a small real-tested set and custom OpenAI-compatible endpoint. Mock and integration tests; never claim untested providers.
-

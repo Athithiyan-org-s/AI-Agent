@@ -49,4 +49,3 @@ Bounded contexts: identity/workspaces, providers/models, chat, agents, tools/app
 Adapters declare auth, discovery, capabilities, streaming/tools/structured outputs/modalities, usage and error/retry semantics; capability-check before route.
 Agent: authenticate, load version/policy, scope context, persist run, budget plan, authorize tool, approve, execute, trace, enforce limits, persist result.
 Prompts, documents, model output, external responses are untrusted. Server enforces permissions. Track correlation, workspace, actor, execution, provider/model, usage, latency and terminal state; redact sensitive values.
-

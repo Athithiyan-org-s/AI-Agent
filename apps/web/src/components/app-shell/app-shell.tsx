@@ -815,4 +815,3 @@ export function AppShell({
     </div>
   );
 }
-

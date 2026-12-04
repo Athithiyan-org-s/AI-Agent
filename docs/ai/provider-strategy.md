@@ -27,4 +27,3 @@ Masked setup, server-side validation, rotation/removal, never log values, clear 
 ## MVP
 
 Start with a small verified provider set plus custom OpenAI-compatible endpoint; expand through adapter contract and tested integrations.
-
