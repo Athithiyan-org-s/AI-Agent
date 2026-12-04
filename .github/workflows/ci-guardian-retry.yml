@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   recover:
-    if: (github.event.workflow_run.head_branch == 'Develop' || github.event.workflow_run.head_branch == 'feat/ai-platform-foundation') && github.event.workflow_run.conclusion == 'failure'
+    if: github.event.workflow_run.head_branch == 'feat/ai-platform-foundation' && github.event.workflow_run.conclusion == 'failure'
     runs-on: ubuntu-24.04
     permissions:
       actions: write
