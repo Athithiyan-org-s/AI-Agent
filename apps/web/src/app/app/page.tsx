@@ -64,7 +64,7 @@ export default async function Dashboard() {
         <h2>Welcome back, {displayName}</h2>
         <p>
           Start with the account and workspace tools that are available today.
-          AI features will be introduced as they are implemented and verified.
+          DeepSeek Chat is now available for authenticated conversations.
         </p>
       </div>
 
@@ -135,7 +135,7 @@ export default async function Dashboard() {
         <div>
           <p className="page-eyebrow">In development</p>
           <h2 id="dashboard-next-heading">
-            AI capabilities are planned—not active yet
+            More AI capabilities are in development
           </h2>
           <p>
             Chat, model selection, agent runtime, workflows, knowledge and

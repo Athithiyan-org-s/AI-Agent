@@ -30,8 +30,8 @@ export const navigationGroups: NavigationGroup[] = [
         phaseOwner: 'Phase 06',
         href: '/app/chat',
         icon: 'message',
-        description: 'AI conversations',
-        availability: 'planned',
+        description: 'DeepSeek streaming chat',
+        availability: 'available',
       },
       {
         label: 'Models',

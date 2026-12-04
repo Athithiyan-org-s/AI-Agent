@@ -14,6 +14,175 @@ export type Database = {
   };
   public: {
     Tables: {
+      agents: {
+        Row: {
+          autonomy_level: string;
+          created_at: string;
+          created_by: string;
+          id: string;
+          instructions: string;
+          memory_scope: string;
+          max_output_tokens: number;
+          max_steps: number;
+          model_id: string;
+          name: string;
+          provider_id: string;
+          timeout_ms: number;
+          tool_allowlist: string[];
+          updated_at: string;
+          workspace_id: string;
+        };
+        Insert: {
+          autonomy_level?: string;
+          created_at?: string;
+          created_by: string;
+          id?: string;
+          instructions: string;
+          memory_scope?: string;
+          max_output_tokens?: number;
+          max_steps?: number;
+          model_id: string;
+          name: string;
+          provider_id: string;
+          timeout_ms?: number;
+          tool_allowlist?: string[];
+          updated_at?: string;
+          workspace_id: string;
+        };
+        Update: {
+          autonomy_level?: string;
+          created_at?: string;
+          created_by?: string;
+          id?: string;
+          instructions?: string;
+          memory_scope?: string;
+          max_output_tokens?: number;
+          max_steps?: number;
+          model_id?: string;
+          name?: string;
+          provider_id?: string;
+          timeout_ms?: number;
+          tool_allowlist?: string[];
+          updated_at?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'agents_workspace_id_fkey';
+            columns: ['workspace_id'];
+            isOneToOne: false;
+            referencedRelation: 'workspaces';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      agent_runs: {
+        Row: {
+          agent_id: string;
+          correlation_id: string;
+          created_at: string;
+          created_by: string;
+          error_code: string | null;
+          finished_at: string | null;
+          id: string;
+          idempotency_key: string;
+          input: string;
+          output: string | null;
+          started_at: string | null;
+          status: string;
+          updated_at: string;
+          workspace_id: string;
+        };
+        Insert: {
+          agent_id: string;
+          correlation_id?: string;
+          created_at?: string;
+          created_by: string;
+          error_code?: string | null;
+          finished_at?: string | null;
+          id?: string;
+          idempotency_key: string;
+          input: string;
+          output?: string | null;
+          started_at?: string | null;
+          status?: string;
+          updated_at?: string;
+          workspace_id: string;
+        };
+        Update: {
+          agent_id?: string;
+          correlation_id?: string;
+          created_at?: string;
+          created_by?: string;
+          error_code?: string | null;
+          finished_at?: string | null;
+          id?: string;
+          idempotency_key?: string;
+          input?: string;
+          output?: string | null;
+          started_at?: string | null;
+          status?: string;
+          updated_at?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'agent_runs_agent_workspace_fk';
+            columns: ['agent_id', 'workspace_id'];
+            isOneToOne: false;
+            referencedRelation: 'agents';
+            referencedColumns: ['id', 'workspace_id'];
+          },
+          {
+            foreignKeyName: 'agent_runs_workspace_id_fkey';
+            columns: ['workspace_id'];
+            isOneToOne: false;
+            referencedRelation: 'workspaces';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      agent_run_events: {
+        Row: {
+          correlation_id: string;
+          event_type: string;
+          id: number;
+          occurred_at: string;
+          payload: Json;
+          run_id: string;
+          sequence: number;
+          workspace_id: string;
+        };
+        Insert: {
+          correlation_id: string;
+          event_type: string;
+          id?: number;
+          occurred_at?: string;
+          payload?: Json;
+          run_id: string;
+          sequence: number;
+          workspace_id: string;
+        };
+        Update: {
+          correlation_id?: string;
+          event_type?: string;
+          id?: number;
+          occurred_at?: string;
+          payload?: Json;
+          run_id?: string;
+          sequence?: number;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'agent_run_events_run_workspace_fk';
+            columns: ['run_id', 'workspace_id', 'correlation_id'];
+            isOneToOne: false;
+            referencedRelation: 'agent_runs';
+            referencedColumns: ['id', 'workspace_id', 'correlation_id'];
+          },
+        ];
+      };
       audit_events: {
         Row: {
           actor_user_id: string | null;
