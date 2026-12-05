@@ -1,19 +1,21 @@
 name: Supabase Database CI
 on:
   push:
-    branches: [feat/ai-platform-foundation]
+    branches: [Develop, main, 'feat/**', 'fix/**']
   pull_request:
-    branches: [main, feat/ai-platform-foundation]
+    branches: [Develop, main, feat/ai-platform-foundation]
   workflow_dispatch:
 permissions:
   contents: read
 # Run database validation on GitHub-hosted X64.
 jobs:
   database:
-    runs-on:  [self-hosted, linux, x64]
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
         with:
           version: 10.22.0
