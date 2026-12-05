@@ -115,7 +115,11 @@ export default function Profile() {
         if (!avatarResponse.ok) throw new Error('Preview refresh failed');
         setAvatarUrl(avatarData.signedUrl || '');
         setAvatarPreviewFailed(false);
-        setMsg('Avatar uploaded.');
+        setMsg(
+          data.cleanupPending
+            ? 'Avatar uploaded. Previous storage cleanup could not be confirmed.'
+            : 'Avatar uploaded.',
+        );
       } catch {
         setAvatarUrl('');
         setAvatarPreviewFailed(false);
@@ -148,7 +152,11 @@ export default function Profile() {
         throw new Error(data.error || 'Could not remove avatar.');
       setAvatar('');
       setAvatarUrl('');
-      setMsg('Avatar removed.');
+      setMsg(
+        data.cleanupPending
+          ? 'Avatar removed from your profile. Storage cleanup could not be confirmed.'
+          : 'Avatar removed.',
+      );
     } catch (cause) {
       setErr(
         cause instanceof Error ? cause.message : 'Could not remove avatar.',
