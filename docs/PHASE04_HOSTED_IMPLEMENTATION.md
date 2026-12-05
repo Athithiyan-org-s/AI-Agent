@@ -127,7 +127,7 @@ The variable names are listed in `.env.example`; its values are placeholders, no
 ## Prerequisite completion sprint update — 2026-12-05
 
 - Requested audit baseline: `991f7a50b876278ded3e163ab87b11607379a9b5`; exact latest Develop head: `073c2dbc3fa0e3becb1774a9ef814e90cbbefd5d`.
-- PR #25 remains open and unmerged at `7a58985f34124602b1358fd4c555525431754445`; its CI-trigger correction is not on Develop.
+- PR #25 remains open and unmerged at `cec1a9e09322f05b9c52c08cde9937186706444e`; its CI-trigger correction is not on Develop.
 - Latest observed PR #25 Application CI run `47382959626` failed at formatting before application tests; latest Database CI run `47382959650` passed on the earlier PR commit `192f170514d0be67091c4052c661c34953532b9`.
 - Hosted Supabase read-only checks remain healthy: security and health have zero findings; three informational unused-index notices remain.
 - No deployed HTTPS origin, hosted Auth settings, SMTP/Resend configuration, controlled inboxes, or owner authorization for real email were available. No live signup, recovery, invitation, or acceptance test was executed.

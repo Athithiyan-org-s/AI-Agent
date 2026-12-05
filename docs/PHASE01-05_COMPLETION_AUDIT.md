@@ -11,7 +11,7 @@ This audit covers the Phase 04 and Phase 05 prerequisite sprint. Phase 06 was no
 - Requested audit baseline: 991f7a50b876278ded3e163ab87b11607379a9b5.
 - Exact latest Develop SHA: 073c2dbc3fa0e3becb1774a9ef814e90cbbefd5d.
 - Latest Develop commit is docs-only (`docs/ROADMAP.md` and `docs/prompts/MASTER.md`) on top of the requested audit baseline.
-- PR #25: open and draft; base Develop; head branch feat/phase-05-production-readiness; current head 7a58985f34124602b1358fd4c555525431754445.
+- PR #25: open and draft; base Develop; head branch feat/phase-05-production-readiness; current head cec1a9e09322f05b9c52c08cde9937186706444e.
 - PR #27: open and draft; base Develop; current head 1c60dd8dedb9b9ce6ed16117e336410596fb7073. Its own acceptance review says Phase 06 is not accepted.
 - No branch-protection change was made.
 
@@ -31,7 +31,7 @@ The latest completed runs before the current PR #25 head were executed on merge 
 
 - Application CI run 47382959626 failed at formatting in both the verify and ARM64 jobs. Lint, typecheck, unit tests, build, and browser tests were skipped.
 - Database CI run 47382959650 passed disposable Supabase startup, migration replay, database lint, pgTAP, generated database types, and application typecheck.
-- The current PR #25 head 7a58985f34124602b1358fd4c555525431754445 has no completed Application CI or Database CI result. No run is listed for that head SHA.
+- The current PR #25 head cec1a9e09322f05b9c52c08cde9937186706444e has no completed Application CI or Database CI result. No run is listed for that head SHA.
 
 The workflow files are formatter-clean at the current PR #25 head, and the audit/report checkpoint was committed there. This is not a Phase 05 completion claim until CI executes on that resulting commit.
 
