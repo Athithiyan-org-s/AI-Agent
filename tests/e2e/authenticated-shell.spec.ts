@@ -13,6 +13,7 @@ async function login(page: Page) {
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/app(?:$|\/)/);
   await expect(page.locator('[data-app-shell-hydrated="true"]')).toBeVisible();
+  await expect(page.getByLabel('Active workspace')).toBeEnabled();
   await expect(
     page.getByRole('heading', { name: 'Dashboard', level: 1 }),
   ).toBeVisible();
@@ -58,15 +59,20 @@ test.describe('authenticated Phase 05 shell', () => {
   test('authorized workspace creation and switching', async ({ page }) => {
     await login(page);
     const workspaceName = `Phase05 E2E Workspace ${Date.now()}`;
-    const response = await page.request.post('/api/workspaces', {
-      data: {
-        name: 'Phase05 E2E Org',
-        slug: `phase05-${Date.now()}`,
-        workspaceName,
-      },
+    const creation = await page.evaluate(async (payload) => {
+      const response = await fetch('/api/workspaces', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      return { status: response.status, body: await response.json() };
+    }, {
+      name: 'Phase05 E2E Org',
+      slug: `phase05-${Date.now()}`,
+      workspaceName,
     });
-    expect(response.status()).toBe(201);
-    const workspaceId = (await response.json()).workspaceId;
+    expect(creation.status).toBe(201);
+    const workspaceId = creation.body.workspaceId;
     await page.goto('/app/workspaces');
     await expect(
       page.locator('.workspace-row').filter({ hasText: workspaceName }),
