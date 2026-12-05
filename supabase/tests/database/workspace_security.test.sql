@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(63);
+select plan(75);
 
 -- Synthetic identities. Auth inserts provision profile and personal workspaces.
 
@@ -161,5 +161,44 @@ select is((select count(*) from pg_proc p join pg_namespace n on n.oid=p.proname
 select is((select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='private' and p.proname in ('accept_workspace_invitation_impl','reject_workspace_invitation_impl','resend_workspace_invitation_impl','create_organization_workspace_impl') and p.prosecdef),4::bigint,'all privileged RPC implementations remain private SECURITY DEFINER functions');
 select is((select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('accept_workspace_invitation','reject_workspace_invitation','resend_workspace_invitation','create_organization_workspace') and has_function_privilege('anon',p.oid,'EXECUTE')),0::bigint,'anonymous users cannot execute privileged RPC wrappers');
 select is((select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('accept_workspace_invitation','reject_workspace_invitation','resend_workspace_invitation','create_organization_workspace') and has_function_privilege('authenticated',p.oid,'EXECUTE')),4::bigint,'authenticated users can execute only the intended public RPC wrappers');
+-- Phase 04 #35: reject all pre-existing membership states without reactivation
+-- or role changes, preserving the invitation until an administrator resolves it.
+insert into public.workspace_members(workspace_id,user_id,role,status,joined_at) values
+ ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','44444444-4444-4444-8444-444444444444','viewer','pending',null),
+ ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','55555555-5555-4555-8555-555555555555','manager','suspended',now());
+insert into public.invitations(workspace_id,invited_email,role,token_hash,expires_at,invited_by) values
+ ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','bob@test.local','viewer',encode(extensions.digest('existing-active-invite-0123456789abcdef','sha256'),'hex'),now()+interval '1 day','11111111-1111-4111-8111-111111111111'),
+ ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','dave@test.local','viewer',encode(extensions.digest('existing-pending-invite-0123456789abcdef','sha256'),'hex'),now()+interval '1 day','11111111-1111-4111-8111-111111111111'),
+ ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','eve@test.local','viewer',encode(extensions.digest('existing-suspended-invite-0123456789abcdef','sha256'),'hex'),now()+interval '1 day','11111111-1111-4111-8111-111111111111'),
+ ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','charlie@test.local','viewer',encode(extensions.digest('existing-revoked-invite-0123456789abcdef','sha256'),'hex'),now()+interval '1 day','11111111-1111-4111-8111-111111111111');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"22222222-2222-4222-8222-222222222222","email":"bob@test.local","role":"authenticated"}';
+select throws_ok($q$select public.accept_workspace_invitation('existing-active-invite-0123456789abcdef')$q$,'PT409','workspace membership already exists','active membership receives deterministic conflict');
+reset role;
+select is((select role || ':' || status from public.workspace_members where workspace_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' and user_id='22222222-2222-4222-8222-222222222222'),'admin:active','active membership remains unchanged');
+select is((select status || ':' || (accepted_at is null)::text from public.invitations where token_hash=encode(extensions.digest('existing-active-invite-0123456789abcdef','sha256'),'hex')),'pending:true','active conflict does not consume invitation');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"44444444-4444-4444-8444-444444444444","email":"dave@test.local","role":"authenticated"}';
+select throws_ok($q$select public.accept_workspace_invitation('existing-pending-invite-0123456789abcdef')$q$,'PT409','workspace membership already exists','pending membership receives deterministic conflict');
+reset role;
+select is((select role || ':' || status from public.workspace_members where workspace_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc' and user_id='44444444-4444-4444-8444-444444444444'),'viewer:pending','pending membership remains unchanged');
+select is((select status || ':' || (accepted_at is null)::text from public.invitations where token_hash=encode(extensions.digest('existing-pending-invite-0123456789abcdef','sha256'),'hex')),'pending:true','pending conflict does not consume invitation');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"55555555-5555-4555-8555-555555555555","email":"eve@test.local","role":"authenticated"}';
+select throws_ok($q$select public.accept_workspace_invitation('existing-suspended-invite-0123456789abcdef')$q$,'PT409','workspace membership already exists','suspended membership receives deterministic conflict');
+reset role;
+select is((select role || ':' || status from public.workspace_members where workspace_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc' and user_id='55555555-5555-4555-8555-555555555555'),'manager:suspended','suspended membership remains unchanged');
+select is((select status || ':' || (accepted_at is null)::text from public.invitations where token_hash=encode(extensions.digest('existing-suspended-invite-0123456789abcdef','sha256'),'hex')),'pending:true','suspended conflict does not consume invitation');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"33333333-3333-4333-8333-333333333333","email":"charlie@test.local","role":"authenticated"}';
+select throws_ok($q$select public.accept_workspace_invitation('existing-revoked-invite-0123456789abcdef')$q$,'PT409','workspace membership already exists','revoked membership receives deterministic conflict');
+reset role;
+select is((select role || ':' || status from public.workspace_members where workspace_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc' and user_id='33333333-3333-4333-8333-333333333333'),'member:revoked','revoked membership remains unchanged');
+select is((select status || ':' || (accepted_at is null)::text from public.invitations where token_hash=encode(extensions.digest('existing-revoked-invite-0123456789abcdef','sha256'),'hex')),'pending:true','revoked conflict does not consume invitation');
+
 select * from finish();
 rollback;
