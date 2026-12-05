@@ -87,11 +87,26 @@ test.describe('authenticated Phase 05 shell', () => {
     expect((await switchResponse).status()).toBe(200);
     await expect
       .poll(
-        async () =>
-          (await (await page.request.get('/api/workspaces/active')).json())
-            .activeWorkspaceId,
+        () =>
+          page.evaluate(async () => {
+            const response = await fetch('/api/workspaces/active', {
+              cache: 'no-store',
+              credentials: 'same-origin',
+            });
+            if (!response.ok) throw new Error('Workspace lookup failed.');
+            return (await response.json()).activeWorkspaceId;
+          }),
       )
       .toBe(workspaceId);
+    await expect(page.getByLabel('Active workspace')).toHaveValue(workspaceId);
+    // Use browser cookies, not the separate HTTP client's secure-cookie rules.
+    const activeCookie = (await page.context().cookies()).find(
+      (cookie) => cookie.name === 'active-workspace',
+    );
+    expect(activeCookie?.value).toBe(workspaceId);
+    expect(activeCookie?.httpOnly).toBe(true);
+    if (process.env.CI) expect(activeCookie?.secure).toBe(true);
+    await page.reload();
     await expect(page.getByLabel('Active workspace')).toHaveValue(workspaceId);
   });
 
@@ -100,13 +115,13 @@ test.describe('authenticated Phase 05 shell', () => {
   }) => {
     await login(page);
     await expect(page.getByLabel('Theme')).toBeEnabled();
-    await page.getByRole('button', { name: 'Open command palette' }).click();
+    await page.getByRole('button', { name: /Open command palette/ }).click();
     const dialog = page.locator(
       '[role="dialog"][aria-label="Search commands"]',
     );
     await expect(dialog).toBeVisible();
     await expect(
-      page.locator('[aria-label="Open command palette"]'),
+      page.getByRole('button', { name: /Open command palette/ }),
     ).toHaveAttribute('aria-expanded', 'true');
     const input = page.getByRole('combobox', { name: 'Search commands' });
     await input.fill('Profile');
@@ -115,7 +130,7 @@ test.describe('authenticated Phase 05 shell', () => {
     ).toBeVisible();
     await dialog.getByRole('option', { name: /Go to Profile/ }).click();
     await expect(page).toHaveURL(/\/app\/profile$/);
-    await page.getByRole('button', { name: 'Open command palette' }).click();
+    await page.getByRole('button', { name: /Open command palette/ }).click();
     await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
@@ -156,7 +171,7 @@ test.describe('authenticated Phase 05 shell', () => {
 
   test('server sign-out denies protected route afterward', async ({ page }) => {
     await login(page);
-    await page.getByRole('button', { name: 'Open account menu' }).click();
+    await page.getByRole('button', { name: /Open account menu/ }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/login$/);
     await page.goto('/app');

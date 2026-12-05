@@ -50,7 +50,7 @@ test.describe('authenticated responsive shell', () => {
       await expect(page.getByRole('heading', { name: 'Profile details' })).toBeVisible();
       await assertNoOverflow(page);
 
-      await page.getByRole('button', { name: 'Open command palette' }).click();
+      await page.getByRole('button', { name: /Open command palette/ }).click();
       const palette = page.getByRole('dialog', { name: 'Search commands' });
       await expect(palette).toBeVisible();
       const paletteBox = await palette.boundingBox();
@@ -127,7 +127,7 @@ test('axe-core checks dashboard/profile, themes, command palette, notifications 
   await scan('profile-dark');
   await page.getByLabel('Theme').selectOption('light');
   await scan('profile-light');
-  await page.getByRole('button', { name: 'Open command palette' }).click();
+  await page.getByRole('button', { name: /Open command palette/ }).click();
   await scan('command-palette');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Notifications' }).click();
