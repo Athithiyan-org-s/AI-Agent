@@ -6,12 +6,12 @@ Phase 04/05 acceptance status.
 
 ## Runner and permission matrix
 
-| Workflow | Runner | GitHub token permissions | Secrets / checkout |
-| --- | --- | --- | --- |
-| Application CI | Standard hosted Ubuntu 24.04 X64 and ARM64 | Contents read | Synthetic local Supabase only; checkout credentials not persisted |
-| Supabase Database CI | Standard hosted Ubuntu 24.04 X64 | Contents read | Disposable local database only; checkout credentials not persisted |
-| Hosted Runner Verification | Standard hosted Ubuntu 24.04 X64 and ARM64 | Contents read | No deployment secrets; checkout credentials not persisted |
-| CI Guardian | Standard hosted Ubuntu 24.04 X64 | None | No checkout, artifacts, or automatic reruns |
+| Workflow                   | Runner                                     | GitHub token permissions | Secrets / checkout                                                 |
+| -------------------------- | ------------------------------------------ | ------------------------ | ------------------------------------------------------------------ |
+| Application CI             | Standard hosted Ubuntu 24.04 X64 and ARM64 | Contents read            | Synthetic local Supabase only; checkout credentials not persisted  |
+| Supabase Database CI       | Standard hosted Ubuntu 24.04 X64           | Contents read            | Disposable local database only; checkout credentials not persisted |
+| Hosted Runner Verification | Standard hosted Ubuntu 24.04 X64 and ARM64 | Contents read            | No deployment secrets; checkout credentials not persisted          |
+| CI Guardian                | Standard hosted Ubuntu 24.04 X64           | None                     | No checkout, artifacts, or automatic reruns                        |
 
 Pull requests, including fork contributions, are untrusted. Use only
 GitHub-hosted runners for public repository checks. Do not use
