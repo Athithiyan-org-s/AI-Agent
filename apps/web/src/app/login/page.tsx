@@ -42,7 +42,11 @@ export default function Login() {
       <section className="auth-card">
         <Link href="/">✦ AI Agent Platform</Link>
         <h1>Sign in</h1>
-        <form className="auth-form" onSubmit={submit} data-auth-hydrated={hydrated ? 'true' : 'false'}>
+        <form
+          className="auth-form"
+          onSubmit={submit}
+          data-auth-hydrated={hydrated ? 'true' : 'false'}
+        >
           <label>
             Email
             <input
