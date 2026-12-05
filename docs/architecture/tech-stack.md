@@ -19,4 +19,3 @@ Developer productivity, type safety, maturity, maintainability, performance, cro
 - Worker/queue: managed or dedicated; support agent runs, ingestion, workflows, media and schedules.
 
 For each decision record options, tradeoffs, rationale, operations, cost, risks, and migration path. Avoid dependency installation before stack approval.
-

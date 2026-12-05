@@ -27,4 +27,3 @@ Inspect repository before edits. Preserve existing functionality. Document archi
 ## First task
 
 Only inspect the repo and propose architecture/stack, MVP, database/security plans, risks and roadmap. Do not implement foundation until approval.
-

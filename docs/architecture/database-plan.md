@@ -22,4 +22,3 @@ UUIDs, foreign keys, constraints, timestamps, indexes for workspace/owner/status
 ## Migration workflow
 
 Write migration → review → apply in local/test → generate types → test RLS → integration test → document rollback/recovery. Start with identity/workspace tables, then add schemas as features are implemented rather than creating every future table prematurely.
-

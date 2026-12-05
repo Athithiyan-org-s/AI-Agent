@@ -23,4 +23,3 @@ Protect prompts, documents, credentials, identities, organization data, agent ac
 Low: read-only/reversible. Medium: limited change. High: external side effect, sensitive data, destructive, or financial. Critical: irreversible/high impact. High/Critical require explicit approval unless a narrow, auditable policy is approved. Approval must preview the action and parameters.
 
 Agent instructions cannot override platform permission policies. Tool outputs are untrusted. Do not claim production-ready until auth, RLS, secrets, files, sandboxing, SSRF, prompt injection, budgets, audits, backups, monitoring and recovery are reviewed.
-

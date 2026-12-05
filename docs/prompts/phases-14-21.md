@@ -31,4 +31,3 @@ Approved frameworks, shared contracts. Desktop local files/system integration on
 ## 21 Security/Production
 
 Audit auth/RLS/tenant isolation/secrets/OAuth/files/storage/provider calls/execution/sandbox/SSRF/prompt injection/rate limits/budgets/audit/monitoring/backup/recovery/deployment. Test unauthorized access, leakage, privilege escalation, malicious inputs, loops and secrets. Fix critical/high findings and produce release checklist. No unverified production-ready claim.
-

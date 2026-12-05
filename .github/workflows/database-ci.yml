@@ -70,4 +70,3 @@ jobs:
           name: supabase-database-types
           path: packages/db/src/database.types.ts
           if-no-files-found: error
-

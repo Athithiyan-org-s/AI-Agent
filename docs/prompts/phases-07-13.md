@@ -27,4 +27,3 @@ Supported document/URL ingestion, safe validation, parsing/OCR, chunking, embedd
 ## 13 Agent Teams
 
 Team roles, task decomposition, dependencies, parallel/sequential execution, scoped shared context, communication, aggregation, synthesis, execution visualization. Prevent loops; budgets/timeouts/cancel and permission boundaries. Test failure recovery.
-

@@ -480,4 +480,3 @@ describe('authenticated application shell', () => {
     expect(document.querySelector('form[action="/auth/signout"]')).toBeTruthy();
   });
 });
-

@@ -477,4 +477,3 @@ describe('workspace team UX states', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 });
-
