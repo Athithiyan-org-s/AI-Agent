@@ -60,7 +60,9 @@ describe('invitation acceptance page', () => {
     );
     try {
       render(<AcceptInvitation />);
-      fireEvent.click(screen.getByRole('button', { name: /accept invitation/i }));
+      fireEvent.click(
+        screen.getByRole('button', { name: /accept invitation/i }),
+      );
       const alert = await screen.findByRole('alert');
       expect(alert.textContent).toContain('Contact a workspace administrator.');
       expect(screen.queryByRole('status')).toBeNull();
