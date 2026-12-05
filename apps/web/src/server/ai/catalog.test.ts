@@ -62,7 +62,10 @@ describe('provider catalog policy', () => {
     ['non-string', { prompt: 0, completion: '0' }],
     ['additional fee', { prompt: '0', completion: '0', request: '0.01' }],
     ['overrides', { prompt: '0', completion: '0', overrides: [] }],
-    ['tiny nonzero', { prompt: '0.00000000000000000000001', completion: '0' }],
+    [
+      'tiny nonzero',
+      { prompt: '0.00000000000000000000001', completion: '0' },
+    ],
   ])('rejects %s pricing as a free candidate', (_label, pricing) => {
     const result = normalize(model('example/chat:free', { pricing }));
     expect(result.zeroPriceCandidates).toBe(0);
@@ -149,9 +152,8 @@ describe('provider adapter and cache', () => {
       new Response('x'.repeat(8 * 1024 * 1024 + 1)),
     );
     const adapter = createOpenRouterCatalogAdapter(transport);
-    await expect(adapter.discover()).rejects.toThrow(
-      'Catalog response too large',
-    );
+    const result = adapter.discover();
+    await expect(result).rejects.toThrow('Catalog response too large');
   });
 
   it('coalesces requests and does not serve stale data on refresh failure', async () => {
