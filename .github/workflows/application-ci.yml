@@ -3,7 +3,7 @@ on:
   push:
     branches: [Develop, main, 'feat/**', 'fix/**']
   pull_request:
-    branches: [Develop, main, feat/ai-platform-foundation]
+    branches: [Develop, main, feat/ai-platform-foundation, fix/ci-runner-isolation]
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,8 +29,15 @@ jobs:
       - uses: supabase/setup-cli@v3
         with:
           version: v2.stable
+      - name: Test disposable Supabase cleanup policy
+        run: bash .github/scripts/test-stop-ci-supabase.sh
       - name: Start disposable Supabase and apply migrations
+        id: start_supabase
         run: |
+          if [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
+            echo "::error::Refusing to start CI Supabase on a persistent runner."
+            exit 1
+          fi
           if ! docker info >/dev/null 2>&1; then
             echo "::error::Docker daemon is unavailable to the GitHub-hosted Linux X64 runner."
             exit 1
@@ -81,8 +88,13 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
       - name: Stop disposable Supabase
-        if: always()
-        run: supabase stop >/dev/null 2>&1 || true
+        if: >-
+          always() &&
+          (steps.start_supabase.outcome == 'success' ||
+          steps.start_supabase.outcome == 'failure' ||
+          steps.start_supabase.outcome == 'cancelled')
+        timeout-minutes: 3
+        run: bash .github/scripts/stop-ci-supabase.sh
   arm64-compatibility:
     name: ARM64 Compatibility (GitHub-hosted)
     runs-on: ubuntu-24.04-arm

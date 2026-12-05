@@ -53,3 +53,40 @@ Investigate failures; manually retry only confirmed transient infrastructure
 failures, at most two additional attempts. Fix deterministic failures instead.
 
 Related: #32, #33, #3, PR #25, PR #30, PR #31.
+
+## Disposable Supabase lifecycle (issue #33)
+
+Each application X64 and database job runs on its own standard GitHub-hosted
+VM and Docker daemon. The common project ID and ports in
+`supabase/config.toml` are safe only because the jobs do not share hosts.
+Both workflows check the hosted runner environment before starting Supabase.
+No repository-wide concurrency group is needed to serialize independent VMs;
+no in-progress run is cancelled to avoid a port collision.
+
+Both workflows run a cleanup-policy regression test before startup, and run
+`.github/scripts/stop-ci-supabase.sh` after any attempted startup, including
+failure or cancellation when GitHub still allows cleanup. The helper rejects
+non-hosted runners, uses the current local project, stops without backup,
+has a bounded timeout and propagates failure. It never stops all projects or
+prunes Docker globally. Hosted VM disposal is the final boundary if GitHub
+terminates the job before cleanup can run. No hosted Supabase project is
+linked or modified.
+
+Verification command (no Docker or real Supabase needed):
+
+```bash
+bash .github/scripts/test-stop-ci-supabase.sh
+```
+
+The mocked tests verify command scope, refusal on self-hosted or unknown
+environments, and cleanup failure propagation. They do not prove actual
+container removal or cancellation recovery. Confirm simultaneous hosted
+Application/Database CI runs, cleanup after a controlled failure and a clean
+subsequent run before closing #33. Use disposable synthetic data only.
+
+CI Guardian remains advisory rather than attempting to infer transient
+failures from a generic failure conclusion. Maintainers must classify
+infrastructure failures and respect the documented three-attempt limit.
+
+Phase 04 and Phase 05 acceptance remain partial; exact-head green checks and
+the owner settings gate above remain outstanding.
