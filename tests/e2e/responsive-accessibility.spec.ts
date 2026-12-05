@@ -14,6 +14,7 @@ const viewports = [
 async function login(page: Page) {
   if (!email || !password) throw new Error('Missing disposable E2E fixture credentials.');
   await page.goto('/login');
+  await expect(page.locator('[data-auth-hydrated="true"]')).toBeVisible();
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -40,7 +41,7 @@ test.describe('authenticated responsive shell', () => {
       await expect(page.getByLabel('Active workspace')).toBeVisible();
       await expect(page.getByLabel('Theme')).toBeVisible();
       await assertNoOverflow(page);
-      await page.screenshot({ path: `test-results/shell-${viewport.width}x${viewport.height}.png`, fullPage: true });
+      await page.screenshot({ path: `test-results/shell-${viewport.width}x${viewport.height}.png` });
 
       await page.goto('/app/profile');
       await expect(page.getByRole('heading', { name: 'Profile details' })).toBeVisible();
