@@ -7,6 +7,7 @@ async function login(page: Page) {
   if (!email || !password)
     throw new Error('Disposable E2E credentials are missing.');
   await page.goto('/login');
+  await expect(page.locator('[data-auth-hydrated="true"]')).toBeVisible();
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
