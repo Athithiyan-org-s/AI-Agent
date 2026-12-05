@@ -3,7 +3,11 @@ on:
   push:
     branches: [Develop, main, 'feat/**', 'fix/**']
   pull_request:
-    branches: [Develop, main, feat/ai-platform-foundation, fix/ci-runner-isolation]
+    branches:
+      - Develop
+      - main
+      - feat/ai-platform-foundation
+      - fix/ci-runner-isolation
   workflow_dispatch:
 permissions:
   contents: read
