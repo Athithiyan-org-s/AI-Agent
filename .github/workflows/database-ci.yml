@@ -1,19 +1,21 @@
 name: Supabase Database CI
 on:
   push:
-    branches: [feat/ai-platform-foundation]
+    branches: [Develop, main, 'feat/**', 'fix/**']
   pull_request:
-    branches: [main, feat/ai-platform-foundation]
+    branches: [Develop, main, feat/ai-platform-foundation, fix/ci-runner-isolation]
   workflow_dispatch:
 permissions:
   contents: read
 # Run database validation on GitHub-hosted X64.
 jobs:
   database:
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
         with:
           version: 10.22.0
@@ -33,8 +35,15 @@ jobs:
         uses: supabase/setup-cli@v3
         with:
           version: v2.stable
+      - name: Test disposable Supabase cleanup policy
+        run: bash .github/scripts/test-stop-ci-supabase.sh
       - name: Start required local Supabase services
+        id: start_supabase
         run: |
+          if [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
+            echo "::error::Refusing to start CI Supabase on a persistent runner."
+            exit 1
+          fi
           if ! docker info >/dev/null 2>&1; then
             echo "::error::Docker daemon is unavailable to the GitHub-hosted Linux X64 runner."
             exit 1
@@ -64,6 +73,14 @@ jobs:
         run: pnpm db:types
       - name: Type-check generated types and app
         run: pnpm typecheck
+      - name: Stop disposable Supabase
+        if: >-
+          always() &&
+          (steps.start_supabase.outcome == 'success' ||
+          steps.start_supabase.outcome == 'failure' ||
+          steps.start_supabase.outcome == 'cancelled')
+        timeout-minutes: 3
+        run: bash .github/scripts/stop-ci-supabase.sh
       - name: Upload generated database types
         uses: actions/upload-artifact@v4
         with:

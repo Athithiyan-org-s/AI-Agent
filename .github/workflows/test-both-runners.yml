@@ -1,4 +1,4 @@
-name: Self-Hosted Runner Verification
+name: Hosted Runner Verification
 
 on:
   workflow_dispatch:
@@ -10,49 +10,38 @@ permissions:
   contents: read
 
 jobs:
-  self-hosted-linux-x64:
-    name: Self-hosted Linux X64
-    runs-on: [self-hosted, Linux, X64]
+  github-hosted-linux-x64:
+    name: GitHub-hosted Linux X64
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Verify Linux self-hosted runner
+        with:
+          persist-credentials: false
+      - name: Verify hosted Linux X64 runner
         shell: bash
         run: |
           set -euo pipefail
-          echo "Running on the Linux self-hosted runner."
-          echo "Runner: $RUNNER_NAME"
-          echo "OS: $RUNNER_OS"
-          echo "Architecture: $RUNNER_ARCH"
-          echo "User: $(whoami)"
-          echo "Working directory: $(pwd)"
-          cat /etc/os-release
-          echo "Docker CLI:"
-          if command -v docker >/dev/null 2>&1; then
-            docker --version
-            echo "Docker daemon:"
-            docker info
-          else
-            echo "Docker CLI is not installed on this runner."
-          fi
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$RUNNER_OS" = Linux
+          test "$RUNNER_ARCH" = X64
+          docker version
+          docker info >/dev/null
 
   github-hosted-arm64:
     name: GitHub-hosted Linux ARM64
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Verify GitHub-hosted ARM64 runner
+        with:
+          persist-credentials: false
+      - name: Verify hosted Linux ARM64 runner
+        shell: bash
         run: |
-          echo "Running on the GitHub-hosted ARM64 runner."
-          echo "Runner: $RUNNER_NAME"
-          echo "OS: $(uname -s)"
-          echo "Architecture: $(uname -m)"
-          echo "User: $(whoami)"
-          echo "Working directory: $(pwd)"
-          cat /etc/os-release
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$RUNNER_OS" = Linux
+          test "$RUNNER_ARCH" = ARM64
