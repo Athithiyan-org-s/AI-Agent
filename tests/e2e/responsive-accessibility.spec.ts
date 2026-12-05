@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import axeCore from 'axe-core';
 
 const email = process.env.E2E_TEST_EMAIL;
 const password = process.env.E2E_TEST_PASSWORD;
@@ -98,10 +99,10 @@ test('axe-core checks dashboard/profile, themes, command palette, notifications 
   await expect(page.getByLabel('Theme')).toBeEnabled();
 
   async function scan(state: string) {
-    await page.addScriptTag({ url: 'https://cdnjs.cloudflare.com/ajax/libs/axe-core/4.10.3/axe.min.js' });
+    await page.addScriptTag({ content: axeCore.source });
     const result = await page.evaluate(async () => {
       const axe = (window as any).axe;
-      if (!axe) throw new Error('Pinned axe-core CDN script did not load.');
+      if (!axe) throw new Error('Bundled axe-core did not load.');
       return axe.run(document, {
         runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'] },
       });
