@@ -19,6 +19,7 @@ async function login(page: Page) {
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/app(?:$|\/)/);
+  await expect(page.locator('[data-app-shell-hydrated="true"]')).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 }
 
