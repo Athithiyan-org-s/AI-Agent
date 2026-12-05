@@ -112,3 +112,16 @@ tests, build and authenticated/responsive/accessibility E2E), Database CI
 (migration replay, lint, pgTAP, generated types and typecheck), hosted runner
 smoke checks and cleanup evidence. Do not mark phases or issues complete until
 the applicable runtime and owner-controlled settings gates are verified.
+
+## Readiness and browser acceptance follow-up
+
+`/api/ready` now proposes a bounded, uncached read of the Supabase Data API
+OpenAPI endpoint, using the configured public key and no tenant-row access.
+Missing/invalid configuration, a failed response, timeout or network failure
+returns HTTP 503 with a stable error and request ID. `/api/health` remains
+independent. This probe verifies Data API reachability, not a tenant query or
+full Auth/SMTP or database transaction health. Verify the endpoint against the
+disposable CI stack before acceptance. Issue #34 remains open until verified.
+
+The browser runner uses the production Next.js build in CI and a pinned local
+axe-core dependency. No external accessibility script is fetched by the test.

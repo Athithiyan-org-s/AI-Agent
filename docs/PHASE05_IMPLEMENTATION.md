@@ -132,3 +132,19 @@ CI security refinement: local Supabase startup output is suppressed to avoid pri
 The first full CI browser execution exposed a real public-environment bundling defect: the client helper passed the complete `process.env` object to validation, preventing Next.js from statically replacing `NEXT_PUBLIC_*` variables in the client bundle. The authenticated browser therefore displayed a missing Supabase configuration alert and all login-dependent scenarios failed before authentication. Fixed in `env.ts` by referencing each public variable directly, with a regression unit test. Re-run CI on the fix commit is required before acceptance. Responsive and axe tests did not reach their intended authenticated states in the failed run; no responsive/accessibility pass is claimed.
 
 The next Application CI attempt on `713c634c` failed before tests because `supabase/setup-cli@v1` queried GitHub for the `latest` CLI release and hit an API rate limit. To remove this external GitHub-release lookup from CI, both workflows now use `supabase/setup-cli@v3` with the `v2.stable` CLI maintenance channel. The CLI major is deliberately pinned to v2 to avoid breaking CLI v3 behavior changes; rerun evidence on the workflow-fix SHA is pending.
+
+## December 5 CI acceptance update
+
+On integration commit `bbe289e4d3048de4033850fd7bd17d12ceae2c02`, Application
+CI ([47539649915](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47539649915))
+passed formatting, lint, typecheck, unit tests, build and 20 Playwright tests.
+Database CI ([47539649908](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47539649908))
+and hosted runner verification passed. This is draft PR #41 evidence, not a
+merged release or proof of live email delivery. The browser suite includes six
+responsive viewports, authenticated journeys and automated axe checks.
+
+Issue #37 now proposes running CI browsers against the production build, with
+axe-core bundled from the pinned lockfile instead of an external CDN. Preserve
+all existing assertions. Re-run the complete suite on the new commit; manual
+keyboard, focus, screen-reader and rendered contrast review still require
+recorded evidence. The runner/fork policy settings gate remains separate.

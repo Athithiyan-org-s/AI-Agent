@@ -555,6 +555,7 @@ export function AppShell({
     }
   }, [pathname]);
 
+  const accountLabel = `Open account menu: ${initials(userEmail)} ${userEmail}`;
   const navigation = (
     <nav className="sidebar-navigation" aria-label="Application navigation">
       {navigationGroups.map((group) => (
@@ -565,8 +566,7 @@ export function AppShell({
               key={item.href}
               href={item.href}
               aria-label={
-                item.label +
-                (item.availability === 'planned' ? ' · Planned' : '')
+                item.label + (item.availability === 'planned' ? ' Planned' : '')
               }
               title={
                 item.label +
@@ -584,9 +584,7 @@ export function AppShell({
               <ShellIcon name={item.icon} size={18} />
               <span className="navigation-link-label">{item.label}</span>
               {item.availability === 'planned' && (
-                <span className="navigation-status" aria-label="Planned">
-                  Planned
-                </span>
+                <span className="navigation-status">Planned</span>
               )}
             </Link>
           ))}
@@ -605,7 +603,7 @@ export function AppShell({
       </a>
       <aside className="app-sidebar" aria-label="Sidebar" inert={paletteOpen}>
         <div className="sidebar-brand">
-          <Link href="/app" aria-label="AI Agent Platform dashboard">
+          <Link href="/app" aria-label="AI Workspace dashboard">
             <span className="brand-mark">
               <ShellIcon name="sparkles" size={18} />
             </span>
@@ -717,7 +715,7 @@ export function AppShell({
             <WorkspaceSelector />
             <button
               className="command-trigger"
-              aria-label="Open command palette"
+              aria-label="Search ⌘ K — Open command palette"
               aria-expanded={paletteOpen}
               aria-haspopup="dialog"
               onClick={(event) => {
@@ -774,7 +772,7 @@ export function AppShell({
               <button
                 ref={accountTrigger}
                 className="account-trigger"
-                aria-label="Open account menu"
+                aria-label={accountLabel}
                 aria-expanded={accountOpen}
                 onClick={() => {
                   setAccountOpen((v) => !v);
