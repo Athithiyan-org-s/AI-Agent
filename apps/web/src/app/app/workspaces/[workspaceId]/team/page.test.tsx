@@ -256,9 +256,6 @@ describe('workspace team UX states', () => {
       expect(screen.getByText(/Member ID: new-member/)).toBeTruthy(),
     );
     expect(screen.queryByText(/Member ID: old-member/)).toBeNull();
-      expect(screen.getByText(/Member ID: new-memb/)).toBeTruthy(),
-    );
-    expect(screen.queryByText(/Member ID: old-memb/)).toBeNull();
     expect(screen.queryByText('old@example.com')).toBeNull();
   });
 

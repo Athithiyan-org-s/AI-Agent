@@ -10,7 +10,7 @@ permissions:
 # Run database validation on GitHub-hosted X64.
 jobs:
   database:
-    runs-on:  [self-hosted, linux, x64]
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
