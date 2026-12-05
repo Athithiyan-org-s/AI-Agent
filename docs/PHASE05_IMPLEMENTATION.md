@@ -135,7 +135,7 @@ The next Application CI attempt on `713c634c` failed before tests because `supab
 
 ## Prerequisite completion sprint update — 2026-12-05
 
-- Exact Develop baseline rechecked: `991f7a50b876278ded3e163ab87b11607379a9b5`.
+- Requested audit baseline: `991f7a50b876278ded3e163ab87b11607379a9b5`; exact latest Develop head: `073c2dbc3fa0e3becb1774a9ef814e90cbbefd5d`.
 - PR #25 remains open and unmerged. Its trigger correction targets Develop and the existing feature branch; it has not been integrated into Develop.
 - Latest observed Application CI run `47382959626` failed at formatting/whitespace before lint, type-check, unit, build, or Playwright. Latest observed Database CI run `47382959650` passed on the earlier PR commit `192f170514d0be67091c4052c661c34953532b9`.
 - The six authenticated viewport sizes (375, 430, 768, 1024, 1440, 1920) still have no executed screenshot evidence. Authenticated axe and rendered contrast checks were not executed. No violations were suppressed and no assertions were removed.
@@ -145,7 +145,6 @@ The next Application CI attempt on `713c634c` failed before tests because `supab
 
 ## Prerequisite sprint checkpoint — 2026-12-05
 
-PR #25 is open and draft at head 847ae6a14faf153d85678071e3a0434bb3055f44. Its trigger correction is not integrated into Develop. The latest completed PR #25 merge-head checks were Application CI run 47382959626, which failed at formatting before lint, typecheck, tests, build, or browser tests, and Database CI run 47382959650, which passed database validation and generated-type/application typecheck.
+PR #25 is open and draft at head 7a58985f34124602b1358fd4c555525431754445. Its trigger correction is not integrated into Develop. The latest completed PR #25 merge-head checks were Application CI run 47382959626, which failed at formatting before lint, typecheck, tests, build, or browser tests, and Database CI run 47382959650, which passed database validation and generated-type/application typecheck.
 
-The current head has not yet produced a completed Application CI or Database CI result. Authenticated six-viewport screenshots, axe results, rendered contrast measurements, and manual interaction evidence therefore remain unverified. Phase 05 remains PARTIALLY COMPLETE.
-
+The current head has not produced a completed Application CI or Database CI result. Authenticated six-viewport screenshots, axe results, rendered contrast measurements, and manual interaction evidence therefore remain unverified. Phase 05 remains PARTIALLY COMPLETE.
