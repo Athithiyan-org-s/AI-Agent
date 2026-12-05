@@ -132,3 +132,14 @@ CI security refinement: local Supabase startup output is suppressed to avoid pri
 The first full CI browser execution exposed a real public-environment bundling defect: the client helper passed the complete `process.env` object to validation, preventing Next.js from statically replacing `NEXT_PUBLIC_*` variables in the client bundle. The authenticated browser therefore displayed a missing Supabase configuration alert and all login-dependent scenarios failed before authentication. Fixed in `env.ts` by referencing each public variable directly, with a regression unit test. Re-run CI on the fix commit is required before acceptance. Responsive and axe tests did not reach their intended authenticated states in the failed run; no responsive/accessibility pass is claimed.
 
 The next Application CI attempt on `713c634c` failed before tests because `supabase/setup-cli@v1` queried GitHub for the `latest` CLI release and hit an API rate limit. To remove this external GitHub-release lookup from CI, both workflows now use `supabase/setup-cli@v3` with the `v2.stable` CLI maintenance channel. The CLI major is deliberately pinned to v2 to avoid breaking CLI v3 behavior changes; rerun evidence on the workflow-fix SHA is pending.
+
+
+## Prerequisite completion sprint update — 2026-12-05
+
+- Exact Develop baseline rechecked: `991f7a50b876278ded3e163ab87b11607379a9b5`.
+- PR #25 remains open and unmerged. Its trigger correction targets Develop and the existing feature branch; it has not been integrated into Develop.
+- Latest observed Application CI run `47382959626` failed at formatting/whitespace before lint, type-check, unit, build, or Playwright. Latest observed Database CI run `47382959650` passed on the earlier PR commit `192f170514d0be67091c4052c661c34953532b9`.
+- The six authenticated viewport sizes (375, 430, 768, 1024, 1440, 1920) still have no executed screenshot evidence. Authenticated axe and rendered contrast checks were not executed. No violations were suppressed and no assertions were removed.
+- GitHub Actions browser access was unauthenticated, so no current-Develop manual dispatch was possible.
+
+**Updated classification: PARTIALLY COMPLETE.** Green current CI and authenticated responsive/accessibility evidence remain outstanding.
