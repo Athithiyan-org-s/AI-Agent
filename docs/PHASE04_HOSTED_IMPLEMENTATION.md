@@ -123,3 +123,14 @@ The variable names are listed in `.env.example`; its values are placeholders, no
 ## Phase status
 
 **PARTIALLY COMPLETE.** The authentication/workspace implementation, hosted migrations and database hardening, hosted synthetic checks, Application CI (including Playwright browser smoke tests), and Database CI have passed. The phase remains open pending live hosted Auth/SMTP, Resend delivery, deployed-app and end-to-end account acceptance. Phase 05 remains blocked.
+
+
+## Prerequisite completion sprint update — 2026-12-05
+
+- Exact Develop baseline rechecked: `991f7a50b876278ded3e163ab87b11607379a9b5`.
+- PR #25 remains open and unmerged; its CI-trigger correction is not on Develop. The audit restoration commit on the PR branch is `3f7c6a324a6ada85e9ba3117417f55162c44fa66`.
+- Latest observed PR #25 Application CI run `47382959626` failed at formatting before application tests; latest Database CI run `47382959650` passed on the earlier PR commit `192f170514d0be67091c4052c661c34953532b9`.
+- Hosted Supabase read-only checks remain healthy: security and health have zero findings; three informational unused-index notices remain.
+- No deployed HTTPS origin, hosted Auth settings, SMTP/Resend configuration, controlled inboxes, or owner authorization for real email were available. No live signup, recovery, invitation, or acceptance test was executed.
+
+**Updated classification: PARTIALLY COMPLETE.** Live owner-authorized acceptance remains outstanding.
