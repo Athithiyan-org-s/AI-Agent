@@ -133,7 +133,6 @@ The first full CI browser execution exposed a real public-environment bundling d
 
 The next Application CI attempt on `713c634c` failed before tests because `supabase/setup-cli@v1` queried GitHub for the `latest` CLI release and hit an API rate limit. To remove this external GitHub-release lookup from CI, both workflows now use `supabase/setup-cli@v3` with the `v2.stable` CLI maintenance channel. The CLI major is deliberately pinned to v2 to avoid breaking CLI v3 behavior changes; rerun evidence on the workflow-fix SHA is pending.
 
-
 ## Prerequisite completion sprint update — 2026-12-05
 
 - Exact Develop baseline rechecked: `991f7a50b876278ded3e163ab87b11607379a9b5`.
@@ -143,3 +142,10 @@ The next Application CI attempt on `713c634c` failed before tests because `supab
 - GitHub Actions browser access was unauthenticated, so no current-Develop manual dispatch was possible.
 
 **Updated classification: PARTIALLY COMPLETE.** Green current CI and authenticated responsive/accessibility evidence remain outstanding.
+
+## Prerequisite sprint checkpoint — 2026-12-05
+
+PR #25 is open and draft at head 847ae6a14faf153d85678071e3a0434bb3055f44. Its trigger correction is not integrated into Develop. The latest completed PR #25 merge-head checks were Application CI run 47382959626, which failed at formatting before lint, typecheck, tests, build, or browser tests, and Database CI run 47382959650, which passed database validation and generated-type/application typecheck.
+
+The current head has not yet produced a completed Application CI or Database CI result. Authenticated six-viewport screenshots, axe results, rendered contrast measurements, and manual interaction evidence therefore remain unverified. Phase 05 remains PARTIALLY COMPLETE.
+

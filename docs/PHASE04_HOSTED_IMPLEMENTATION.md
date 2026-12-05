@@ -124,7 +124,6 @@ The variable names are listed in `.env.example`; its values are placeholders, no
 
 **PARTIALLY COMPLETE.** The authentication/workspace implementation, hosted migrations and database hardening, hosted synthetic checks, Application CI (including Playwright browser smoke tests), and Database CI have passed. The phase remains open pending live hosted Auth/SMTP, Resend delivery, deployed-app and end-to-end account acceptance. Phase 05 remains blocked.
 
-
 ## Prerequisite completion sprint update — 2026-12-05
 
 - Exact Develop baseline rechecked: `991f7a50b876278ded3e163ab87b11607379a9b5`.
@@ -134,3 +133,10 @@ The variable names are listed in `.env.example`; its values are placeholders, no
 - No deployed HTTPS origin, hosted Auth settings, SMTP/Resend configuration, controlled inboxes, or owner authorization for real email were available. No live signup, recovery, invitation, or acceptance test was executed.
 
 **Updated classification: PARTIALLY COMPLETE.** Live owner-authorized acceptance remains outstanding.
+
+## Prerequisite sprint checkpoint — 2026-12-05
+
+The current Develop head is 991f7a50b876278ded3e163ab87b11607379a9b5. The hosted project remains ACTIVE_HEALTHY and the read-only migration, RLS, function-security, security-advisor, health-advisor, and table checks are recorded in the Phase 01–05 completion audit.
+
+No deployed HTTPS application, hosted Auth control-plane access, controlled inboxes, or owner authorization for real email was available during this sprint. No production settings, hosted schema, live account, or email delivery was changed or triggered. Phase 04 remains PARTIALLY COMPLETE pending the live acceptance actions listed in Issue #4.
+

@@ -1,3 +1,0 @@
--- Synthetic development seed only.
--- Do not insert fixed users, credentials, or production/customer data here.
--- Local test fixtures are created and rolled back by pgTAP tests.
