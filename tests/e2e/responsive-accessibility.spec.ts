@@ -86,10 +86,12 @@ test.describe('authenticated responsive shell', () => {
 test('axe-core checks dashboard/profile, themes, command palette, notifications and drawer', async ({ page }) => {
   if (!email || !password) throw new Error('Missing disposable E2E fixture credentials.');
   await page.goto('/login');
+  await expect(page.locator('[data-auth-hydrated="true"]')).toBeVisible();
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/app(?:$|\/)/);
+  await expect(page.locator('[data-app-shell-hydrated="true"]')).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByLabel('Theme')).toBeEnabled();
 
