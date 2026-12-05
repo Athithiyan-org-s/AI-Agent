@@ -30,7 +30,7 @@ jobs:
       - name: Start disposable Supabase and apply migrations
         run: |
           if ! docker info >/dev/null 2>&1; then
-            echo "::error::Docker daemon is unavailable to the GitHub-hosted Linux X64 runner."
+            echo "::error::Docker daemon is unavailable to the self-hosted Linux X64 runner."
             exit 1
           fi
           if ! supabase start -x studio,mailpit,edge-runtime,imgproxy > /tmp/supabase-start.log 2>&1; then
@@ -38,7 +38,29 @@ jobs:
             sed -E 's/(eyJ[A-Za-z0-9._-]{20,})/[REDACTED_JWT]/g; s/(password|secret|token|key)([=: ]+)[^[:space:]]+/\\1\\2[REDACTED]/Ig' /tmp/supabase-start.log | tail -n 80
             exit 1
           fi
-          supabase db reset --local
+          if ! supabase db reset --local --debug > /tmp/supabase-db-reset.log 2>&1; then
+            echo "::error::Supabase database reset failed. Sanitized CLI diagnostics follow."
+            sed -E 's/(eyJ[A-Za-z0-9._-]{20,})/[REDACTED_JWT]/g; s/(password|secret|token|key)([=: ]+)[^[:space:]]+/\\1\\2[REDACTED]/Ig' /tmp/supabase-db-reset.log | tail -n 120
+            echo "::group::Docker container state"
+            docker ps -a --no-trunc
+            for container_id in $(docker ps -aq); do
+              container_name="$(docker inspect --format '{{.Name}}' "$container_id" 2>/dev/null || true)"
+              case "$container_name" in
+                *supabase*|*postgres*)
+                  echo "=== ${container_name} (${container_id}) ==="
+                  docker inspect --format 'status={{.State.Status}} exit_code={{.State.ExitCode}} oom_killed={{.State.OOMKilled}} error={{.State.Error}}' "$container_id" 2>/dev/null || true
+                  docker logs --tail 120 "$container_id" 2>&1 | sed -E 's/(eyJ[A-Za-z0-9._-]{20,})/[REDACTED_JWT]/g; s/(password|secret|token|key)([=: ]+)[^[:space:]]+/\\1\\2[REDACTED]/Ig'
+                  ;;
+              esac
+            done
+            echo "::endgroup::"
+            echo "::group::Runner resources"
+            free -h
+            df -h /
+            docker system df
+            echo "::endgroup::"
+            exit 1
+          fi
       - name: Provision synthetic confirmed E2E user
         shell: bash
         run: |
