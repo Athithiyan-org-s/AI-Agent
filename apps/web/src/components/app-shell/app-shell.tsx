@@ -242,7 +242,6 @@ function CommandPalette({
               (element) =>
                 element.getAttribute('aria-hidden') !== 'true' &&
                 element.tabIndex >= 0,
-              (element) => element.getAttribute('aria-hidden') !== 'true',
             );
             if (!focusable.length) {
               event.preventDefault();
@@ -407,6 +406,7 @@ export function AppShell({
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [themeMode, setThemeMode] = useState<ThemeMode>('system');
+  const [hydrated, setHydrated] = useState(false);
   const paletteTrigger = useRef<HTMLElement | null>(null);
   const mobileTrigger = useRef<HTMLButtonElement | null>(null);
   const accountTrigger = useRef<HTMLButtonElement | null>(null);
@@ -436,6 +436,10 @@ export function AppShell({
     document.documentElement.dataset.themeMode = mode;
     document.documentElement.classList.toggle('dark', dark);
     document.documentElement.classList.toggle('light', !dark);
+  }, []);
+
+  useEffect(() => {
+    setHydrated(true);
   }, []);
 
   useEffect(() => {
@@ -592,7 +596,10 @@ export function AppShell({
   );
 
   return (
-    <div className={'app-frame' + (collapsed ? ' sidebar-collapsed' : '')}>
+    <div
+      className={'app-frame' + (collapsed ? ' sidebar-collapsed' : '')}
+      data-app-shell-hydrated={hydrated ? 'true' : 'false'}
+    >
       <a className="skip-to-content" href="#main-content">
         Skip to main content
       </a>
