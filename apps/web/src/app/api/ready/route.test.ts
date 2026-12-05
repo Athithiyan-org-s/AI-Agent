@@ -22,7 +22,7 @@ describe('readiness endpoint', () => {
     vi.unstubAllGlobals();
   });
 
-  it('returns 200 only after a successful bounded Data API probe', async () => {
+  it('requires a successful bounded Data API probe', async () => {
     const response = await GET(request());
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
@@ -43,7 +43,7 @@ describe('readiness endpoint', () => {
   });
 
   it.each([undefined, 'not-a-url', 'ftp://example.test'])(
-    'fails safely without probing invalid URL %s',
+    'rejects invalid URL %s without a probe',
     async (url) => {
       vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', url);
       const response = await GET(request());
@@ -58,31 +58,24 @@ describe('readiness endpoint', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it.each([401, 403, 429, 500, 503])(
-    'returns 503 when the upstream returns %s',
-    async (status) => {
-      fetchMock.mockResolvedValueOnce(
-        new Response('private details', { status }),
-      );
-      const response = await GET(request());
-      expect(response.status).toBe(503);
-      expect(response.headers.get('cache-control')).toBe('no-store');
-      const body = await response.json();
-      expect(body.error.code).toBe('NOT_READY');
-      expect(JSON.stringify(body)).not.toContain('private details');
-    },
-  );
+  it.each([401, 403, 429, 500, 503])('rejects upstream %s', async (status) => {
+    const upstream = new Response('private details', { status });
+    fetchMock.mockResolvedValueOnce(upstream);
+    const response = await GET(request());
+    expect(response.status).toBe(503);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    const body = await response.json();
+    expect(body.error.code).toBe('NOT_READY');
+    expect(JSON.stringify(body)).not.toContain('private details');
+  });
 
-  it.each(['NetworkError', 'TimeoutError'])(
-    'fails safely on %s',
-    async (name) => {
-      fetchMock.mockRejectedValueOnce(new DOMException('private details', name));
-      const response = await GET(request());
-      expect(response.status).toBe(503);
-      expect(response.headers.get('x-request-id')).toBe('readiness-test');
-      expect(JSON.stringify(await response.json())).not.toContain(
-        'private details',
-      );
-    },
-  );
+  it.each(['NetworkError', 'TimeoutError'])('handles %s', async (name) => {
+    fetchMock.mockRejectedValueOnce(new DOMException('private details', name));
+    const response = await GET(request());
+    expect(response.status).toBe(503);
+    expect(response.headers.get('x-request-id')).toBe('readiness-test');
+    const body = await response.json();
+    expect(body.error.code).toBe('NOT_READY');
+    expect(JSON.stringify(body)).not.toContain('private details');
+  });
 });

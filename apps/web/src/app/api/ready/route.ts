@@ -19,8 +19,8 @@ export async function GET(request: Request) {
 
   try {
     const env = getPublicEnv();
-    const { NEXT_PUBLIC_SUPABASE_URL: url, NEXT_PUBLIC_SUPABASE_ANON_KEY: key } =
-      env;
+    const url = env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     if (!url || !key) return notReady();
 
     const endpoint = new URL('/rest/v1/', url);
