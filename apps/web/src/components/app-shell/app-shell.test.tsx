@@ -255,18 +255,15 @@ describe('authenticated application shell', () => {
       screen.getByRole('button', { name: 'Open command palette' }),
     );
     const input = screen.getByRole('combobox', { name: 'Search commands' });
-    const options = Array.from(
-      screen
-        .getByRole('listbox', { name: 'Commands' })
-        .querySelectorAll<HTMLButtonElement>('[role="option"]'),
-    );
-    const lastOption = options[options.length - 1];
-    lastOption.focus();
-    fireEvent.keyDown(lastOption, { key: 'Tab' });
+    const closeButton = screen.getByRole('button', {
+      name: 'Close command palette',
+    });
+    closeButton.focus();
+    fireEvent.keyDown(closeButton, { key: 'Tab' });
     expect(document.activeElement).toBe(input);
     input.focus();
     fireEvent.keyDown(input, { key: 'Tab', shiftKey: true });
-    expect(document.activeElement).toBe(lastOption);
+    expect(document.activeElement).toBe(closeButton);
   });
 
   it('announces command search result counts and selection changes', () => {
@@ -483,3 +480,4 @@ describe('authenticated application shell', () => {
     expect(document.querySelector('form[action="/auth/signout"]')).toBeTruthy();
   });
 });
+
