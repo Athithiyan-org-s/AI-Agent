@@ -1,6 +1,7 @@
 # System Architecture
 
 ## High-level
+
 Clients (Web/Desktop/Mobile) use application services and Supabase. Supabase provides PostgreSQL, Auth, Storage, Realtime, RLS, and pgvector. An AI gateway normalizes provider APIs and routes requests. Separate orchestrator/worker services handle durable agent runs, workflows, ingestion, scheduled tasks, and long-running media tasks.
 
 ```mermaid
@@ -18,9 +19,11 @@ flowchart TD
 ```
 
 ## Modules
+
 Identity/workspaces; provider connections/model registry; chat; comparison/routing; agent runtime; tools/approvals; agent teams; workflow builder/runtime; knowledge/memory; research/coding/doc/data/creative/audio/video; local AI; integrations/marketplace; analytics/budgets/billing; governance/admin.
 
 ## Rules
+
 - Provider-specific code lives behind adapters.
 - Capabilities are model-specific and truthful; unsupported features are not faked.
 - Secrets remain server-side.
@@ -32,9 +35,11 @@ Identity/workspaces; provider connections/model registry; chat; comparison/routi
 - Local inference uses a user-configured gateway, separate from Supabase.
 
 ## MVP
+
 Responsive web, authentication/workspaces, a few tested provider integrations, model registry, chat/streaming, model comparison, basic agents, limited approved tools, and usage tracking.
 
 Architecture and technology choices must be reviewed before foundation implementation.
+
 # Architecture Overview
 
 Goals: secure multi-tenant AI workspace, provider portability, extensibility, bounded observable execution, cost controls, accessibility and resilience.
@@ -44,3 +49,4 @@ Bounded contexts: identity/workspaces, providers/models, chat, agents, tools/app
 Adapters declare auth, discovery, capabilities, streaming/tools/structured outputs/modalities, usage and error/retry semantics; capability-check before route.
 Agent: authenticate, load version/policy, scope context, persist run, budget plan, authorize tool, approve, execute, trace, enforce limits, persist result.
 Prompts, documents, model output, external responses are untrusted. Server enforces permissions. Track correlation, workspace, actor, execution, provider/model, usage, latency and terminal state; redact sensitive values.
+
