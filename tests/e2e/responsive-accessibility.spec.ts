@@ -20,6 +20,7 @@ async function login(page: Page) {
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/app(?:$|\/)/);
   await expect(page.locator('[data-app-shell-hydrated="true"]')).toBeVisible();
+  await expect(page.getByLabel('Active workspace')).toBeEnabled();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 }
 
@@ -92,6 +93,7 @@ test('axe-core checks dashboard/profile, themes, command palette, notifications 
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/app(?:$|\/)/);
   await expect(page.locator('[data-app-shell-hydrated="true"]')).toBeVisible();
+  await expect(page.getByLabel('Active workspace')).toBeEnabled();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByLabel('Theme')).toBeEnabled();
 
