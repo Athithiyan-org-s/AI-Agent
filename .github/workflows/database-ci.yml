@@ -1,0 +1,76 @@
+name: Supabase Database CI
+on:
+  push:
+    branches: [Develop, feat/ai-platform-foundation]
+  pull_request:
+    branches: [Develop, feat/ai-platform-foundation]
+  workflow_dispatch:
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+# Run database validation on GitHub-hosted X64.
+jobs:
+  database:
+    runs-on: ubuntu-24.04 # GitHub-hosted Linux X64
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.22.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Verify runner prerequisite (unzip)
+        run: |
+          if ! command -v unzip >/dev/null 2>&1; then
+            echo "::error::unzip is missing on the GitHub-hosted X64 runner."
+            exit 1
+          fi
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: v2.stable
+      - name: Start required local Supabase services
+        run: |
+          if ! docker info >/dev/null 2>&1; then
+            echo "::error::Docker daemon is unavailable to the GitHub-hosted Linux X64 runner."
+            exit 1
+          fi
+          if ! supabase start -x studio,mailpit,edge-runtime,imgproxy > /tmp/supabase-start.log 2>&1; then
+            echo "::error::Supabase startup failed. Sanitized diagnostic tail follows."
+            sed -E 's/(eyJ[A-Za-z0-9._-]{20,})/[REDACTED_JWT]/g; s/(password|secret|token|key)([=: ]+)[^[:space:]]+/\\1\\2[REDACTED]/Ig' /tmp/supabase-start.log | tail -n 80
+            exit 1
+          fi
+      - name: Apply migrations and synthetic seed
+        run: |
+          if ! supabase db reset --local > /tmp/supabase-reset.log 2>&1; then
+            echo '::error::Database reset failed. Sanitized diagnostic tail follows.'
+            sed -E 's/(eyJ[A-Za-z0-9._-]{20,})/[REDACTED_JWT]/g; s/(password|secret|token|key)([=: ]+)[^[:space:]]+/\\1\\2[REDACTED]/Ig' /tmp/supabase-reset.log | tail -n 100
+            db_container=$(docker ps -a --format '{{.Names}}' | grep -E '^supabase_db_' | head -n 1 || true)
+            if [ -n "$db_container" ]; then
+              echo "Database container diagnostics ($db_container):"
+              docker logs --tail 100 "$db_container" 2>&1 | sed -E 's/(eyJ[A-Za-z0-9._-]{20,})/[REDACTED_JWT]/g; s/(password|secret|token|key)([=: ]+)[^[:space:]]+/\\1\\2[REDACTED]/Ig'
+            fi
+            exit 1
+          fi
+      - name: Database lint
+        run: supabase db lint --local --schema public,private
+      - name: Run pgTAP security tests
+        run: supabase test db
+      - name: Generate TypeScript database types
+        run: pnpm db:types
+      - name: Type-check generated types and app
+        run: pnpm typecheck
+      - name: Upload generated database types
+        uses: actions/upload-artifact@v4
+        with:
+          name: supabase-database-types
+          path: packages/db/src/database.types.ts
+          if-no-files-found: error
