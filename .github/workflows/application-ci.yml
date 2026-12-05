@@ -89,9 +89,14 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
-      - run: pnpm exec playwright install chromium
+      - name: Install Chromium for Ubuntu 26.04
+        run: pnpm exec playwright install chromium
+        env:
+          PLAYWRIGHT_HOST_PLATFORM_OVERRIDE: ubuntu24.04-x64
       - name: Browser, authenticated, responsive and accessibility tests
         run: pnpm e2e
+        env:
+          PLAYWRIGHT_HOST_PLATFORM_OVERRIDE: ubuntu24.04-x64
       - name: Upload browser evidence
         if: always()
         uses: actions/upload-artifact@v4
