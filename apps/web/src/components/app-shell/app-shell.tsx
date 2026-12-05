@@ -555,11 +555,7 @@ export function AppShell({
     }
   }, [pathname]);
 
-  const accountLabel = [
-    'Open account menu:',
-    initials(userEmail),
-    userEmail,
-  ].join(' ');
+  const accountLabel = `Open account menu: ${initials(userEmail)} ${userEmail}`;
   const navigation = (
     <nav className="sidebar-navigation" aria-label="Application navigation">
       {navigationGroups.map((group) => (
@@ -570,8 +566,7 @@ export function AppShell({
               key={item.href}
               href={item.href}
               aria-label={
-                item.label +
-                (item.availability === 'planned' ? ' Planned' : '')
+                item.label + (item.availability === 'planned' ? ' Planned' : '')
               }
               title={
                 item.label +
@@ -589,9 +584,7 @@ export function AppShell({
               <ShellIcon name={item.icon} size={18} />
               <span className="navigation-link-label">{item.label}</span>
               {item.availability === 'planned' && (
-                <span className="navigation-status">
-                  Planned
-                </span>
+                <span className="navigation-status">Planned</span>
               )}
             </Link>
           ))}
