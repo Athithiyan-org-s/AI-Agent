@@ -93,3 +93,13 @@ Reviewed staging reconciliation plan:
 
 Phases 04 and 05 are **not genuinely ready for owner acceptance**. Phase 04 is blocked on owner-provided deployment/Auth/email access and controlled accounts. Phase 05 is blocked on a green CI run plus authenticated viewport, screenshot, axe, contrast, and interaction evidence. Phase 06 must remain deferred.
 
+
+
+## Migration difference detail
+
+The two hosted-only migrations were inspected in PR #26's exact patch:
+
+- `20261202000100_deepseek_vault_secret`: creates/restricts the `private` schema, defines a SECURITY DEFINER private accessor over `vault.decrypted_secrets`, exposes a service-role-only public wrapper, revokes client-role execution, and documents the backend-only contract. Dependency: the Supabase Vault `vault.decrypted_secrets` relation and the existing database privilege model.
+- `20261202000200_deepseek_vault_case_insensitive_lookup`: replaces both private and public accessors so the Vault lookup uses `lower(ds.name) = 'deepseek_api_key'`, retaining the service-role-only grants. Dependency: the first DeepSeek Vault migration and the same Vault relation.
+
+Reconciliation classification: both entries are **applied hosted and missing from Develop source**. They are not present in the Develop migration directory, and no divergent Develop copy was found. The connected migration-history endpoint exposes applied versions/names but not the hosted SQL bodies, so byte-for-byte equality between the hosted bodies and PR #26's patch remains **not independently verified**. No migration is being labeled unapplied, and no production repair is authorized.
