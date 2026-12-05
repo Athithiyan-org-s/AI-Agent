@@ -85,7 +85,7 @@ describe('authenticated application shell', () => {
     expect((container.firstChild as HTMLElement).className).toContain(
       'sidebar-collapsed',
     );
-    expect(screen.getByRole('link', { name: 'Agents · Planned' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Agents Planned' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
     expect((container.firstChild as HTMLElement).className).not.toContain(
       'sidebar-collapsed',
@@ -118,9 +118,28 @@ describe('authenticated application shell', () => {
         <p>Content</p>
       </AppShell>,
     );
-    const agents = screen.getByRole('link', { name: 'Agents · Planned' });
-    expect(agents.getAttribute('aria-label')).toBe('Agents · Planned');
+    const agents = screen.getByRole('link', { name: 'Agents Planned' });
+    expect(agents.getAttribute('aria-label')).toBe('Agents Planned');
     expect(agents.getAttribute('title')).toBe('Agents · Planned');
+  });
+
+  it('includes visible labels in the accessible control names', () => {
+    render(
+      <AppShell userEmail="demo@example.test">
+        <p>Content</p>
+      </AppShell>,
+    );
+    expect(
+      screen.getByRole('link', { name: 'AI Workspace dashboard' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Search ⌘ K — Open command palette' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', {
+        name: 'Open account menu: DE demo@example.test',
+      }),
+    ).toBeTruthy();
   });
 
   it('keeps all topbar actions present for narrow responsive layouts', () => {
@@ -134,12 +153,12 @@ describe('authenticated application shell', () => {
     ).toBeTruthy();
     expect(screen.getByLabelText('Active workspace')).toBeTruthy();
     expect(
-      screen.getByRole('button', { name: 'Open command palette' }),
+      screen.getByRole('button', { name: /Open command palette/ }),
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Notifications' })).toBeTruthy();
     expect(screen.getByLabelText('Theme')).toBeTruthy();
     expect(
-      screen.getByRole('button', { name: 'Open account menu' }),
+      screen.getByRole('button', { name: /Open account menu/ }),
     ).toBeTruthy();
   });
 
@@ -190,7 +209,6 @@ describe('authenticated application shell', () => {
     expect(screen.queryByRole('option', { name: /Go to Agents/ })).toBeNull();
   });
 
-  it('restores focus to the command palette trigger when Escape closes it', () => {
   it('restores focus to the command palette trigger when Escape closes it', async () => {
     render(
       <AppShell userEmail="demo@example.test">
@@ -198,7 +216,7 @@ describe('authenticated application shell', () => {
       </AppShell>,
     );
     const trigger = screen.getByRole('button', {
-      name: 'Open command palette',
+      name: /Open command palette/,
     });
     fireEvent.click(trigger);
     const search = screen.getByRole('combobox', { name: 'Search commands' });
@@ -235,7 +253,7 @@ describe('authenticated application shell', () => {
       </AppShell>,
     );
     fireEvent.click(
-      screen.getByRole('button', { name: 'Open command palette' }),
+      screen.getByRole('button', { name: /Open command palette/ }),
     );
     const sidebar = container.querySelector('.app-sidebar') as HTMLElement;
     const main = container.querySelector('.app-main') as HTMLElement;
@@ -246,7 +264,6 @@ describe('authenticated application shell', () => {
     expect(main.hasAttribute('inert')).toBe(false);
   });
 
-  it('traps command palette focus when tabbing past the close button', () => {
   it('wraps tab focus around the command palette controls', () => {
     render(
       <AppShell userEmail="demo@example.test">
@@ -254,21 +271,18 @@ describe('authenticated application shell', () => {
       </AppShell>,
     );
     fireEvent.click(
-      screen.getByRole('button', { name: 'Open command palette' }),
+      screen.getByRole('button', { name: /Open command palette/ }),
     );
     const input = screen.getByRole('combobox', { name: 'Search commands' });
-    const options = Array.from(
-      screen
-        .getByRole('listbox', { name: 'Commands' })
-        .querySelectorAll<HTMLButtonElement>('[role="option"]'),
-    );
-    const lastOption = options[options.length - 1];
-    lastOption.focus();
-    fireEvent.keyDown(lastOption, { key: 'Tab' });
+    const closeButton = screen.getByRole('button', {
+      name: 'Close command palette',
+    });
+    closeButton.focus();
+    fireEvent.keyDown(closeButton, { key: 'Tab' });
     expect(document.activeElement).toBe(input);
     input.focus();
     fireEvent.keyDown(input, { key: 'Tab', shiftKey: true });
-    expect(document.activeElement).toBe(lastOption);
+    expect(document.activeElement).toBe(closeButton);
   });
 
   it('announces command search result counts and selection changes', () => {
@@ -278,7 +292,7 @@ describe('authenticated application shell', () => {
       </AppShell>,
     );
     fireEvent.click(
-      screen.getByRole('button', { name: 'Open command palette' }),
+      screen.getByRole('button', { name: /Open command palette/ }),
     );
     const input = screen.getByRole('combobox', { name: 'Search commands' });
     const status = screen.getByRole('status');
@@ -295,7 +309,7 @@ describe('authenticated application shell', () => {
       </AppShell>,
     );
     fireEvent.click(
-      screen.getByRole('button', { name: 'Open command palette' }),
+      screen.getByRole('button', { name: /Open command palette/ }),
     );
     const input = screen.getByRole('combobox', { name: 'Search commands' });
     fireEvent.keyDown(input, { key: 'End' });
@@ -319,7 +333,7 @@ describe('authenticated application shell', () => {
       </AppShell>,
     );
     fireEvent.click(
-      screen.getByRole('button', { name: 'Open command palette' }),
+      screen.getByRole('button', { name: /Open command palette/ }),
     );
     const input = screen.getByRole('combobox', { name: 'Search commands' });
     fireEvent.change(input, { target: { value: 'nothing-matches-this' } });
@@ -406,7 +420,7 @@ describe('authenticated application shell', () => {
         <p>Content</p>
       </AppShell>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Open account menu' }));
+    fireEvent.click(screen.getByRole('button', { name: /Open account menu/ }));
     expect(screen.getByRole('menu', { name: 'Account menu' })).toBeTruthy();
     fireEvent.pointerDown(document.body);
     expect(screen.queryByRole('menu', { name: 'Account menu' })).toBeNull();
@@ -419,7 +433,7 @@ describe('authenticated application shell', () => {
       </AppShell>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Open account menu' }));
+    fireEvent.click(screen.getByRole('button', { name: /Open account menu/ }));
     expect(screen.queryByRole('dialog', { name: 'Notifications' })).toBeNull();
     expect(screen.getByRole('menu', { name: 'Account menu' })).toBeTruthy();
   });
@@ -431,13 +445,10 @@ describe('authenticated application shell', () => {
       </AppShell>,
     );
     fireEvent.click(
-      screen.getByRole('button', { name: 'Open command palette' }),
+      screen.getByRole('button', { name: /Open command palette/ }),
     );
     const input = screen.getByRole('combobox', { name: 'Search commands' });
     fireEvent.keyDown(input, { key: 'ArrowUp' });
-    const options = within(
-      screen.getByRole('listbox', { name: 'Commands' }),
-    ).getAllByRole('option');
     const options = screen
       .getByRole('listbox', { name: 'Commands' })
       .querySelectorAll('[role="option"]');
@@ -467,7 +478,7 @@ describe('authenticated application shell', () => {
         <p>Content</p>
       </AppShell>,
     );
-    const trigger = screen.getByRole('button', { name: 'Open account menu' });
+    const trigger = screen.getByRole('button', { name: /Open account menu/ });
     fireEvent.click(trigger);
     const firstItem = screen.getByRole('menuitem', { name: /Profile/ });
     expect(document.activeElement).toBe(firstItem);
@@ -482,7 +493,7 @@ describe('authenticated application shell', () => {
         <p>Content</p>
       </AppShell>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Open account menu' }));
+    fireEvent.click(screen.getByRole('button', { name: /Open account menu/ }));
     expect(screen.getByRole('menuitem', { name: /Profile/ })).toBeTruthy();
     expect(screen.getByRole('menuitem', { name: /Sign out/ })).toBeTruthy();
     expect(document.querySelector('form[action="/auth/signout"]')).toBeTruthy();

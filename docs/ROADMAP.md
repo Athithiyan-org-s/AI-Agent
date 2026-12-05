@@ -26,10 +26,13 @@ Status values: Not Started / Planning / In Progress / Implemented / Testing / Ve
 21. Security/production — audit, threat tests, monitoring, recovery, release gates.
 
 ## MVP
+
 Phases 1–10 with limited tested providers and tools. Defer marketplace, media, mobile and complex workflow features until core reliability.
 
 ## Definition of Done
+
 Real implementation, tests, relevant build/lint checks, verified functionality, docs updated, and limitations recorded.
+
 # Roadmap
 
 00 Repository audit — Complete.

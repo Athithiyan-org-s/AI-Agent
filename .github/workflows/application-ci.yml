@@ -1,21 +1,27 @@
 name: Application CI
 on:
   push:
-    branches: [feat/ai-platform-foundation]
+    branches: [Develop, main, 'feat/**', 'fix/**']
   pull_request:
-    branches: [main, feat/ai-platform-foundation]
+    branches:
+      - Develop
+      - main
+      - feat/ai-platform-foundation
+      - fix/ci-runner-isolation
   workflow_dispatch:
 permissions:
   contents: read
-# Run application checks on hosted X64 and retain a separate native ARM64 check.
+# Use disposable GitHub-hosted X64 and native ARM64 runners.
 jobs:
   verify:
-    runs-on:  [self-hosted, linux, x64]
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
       NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
         with:
           version: 10.22.0
@@ -27,8 +33,15 @@ jobs:
       - uses: supabase/setup-cli@v3
         with:
           version: v2.stable
+      - name: Test disposable Supabase cleanup policy
+        run: bash .github/scripts/test-stop-ci-supabase.sh
       - name: Start disposable Supabase and apply migrations
+        id: start_supabase
         run: |
+          if [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
+            echo "::error::Refusing to start CI Supabase on a persistent runner."
+            exit 1
+          fi
           if ! docker info >/dev/null 2>&1; then
             echo "::error::Docker daemon is unavailable to the GitHub-hosted Linux X64 runner."
             exit 1
@@ -38,7 +51,10 @@ jobs:
             sed -E 's/(eyJ[A-Za-z0-9._-]{20,})/[REDACTED_JWT]/g; s/(password|secret|token|key)([=: ]+)[^[:space:]]+/\\1\\2[REDACTED]/Ig' /tmp/supabase-start.log | tail -n 80
             exit 1
           fi
-          supabase db reset --local
+          if ! supabase db reset --local > "$RUNNER_TEMP/supabase-db-reset.log" 2>&1; then
+            echo "::error::Disposable Supabase migration replay failed. Review local migration tests and sanitized diagnostics."
+            exit 1
+          fi
       - name: Provision synthetic confirmed E2E user
         shell: bash
         run: |
@@ -67,7 +83,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
-      - run: pnpm exec playwright install chromium
+      - run: pnpm exec playwright install --with-deps chromium
       - name: Browser, authenticated, responsive and accessibility tests
         run: pnpm e2e
       - name: Upload browser evidence
@@ -79,8 +95,13 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
       - name: Stop disposable Supabase
-        if: always()
-        run: supabase stop >/dev/null 2>&1 || true
+        if: >-
+          always() &&
+          (steps.start_supabase.outcome == 'success' ||
+          steps.start_supabase.outcome == 'failure' ||
+          steps.start_supabase.outcome == 'cancelled')
+        timeout-minutes: 3
+        run: bash .github/scripts/stop-ci-supabase.sh
   arm64-compatibility:
     name: ARM64 Compatibility (GitHub-hosted)
     runs-on: ubuntu-24.04-arm
@@ -90,6 +111,8 @@ jobs:
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
         with:
           version: 10.22.0
