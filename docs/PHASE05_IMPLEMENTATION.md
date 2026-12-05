@@ -145,6 +145,6 @@ The next Application CI attempt on `713c634c` failed before tests because `supab
 
 ## Prerequisite sprint checkpoint — 2026-12-05
 
-PR #25 is open and draft at head cec1a9e09322f05b9c52c08cde9937186706444e. Its trigger correction is not integrated into Develop. The latest completed PR #25 merge-head checks were Application CI run 47382959626, which failed at formatting before lint, typecheck, tests, build, or browser tests, and Database CI run 47382959650, which passed database validation and generated-type/application typecheck.
+PR #25 is open and draft. Its trigger correction is not integrated into Develop. The latest completed PR #25 merge-head checks were Application CI run 47382959626, which failed at formatting before lint, typecheck, tests, build, or browser tests, and Database CI run 47382959650, which passed database validation and generated-type/application typecheck.
 
 The current head has not produced a completed Application CI or Database CI result. Authenticated six-viewport screenshots, axe results, rendered contrast measurements, and manual interaction evidence therefore remain unverified. Phase 05 remains PARTIALLY COMPLETE.
