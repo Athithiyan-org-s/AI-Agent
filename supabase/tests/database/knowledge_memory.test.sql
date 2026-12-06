@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(23);
 
 insert into auth.users(id,email,raw_user_meta_data) values
 ('00000000-8a00-4000-8000-000000000001','knowledge-owner@test.local','{}'),
@@ -28,6 +28,8 @@ select is((select count(*) from public.match_knowledge_chunks(current_setting('t
 select is((select count(*) from public.match_knowledge_chunks(current_setting('test.knowledge_workspace')::uuid,array_fill(1.0::real,array[256]),'other',5)),0::bigint,'embedding version mismatch is excluded');
 select is((select count(*) from public.list_knowledge_documents(current_setting('test.knowledge_workspace')::uuid)),2::bigint,'author sees both documents');
 select is((select start_character from public.search_knowledge_documents(current_setting('test.knowledge_workspace')::uuid,'tea',20) where document_id=current_setting('test.shared_doc')::uuid),5,'citation offsets match the source');
+select is((select count(*) from public.search_knowledge_documents(current_setting('test.knowledge_workspace')::uuid,'blue tea',20)),2::bigint,'multi-term search requires both terms');
+select is((select count(*) from public.search_knowledge_documents(current_setting('test.knowledge_workspace')::uuid,'nonexistent',20)),0::bigint,'unmatched terms return no chunks');
 select throws_ok($q$select public.search_knowledge_documents(current_setting('test.knowledge_workspace')::uuid,'tea',21)$q$,'22023',null,'oversized result limit rejected');
 select throws_ok($q$select public.register_knowledge_document(current_setting('test.knowledge_workspace')::uuid,'Large','private','text/plain',array_fill(repeat('t',1024),array[257]))$q$,'22023',null,'document byte cap enforced');
 select throws_ok($q$select public.remember_preference(current_setting('test.knowledge_workspace')::uuid,'forever','private',91)$q$,'22023',null,'memory retention cap enforced');

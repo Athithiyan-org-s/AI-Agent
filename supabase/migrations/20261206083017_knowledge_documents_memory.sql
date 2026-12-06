@@ -107,16 +107,16 @@ $$;
 create function public.search_knowledge_documents(p_workspace uuid,p_query text,p_limit integer)
 returns table(document_id uuid,revision text,ordinal smallint,start_character integer,content text)
 language plpgsql stable security invoker set search_path = '' as $$
-declare terms tsquery;
+declare v_search_query tsquery;
 begin
   if p_query is null or length(btrim(p_query)) not between 1 and 256 or p_limit is null or p_limit not between 1 and 20 then
     raise exception 'Invalid search parameters' using errcode = '22023';
   end if;
-  terms := plainto_tsquery('simple'::regconfig,p_query);
+  v_search_query := plainto_tsquery('simple'::regconfig,p_query);
   return query select d.id,d.revision,c.ordinal,c.start_character,c.content from private.knowledge_documents d
     join private.knowledge_chunks c on c.document_id = d.id
-    where d.workspace_id = p_workspace and c.terms @@ terms
-    order by ts_rank(c.terms,terms) desc,d.id,c.ordinal limit p_limit;
+    where d.workspace_id = p_workspace and c.terms @@ v_search_query
+    order by ts_rank(c.terms,v_search_query) desc,d.id,c.ordinal limit p_limit;
 end $$;
 
 -- Trusted workers supply version-bound vectors. No RPC grants clients vector writes.
