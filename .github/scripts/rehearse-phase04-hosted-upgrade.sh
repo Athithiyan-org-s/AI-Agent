@@ -63,11 +63,11 @@ for pair in "${mapping[@]}"; do
   cp "${files[0]}" "$work/supabase/migrations/${hosted_version}_${name}"
 done
 
-# ONLY local version-ID markers; NOT copies of hosted DeepSeek SQL.
-# They deliberately do not reproduce the legacy function bodies or Vault state.
-for version in 20261202160427 20261202162929; do
-  printf '%s\n' '-- REHEARSAL ONLY: legacy history marker; never deploy.' 'select 1;' \
-    > "$work/supabase/migrations/${version}_rehearsal_only_legacy_marker.sql"
+# Secret-free legacy definitions from PR #27, matched to both hosted SQL
+# records after comment/whitespace normalization. Rehearsal fixtures only:
+# no real Vault entries, secret values, provider requests or execution.
+for name in 20261202160427_deepseek_vault_secret.sql 20261202162929_deepseek_vault_case_insensitive_lookup.sql; do
+  cp "$root/.github/fixtures/phase04-hosted-rehearsal/$name" "$work/supabase/migrations/$name"
 done
 cd "$work"
 [[ ! -e supabase/.temp/project-ref ]]
@@ -99,6 +99,10 @@ find supabase/migrations -maxdepth 1 -type f -name '*.sql' -printf '%f\n' |
 history_versions > "$work/baseline-versions"
 [[ "$(wc -l < "$work/baseline-versions")" == 16 ]]
 diff -u "$work/expected-baseline" "$work/baseline-versions"
+# Reproduce the actual hosted grant regression, not just a missing version ID.
+[[ "$(psql_local -Atc "select has_schema_privilege('authenticated','private','usage')")" == f ]]
+[[ "$(psql_local -Atc "select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','private') and p.proname='get_deepseek_api_key' and has_function_privilege('service_role',p.oid,'execute') and not has_function_privilege('authenticated',p.oid,'execute') and not has_function_privilege('anon',p.oid,'execute')")" == 2 ]]
+echo 'Legacy private schema regression reproduced; both credential accessor grants remain service-only.'
 
 # Provision disposable confirmed identities and a REAL avatar before upgrade.
 supabase status -o env > "$work/local.env"
@@ -134,6 +138,21 @@ curl --fail --silent --show-error --max-time 30 "$api/auth/v1/token?grant_type=p
   > "$work/session.json"
 token="$(jq -er .access_token "$work/session.json")"
 printf '::add-mask::%s\n' "$token"
+
+# An actual authenticated invoker call must fail specifically at schema
+# resolution before repair. No changes can succeed at this checkpoint.
+org_rpc() {
+  curl --silent --show-error --max-time 30 \
+    -o "$work/org-rpc.json" -w '%{http_code}' \
+    -X POST "$api/rest/v1/rpc/create_organization_workspace" \
+    -H "apikey: $anon" -H "Authorization: Bearer $token" \
+    -H 'Content-Type: application/json' \
+    --data '{"p_organization_name":"Permission repair test","p_slug":"permission-repair-test","p_workspace_name":"Permission repair workspace"}'
+}
+[[ "$(org_rpc)" == 403 ]]
+jq -e '.code == "42501" and (.message | contains("schema private"))' "$work/org-rpc.json" >/dev/null
+echo 'Authenticated organization RPC fails with private schema permission denied before repair.'
+
 avatar="$owner/93939393-9393-4939-8393-939393939393.png"
 printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=' |
   base64 --decode > "$work/avatar.png"
@@ -188,6 +207,7 @@ pending=(
   20261205163000_invitation_existing_membership_conflict.sql
   20261205165445_phase06_provider_registry.sql
   20261206050149_durable_profile_avatar_lifecycle.sql
+  20261206061742_restore_private_schema_usage.sql
 )
 for name in "${pending[@]}"; do
   cp "$source_dir/$name" supabase/migrations/
@@ -199,7 +219,7 @@ if ! supabase db push --local --dry-run > "$work/dry-run" 2>&1; then
 fi
 grep -Eo '[0-9]{14}_[a-z0-9_]+\.sql' "$work/dry-run" | sort -u > "$work/actual-pending"
 diff -u "$work/expected-pending" "$work/actual-pending"
-echo 'Dry-run verified: exactly the three pending migration filenames.'
+echo 'Dry-run verified: exactly the four pending migration filenames.'
 if ! supabase migration up --local > "$work/upgrade.log" 2>&1; then
   echo '::error::Local incremental upgrade failed.' >&2
   exit 1
@@ -221,7 +241,20 @@ curl --fail --silent --show-error --max-time 30 \
 cmp "$work/avatar.png" "$work/avatar-after.png"
 echo 'Existing avatar bytes preserved and readable after upgrade.'
 
+# Prove the same authenticated REST call now succeeds, after comparing
+# original data/history fingerprints. The extra synthetic organization is
+# intentionally created after the preservation assertions.
+[[ "$(psql_local -Atc "select has_schema_privilege('authenticated','private','usage') and not has_schema_privilege('authenticated','private','create') and not has_schema_privilege('anon','private','usage')")" == t ]]
+[[ "$(org_rpc)" == 200 ]]
+jq -e 'type == "string" and test("^[0-9a-f-]{36}$")' "$work/org-rpc.json" >/dev/null
+echo 'Authenticated organization RPC succeeds after the schema usage correction.'
+
+# Confirm both credential accessors are still denied to client roles. Do not
+# call the service-role credential lookup or query decrypted Vault contents.
+[[ "$(psql_local -Atc "select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','private') and p.proname='get_deepseek_api_key' and has_function_privilege('service_role',p.oid,'execute') and not has_function_privilege('authenticated',p.oid,'execute') and not has_function_privilege('anon',p.oid,'execute')")" == 2 ]]
+echo 'Both legacy credential accessors retain service-only execution after repair.'
+
 supabase db lint --local --schema public,private
 supabase test db
 echo 'Historical migration-ID rehearsal and incremental security tests passed.'
-echo 'Legacy DeepSeek definitions, hosted history changes, and rollout remain unverified.'
+echo 'Actual hosted history changes, schema catalog parity, and rollout remain unverified.'

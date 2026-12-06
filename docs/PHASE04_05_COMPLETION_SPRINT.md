@@ -121,3 +121,11 @@ Python Core CI 47615039963 all passed.
 Stage 5 is complete. See the [hosted upgrade rehearsal](PHASE04_HOSTED_UPGRADE_REHEARSAL.md)
 for the isolated Stage 6 regression and explicit remaining hosted
 reconciliation/rollout gates. Do not mark either phase fully complete.
+
+The first historical rehearsal passed all eight workflows on
+`b9313d62ad43d226a1c599b66020ee70b617392a` (119 pgTAP assertions and synthetic-data
+preservation). The follow-up restores the original authenticated private
+schema USAGE in a new additive migration, with both actual legacy SQL
+fixtures and before/after authenticated RPC regression coverage. Review
+`PHASE04_HOSTED_UPGRADE_REHEARSAL.md`; new exact-head CI is pending.
+Hosted rollout remains unapproved.
