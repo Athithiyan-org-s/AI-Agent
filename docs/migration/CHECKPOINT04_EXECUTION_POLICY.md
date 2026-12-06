@@ -70,3 +70,20 @@ This migration was prepared as a source candidate because the local
 Supabase CLI is unavailable. It is not applied to the connected project.
 Do not apply hosted migrations, deploy, integrate PR #49 into Develop or
 make any live provider calls without separate owner approval.
+
+## Accepted integration
+
+PR #55 was fast-forwarded to the migration branch at
+`0027955941129a743cfcde12c9b734268aee6707` after all exact-head hosted
+checks passed. The disposable guard derives its API port from checked-in
+configuration and requires a GitHub-hosted CI runner and the exact local
+origin. Python CI passed 269 tests. Database CI passed 133 pgTAP assertions,
+concurrent reservations, duplicate claims, cancellation, cap enforcement,
+usage reconciliation, and existing tenant-isolation checks.
+
+- [Python](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47613645179)
+- [Application](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47613645224)
+- [Database](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47613645155)
+- [Runner](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47613645180)
+
+No hosted migration or live execution is approved by this integration.

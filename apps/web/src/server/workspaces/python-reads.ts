@@ -46,7 +46,9 @@ async function read<T>(
   schema: z.ZodType<T>,
   validate: (data: T) => boolean,
 ) {
-  const unavailable = members ? 'Unavailable' : 'Workspace settings unavailable';
+  const unavailable = members
+    ? 'Unavailable'
+    : 'Workspace settings unavailable';
   if (!z.string().uuid().safeParse(workspaceId).success) {
     return members
       ? errorResponse('Forbidden', 403)

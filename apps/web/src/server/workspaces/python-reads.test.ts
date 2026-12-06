@@ -73,7 +73,9 @@ describe('workspace read bridge', () => {
     auth.getUser.mockResolvedValueOnce({ data: { user: null } });
     expect((await detail(request, context)).status).toBe(401);
     auth.getSession.mockResolvedValueOnce({
-      data: { session: { user: { id: 'different-user' }, access_token: token } },
+      data: {
+        session: { user: { id: 'different-user' }, access_token: token },
+      },
     });
     expect((await members(request, context)).status).toBe(401);
     expect(transport).not.toHaveBeenCalled();
@@ -126,7 +128,11 @@ describe('workspace read bridge', () => {
         ),
     );
     for (let attempt = 0; attempt < 2; attempt++) {
-      const result = await readPythonWorkspaceDetail(origin, token, workspaceId);
+      const result = await readPythonWorkspaceDetail(
+        origin,
+        token,
+        workspaceId,
+      );
       expect(result.status).toBe(502);
     }
   });

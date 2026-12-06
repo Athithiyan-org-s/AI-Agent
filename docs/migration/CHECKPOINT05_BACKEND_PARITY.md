@@ -55,8 +55,9 @@ To roll back, disable the flag on the web, then on the core, and restart
 the services. Existing profile/list/write switches are unchanged.
 
 Parallel PR #53 foundation and PR #50 model preview are not merged here.
-Checkpoint 03 is integrated; Checkpoint 04 is a separate candidate until
-all its checks pass. Workspace settings writes, invitations, member
+Checkpoints 03 and 04 are integrated into the migration branch. The
+accepted execution-policy head is `0027955941129a743cfcde12c9b734268aee6707`;
+its live-execution gates remain closed. Workspace settings writes, invitations, member
 mutations, audit, dashboard, registry, chat, agent runtime and durable
 workers require subsequent implementation slices. Phase 04 hosted
 email/auth and Phase 05 release gates remain open.
