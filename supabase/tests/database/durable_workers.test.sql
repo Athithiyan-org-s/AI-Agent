@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(28);
 
 select ok((select bool_and(relrowsecurity and relforcerowsecurity) from pg_class
   where oid in ('private.durable_jobs'::regclass,'private.durable_job_events'::regclass)),'queue tables force RLS');
