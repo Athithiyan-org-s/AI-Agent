@@ -584,10 +584,7 @@ export function AppShell({
               <ShellIcon name={item.icon} size={18} />
               <span className="navigation-link-label">{item.label}</span>
               {item.availability === 'planned' && (
-                <>
-                  {' '}
-                  <span className="navigation-status">Planned</span>
-                </>
+                <span className="navigation-status">{' Planned'}</span>
               )}
             </Link>
           ))}
@@ -783,8 +780,7 @@ export function AppShell({
                 }}
               >
                 <span className="account-avatar">{initials(userEmail)}</span>
-                {' '}
-                <span className="account-email">{userEmail}</span>
+                <span className="account-email">{' ' + userEmail}</span>
                 <ShellIcon name="chevron-down" size={14} />
               </button>
               {accountOpen && (

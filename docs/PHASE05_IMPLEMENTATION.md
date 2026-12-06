@@ -162,3 +162,8 @@ The existing axe scan and all responsive checks remain enabled.
 
 Exact-head CI and live acceptance remain required. No production
 acceptance, merge or deployment is claimed.
+
+The subsequent run 47593159976 stopped on formatting in the shell. The
+space separators are now part of the corresponding text nodes, rather
+than standalone JSX whitespace. The visible words, ARIA names, inert
+behavior and regression assertions are unchanged; CI must verify them.
