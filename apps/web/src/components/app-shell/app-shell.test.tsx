@@ -190,7 +190,6 @@ describe('authenticated application shell', () => {
     expect(screen.queryByRole('option', { name: /Go to Agents/ })).toBeNull();
   });
 
-  it('restores focus to the command palette trigger when Escape closes it', () => {
   it('restores focus to the command palette trigger when Escape closes it', async () => {
     render(
       <AppShell userEmail="demo@example.test">
@@ -246,7 +245,6 @@ describe('authenticated application shell', () => {
     expect(main.hasAttribute('inert')).toBe(false);
   });
 
-  it('traps command palette focus when tabbing past the close button', () => {
   it('wraps tab focus around the command palette controls', () => {
     render(
       <AppShell userEmail="demo@example.test">
@@ -257,18 +255,15 @@ describe('authenticated application shell', () => {
       screen.getByRole('button', { name: 'Open command palette' }),
     );
     const input = screen.getByRole('combobox', { name: 'Search commands' });
-    const options = Array.from(
-      screen
-        .getByRole('listbox', { name: 'Commands' })
-        .querySelectorAll<HTMLButtonElement>('[role="option"]'),
-    );
-    const lastOption = options[options.length - 1];
-    lastOption.focus();
-    fireEvent.keyDown(lastOption, { key: 'Tab' });
+    const closeButton = screen.getByRole('button', {
+      name: 'Close command palette',
+    });
+    closeButton.focus();
+    fireEvent.keyDown(closeButton, { key: 'Tab' });
     expect(document.activeElement).toBe(input);
     input.focus();
     fireEvent.keyDown(input, { key: 'Tab', shiftKey: true });
-    expect(document.activeElement).toBe(lastOption);
+    expect(document.activeElement).toBe(closeButton);
   });
 
   it('announces command search result counts and selection changes', () => {
@@ -435,9 +430,6 @@ describe('authenticated application shell', () => {
     );
     const input = screen.getByRole('combobox', { name: 'Search commands' });
     fireEvent.keyDown(input, { key: 'ArrowUp' });
-    const options = within(
-      screen.getByRole('listbox', { name: 'Commands' }),
-    ).getAllByRole('option');
     const options = screen
       .getByRole('listbox', { name: 'Commands' })
       .querySelectorAll('[role="option"]');
