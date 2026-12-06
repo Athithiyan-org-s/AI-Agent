@@ -158,3 +158,19 @@ def test_lost_write_response_reconciles_once(fixture, readback):
     assert [name for name, _ in rpc.calls] == [
         "read_ai_account_health", "compare_and_swap_ai_account_health", "read_ai_account_health",
     ]
+
+
+def test_revision_conflict_never_reads_back_or_retries(fixture):
+    _, event, _, _ = fixture
+
+    class ConflictingRPC(RPC):
+        async def call(self, name, parameters):
+            self.calls.append((name, parameters))
+            return None if name == "read_ai_account_health" else "CONFLICT"
+
+    rpc = ConflictingRPC(None)
+    with pytest.raises(HealthError, match="HEALTH_REVISION_CONFLICT"):
+        asyncio.run(record_health_event(RPCHealthStore(rpc), event, now=NOW))
+    assert [name for name, _ in rpc.calls] == [
+        "read_ai_account_health", "compare_and_swap_ai_account_health",
+    ]
