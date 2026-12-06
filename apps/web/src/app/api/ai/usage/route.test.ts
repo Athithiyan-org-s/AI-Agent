@@ -84,7 +84,8 @@ describe('workspace usage reporting', () => {
   });
 
   it('rejects duplicate query values before privileged access', async () => {
-    expect((await GET(request('&workspaceId=' + workspaceId))).status).toBe(400);
+    const response = await GET(request('&workspaceId=' + workspaceId));
+    expect(response.status).toBe(400);
     expect(admin).not.toHaveBeenCalled();
   });
 

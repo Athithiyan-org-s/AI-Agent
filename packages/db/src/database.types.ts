@@ -11,7 +11,7 @@ export type Database = {
     Tables: {
       ai_catalog_snapshots: {
         Row: {
-          direct_catalog: Json;
+          direct_catalog: Json | null;
           discovered_at: string;
           id: string;
           provider_id: string;
@@ -19,14 +19,14 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
-          direct_catalog?: Json;
+          direct_catalog?: Json | null;
           discovered_at: string;
           id?: string;
           provider_id: string;
           stored_at?: string;
         };
         Update: {
-          direct_catalog?: Json;
+          direct_catalog?: Json | null;
           discovered_at?: string;
           id?: string;
           provider_id?: string;

@@ -41,19 +41,6 @@ jobs:
         uses: supabase/setup-cli@v3
         with:
           version: v2.stable
-      - name: Stage CLI-generated gateway completion migration
-        id: gateway_migration
-        shell: bash
-        run: |
-          test "${RUNNER_ENVIRONMENT:-}" = github-hosted
-          test "${GITHUB_ACTIONS:-}" = true
-          supabase migration new --help
-          supabase migration new phase06_gateway_completion
-          shopt -s nullglob
-          matches=(supabase/migrations/*_phase06_gateway_completion.sql)
-          test "${#matches[@]}" -eq 1
-          cp supabase/schema-drafts/phase06_gateway_completion.sql "${matches[0]}"
-          echo "path=${matches[0]}" >> "$GITHUB_OUTPUT"
       - name: Test disposable Supabase cleanup policy
         run: bash .github/scripts/test-stop-ci-supabase.sh
       - name: Start required local Supabase services
@@ -130,13 +117,6 @@ jobs:
           steps.start_supabase.outcome == 'cancelled')
         timeout-minutes: 3
         run: bash .github/scripts/stop-ci-supabase.sh
-      - name: Upload CLI-generated gateway migration
-        if: always() && steps.gateway_migration.outcome == 'success'
-        uses: actions/upload-artifact@v4
-        with:
-          name: phase06-gateway-completion-migration
-          path: ${{ steps.gateway_migration.outputs.path }}
-          if-no-files-found: error
       - name: Upload generated database types
         if: always()
         uses: actions/upload-artifact@v4

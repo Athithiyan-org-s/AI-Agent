@@ -19,20 +19,18 @@ modules to both Docker COPY and allowlist, retaining dashboard.py.
 
 ## Requirement crosswalk
 
-| Stage | Implementation in consolidated candidate | Remaining verification |
-| --- | --- | --- |
-| 6.1 | Existing Python contracts, discovery registry and bounded transport | Exact-head CI |
-| 6.2 | Private Vault binding, verification metadata, rotation/revocation, audit and redacted resolver | Disposable Vault SQL tests; dedicated privileged broker and real credential provenance |
-| 6.3 | OpenRouter discovery, persistent registry, explicit free-variant mock transport and reserve/claim/settle rehearsal | Verified upstream endpoint/price/account evidence and approved live dispatch |
-| 6.4 | Gemini/Groq discovery, fixed-origin mock text transport, metadata persistence | Direct-provider account/credential/quota evidence and live free-only execution |
-| 6.5 | Existing OpenRouter normalized rows plus metadata-only direct snapshots in the same snapshot table; operator publication, authenticated read, Python reader | Migration and CI, approved refresh scheduling |
-| 6.6 | Existing strict-free deny policy; paid, trial and unknown models denied; no real network inference | Independently verified callable free models; production execution authorization |
-| 6.7 | Existing durable quota lifecycle, retry/backoff and reconciliation | Real account/model/user quota dimensions and trusted recovery |
-| 6.8 | Existing compatible deterministic routing, explicit selection and bounded fallback advice | Trusted candidate readers; no automatic replay after ambiguous dispatch |
-| 6.9 | Existing OpenRouter/Groq/Gemini stream decoders; fixed mocked HTTP transport and cancellation | Approved real streaming endpoint and disconnect/worker recovery |
-| 6.10 | Existing account circuit breaker and verified persistent health migration | Trusted live observations, review recovery and cross-worker reconciliation |
-| 6.11 | Existing reservation ledger, scoped exact-decimal usage report and opt-in read API; redacted rehearsal result | SQL/HTTP CI and real telemetry/reconciliation provenance |
-| 6.12 | Existing CI gates and new synthetic provider runtime, RLS, vault, catalog and usage tests | All exact-head CI and controlled live acceptance |
+- **6.1:** Existing Python contracts, discovery registry and bounded transport. Remaining: Exact-head CI.
+- **6.2:** Private Vault binding, verification metadata, rotation/revocation, audit and redacted resolver. Remaining: Disposable Vault SQL tests; dedicated privileged broker and real credential provenance.
+- **6.3:** OpenRouter discovery, persistent registry, explicit free-variant mock transport and reserve/claim/settle rehearsal. Remaining: Verified upstream endpoint/price/account evidence and approved live dispatch.
+- **6.4:** Gemini/Groq discovery, fixed-origin mock text transport, metadata persistence. Remaining: Direct-provider account/credential/quota evidence and live free-only execution.
+- **6.5:** Existing OpenRouter normalized rows plus metadata-only direct snapshots in the same snapshot table; operator publication, authenticated read, Python reader. Remaining: Migration and CI, approved refresh scheduling.
+- **6.6:** Existing strict-free deny policy; paid, trial and unknown models denied; no real network inference. Remaining: Independently verified callable free models; production execution authorization.
+- **6.7:** Existing durable quota lifecycle, retry/backoff and reconciliation. Remaining: Real account/model/user quota dimensions and trusted recovery.
+- **6.8:** Existing compatible deterministic routing, explicit selection and bounded fallback advice. Remaining: Trusted candidate readers; no automatic replay after ambiguous dispatch.
+- **6.9:** Existing OpenRouter/Groq/Gemini stream decoders; fixed mocked HTTP transport and cancellation. Remaining: Approved real streaming endpoint and disconnect/worker recovery.
+- **6.10:** Existing account circuit breaker and verified persistent health migration. Remaining: Trusted live observations, review recovery and cross-worker reconciliation.
+- **6.11:** Existing reservation ledger, scoped exact-decimal usage report and opt-in read API; redacted rehearsal result. Remaining: SQL/HTTP CI and real telemetry/reconciliation provenance.
+- **6.12:** Existing CI gates and new synthetic provider runtime, RLS, vault, catalog and usage tests. Remaining: All exact-head CI and controlled live acceptance.
 
 ## Security and operation
 
@@ -78,14 +76,14 @@ Local Python 3.13.5, Pydantic 2.13.5, HTTPX 0.28.1, pytest 9.0.2:
 contracts, policy, routing, retry, health, storage, catalog JSON and
 stream decoding. The new runtime and test blobs match tested hashes.
 New direct-registry reader tests, web routes and SQL tests require CI.
-No local Supabase CLI, Docker or PostgreSQL is available. Stage the
-completion SQL under supabase/schema-drafts and let both disposable
-Application and Database CI generate a CLI timestamped migration.
-The database runner must pass migration replay, lint, pgTAP, integration,
-generated-type parity and upload the generated SQL. The declarations for
-new RPCs and direct_catalog are provisional until parity passes. Commit
-that exact generated migration and retire the temporary staging steps
-before considering this candidate mergeable.
+Database CI 47627610767 passed migration replay, lint, 207 pgTAP
+assertions, Auth/RLS and durable health integration, generated-type
+creation and app type-check. The final parity check found three nullable
+direct_catalog type differences. Python CI passed 629 tests and Docker
+packaging. Application CI stopped at formatting. This follow-up commits
+the exact CLI-generated migration 20261206082339_phase06_gateway_completion.sql
+with the already tested SQL blob, removes temporary staging and corrects
+nullable type declarations and formatting. Exact-head CI is required.
 
 Official references reviewed 2026-12-06: [Supabase Vault](https://supabase.com/docs/guides/database/vault),
 [API grants and RLS](https://supabase.com/docs/guides/api/securing-your-api),
