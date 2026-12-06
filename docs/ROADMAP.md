@@ -103,3 +103,12 @@ CI must pass before merge consideration. Live acceptance remains open.
 ## Product requirements addendum
 
 See the [competitor-gap requirements and existing issue crosswalk](product/COMPETITOR_GAP_REQUIREMENTS.md). Proposed requirements remain subject to owner review; phase statuses and implementation ownership are not changed by this link.
+
+## Phase 04 local authentication acceptance follow-up
+
+Owner-reported manual authentication acceptance is 9/9 on the local stack.
+A candidate adds automated signup-confirmation and password-recovery
+browser coverage using disposable Mailpit, without changing the committed
+local Auth defaults or hosted settings. Exact-head CI and hosted acceptance
+remain required; deferred manual profile, workspace and accessibility
+checks are not marked passed.

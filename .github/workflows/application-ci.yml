@@ -46,7 +46,14 @@ jobs:
             echo "::error::Docker daemon is unavailable to the GitHub-hosted Linux X64 runner."
             exit 1
           fi
-          if ! supabase start -x studio,mailpit,edge-runtime,imgproxy > /tmp/supabase-start.log 2>&1; then
+          # Enable actual confirmation email delivery only in this disposable job.
+          sed -i 's/^enable_confirmations = false$/enable_confirmations = true/' supabase/config.toml
+          sed -i 's|^site_url = "http://localhost:3000"$|site_url = "http://127.0.0.1:3000"|' supabase/config.toml
+          sed -i 's|^additional_redirect_urls = \["http://localhost:3000/\*\*"\]$|additional_redirect_urls = ["http://127.0.0.1:3000/**"]|' supabase/config.toml
+          grep -qx 'enable_confirmations = true' supabase/config.toml || exit 1
+          grep -Fxq 'site_url = "http://127.0.0.1:3000"' supabase/config.toml || exit 1
+          grep -Fxq 'additional_redirect_urls = ["http://127.0.0.1:3000/**"]' supabase/config.toml || exit 1
+          if ! supabase start -x studio,edge-runtime,imgproxy > /tmp/supabase-start.log 2>&1; then
             echo "::error::Disposable Supabase startup failed. Sanitized diagnostic tail follows."
             sed -E 's/(eyJ[A-Za-z0-9._-]{20,})/[REDACTED_JWT]/g; s/(password|secret|token|key)([=: ]+)[^[:space:]]+/\\1\\2[REDACTED]/Ig' /tmp/supabase-start.log | tail -n 80
             exit 1
@@ -120,6 +127,7 @@ jobs:
           export AVATAR_CLEANUP_SECRET="$(openssl rand -hex 32)"
           echo "::add-mask::$service"
           echo "::add-mask::$AVATAR_CLEANUP_SECRET"
+          export E2E_EMAIL_AUTH=1
           pnpm e2e
       - name: Upload browser evidence
         if: always()

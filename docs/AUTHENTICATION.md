@@ -32,4 +32,21 @@ Browser/server clients use SSR cookie sessions. Middleware refreshes and protect
 
 ## Remaining verification
 
-Hosted SMTP/email delivery and real signup/login/recovery E2E have not been tested. Configure hosted Auth settings and deploy the app to a test URL before production use.
+The local signup confirmation and password recovery flows passed the owner's
+manual acceptance on December 6, 2026. This candidate adds automated
+production-mode browser coverage using disposable Supabase and Mailpit,
+including unconfirmed login denial, confirmation callback, recovery,
+old-password rejection and new-password login. The browser journey must
+pass on the exact candidate before it is considered verified.
+
+The committed local configuration still defaults to automatic confirmation.
+Application CI overrides that setting only in its disposable checkout and
+starts Mailpit. For an explicitly disposable local stack, enable
+`auth.email.enable_confirmations`, set the local site URL and allowed
+redirect origin to `http://127.0.0.1:3000`, restart Supabase, and opt in
+with `E2E_EMAIL_AUTH=1` when running the targeted Playwright spec. The
+test refuses non-loopback Supabase URLs and does not use the service role.
+
+Hosted SMTP/email delivery and controlled hosted journeys remain
+unverified. Configure hosted Auth settings and deploy the app to an
+approved test URL before production use.
