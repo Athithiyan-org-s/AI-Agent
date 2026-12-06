@@ -39,8 +39,7 @@ export async function POST(request: Request) {
       batch.data.length > 20 ||
       new Set(batch.data).size !== batch.data.length ||
       batch.data.some(
-        (path) =>
-          !/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpg|webp)$/.test(path),
+        (path) => !/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpg|webp)$/.test(path),
       )
     ) {
       return response({ error: 'Cleanup unavailable' }, 503);
