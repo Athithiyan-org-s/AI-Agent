@@ -104,11 +104,11 @@ reset role;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"91000000-0000-4000-8000-000000000002","role":"authenticated"}';
 select is(pg_temp.usage_page()#>>'{counts,total}','7','current admin can read scoped usage');
-reset role;
+set local request.jwt.claims = '{"sub":"91000000-0000-4000-8000-000000000001","role":"authenticated"}';
 update public.workspace_members set role='viewer'
   where workspace_id='93000000-0000-4000-8000-000000000001'
     and user_id='91000000-0000-4000-8000-000000000002';
-set local role authenticated;
+set local request.jwt.claims = '{"sub":"91000000-0000-4000-8000-000000000002","role":"authenticated"}';
 select throws_ok($q$select pg_temp.usage_page()$q$,'42501',null,'stale admin token cannot read after demotion');
 set local request.jwt.claims = '{"sub":"91000000-0000-4000-8000-000000000003","role":"authenticated"}';
 select throws_ok($q$select pg_temp.usage_page()$q$,'42501',null,'member cannot aggregate usage');
