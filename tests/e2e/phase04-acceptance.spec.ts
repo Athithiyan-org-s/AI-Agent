@@ -275,6 +275,128 @@ test('profile avatar upload, replacement and removal on disposable storage', asy
   expect(preview.status).toBe(200);
   expect(typeof preview.body.signedUrl).toBe('string');
 
+  // Exercise the real server-side worker, Data API and Storage, not a mock.
+  // Use only disposable credentials and never expose the worker secret to
+  // page.evaluate, browser requests, screenshots or Playwright traces.
+  const cleanupSecret = process.env.AVATAR_CLEANUP_SECRET;
+  if (
+    !cleanupSecret ||
+    cleanupSecret.length < 32 ||
+    process.env.NEXT_PUBLIC_APP_URL !== 'http://127.0.0.1:3000'
+  ) {
+    throw new Error('Disposable local cleanup worker configuration required.');
+  }
+  const tokenResponse = await fetch(
+    config.origin + '/auth/v1/token?grant_type=password',
+    {
+      method: 'POST',
+      redirect: 'error',
+      headers: {
+        apikey: config.key,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        email: config.email,
+        password: config.password,
+      }),
+    },
+  );
+  expect(tokenResponse.status).toBe(200);
+  const session = await tokenResponse.json();
+  if (
+    typeof session.access_token !== 'string' ||
+    typeof session.user?.id !== 'string' ||
+    !/^[0-9a-f-]{36}$/.test(session.user.id)
+  ) {
+    throw new Error('Invalid disposable owner session.');
+  }
+  const ownerId = session.user.id as string;
+  expect(second.startsWith(ownerId + '/')).toBe(true);
+  const stagedName = randomUUID() + '.png';
+  const stagedPath = ownerId + '/' + stagedName;
+  const ownerHeaders = {
+    apikey: config.key,
+    Authorization: 'Bearer ' + session.access_token,
+  };
+
+  async function avatarRpc(name: string, path: string) {
+    const response = await fetch(config.origin + '/rest/v1/rpc/' + name, {
+      method: 'POST',
+      redirect: 'error',
+      headers: { ...ownerHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_path: path }),
+    });
+    expect(response.status).toBe(200);
+    return response.json();
+  }
+
+  async function objectExists(name: string) {
+    const response = await fetch(
+      config.origin + '/storage/v1/object/list/profile-avatars',
+      {
+        method: 'POST',
+        redirect: 'error',
+        headers: { ...ownerHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prefix: ownerId, search: name, limit: 10 }),
+      },
+    );
+    expect(response.status).toBe(200);
+    const rows = await response.json();
+    if (!Array.isArray(rows)) throw new Error('Invalid Storage list response.');
+    return rows.some((row: { name?: string }) => row.name === name);
+  }
+
+  expect(await avatarRpc('reserve_profile_avatar', stagedPath)).toBe(true);
+  const stagedUpload = await fetch(
+    config.origin + '/storage/v1/object/profile-avatars/' + stagedPath,
+    {
+      method: 'POST',
+      redirect: 'error',
+      headers: {
+        ...ownerHeaders,
+        'Content-Type': 'image/png',
+        'x-upsert': 'false',
+      },
+      body: new Uint8Array(png),
+    },
+  );
+  expect(stagedUpload.ok).toBe(true);
+  expect(await objectExists(stagedName)).toBe(true);
+
+  // Simulate a detached object whose immediate cleanup never ran.
+  expect(await avatarRpc('retire_profile_avatar', stagedPath)).toBe(true);
+  expect(await avatarRpc('retire_profile_avatar', second)).toBe(false);
+
+  const workerUrl = 'http://127.0.0.1:3000/api/internal/avatar-cleanup';
+  async function runCleanup(secret?: string) {
+    return fetch(workerUrl, {
+      method: 'POST',
+      redirect: 'error',
+      headers: secret ? { Authorization: 'Bearer ' + secret } : {},
+    });
+  }
+  expect((await runCleanup()).status).toBe(401);
+  expect(await objectExists(stagedName)).toBe(true);
+  const cleanup = await runCleanup(cleanupSecret);
+  expect(cleanup.status).toBe(200);
+  expect(await cleanup.json()).toEqual({
+    claimed: 1,
+    completed: 1,
+    pending: 0,
+  });
+  expect(await objectExists(stagedName)).toBe(false);
+  expect(await objectExists(second.slice(ownerId.length + 1))).toBe(true);
+  const repeated = await runCleanup(cleanupSecret);
+  expect(repeated.status).toBe(200);
+  expect(await repeated.json()).toEqual({
+    claimed: 0,
+    completed: 0,
+    pending: 0,
+  });
+  const preserved = await browserRequest(page, '/api/profile/avatar');
+  expect(preserved.status).toBe(200);
+  expect(typeof preserved.body.signedUrl).toBe('string');
+
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Remove avatar' }).click();
   await expect(page.getByRole('status')).toHaveText('Avatar removed.');

@@ -1,6 +1,6 @@
 # Phase 04–05 completion sprint
 
-Status: Implemented candidate — testing pending.
+Status: Previous candidate verified in disposable CI; real cleanup worker integration acceptance pending.
 
 ## Scope and evidence
 
@@ -79,3 +79,31 @@ missing-upload rejection, immutable retirement, expiry recovery, bounded
 retry and service-only cleanup. Full disposable Database CI, generated
 types, Application CI and real Storage browser regression are required.
 No production action is authorized by this code.
+
+## Exact-head verification and worker integration
+
+PR #53 at `c8156cd32d597b5e100faea803a2a2e79408591b` passed all seven push and pull-request workflows.
+Application CI [47611352867](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47611352867)
+verified 206 web unit tests, 25 production-mode browser tests, and ARM64
+compatibility. Database CI [47611352808](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47611352808)
+verified 119 pgTAP assertions, generated types, schema lint and disposable
+two-user Python API integration. Python Core CI 47611352823 passed 59 tests.
+
+The follow-up extends the existing avatar browser journey to reserve and
+upload a separate real object using the synthetic user's authenticated
+Storage API, retire it without immediate deletion, deny an unauthenticated
+worker call, execute the protected production-runtime cleanup endpoint,
+verify the retired object is absent while the active object remains, and
+repeat the worker call to verify idempotency. The service-role credential
+and a random worker secret exist only in the disposable CI browser step;
+both are masked, never committed, and unavailable during the build. The
+worker request runs in Node against the fixed loopback origin, not in the
+browser or its trace. Local execution of this suite now requires an
+explicitly configured disposable stack, local app origin and dedicated
+cleanup secret.
+
+Fresh CI must validate this follow-up. Expired reservations remain covered
+by pgTAP; the new integration exercises a retired object, not elapsed
+real-time expiry or hosted scheduling. Hosted migration reconciliation,
+scheduler configuration, live email delivery and manual accessibility
+acceptance remain open. No hosted mutation, deployment or merge.

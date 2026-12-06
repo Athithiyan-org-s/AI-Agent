@@ -100,7 +100,27 @@ jobs:
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
       - name: Browser, authenticated, responsive and accessibility tests
-        run: pnpm e2e
+        shell: bash
+        run: |
+          # Enable the real worker only in this disposable runtime.
+          # These credentials are not available during the application build.
+          test "${RUNNER_ENVIRONMENT:-}" = github-hosted
+          source /tmp/local-env
+          trap 'rm -f /tmp/local-env' EXIT
+          url="${API_URL:-${SUPABASE_URL}}"
+          service="${SERVICE_ROLE_KEY:-${SUPABASE_SERVICE_ROLE_KEY}}"
+          case "$url" in
+            http://127.0.0.1:55433|http://localhost:55433) ;;
+            *) echo "::error::Refusing cleanup testing against a nonlocal Storage API."; exit 1 ;;
+          esac
+          test "$url" = "$NEXT_PUBLIC_SUPABASE_URL"
+          test "$NEXT_PUBLIC_APP_URL" = http://127.0.0.1:3000
+          test -n "$service"
+          export SUPABASE_SERVICE_ROLE_KEY="$service"
+          export AVATAR_CLEANUP_SECRET="$(openssl rand -hex 32)"
+          echo "::add-mask::$service"
+          echo "::add-mask::$AVATAR_CLEANUP_SECRET"
+          pnpm e2e
       - name: Upload browser evidence
         if: always()
         uses: actions/upload-artifact@v4
