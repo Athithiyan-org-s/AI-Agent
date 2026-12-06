@@ -55,7 +55,7 @@ jobs:
             echo "::error::Disposable Supabase migration replay failed. Review local migration tests and sanitized diagnostics."
             exit 1
           fi
-      - name: Provision synthetic confirmed E2E user
+      - name: Provision synthetic confirmed E2E users
         shell: bash
         run: |
           supabase status -o env > /tmp/local-env
@@ -64,6 +64,10 @@ jobs:
           anon="${ANON_KEY:-${SUPABASE_ANON_KEY}}"
           service="${SERVICE_ROLE_KEY:-${SUPABASE_SERVICE_ROLE_KEY}}"
           test -n "$url" && test -n "$anon" && test -n "$service"
+          case "$url" in
+            http://127.0.0.1:55433|http://localhost:55433) ;;
+            *) echo "::error::Refusing to provision fixtures outside the disposable local API."; exit 1 ;;
+          esac
           email=phase05-e2e@example.test
           password="$(openssl rand -base64 36)"
           echo "::add-mask::$anon"
@@ -77,6 +81,17 @@ jobs:
             -H "apikey: $service" -H "Authorization: Bearer $service" -H "Content-Type: application/json" \
             --data "$(jq -n --arg email "$email" --arg password "$password" '{email:$email,password:$password,email_confirm:true,user_metadata:{display_name:"Phase 05 E2E"}}')" > /tmp/e2e-user.json
           test "$(jq -r .email /tmp/e2e-user.json)" = "$email"
+          # The second account exists only in this disposable stack.
+          recipient_email=phase04-recipient@example.test
+          recipient_password="$(openssl rand -base64 36)"
+          echo "::add-mask::$recipient_password"
+          echo "E2E_RECIPIENT_EMAIL=$recipient_email" >> "$GITHUB_ENV"
+          echo "E2E_RECIPIENT_PASSWORD=$recipient_password" >> "$GITHUB_ENV"
+          curl --fail --silent --show-error "$url/auth/v1/admin/users" \
+            -H "apikey: $service" -H "Authorization: Bearer $service" -H "Content-Type: application/json" \
+            --data "$(jq -n --arg email "$recipient_email" --arg password "$recipient_password" '{email:$email,password:$password,email_confirm:true,user_metadata:{display_name:"Phase 04 Recipient"}}')" > "$RUNNER_TEMP/e2e-recipient.json"
+          test "$(jq -r .email "$RUNNER_TEMP/e2e-recipient.json")" = "$recipient_email"
+          rm -f /tmp/e2e-user.json "$RUNNER_TEMP/e2e-recipient.json"
       - name: Format and whitespace
         run: pnpm format && git diff --check
       - run: pnpm lint
