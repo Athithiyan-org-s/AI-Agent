@@ -95,13 +95,17 @@ describe('enabled Python dashboard rendering', () => {
     const profile = {
       select: vi.fn().mockReturnThis(),
       eq: vi.fn().mockReturnThis(),
-      maybeSingle: vi.fn().mockResolvedValue({ data: { display_name: 'Tester' }, error: null }),
+      maybeSingle: vi
+        .fn()
+        .mockResolvedValue({ data: { display_name: 'Tester' }, error: null }),
     };
     const from = vi.fn().mockReturnValue(profile);
     const client = {
-      auth: { getUser: vi.fn().mockResolvedValue({
-        data: { user: { id: fixture.user_id, email: 'tester@example.test' } },
-      }) },
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: { id: fixture.user_id, email: 'tester@example.test' } },
+        }),
+      },
       from,
     };
     vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
@@ -115,7 +119,9 @@ describe('enabled Python dashboard rendering', () => {
     const from = setup();
     vi.mocked(loadPythonDashboard).mockResolvedValue(fixture.owner as never);
     render(await Dashboard());
-    expect(screen.getByRole('heading', { name: 'Workspace summary' })).toBeVisible();
+    expect(
+      screen.getByRole('heading', { name: 'Workspace summary' }),
+    ).toBeVisible();
     expect(screen.getByText('Test organization')).toBeVisible();
     expect(screen.getByText('No recent activity.')).toBeVisible();
     expect(from.mock.calls).toEqual([['profiles']]);
@@ -125,16 +131,26 @@ describe('enabled Python dashboard rendering', () => {
     setup();
     vi.mocked(loadPythonDashboard).mockResolvedValue(fixture.member as never);
     render(await Dashboard());
-    expect(screen.getByText('Member counts require an owner or administrator.')).toBeVisible();
-    expect(screen.getByText('Activity requires an owner or administrator.')).toBeVisible();
+    expect(
+      screen.getByText('Member counts require an owner or administrator.'),
+    ).toBeVisible();
+    expect(
+      screen.getByText('Activity requires an owner or administrator.'),
+    ).toBeVisible();
   });
 
   it('does not load legacy membership data after an enabled bridge failure', async () => {
     const from = setup();
-    vi.mocked(loadPythonDashboard).mockRejectedValue(new Error('Dashboard unavailable'));
+    vi.mocked(loadPythonDashboard).mockRejectedValue(
+      new Error('Dashboard unavailable'),
+    );
     render(await Dashboard());
-    expect(screen.getByRole('alert')).toHaveTextContent('Some dashboard details could not be loaded.');
-    expect(screen.queryByRole('heading', { name: 'Workspace summary' })).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Some dashboard details could not be loaded.',
+    );
+    expect(
+      screen.queryByRole('heading', { name: 'Workspace summary' }),
+    ).toBeNull();
     expect(from.mock.calls).toEqual([['profiles']]);
   });
 });

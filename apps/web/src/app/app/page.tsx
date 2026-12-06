@@ -43,7 +43,9 @@ export default async function Dashboard() {
         .eq('user_id', user.id)
         .eq('status', 'active'),
     ).catch(() => ({ data: null, error: true }));
-    const workspaceIds = (memberships || []).map((member) => member.workspace_id);
+    const workspaceIds = (memberships || []).map(
+      (member) => member.workspace_id,
+    );
     const { data: workspaces, error: workspaceError } = workspaceIds.length
       ? await Promise.resolve(
           supabase

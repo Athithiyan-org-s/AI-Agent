@@ -51,9 +51,12 @@ function valid(data: DashboardSummary, workspaceId: string | null) {
   )
     return false;
   const admin = workspace.role === 'owner' || workspace.role === 'admin';
-  if (!admin)
-    return active_member_count === null && recent_activity === null;
-  if (active_member_count === null || active_member_count < 1 || !recent_activity)
+  if (!admin) return active_member_count === null && recent_activity === null;
+  if (
+    active_member_count === null ||
+    active_member_count < 1 ||
+    !recent_activity
+  )
     return false;
   const { events, next_cursor } = recent_activity;
   const last = events.at(-1);
