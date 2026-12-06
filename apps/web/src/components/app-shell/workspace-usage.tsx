@@ -202,13 +202,17 @@ export function WorkspaceUsage({
                   <strong>{labels[row.execution_state]}</strong>{' '}
                   <time dateTime={row.reserved_at}>{row.reserved_at}</time>
                   {' · '}
-                  {row.total_tokens === null
-                    ? 'Tokens not settled'
-                    : row.total_tokens + ' settled tokens'}
+                  <span>
+                    {row.total_tokens === null
+                      ? 'Tokens not settled'
+                      : row.total_tokens + ' settled tokens'}
+                  </span>
                   {' · '}
-                  {row.cost_status === 'zero_reported'
-                    ? 'Zero reported cost'
-                    : 'Unknown cost'}
+                  <span>
+                    {row.cost_status === 'zero_reported'
+                      ? 'Zero reported cost'
+                      : 'Unknown cost'}
+                  </span>
                 </li>
               ))}
             </ul>
