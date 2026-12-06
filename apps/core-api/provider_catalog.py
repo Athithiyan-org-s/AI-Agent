@@ -12,6 +12,8 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 from catalog_routes import additional_catalog_router, require_catalog_operator, run_catalog_operation
 from catalog_support import decode_catalog_json
+from catalog_vault import catalog_key
+from deepseek_catalog import DeepSeekCatalog, DeepSeekCatalogError, discover_deepseek_catalog
 from gemini_catalog import discover_gemini_catalog
 from openrouter_catalog import discover_openrouter_catalog
 from provider_gateway import DiscoveryRegistry, GatewayError
@@ -115,9 +117,16 @@ async def discover_groq_catalog(transport: httpx.AsyncBaseTransport | None) -> C
 
 def catalog_router(transport: httpx.AsyncBaseTransport | None) -> APIRouter:
     router = APIRouter()
+    async def gemini():
+        return await discover_gemini_catalog(await catalog_key("gemini"), transport)
+
+    async def deepseek():
+        return await discover_deepseek_catalog(await catalog_key("deepseek"), transport)
+
     registry = DiscoveryRegistry({
         "openrouter": lambda: discover_openrouter_catalog(transport),
-        "gemini": lambda: discover_gemini_catalog(os.getenv("GOOGLE_GENERATIVE_AI_API_KEY", ""), transport),
+        "gemini": gemini,
+        "deepseek": deepseek,
         "groq": lambda: discover_groq_catalog(transport),
     })
 
@@ -130,6 +139,18 @@ def catalog_router(transport: httpx.AsyncBaseTransport | None) -> APIRouter:
             return await run_catalog_operation(request, lambda: registry.discover("groq"))
         except GatewayError as error:
             raise HTTPException(503, error.code) from None
+
+    @router.get("/v1/internal/catalog/deepseek", response_model=DeepSeekCatalog)
+    async def discover_deepseek(request: Request, authorization: str | None = Header(default=None)):
+        if os.getenv("PYTHON_DEEPSEEK_DISCOVERY_ENABLED") != "true" or os.getenv("AI_DIRECT_DISCOVERY_ENABLED") != "true":
+            raise HTTPException(404, "NOT_FOUND")
+        require_catalog_operator(authorization)
+        try:
+            return await run_catalog_operation(request, lambda: registry.discover("deepseek"))
+        except GatewayError as error:
+            raise HTTPException(503, error.code) from None
+        except DeepSeekCatalogError as error:
+            raise HTTPException(429 if error.code == "PROVIDER_RATE_LIMITED" else 503, error.code) from None
 
     router.include_router(additional_catalog_router(registry))
     return router

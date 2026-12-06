@@ -41,6 +41,21 @@ jobs:
         uses: supabase/setup-cli@v3
         with:
           version: v2.stable
+      - name: Generate disposable agent runtime migration
+        if: github.head_ref == 'feat/polyglot-agent-runtime' || github.ref == 'refs/heads/feat/polyglot-agent-runtime'
+        run: |
+          test "${RUNNER_ENVIRONMENT:-}" = github-hosted
+          supabase migration new offline_agent_runtime
+          generated="$(find supabase/migrations -name '*_offline_agent_runtime.sql' -print)"
+          test -n "$generated"
+          cp supabase/staging/offline_agent_runtime.sql "$generated"
+      - name: Preserve generated agent runtime migration
+        if: github.head_ref == 'feat/polyglot-agent-runtime' || github.ref == 'refs/heads/feat/polyglot-agent-runtime'
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-agent-runtime-migration
+          path: supabase/migrations/*_offline_agent_runtime.sql
+          if-no-files-found: error
       - name: Test disposable Supabase cleanup policy
         run: bash .github/scripts/test-stop-ci-supabase.sh
       - name: Start required local Supabase services
@@ -102,6 +117,12 @@ jobs:
           echo "::add-mask::$CORE_TEST_SERVICE_KEY"
           python apps/core-api/integration_check.py
           python apps/core-api/quota_integration_check.py
+          python apps/core-api/health_integration_check.py
+          python apps/core-api/model_hub_integration_check.py
+          python apps/core-api/worker_integration_check.py
+          python apps/core-api/offline_integration_check.py
+          python apps/core-api/knowledge_integration_check.py
+          python apps/core-api/agent_integration_check.py
       - name: Generate TypeScript database types
         run: pnpm db:types
       - name: Type-check generated types and app
@@ -117,6 +138,7 @@ jobs:
         timeout-minutes: 3
         run: bash .github/scripts/stop-ci-supabase.sh
       - name: Upload generated database types
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: supabase-database-types

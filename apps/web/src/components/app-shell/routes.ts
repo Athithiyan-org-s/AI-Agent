@@ -35,11 +35,11 @@ export const navigationGroups: NavigationGroup[] = [
       },
       {
         label: 'Models',
-        phaseOwner: 'Phase 06',
+        phaseOwner: 'Phase 07',
         href: '/app/models',
         icon: 'layers',
-        description: 'Model catalog',
-        availability: 'planned',
+        description: 'Read-only model catalog preview',
+        availability: 'available',
       },
       {
         label: 'Compare',

@@ -54,7 +54,9 @@ async def main():
     key = os.environ["CORE_TEST_SERVICE_KEY"]
     headers = {"apikey": key, "Authorization": "Bearer " + key}
     async with httpx.AsyncClient(base_url=origin, headers=headers, timeout=10, trust_env=False, follow_redirects=False) as client:
-        created = await client.post("/auth/v1/admin/users", json={"email": f"quota-{uuid4()}@example.test", "password": secrets.token_urlsafe(32), "email_confirm": True})
+        email = f"quota-{uuid4()}@example.test"
+        password = secrets.token_urlsafe(32)
+        created = await client.post("/auth/v1/admin/users", json={"email": email, "password": password, "email_confirm": True})
         require(created.is_success, "Synthetic quota user creation failed")
         user_id = UUID(created.json()["id"])
         memberships = await client.get("/rest/v1/workspace_members", params={"select": "workspace_id", "user_id": f"eq.{user_id}", "role": "eq.owner", "status": "eq.active"})
@@ -109,6 +111,49 @@ async def main():
         require(account_result.is_success and account_result.json() == [{"quota_used": 2}], "Account cap changed during lifecycle")
         row = await client.get("/rest/v1/ai_free_quota_reservations", params={"request_id": f"eq.{request.request_id}", "select": "execution_state,input_tokens,output_tokens,total_tokens,cost_status"})
         require(row.is_success and row.json() == [{"execution_state": "settled", "input_tokens": 3, "output_tokens": 2, "total_tokens": 5, "cost_status": "zero_reported"}], "Durable usage record mismatch")
+    # Exercise actual caller-authenticated reporting over the same durable rows,
+    # without forwarding the synthetic service key into the private API.
+    from main import create_app
+
+    public_key = os.environ["SUPABASE_PUBLIC_KEY"]
+    async with httpx.AsyncClient(base_url=origin, headers={"apikey": public_key},
+                                timeout=10, trust_env=False, follow_redirects=False) as caller:
+        session = await caller.post("/auth/v1/token", params={"grant_type": "password"},
+                                    json={"email": email, "password": password})
+        require(session.is_success, "Synthetic quota owner sign-in failed")
+        bearer = {"Authorization": "Bearer " + session.json()["access_token"]}
+    os.environ["PYTHON_USAGE_READS_ENABLED"] = "true"
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app()),
+                                    base_url="http://testserver", timeout=10) as core:
+            path = f"/v1/workspaces/{workspace_id}/usage"
+            filters = {"from_reserved_at": (now - timedelta(minutes=1)).isoformat(),
+                       "to_reserved_at": (datetime.now(UTC) + timedelta(minutes=1)).isoformat(),
+                       "limit": 1}
+            first = await core.get(path, headers=bearer, params=filters)
+            require(first.status_code == 200, "Durable scoped usage HTTP read failed")
+            report = first.json()
+            require(report["counts"]["total"] == 2 and report["counts"]["settled"] == 1
+                    and report["counts"]["reserved"] == 1 and report["quota_limit"] is None
+                    and report["settled_usage"] == {"input_tokens": "3", "output_tokens": "2",
+                    "total_tokens": "5", "cost_status": "zero_reported"}, "Usage accounting projection mismatch")
+            cursor = report["next_cursor"]
+            require(cursor is not None and len(report["history"]) == 1, "Usage cursor missing")
+            second = await core.get(path, headers=bearer, params={**filters,
+                "before_reserved_at": cursor["reserved_at"], "before_id": cursor["id"]})
+            require(second.status_code == 200, "Second usage page failed")
+            next_report = second.json()
+            require(next_report["next_cursor"] is None and len(next_report["history"]) == 1
+                    and next_report["history"][0]["request_id"] != report["history"][0]["request_id"],
+                    "Usage page repeated a reservation")
+            records = report["history"] + next_report["history"]
+            require({record["execution_state"] for record in records} == {"reserved", "settled"}
+                    and all(record["total_tokens"] is None and record["cost_status"] == "unknown"
+                            for record in records if record["execution_state"] == "reserved"),
+                    "Unconfirmed reservation reported as settled usage")
+    finally:
+        os.environ["PYTHON_USAGE_READS_ENABLED"] = "false"
+    print("Disposable actual caller-scoped reservation accounting, settlement and keyset pagination passed.")
     print("Disposable PostgreSQL concurrent reservation, claim, cap and usage reconciliation checks passed.")
 
 

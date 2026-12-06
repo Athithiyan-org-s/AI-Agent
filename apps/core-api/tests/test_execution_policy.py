@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import pytest
 
-from execution_policy import AccountEvidence, FreeExecutionPolicy, ModelEvidence, QuotaCoordinator, evaluate_eligibility
+from execution_policy import AccountEvidence, FreeExecutionPolicy, ModelEvidence, QuotaCoordinator, ScopedQuotaCoordinator, evaluate_eligibility
 from provider_contracts import CredentialReference, ExecutionRequest, Message, ModelReference, TokenUsage
 
 
@@ -110,3 +110,62 @@ def test_invalid_usage_does_not_call_rpc(evidence):
     rpc = FakeRPC("SETTLED")
     result = asyncio.run(QuotaCoordinator(rpc).transition(request, "settle", usage=TokenUsage(2, -1, 3)))
     assert result.code == "INVALID_REQUEST" and not rpc.calls
+
+
+@pytest.mark.parametrize("ceiling", [0, -1, True, 1_000_001, "100"])
+def test_scoped_quota_rejects_invalid_bounds(ceiling):
+    with pytest.raises(ValueError, match="Invalid token ceiling"):
+        ScopedQuotaCoordinator(FakeRPC("RESERVED"), token_ceiling=ceiling)
+
+
+def test_scoped_quota_binds_same_token_ceiling_to_reserve_and_claim(evidence):
+    request, account, model, _ = evidence
+    rpc = FakeRPC("RESERVED")
+    quota = ScopedQuotaCoordinator(rpc, token_ceiling=256)
+    reserved = asyncio.run(quota.reserve(request, account, model))
+    assert reserved.code == "RESERVED" and not reserved.executable
+    rpc.result = "CLAIMED"
+    claimed = asyncio.run(quota.transition(request, "claim"))
+    assert claimed.code == "CLAIMED" and not claimed.executable
+    assert [name for name, _ in rpc.calls] == ["reserve_ai_scoped_execution", "claim_ai_scoped_execution"]
+    assert rpc.calls[0][1] == rpc.calls[1][1]
+    assert rpc.calls[0][1]["p_token_ceiling"] == 256
+
+
+@pytest.mark.parametrize("code", ["SCOPED_QUOTA_NOT_CONFIGURED", "FREE_CAPACITY_EXHAUSTED", "IDEMPOTENCY_CONFLICT"])
+def test_scoped_quota_denial_does_not_fallback(evidence, code):
+    request, account, model, _ = evidence
+    rpc = FakeRPC(code)
+    result = asyncio.run(ScopedQuotaCoordinator(rpc, token_ceiling=256).reserve(request, account, model))
+    assert result.code == code and not result.executable
+    assert len(rpc.calls) == 1 and rpc.calls[0][0] == "reserve_ai_scoped_execution"
+
+
+def test_scoped_quota_never_reserves_below_output_bound(evidence):
+    request, account, model, _ = evidence
+    rpc = FakeRPC("RESERVED")
+    quota = ScopedQuotaCoordinator(rpc, token_ceiling=1)
+    assert asyncio.run(quota.reserve(request, account, model)).code == "INVALID_REQUEST"
+    assert asyncio.run(quota.transition(request, "claim")).code == "INVALID_REQUEST"
+    assert not rpc.calls
+
+
+def test_scoped_quota_claim_timeout_is_not_replayed(evidence):
+    request, _, _, _ = evidence
+    rpc = FakeRPC(TimeoutError())
+    quota = ScopedQuotaCoordinator(rpc, token_ceiling=256)
+    assert asyncio.run(quota.transition(request, "claim")).code == "RESERVATION_OUTCOME_UNKNOWN"
+    assert len(rpc.calls) == 1
+
+
+def test_scoped_quota_does_not_authorize_direct_provider(evidence):
+    request, account, model, _ = evidence
+    request = request.model_copy(update={
+        "model": request.model.model_copy(update={"provider_id": "gemini"}),
+        "credential": request.credential.model_copy(update={"provider_id": "gemini"}),
+    })
+    rpc = FakeRPC("RESERVED")
+    quota = ScopedQuotaCoordinator(rpc, token_ceiling=256)
+    assert asyncio.run(quota.reserve(request, account, model)).code == "FREE_PROVIDER_NOT_VERIFIED"
+    assert asyncio.run(quota.transition(request, "claim")).code == "INVALID_REQUEST"
+    assert not rpc.calls

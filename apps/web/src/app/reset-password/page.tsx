@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { BrandLink } from '@/components/brand/brand-link';
 import { useState } from 'react';
 import { createSupabaseBrowserClient } from '@/server/supabase/browser';
 export default function Reset() {
@@ -41,6 +42,7 @@ export default function Reset() {
   return (
     <main className="auth-shell">
       <section className="auth-card">
+        <BrandLink />
         <h1>New password</h1>
         <form className="auth-form" onSubmit={submit}>
           <label>
