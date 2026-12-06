@@ -1,6 +1,6 @@
 # Python-first migration execution ledger
 
-Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop remains e6ee5b00f978eda1bfe4f2651cdb51d82e7048cd. Accepted migration head: 4c460ba2ccb78d557733c30e8758f32e849ce19e, tree 919b6d97371f7771ff4aae59341b86d76f54e340. No production cutover, hosted database changes, live provider inference, external actions or production workers authorized.
+Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop remains e6ee5b00f978eda1bfe4f2651cdb51d82e7048cd. Accepted migration head: 64b517b175b626b03c1826a73f8141f9618048fe, tree 01d046485362ff76b47629cc2af59025a352ab5d. No production cutover, hosted database changes, live provider inference, external actions or production workers authorized.
 
 ## Workstreams
 
@@ -14,11 +14,11 @@ Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop remains
 
 ### M02 Scoped usage
 
-- Status: Combined application candidate; exact-head verification required.
+- Status: Integrated, PR #71 merged by verified non-forced fast-forward.
 - Current candidate: 64b517b175b626b03c1826a73f8141f9618048fe. Prior combined database run 47632334342 passed all 183 pgTAP assertions, Auth/RLS, quota lifecycle and generated parity. Formatting recovered from pinned CI; corrected separately rendered settlement/cost labels after ARM64 unit failure. Fresh runs: Python 47632973266, Application 47632973283, Database 47632973274, Runner 47632973256.
 - Branch: feat/polyglot-scoped-usage, PR #71. Parent 27764d5c7c062612c41ffbb60a42264b5e14406b passed four workflows; 183 pgTAP assertions verified in 47629187156.
 - Preserve both accepted #66 and #71 histories. Reuse exact migration and generated database-type blobs; add caller-token BFF, strict shared contract, dashboard card, mock-route and browser assertions, disposable usage API checks.
-- Next: inspect new exact-head CI; repair formatting without weakening gates, verify actual authorized browser and API evidence, then fast-forward only after acceptance.
+- Accepted evidence: all four workflows 47632973266, 47632973283, 47632973274, 47632973256 passed. 600 Python tests, 296 web unit tests plus 16 dedicated provider HTTP, 26 ordinary and 10 bridge browser tests, 183 pgTAP. Default-off flags retained.
 
 ### M03 Durable provider health
 
@@ -65,7 +65,7 @@ Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop remains
 ### M09 Knowledge/memory
 
 - Status: SQL repair and exact generated-type recovery published; fresh verification required.
-- Current candidate: 999e50df3bf76eb7e1dd4fb2b855f374901a5869; database 47632531229 and Python 47632531196 passed. Earlier 47631938846 passed 176 pgTAP before failing generated parity; exact generated blob d01e3a984216b0826a7a4bdebbe7a265e9b5ea04 committed. Application 47632531401 pending at this checkpoint.
+- Current candidate: 999e50df3bf76eb7e1dd4fb2b855f374901a5869; database 47632531229 and Python 47632531196 passed. Earlier 47631938846 passed 176 pgTAP before failing generated parity; exact generated blob d01e3a984216b0826a7a4bdebbe7a265e9b5ea04 committed. Application 47632531401 passed; exact hosted runner verification and full integration still outstanding.
 - PR #75 head 63730464d699b6f84f06651e10ae5a4d8797c805 renames the ambiguous terms variable and adds two assertions (23 planned). Preserve all original checks.
 - Remaining: generated type parity, API, UI, worker ingestion and chat/agent integration.
 
@@ -105,3 +105,7 @@ Read PR #71 current head and fresh workflow runs. Verify combined ancestry, all 
 ### Combined gateway preparation
 
 The next candidate joins #71 at 64b517b175b626b03c1826a73f8141f9618048fe, #72 at 4aa5da3ac98e3feb1c5972fa1f9027cb6b3eb3f8 and #73 at d834a365cda70f89be7b1abf35a7cd9fb33eacc4. One health migration and one scoped usage projection are retained. The old four-argument service-role usage routine is excluded from the unreleased gateway migration; its authorization tests are ported to the canonical caller JWT RPC. Preserve the existing scoped quota and recovery tests. Full schema replay, type artifact recovery, browser and all four exact-head checks remain mandatory. Do not advance PR #49 ahead of the usage acceptance gate. Recheck intervening #72 changes before accepting the reconciled candidate.
+
+### Reconciled gateway verification checkpoint
+
+PR #79 contains the three-parent reconciliation. Database run 47633204283 passed 279 pgTAP assertions, migration replay, lint, Auth/RLS, concurrent quota, health CAS/restart, and generated app typecheck; its checked-in parity comparison failed as expected on the provisional blob. Exact CI-generated artifact 15980482449 was recovered; SHA-256 3c4db597a4c2f4b5ff6a351b1ae470fa830765bd0e4e8fbd54e12817f835b22a, Git blob 0c3ef55ee594f27cbe90cb67cd8f448938d40da8. Formatting artifact 15980841007 (run 47633419775) yielded exact OpenAPI blob d0027fe11668d25d5ff4afc54f9ffe5eb9c81020 and recovery route blob c7046a8e40bdbe04d053b53a62e7a4e45d73257e. Temporary formatter recovery steps removed; mandatory gates unchanged. The intervening #72 head bf3337366de5b5425bf4873391352e05ee1ad0fc incorporates #66; its organization activity files were already preserved, with overlapping env, Docker, OpenAPI, dashboard, tests and ledger reconciled through #71. Preserve its ancestry. Verify the newest #79 exact head, all four workflow conclusions and mandatory test steps. If green and central still at 64b517b175b626b03c1826a73f8141f9618048fe, fast-forward non-forced, then implement #77 actual caller-authorized snapshot query routes and BFF/UI using the established model_hub domain. Do not claim live or production acceptance.

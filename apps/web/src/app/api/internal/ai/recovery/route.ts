@@ -49,7 +49,9 @@ export async function POST(request: Request) {
     }
     const { data, error: rpcError } = await createSupabaseAdminClient()
       .rpc('expire_due_ai_free_executions', { p_limit: BATCH_LIMIT })
-      .abortSignal(AbortSignal.any([request.signal, AbortSignal.timeout(8000)]));
+      .abortSignal(
+        AbortSignal.any([request.signal, AbortSignal.timeout(8000)]),
+      );
     if (rpcError) {
       return error('UNAVAILABLE', 'Recovery unavailable.', 503);
     }

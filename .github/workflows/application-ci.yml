@@ -215,27 +215,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Formatting and whitespace
-        id: usage_format
         run: pnpm format && git diff --check
-      - name: Recover reconciled formatting on disposable candidate
-        if: >-
-          failure() &&
-          steps.usage_format.outcome == 'failure' &&
-          (github.head_ref == 'feat/polyglot-phase06-reconciled' ||
-           github.ref == 'refs/heads/feat/polyglot-phase06-reconciled')
-        run: pnpm exec prettier --write apps/core-api/openapi.json apps/web/src/app/api/internal/ai/recovery/route.ts
-      - name: Preserve reconciled pinned formatting
-        if: >-
-          failure() &&
-          steps.usage_format.outcome == 'failure' &&
-          (github.head_ref == 'feat/polyglot-phase06-reconciled' ||
-           github.ref == 'refs/heads/feat/polyglot-phase06-reconciled')
-        uses: actions/upload-artifact@v4
-        with:
-          name: reconciled-gateway-formatted
-          path: |
-            apps/core-api/openapi.json
-            apps/web/src/app/api/internal/ai/recovery/route.ts
       - name: Show Phase 06 formatting diff
         if: >-
           failure() &&

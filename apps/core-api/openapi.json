@@ -1440,11 +1440,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "discoveredAt",
-          "totalDiscovered",
-          "models"
-        ],
+        "required": ["discoveredAt", "totalDiscovered", "models"],
         "title": "DeepSeekCatalog"
       },
       "DeepSeekModel": {
