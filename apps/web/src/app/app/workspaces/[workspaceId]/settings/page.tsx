@@ -14,7 +14,41 @@ export default function WorkspaceSettings({
 }: {
   params: Promise<{ workspaceId: string }>;
 }) {
-  const [id, setId] = useState('');
+  const [resolved, setResolved] = useState<{
+    source: typeof params;
+    workspaceId: string;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void params.then((value) => {
+      if (active)
+        setResolved({ source: params, workspaceId: value.workspaceId });
+    });
+    return () => {
+      active = false;
+    };
+  }, [params]);
+
+  if (resolved?.source !== params) {
+    return (
+      <section className="app-page">
+        <p role="status">Loading workspace settings…</p>
+      </section>
+    );
+  }
+
+  // A route change must discard the previous form and its pending mutation
+  // feedback before the next workspace can be edited.
+  return (
+    <WorkspaceSettingsForm
+      key={resolved.workspaceId}
+      id={resolved.workspaceId}
+    />
+  );
+}
+
+function WorkspaceSettingsForm({ id }: { id: string }) {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [workspaceName, setWorkspaceName] = useState('');
   const [organizationName, setOrganizationName] = useState('');
@@ -24,10 +58,7 @@ export default function WorkspaceSettings({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const loadRequestId = useRef(0);
-
-  useEffect(() => {
-    params.then((value) => setId(value.workspaceId));
-  }, [params]);
+  const saveBusyRef = useRef(false);
 
   const loadSettings = useCallback(async () => {
     if (!id) return;
@@ -41,17 +72,21 @@ export default function WorkspaceSettings({
       if (!response.ok)
         throw new Error(data.error || 'Could not load workspace settings.');
       if (requestId !== loadRequestId.current) return;
+      if (data.workspace?.id !== id)
+        throw new Error('Workspace settings response did not match the route.');
       setWorkspace(data.workspace);
       setWorkspaceName(data.workspace.name);
       setOrganizationName(data.organization?.name || '');
       setSlug(data.organization?.slug || '');
     } catch (cause) {
-      if (requestId === loadRequestId.current)
+      if (requestId === loadRequestId.current) {
+        setWorkspace(null);
         setError(
           cause instanceof Error
             ? cause.message
             : 'Could not load workspace settings.',
         );
+      }
     } finally {
       if (requestId === loadRequestId.current) setLoading(false);
     }
@@ -66,7 +101,9 @@ export default function WorkspaceSettings({
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
-    if (busy || !workspace) return;
+    if (busy || saveBusyRef.current || !workspace || workspace.id !== id)
+      return;
+    saveBusyRef.current = true;
     setBusy(true);
     setError('');
     setMessage('');
@@ -90,6 +127,7 @@ export default function WorkspaceSettings({
         cause instanceof Error ? cause.message : 'Could not save settings.',
       );
     } finally {
+      saveBusyRef.current = false;
       setBusy(false);
     }
   }

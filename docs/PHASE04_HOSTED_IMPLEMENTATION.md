@@ -156,3 +156,42 @@ dependent on the previously documented hosted Auth/SMTP acceptance gates.
 Unit and disposable authenticated browser tests cover the settings route,
 theme persistence/synchronization, link targets, mobile fit and sign-out.
 Fresh CI and owner acceptance are pending; this does not close Phase 04.
+
+## Phase 04–05 completion sprint — 2026-12-06
+
+Baseline Develop `7f1df3542115651fdc27170b9d5e96b0743b71ca` passed Application CI 47609328332,
+Database CI 47609328405 and Python Core CI 47609328360. PR #51 account
+settings is merged. The new candidate isolates the workspace settings form
+by resolved route, blocks duplicate save submissions, rejects a mismatched
+workspace response and discards stale mutation feedback on navigation.
+Owner role controls now show the actual immutable owner role.
+
+The disposable Application CI fixture provisions two confirmed synthetic
+accounts. Browser tests exercise invitation acceptance and decline, wrong
+account and old-token denial, membership-conflict rejection, owner role
+display, role mutation, revocation, member removal and cross-tenant access
+before and after membership. The tests seed pending invitations and exercise
+token rotation/cooldown through the authenticated owner's existing Data API
+and RPC; this is deliberately not a simulated successful email provider or
+a production bypass. Live invitation creation/resend delivery remains
+unverified. A second browser test exercises real avatar upload, replacement,
+signed preview and removal. Existing bounded cleanup and conflict safety
+remain intact; durable crash recovery still requires a reviewed job design
+and migration, not a destructive storage sweep.
+
+Read-only hosted verification on 2026-12-06: project ACTIVE_HEALTHY,
+security advisor zero findings, health advisor zero findings. Fourteen
+foundation migrations 001–014 are recorded by name, plus two hosted-only
+DeepSeek migrations (versions 20261202160427 and 20261202162929). Develop's
+invitation-existing-membership-conflict migration and Phase 06 registry
+migration are not recorded by name in hosted history. Names/versions alone
+do not establish SQL parity. Reconcile migration identities and exact SQL
+on a safe staging stack before approval; do not reset or repair hosted
+migration history speculatively.
+
+Email-change and MFA management are separate account-security enhancements,
+not original Phase 04 exit criteria. They remain unavailable until the
+full confirmation, session-assurance, login, API and RLS policies are
+designed and verified with the independent Python migration. Hosted
+SMTP/Resend, manual acceptance, durable avatar recovery and exact-head CI
+remain open. No hosted changes or email actions were performed.

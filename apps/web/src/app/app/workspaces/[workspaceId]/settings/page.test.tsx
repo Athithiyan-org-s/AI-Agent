@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import WorkspaceSettings from './page';
 
 describe('workspace settings UX states', () => {
@@ -91,6 +97,53 @@ describe('workspace settings UX states', () => {
       expect.objectContaining({ method: 'PATCH' }),
     );
   });
+  it('discards pending save feedback when the workspace route changes', async () => {
+    let resolveSave!: (response: {
+      ok: boolean;
+      json: () => Promise<unknown>;
+    }) => void;
+    const save = new Promise<{
+      ok: boolean;
+      json: () => Promise<unknown>;
+    }>((resolve) => {
+      resolveSave = resolve;
+    });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspace: { id: 'ws-1', name: 'First', kind: 'personal' },
+        }),
+      })
+      .mockReturnValueOnce(save)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspace: { id: 'ws-2', name: 'Second', kind: 'personal' },
+        }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+    const { rerender } = render(
+      <WorkspaceSettings params={Promise.resolve({ workspaceId: 'ws-1' })} />,
+    );
+    await screen.findByDisplayValue('First');
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/workspaces/ws-1',
+      expect.objectContaining({ method: 'PATCH' }),
+    );
+    rerender(
+      <WorkspaceSettings params={Promise.resolve({ workspaceId: 'ws-2' })} />,
+    );
+    await screen.findByDisplayValue('Second');
+    await act(async () => {
+      resolveSave({ ok: false, json: async () => ({ error: 'Old failure' }) });
+    });
+    expect(screen.queryByText('Old failure')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Save settings' })).toBeEnabled();
+  });
+
   it('ignores a stale workspace settings response after the route changes', async () => {
     let resolveFirst!: (response: {
       ok: boolean;
