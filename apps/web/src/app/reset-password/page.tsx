@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createSupabaseBrowserClient } from '@/server/supabase/browser';
 export default function Reset() {
   const [pw, setPw] = useState(''),
@@ -8,6 +8,10 @@ export default function Reset() {
     [err, setErr] = useState(''),
     [msg, setMsg] = useState(''),
     [busy, setBusy] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => setHydrated(true), []);
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr('');
@@ -42,7 +46,11 @@ export default function Reset() {
     <main className="auth-shell">
       <section className="auth-card">
         <h1>New password</h1>
-        <form className="auth-form" onSubmit={submit}>
+        <form
+          className="auth-form"
+          onSubmit={submit}
+          data-auth-hydrated={hydrated ? 'true' : 'false'}
+        >
           <label>
             Password
             <input

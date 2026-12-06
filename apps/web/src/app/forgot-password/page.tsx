@@ -1,12 +1,16 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createSupabaseBrowserClient } from '@/server/supabase/browser';
 export default function Forgot() {
   const [email, setEmail] = useState(''),
     [msg, setMsg] = useState(''),
     [err, setErr] = useState(''),
     [busy, setBusy] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => setHydrated(true), []);
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -29,7 +33,11 @@ export default function Forgot() {
       <section className="auth-card">
         <Link href="/login">← Sign in</Link>
         <h1>Reset password</h1>
-        <form className="auth-form" onSubmit={submit}>
+        <form
+          className="auth-form"
+          onSubmit={submit}
+          data-auth-hydrated={hydrated ? 'true' : 'false'}
+        >
           <label>
             Email
             <input
