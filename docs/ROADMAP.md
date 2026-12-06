@@ -115,3 +115,8 @@ Phase 06 scoped quota and bounded recovery follow-up: implementation
 candidate on PR #72, with exact-head CI pending. No live execution,
 hosted migration or scheduler activation is authorized. The provider
 scope is not a claim of verified free model availability.
+
+Phase 06 Gemini-specific authorization and scoped ledger candidate:
+independent, expiring billing evidence, metadata-only catalog identities,
+shared quota bookkeeping, and conservative unknown-cost handling. CI
+verification and hosted/live acceptance remain outstanding.

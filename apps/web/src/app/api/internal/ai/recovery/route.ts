@@ -43,7 +43,10 @@ export async function POST(request: Request) {
       return error('NOT_FOUND', 'Not found.', 404);
     }
     if (
-      !isCatalogRefreshAuthorized(request.headers.get('authorization'), secret)
+      !isCatalogRefreshAuthorized(
+        request.headers.get('authorization'),
+        secret,
+      )
     ) {
       return error('UNAUTHORIZED', 'Unauthorized.', 401);
     }

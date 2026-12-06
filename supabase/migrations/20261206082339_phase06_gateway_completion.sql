@@ -3,15 +3,21 @@
 create schema if not exists vault;
 create extension if not exists supabase_vault with schema vault;
 
--- Direct-provider account references support catalog discovery only. The
--- existing execution ledger is OpenRouter-specific; direct accounts remain
--- disabled until independently verified provider-specific execution gates exist.
+-- Gemini may use scoped bookkeeping only with independent project and
+-- model evidence. Other direct providers remain database-disabled.
 alter table public.ai_free_accounts
   drop constraint ai_free_accounts_provider_id_check,
   add constraint ai_free_accounts_provider_id_check
     check (provider_id in ('openrouter','gemini','groq','deepseek')),
   add constraint ai_free_accounts_direct_execution_disabled
-    check (provider_id='openrouter' or not enabled);
+    check (provider_id in ('openrouter','gemini') or not enabled),
+  add constraint ai_gemini_enabled_account_evidence_check check (
+    provider_id<>'gemini' or not enabled or (
+      credential_id is not null and free_only_confirmed and no_payment_required
+      and paid_overage_disabled and auto_topup_disabled and verified_at is not null
+      and expires_at is not null
+    )
+  );
 
 -- Keys stay encrypted inside Vault. These rows contain opaque references only.
 create table private.ai_provider_vault_bindings (
@@ -125,6 +131,99 @@ language sql stable security invoker set search_path = '' as $$
     and v.decrypted_secret ~ '^[!-~]+$'
 $$;
 revoke all on function private.read_ai_vault_credential(uuid,uuid,text) from public,anon,authenticated,service_role;
+
+-- Independently attested Google project billing status, not catalog metadata.
+-- Only the operator may write this proof. One account per project.
+create table private.ai_gemini_project_attestations (
+  account_id uuid primary key references public.ai_free_accounts(id),
+  credential_id uuid not null unique references private.ai_provider_vault_bindings(id),
+  project_number text not null unique check (project_number ~ '^[0-9]{6,20}$'),
+  billing_disabled boolean not null default false,
+  verified_at timestamptz not null,
+  expires_at timestamptz not null,
+  check (isfinite(verified_at) and isfinite(expires_at)
+    and expires_at>verified_at and expires_at<=verified_at+interval '1 hour')
+);
+alter table private.ai_gemini_project_attestations enable row level security;
+alter table private.ai_gemini_project_attestations force row level security;
+revoke all on private.ai_gemini_project_attestations from public,anon,authenticated,service_role;
+grant select on private.ai_gemini_project_attestations to service_role;
+create function private.guard_ai_gemini_project_attestation()
+returns trigger language plpgsql security invoker set search_path = '' as $$
+declare
+  v_account uuid;
+begin
+  v_account:=case when tg_op='DELETE' then old.account_id else new.account_id end;
+  perform 1 from public.ai_free_accounts where id=v_account and provider_id='gemini' for update;
+  if not found then raise exception 'Gemini account required' using errcode='22023'; end if;
+  if tg_op='DELETE' then return old; end if;
+  if tg_op='UPDATE' and (old.account_id<>new.account_id or old.project_number<>new.project_number) then
+    raise exception 'project binding identity cannot change' using errcode='22023';
+  end if;
+  if not exists(select 1 from private.ai_provider_vault_bindings b
+    join public.ai_free_accounts a on a.id=b.account_id
+    where b.id=new.credential_id and b.account_id=new.account_id and b.revoked_at is null
+      and a.credential_id=b.id and a.credential_verified_at is not null
+      and new.verified_at>=a.credential_verified_at) then
+    raise exception 'verified Vault binding required' using errcode='22023';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.guard_ai_gemini_project_attestation() from public,anon,authenticated,service_role;
+create trigger guard_ai_gemini_project_attestation before insert or update or delete
+on private.ai_gemini_project_attestations for each row
+execute function private.guard_ai_gemini_project_attestation();
+
+-- Reserve and claim hold the account lock; attestation changes serialize
+-- with those operations. No key retrieval privilege is added.
+create function private.ai_gemini_billing_expiry(p_account uuid,p_credential uuid,p_now timestamptz)
+returns timestamptz language sql stable security invoker set search_path = '' as $$
+  select g.expires_at from private.ai_gemini_project_attestations g
+  join public.ai_free_accounts a on a.id=g.account_id
+  where g.account_id=p_account and g.credential_id=p_credential and g.billing_disabled
+    and a.provider_id='gemini' and a.credential_id=p_credential
+    and g.verified_at>=a.credential_verified_at and g.verified_at<=p_now and g.expires_at>p_now
+$$;
+revoke all on function private.ai_gemini_billing_expiry(uuid,uuid,timestamptz) from public,anon,authenticated,service_role;
+grant execute on function private.ai_gemini_billing_expiry(uuid,uuid,timestamptz) to service_role;
+
+-- Rotation and revocation remove the corresponding proof transactionally.
+create function private.invalidate_ai_gemini_attestation()
+returns trigger language plpgsql security invoker set search_path = '' as $$
+begin
+  if new.revoked_at is not null and old.revoked_at is null then
+    delete from private.ai_gemini_project_attestations where credential_id=new.id;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.invalidate_ai_gemini_attestation() from public,anon,authenticated,service_role;
+create trigger invalidate_ai_gemini_attestation after update of revoked_at
+on private.ai_provider_vault_bindings for each row
+execute function private.invalidate_ai_gemini_attestation();
+
+-- Reuse normalized identity rows and the existing ledger foreign keys.
+-- Discovery metadata continues to be non-executable and price-unknown.
+alter table public.ai_model_registry drop constraint ai_model_registry_evidence_url_check,
+  add constraint ai_model_registry_evidence_url_check check (
+    evidence_url='https://openrouter.ai/api/v1/models'
+    or (evidence_url='https://generativelanguage.googleapis.com/v1beta/models'
+      and model_id ~ '^models/[a-zA-Z0-9._-]+$' and not zero_price_candidate
+      and catalog_access_class='unknown')
+  );
+alter table public.ai_model_free_evidence drop constraint ai_model_free_evidence_endpoint_check,
+  drop constraint ai_model_free_evidence_evidence_url_check,
+  add constraint ai_model_free_evidence_endpoint_check check (
+    endpoint='https://openrouter.ai/api/v1/chat/completions'
+    or (model_id ~ '^models/[a-zA-Z0-9._-]+$'
+      and endpoint='https://generativelanguage.googleapis.com/v1beta/'||model_id||':streamGenerateContent?alt=sse')
+  ),
+  add constraint ai_model_free_evidence_evidence_url_check check (
+    (endpoint='https://openrouter.ai/api/v1/chat/completions' and evidence_url like 'https://openrouter.ai/%' and length(evidence_url)<=1000)
+    or (endpoint<>'https://openrouter.ai/api/v1/chat/completions'
+      and evidence_url='https://ai.google.dev/gemini-api/docs/pricing')
+  );
 
 -- Extend existing snapshots for metadata-only direct-provider catalogs.
 -- Existing normalized OpenRouter records and eligibility RPCs stay unchanged.
@@ -246,6 +345,13 @@ begin
   end if;
   insert into public.ai_catalog_snapshots(provider_id,discovered_at,direct_catalog)
     values(v_provider,v_discovered,p_catalog) returning id into v_id;
+  if v_provider='gemini' then
+    insert into public.ai_model_registry(snapshot_id,model_id,display_name,input_modalities,
+      output_modalities,context_window,catalog_access_class,zero_price_candidate,evidence_url)
+    select v_id,records.item->>'providerModelId',records.item->>'displayName',array[]::text[],array[]::text[],
+      null,'unknown',false,'https://generativelanguage.googleapis.com/v1beta/models'
+    from jsonb_array_elements(p_catalog->'models') as records(item);
+  end if;
   return v_id;
 end;
 $$;
@@ -432,6 +538,63 @@ grant select on private.ai_scoped_quota_windows,private.ai_scoped_quota_charges 
 grant update(requests_used,tokens_reserved) on private.ai_scoped_quota_windows to service_role;
 grant insert on private.ai_scoped_quota_charges to service_role;
 
+-- Scoped Gemini reservation shares the existing durable ledger.
+create function private.reserve_ai_gemini_execution(
+  p_request_id uuid,p_account_id uuid,p_credential_id uuid,p_model_id text,
+  p_workspace_id uuid,p_user_id uuid
+) returns text language plpgsql security invoker set search_path = '' as $$
+declare
+  a public.ai_free_accounts%rowtype;
+  e public.ai_model_free_evidence%rowtype;
+  s public.ai_catalog_snapshots%rowtype;
+  v_now timestamptz;
+  v_expiry timestamptz;
+  v_inserted uuid;
+begin
+  select * into a from public.ai_free_accounts where id=p_account_id for update;
+  if not found or a.provider_id<>'gemini' then return 'FREE_PROVIDER_NOT_VERIFIED'; end if;
+  v_now:=clock_timestamp();
+  v_expiry:=private.ai_gemini_billing_expiry(a.id,p_credential_id,v_now);
+  if v_expiry is null or not a.enabled or not a.free_only_confirmed or not a.no_payment_required
+    or not a.paid_overage_disabled or not a.auto_topup_disabled
+    or a.verified_at is null or a.verified_at not between v_now-interval '24 hours' and v_now
+    or a.expires_at is null or a.expires_at<=v_now
+    or a.credential_id is distinct from p_credential_id
+    or a.credential_verified_at is null or a.credential_verified_at not between v_now-interval '24 hours' and v_now
+    or a.credential_expires_at is null or a.credential_expires_at<=v_now
+    or p_model_id is null or p_model_id !~ '^models/[a-zA-Z0-9._-]+$'
+    then return 'FREE_PROVIDER_NOT_VERIFIED'; end if;
+  if not exists(select 1 from public.workspace_members where workspace_id=p_workspace_id and user_id=p_user_id
+    and status='active' and role in ('owner','admin','manager','member')) then return 'FORBIDDEN'; end if;
+  select * into s from public.ai_catalog_snapshots where provider_id='gemini'
+    order by discovered_at desc limit 1;
+  if not found or s.discovered_at not between v_now-interval '15 minutes' and v_now
+    or not coalesce(s.direct_catalog->'models' @> jsonb_build_array(jsonb_build_object(
+      'providerModelId',p_model_id,'reportedMethods',jsonb_build_array('generateContent'))),false)
+    then return 'FREE_PROVIDER_NOT_VERIFIED'; end if;
+  select * into e from public.ai_model_free_evidence where account_id=a.id and model_id=p_model_id
+    and endpoint='https://generativelanguage.googleapis.com/v1beta/'||p_model_id||':streamGenerateContent?alt=sse'
+    and enabled and callable_verified and pricing_zero and terms_approved and data_policy_approved
+    and access_class in ('permanent_free','limited_free')
+    and verified_at between v_now-interval '24 hours' and v_now and expires_at>v_now for share;
+  if not found then return 'FREE_PROVIDER_NOT_VERIFIED'; end if;
+  if a.quota_start is null or a.quota_start>v_now or a.quota_end is null or a.quota_end<=v_now
+    or a.quota_limit is null or a.quota_used>=a.quota_limit then return 'FREE_CAPACITY_EXHAUSTED'; end if;
+  insert into public.ai_free_quota_reservations(request_id,account_id,evidence_id,snapshot_id,model_id,
+    workspace_id,user_id,window_start,window_end,credential_id,execution_state,reserved_until,lifecycle_updated_at)
+  values(p_request_id,a.id,e.id,s.id,p_model_id,p_workspace_id,p_user_id,a.quota_start,a.quota_end,
+    p_credential_id,'reserved',least(v_now+interval '5 minutes',a.quota_end,a.expires_at,a.verified_at+interval '24 hours',
+    a.credential_expires_at,a.credential_verified_at+interval '24 hours',e.expires_at,e.verified_at+interval '24 hours',
+    s.discovered_at+interval '15 minutes',v_expiry),v_now)
+  on conflict(request_id) do nothing returning request_id into v_inserted;
+  if v_inserted is null then return 'IDEMPOTENCY_CONFLICT'; end if;
+  update public.ai_free_accounts set quota_used=quota_used+1 where id=a.id;
+  return 'RESERVED';
+end;
+$$;
+revoke all on function private.reserve_ai_gemini_execution(uuid,uuid,uuid,text,uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function private.reserve_ai_gemini_execution(uuid,uuid,uuid,text,uuid,uuid) to service_role;
+
 -- Charge exactly four scopes in the same transaction as the existing
 -- account reservation. Lock account first, then scope rows in stable order;
 -- a workspace/user cap is shared across all provider accounts. No refunds,
@@ -462,7 +625,7 @@ begin
     return 'FORBIDDEN';
   end if;
   select * into a from public.ai_free_accounts where id=p_account_id for update;
-  if not found or a.provider_id<>'openrouter' then
+  if not found or a.provider_id not in ('openrouter','gemini') then
     return 'FREE_PROVIDER_NOT_VERIFIED';
   end if;
   select * into r from public.ai_free_quota_reservations where request_id=p_request_id;
@@ -490,7 +653,11 @@ begin
     v_end:=least(v_end,w.window_end);
   end loop;
   if v_count<>4 or v_end<=clock_timestamp() then return 'SCOPED_QUOTA_NOT_CONFIGURED'; end if;
-  v_code := public.reserve_ai_free_execution(p_request_id,p_account_id,p_credential_id,p_model_id,p_workspace_id,p_user_id);
+  if a.provider_id='gemini' then
+    v_code:=private.reserve_ai_gemini_execution(p_request_id,p_account_id,p_credential_id,p_model_id,p_workspace_id,p_user_id);
+  else
+    v_code:=public.reserve_ai_free_execution(p_request_id,p_account_id,p_credential_id,p_model_id,p_workspace_id,p_user_id);
+  end if;
   if v_code='ALREADY_RESERVED' then return 'IDEMPOTENCY_CONFLICT'; end if;
   if v_code<>'RESERVED' then return v_code; end if;
   -- If a scope expired while the account RPC ran, abort the whole transaction.
@@ -537,7 +704,7 @@ begin
     return 'FORBIDDEN';
   end if;
   select * into a from public.ai_free_accounts where id=p_account_id for update;
-  if not found or a.provider_id<>'openrouter' then return 'FREE_PROVIDER_NOT_VERIFIED'; end if;
+  if not found or a.provider_id not in ('openrouter','gemini') then return 'FREE_PROVIDER_NOT_VERIFIED'; end if;
   select * into r from public.ai_free_quota_reservations where request_id=p_request_id for update;
   if not found then return 'NOT_FOUND'; end if;
   if r.account_id is distinct from p_account_id or r.credential_id is distinct from p_credential_id
@@ -564,3 +731,243 @@ $$;
 revoke all on function public.claim_ai_scoped_execution(uuid,uuid,uuid,text,uuid,uuid,bigint)
   from public,anon,authenticated,service_role;
 grant execute on function public.claim_ai_scoped_execution(uuid,uuid,uuid,text,uuid,uuid,bigint) to service_role;
+
+-- Extend the existing lifecycle, without a second ledger.
+create or replace function public.transition_ai_free_execution(
+  p_request_id uuid, p_account_id uuid, p_credential_id uuid, p_model_id text,
+  p_workspace_id uuid, p_user_id uuid, p_action text,
+  p_input_tokens bigint default null, p_output_tokens bigint default null,
+  p_total_tokens bigint default null, p_cost_status text default 'unknown',
+  p_reconciliation_id uuid default null
+) returns text
+language plpgsql security invoker set search_path = '' as $$
+declare
+  a public.ai_free_accounts%rowtype;
+  r public.ai_free_quota_reservations%rowtype;
+  v_now timestamptz;
+  v_state text;
+  v_complete boolean;
+  v_billing_expiry timestamptz;
+  v_scope_count integer;
+begin
+  if p_request_id is null or p_account_id is null or p_credential_id is null or p_model_id is null
+    or p_workspace_id is null or p_user_id is null or p_action is null
+    or p_action not in ('claim','cancel','expire','settle','reconcile')
+    or p_cost_status is null or p_cost_status not in ('unknown','zero_reported')
+    or (p_input_tokens is not null and p_input_tokens not between 0 and 9007199254740991)
+    or (p_output_tokens is not null and p_output_tokens not between 0 and 9007199254740991)
+    or (p_total_tokens is not null and p_total_tokens not between 0 and 9007199254740991)
+    or (p_action not in ('settle','reconcile') and (num_nonnulls(p_input_tokens,p_output_tokens,p_total_tokens) <> 0 or p_cost_status <> 'unknown'))
+    or (p_reconciliation_id is not null and p_action <> 'reconcile')
+    then return 'INVALID_REQUEST'; end if;
+  -- Consistent account -> reservation -> evidence lock order with reservation creation.
+  select * into a from public.ai_free_accounts where id = p_account_id for update;
+  if not found then return 'NOT_FOUND'; end if;
+  select * into r from public.ai_free_quota_reservations where request_id = p_request_id for update;
+  if not found then return 'NOT_FOUND'; end if;
+  if r.account_id is distinct from p_account_id or r.credential_id is distinct from p_credential_id
+    or r.model_id is distinct from p_model_id or r.workspace_id is distinct from p_workspace_id
+    or r.user_id is distinct from p_user_id then return 'IDEMPOTENCY_CONFLICT'; end if;
+  v_now := clock_timestamp();
+  v_complete := num_nonnulls(p_input_tokens,p_output_tokens,p_total_tokens) = 3
+    and p_total_tokens >= p_input_tokens and p_total_tokens >= p_output_tokens and p_cost_status = 'zero_reported';
+
+  if v_complete and exists(select 1 from private.ai_scoped_quota_charges
+    where request_id=p_request_id and token_ceiling<p_total_tokens) then
+    v_complete:=false;
+  end if;
+
+  if p_action = 'claim' then
+    if r.execution_state = 'claimed' then return 'ALREADY_CLAIMED'; end if;
+    if r.execution_state <> 'reserved' then return 'INVALID_STATE'; end if;
+    if r.reserved_until <= v_now then
+      update public.ai_free_quota_reservations set execution_state='expired', lifecycle_updated_at=v_now where request_id=p_request_id;
+      return 'EXPIRED';
+    end if;
+    if not exists (select 1 from public.workspace_members where workspace_id=p_workspace_id and user_id=p_user_id
+      and status='active' and role in ('owner','admin','manager','member')) then return 'FORBIDDEN'; end if;
+    if not a.enabled or not a.free_only_confirmed or not a.no_payment_required or not a.paid_overage_disabled or not a.auto_topup_disabled
+      or a.verified_at is null or a.verified_at > v_now or a.verified_at < v_now-interval '24 hours'
+      or a.expires_at is null or a.expires_at <= v_now
+      or a.credential_id is distinct from p_credential_id or a.credential_verified_at is null
+      or a.credential_verified_at > v_now or a.credential_verified_at < v_now-interval '24 hours'
+      or a.credential_expires_at is null or a.credential_expires_at <= v_now
+      or a.quota_start is distinct from r.window_start or a.quota_end is distinct from r.window_end
+      or a.quota_end <= v_now or a.quota_limit is null or a.quota_used < 1
+      then return 'FREE_PROVIDER_NOT_VERIFIED'; end if;
+    if a.provider_id='gemini' then
+      v_billing_expiry:=private.ai_gemini_billing_expiry(a.id,p_credential_id,v_now);
+      if v_billing_expiry is null then return 'FREE_PROVIDER_NOT_VERIFIED'; end if;
+      -- Legacy claim cannot bypass the four scoped quota charges.
+      perform 1 from private.ai_scoped_quota_windows q join private.ai_scoped_quota_charges c
+        on c.scope_kind=q.scope_kind and c.scope_key=q.scope_key
+        and c.window_start=q.window_start and c.window_end=q.window_end
+        where c.request_id=p_request_id and (q.scope_kind,q.scope_key) in (
+          ('provider',a.provider_id),('model',a.provider_id||':'||r.model_id),
+          ('workspace',r.workspace_id::text),('user',r.user_id::text))
+        and q.window_start<=v_now and q.window_end>v_now
+        and q.requests_used>=1 and q.tokens_reserved>=c.token_ceiling
+        order by q.scope_kind,q.scope_key for update of q;
+      get diagnostics v_scope_count=row_count;
+      if v_scope_count<>4 or (select count(distinct token_ceiling) from private.ai_scoped_quota_charges
+        where request_id=p_request_id)<>1 then return 'FREE_PROVIDER_NOT_VERIFIED'; end if;
+    elsif a.provider_id<>'openrouter' then return 'FREE_PROVIDER_NOT_VERIFIED';
+    end if;
+    if not exists (select 1 from public.ai_catalog_snapshots s join public.ai_model_registry m on m.snapshot_id=s.id
+      where s.id=r.snapshot_id and s.provider_id=a.provider_id and m.model_id=r.model_id
+        and ((a.provider_id='openrouter' and m.zero_price_candidate)
+          or (a.provider_id='gemini' and s.direct_catalog->'models' @> jsonb_build_array(
+            jsonb_build_object('providerModelId',r.model_id,'reportedMethods',jsonb_build_array('generateContent')))))
+        and s.discovered_at between v_now-interval '15 minutes' and v_now
+        and s.id=(select id from public.ai_catalog_snapshots where provider_id=a.provider_id order by discovered_at desc limit 1))
+      then return 'FREE_PROVIDER_NOT_VERIFIED'; end if;
+    perform 1 from public.ai_model_free_evidence where id=r.evidence_id and account_id=a.id and model_id=r.model_id
+      and ((a.provider_id='openrouter' and endpoint='https://openrouter.ai/api/v1/chat/completions')
+        or (a.provider_id='gemini' and endpoint='https://generativelanguage.googleapis.com/v1beta/'||r.model_id||':streamGenerateContent?alt=sse'))
+      and enabled and callable_verified and pricing_zero and terms_approved and data_policy_approved
+      and access_class in ('permanent_free','limited_free') and verified_at between v_now-interval '24 hours' and v_now
+      and expires_at>v_now for share;
+    if not found then return 'FREE_PROVIDER_NOT_VERIFIED'; end if;
+    update public.ai_free_quota_reservations set execution_state='claimed', lifecycle_updated_at=v_now,
+      claimed_until=least(v_now+interval '30 seconds',r.reserved_until,coalesce(v_billing_expiry,'infinity'::timestamptz)) where request_id=p_request_id;
+    return 'CLAIMED';
+  end if;
+
+  -- Gemini streams do not report monetary cost. Never infer a zero charge.
+  if a.provider_id='gemini' and p_action in ('settle','reconcile') and p_cost_status='zero_reported' then
+    return 'INVALID_REQUEST';
+  end if;
+  if r.execution_state = 'settled' and p_action in ('settle','reconcile') then
+    if r.input_tokens is not distinct from p_input_tokens and r.output_tokens is not distinct from p_output_tokens
+      and r.total_tokens is not distinct from p_total_tokens and r.cost_status=p_cost_status
+      and r.reconciliation_id is not distinct from p_reconciliation_id then return 'ALREADY_SETTLED'; end if;
+    return 'IDEMPOTENCY_CONFLICT';
+  end if;
+  if p_action = 'cancel' then
+    if r.execution_state in ('cancelled','ambiguous') then return upper(r.execution_state); end if;
+    if r.execution_state = 'reserved' then v_state := 'cancelled';
+    elsif r.execution_state = 'claimed' then v_state := 'ambiguous';
+    else return 'INVALID_STATE'; end if;
+  elsif p_action = 'expire' then
+    if r.execution_state in ('expired','ambiguous') then return upper(r.execution_state); end if;
+    if r.execution_state = 'reserved' then
+      if r.reserved_until > v_now then return 'NOT_DUE'; end if;
+      v_state := 'expired';
+    elsif r.execution_state = 'claimed' then
+      if r.claimed_until is null or r.claimed_until > v_now then return 'NOT_DUE'; end if;
+      v_state := 'ambiguous';
+    else return 'INVALID_STATE'; end if;
+  elsif p_action = 'settle' then
+    if r.execution_state = 'ambiguous' then return 'AMBIGUOUS'; end if;
+    if r.execution_state <> 'claimed' then return 'INVALID_STATE'; end if;
+    v_state := case when v_complete then 'settled' else 'ambiguous' end;
+  elsif p_action = 'reconcile' then
+    if r.execution_state <> 'ambiguous' then return 'INVALID_STATE'; end if;
+    if not v_complete or p_reconciliation_id is null then return 'INVALID_REQUEST'; end if;
+    v_state := 'settled';
+  else return 'INVALID_REQUEST'; end if;
+
+  update public.ai_free_quota_reservations set execution_state=v_state,lifecycle_updated_at=v_now,
+    input_tokens=case when p_action in ('settle','reconcile') then p_input_tokens else input_tokens end,
+    output_tokens=case when p_action in ('settle','reconcile') then p_output_tokens else output_tokens end,
+    total_tokens=case when p_action in ('settle','reconcile') then p_total_tokens else total_tokens end,
+    cost_status=case when p_action in ('settle','reconcile') then p_cost_status else cost_status end,
+    reconciliation_id=case when p_action='reconcile' then p_reconciliation_id else reconciliation_id end
+    where request_id=p_request_id;
+  return upper(v_state);
+end;
+$$;
+revoke all on function public.transition_ai_free_execution(uuid,uuid,uuid,text,uuid,uuid,text,bigint,bigint,bigint,text,uuid) from public,anon,authenticated,service_role;
+grant execute on function public.transition_ai_free_execution(uuid,uuid,uuid,text,uuid,uuid,text,bigint,bigint,bigint,text,uuid) to service_role;
+
+-- Keep the legacy reservation path OpenRouter-only.
+create or replace function public.reserve_ai_free_request(
+  p_request_id uuid, p_account_id uuid, p_model_id text,
+  p_workspace_id uuid, p_user_id uuid
+)
+returns text
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_account public.ai_free_accounts%rowtype;
+  v_existing public.ai_free_quota_reservations%rowtype;
+  v_evidence uuid;
+  v_snapshot uuid;
+  v_inserted uuid;
+begin
+  if p_request_id is null or p_account_id is null or p_workspace_id is null
+    or p_user_id is null or p_model_id is null then
+    return 'INVALID_REQUEST';
+  end if;
+  if not exists (
+    select 1 from public.workspace_members
+    where workspace_id = p_workspace_id and user_id = p_user_id
+      and status = 'active' and role in ('owner','admin','manager','member')
+  ) then
+    return 'FORBIDDEN';
+  end if;
+  select * into v_account from public.ai_free_accounts
+  where id = p_account_id for update;
+  if not found or v_account.provider_id<>'openrouter' then return 'FREE_PROVIDER_NOT_VERIFIED'; end if;
+
+  select * into v_existing from public.ai_free_quota_reservations
+  where request_id = p_request_id;
+  if found then
+    if v_existing.account_id = p_account_id and v_existing.model_id = p_model_id
+      and v_existing.workspace_id = p_workspace_id and v_existing.user_id = p_user_id then
+      return 'ALREADY_RESERVED';
+    end if;
+    return 'IDEMPOTENCY_CONFLICT';
+  end if;
+
+  if not v_account.enabled or not v_account.free_only_confirmed
+    or not v_account.no_payment_required or not v_account.paid_overage_disabled
+    or not v_account.auto_topup_disabled or v_account.verified_at is null
+    or v_account.verified_at > now() or v_account.verified_at < now() - interval '24 hours'
+    or v_account.expires_at is null or v_account.expires_at <= now() then
+    return 'FREE_PROVIDER_NOT_VERIFIED';
+  end if;
+
+  select id into v_snapshot from public.ai_catalog_snapshots
+  where provider_id = v_account.provider_id order by discovered_at desc limit 1;
+  if not exists (
+    select 1 from public.ai_model_registry m
+    join public.ai_catalog_snapshots s on s.id = m.snapshot_id
+    where m.snapshot_id = v_snapshot and m.model_id = p_model_id
+      and m.zero_price_candidate and s.discovered_at <= now()
+      and s.discovered_at >= now() - interval '15 minutes'
+  ) then
+    return 'FREE_PROVIDER_NOT_VERIFIED';
+  end if;
+
+  select id into v_evidence from public.ai_model_free_evidence
+  where account_id = p_account_id and model_id = p_model_id and enabled
+    and callable_verified and pricing_zero and terms_approved and data_policy_approved
+    and access_class in ('permanent_free','limited_free')
+    and verified_at <= now() and verified_at >= now() - interval '24 hours'
+    and expires_at > now() for share;
+  if not found then return 'FREE_PROVIDER_NOT_VERIFIED'; end if;
+
+  if v_account.quota_start is null or v_account.quota_start > now()
+    or v_account.quota_end is null or v_account.quota_end <= now()
+    or v_account.quota_limit is null or v_account.quota_used >= v_account.quota_limit then
+    return 'FREE_CAPACITY_EXHAUSTED';
+  end if;
+
+  insert into public.ai_free_quota_reservations(
+    request_id, account_id, evidence_id, snapshot_id, model_id,
+    workspace_id, user_id, window_start, window_end
+  ) values (
+    p_request_id, p_account_id, v_evidence, v_snapshot, p_model_id,
+    p_workspace_id, p_user_id, v_account.quota_start, v_account.quota_end
+  ) on conflict (request_id) do nothing returning request_id into v_inserted;
+  if v_inserted is null then return 'IDEMPOTENCY_CONFLICT'; end if;
+  update public.ai_free_accounts set quota_used = quota_used + 1 where id = p_account_id;
+  return 'RESERVED';
+end;
+$$;
+revoke all on function public.reserve_ai_free_request(uuid,uuid,text,uuid,uuid) from public, anon, authenticated, service_role;
+grant execute on function public.reserve_ai_free_request(uuid,uuid,text,uuid,uuid) to service_role;
+

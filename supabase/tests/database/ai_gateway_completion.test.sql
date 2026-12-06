@@ -69,7 +69,7 @@ insert into public.ai_free_accounts(id,provider_id) values
  ('a4a4a4a4-a4a4-44a4-84a4-a4a4a4a4a4a4','deepseek'),
  ('a5a5a5a5-a5a5-45a5-85a5-a5a5a5a5a5a5','gemini');
 select throws_ok($q$update public.ai_free_accounts set enabled=true where id='a4a4a4a4-a4a4-44a4-84a4-a4a4a4a4a4a4'$q$,'23514',null,'DeepSeek remains disabled for execution');
-select throws_ok($q$update public.ai_free_accounts set enabled=true where id='a5a5a5a5-a5a5-45a5-85a5-a5a5a5a5a5a5'$q$,'23514',null,'Gemini remains disabled until free-policy ledger supports it');
+select throws_ok($q$update public.ai_free_accounts set enabled=true where id='a5a5a5a5-a5a5-45a5-85a5-a5a5a5a5a5a5'$q$,'23514',null,'Gemini cannot enable without credential and account evidence');
 insert into gateway_credentials values ('catalog',private.bind_ai_vault_credential(
  'a4a4a4a4-a4a4-44a4-84a4-a4a4a4a4a4a4',vault.create_secret('synthetic-catalog-test-only')));
 select is(private.read_ai_catalog_vault_credential('a4a4a4a4-a4a4-44a4-84a4-a4a4a4a4a4a4',(select credential_id from gateway_credentials where name='catalog'),'deepseek'),null::text,'unverified catalog binding denied');

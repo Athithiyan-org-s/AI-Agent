@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import pytest
 
-from execution_policy import AccountEvidence, FreeExecutionPolicy, ModelEvidence, QuotaCoordinator, ScopedQuotaCoordinator, evaluate_eligibility
+from execution_policy import AccountEvidence, FreeExecutionPolicy, GeminiProjectEvidence, ModelEvidence, QuotaCoordinator, ScopedQuotaCoordinator, evaluate_eligibility
 from provider_contracts import CredentialReference, ExecutionRequest, Message, ModelReference, TokenUsage
 
 
@@ -169,3 +169,69 @@ def test_scoped_quota_does_not_authorize_direct_provider(evidence):
     assert asyncio.run(quota.reserve(request, account, model)).code == "FREE_PROVIDER_NOT_VERIFIED"
     assert asyncio.run(quota.transition(request, "claim")).code == "INVALID_REQUEST"
     assert not rpc.calls
+
+
+@pytest.fixture
+def gemini_evidence(evidence):
+    request, account, model, now = evidence
+    ref = request.credential.model_copy(update={"provider_id": "gemini"})
+    request = request.model_copy(update={
+        "model": ModelReference(provider_id="gemini", model_id="models/gemini-fixture"),
+        "credential": ref,
+    })
+    proof = GeminiProjectEvidence(account_id=account.account_id, credential_id=ref.credential_id,
+                                  billing_disabled=True, verified_at=now, expires_at=now + timedelta(minutes=30))
+    account = account.model_copy(update={"provider_id": "gemini", "gemini_project": proof})
+    model = model.model_copy(update={"provider_id": "gemini", "model_id": request.model.model_id, "zero_price_candidate": False})
+    return request, account, model, now
+
+
+def test_gemini_requires_independent_billing_proof(gemini_evidence):
+    request, account, model, now = gemini_evidence
+    assert evaluate_eligibility(request, account.model_copy(update={"gemini_project": None}), model, now=now).state != "verified_free_eligible"
+    assert evaluate_eligibility(request, account, model, now=now).state == "verified_free_eligible"
+    assert not asyncio.run(FreeExecutionPolicy().authorize(request)).allowed
+
+
+@pytest.mark.parametrize("change", ["billing_enabled", "wrong_account", "wrong_credential", "expired", "future", "too_long", "old_binding"])
+def test_gemini_invalid_project_evidence_denied(gemini_evidence, change):
+    request, account, model, now = gemini_evidence
+    proof = account.gemini_project
+    changes = {
+        "billing_enabled": {"billing_disabled": False},
+        "wrong_account": {"account_id": uuid4()},
+        "wrong_credential": {"credential_id": uuid4()},
+        "expired": {"expires_at": now},
+        "future": {"verified_at": now + timedelta(seconds=1)},
+        "too_long": {"expires_at": now + timedelta(hours=2)},
+        "old_binding": {"verified_at": now - timedelta(seconds=1)},
+    }
+    account = account.model_copy(update={"gemini_project": proof.model_copy(update=changes[change])})
+    rpc = FakeRPC("RESERVED")
+    assert evaluate_eligibility(request, account, model, now=now).state != "verified_free_eligible"
+    assert asyncio.run(ScopedQuotaCoordinator(rpc, token_ceiling=256).reserve(request, account, model)).code == "FREE_PROVIDER_NOT_VERIFIED"
+    assert not rpc.calls
+
+
+def test_gemini_scoped_only_reserve_claim_and_unknown_cost(gemini_evidence):
+    request, account, model, _ = gemini_evidence
+    rpc = FakeRPC("RESERVED")
+    assert asyncio.run(QuotaCoordinator(rpc).reserve(request, account, model)).code == "FREE_PROVIDER_NOT_VERIFIED"
+    assert not rpc.calls
+    quota = ScopedQuotaCoordinator(rpc, token_ceiling=256)
+    result = asyncio.run(quota.reserve(request, account, model))
+    assert result.code == "RESERVED" and not result.executable
+    rpc.result = "CLAIMED"
+    assert asyncio.run(quota.transition(request, "claim")).code == "CLAIMED"
+    assert [name for name, _ in rpc.calls] == ["reserve_ai_scoped_execution", "claim_ai_scoped_execution"]
+    assert asyncio.run(quota.transition(request, "settle", usage=TokenUsage(3, 1, 4, "zero_reported"))).code == "INVALID_REQUEST"
+    assert len(rpc.calls) == 2
+    rpc.result = "AMBIGUOUS"
+    assert asyncio.run(quota.transition(request, "settle", usage=TokenUsage(3, 1, 4))).code == "AMBIGUOUS"
+    assert rpc.calls[-1][1]["p_cost_status"] == "unknown"
+
+
+@pytest.mark.parametrize("field", ["pricing_zero", "callable_verified", "terms_approved", "data_policy_approved"])
+def test_gemini_project_proof_alone_is_not_model_entitlement(gemini_evidence, field):
+    request, account, model, now = gemini_evidence
+    assert evaluate_eligibility(request, account, model.model_copy(update={field: False}), now=now).state != "verified_free_eligible"

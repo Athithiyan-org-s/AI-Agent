@@ -200,3 +200,40 @@ database replay, quota isolation and RLS tests, generated type parity,
 and application lint/test/build/browser checks. Provider/model/user/
 workspace caps have authored regression coverage; real cross-account
 concurrency and operational scheduler acceptance remain required.
+
+## Gemini-specific scoped execution bookkeeping
+
+At the previous reconciled head, Database CI 47633027394 passed all
+249 pgTAP assertions, integration and type parity; Python CI and hosted
+runner verification passed. Application CI 47633023334 failed formatting
+of the private OpenAPI JSON and recovery route. The follow-up restores
+the compact JSON arrays and wraps the recovery authorization call.
+No test or validation gate is removed.
+
+The candidate now extends the existing reservation ledger for Gemini
+without treating discovery as verified pricing. Gemini catalog identities
+are normalized with zero_price_candidate=false; the existing public
+registry remains metadata-only. A separate private, operator-only,
+credential-bound project attestation requires billing disabled and expires
+within one hour. A Google project number is unique across accounts.
+Rotation/revocation invalidates project proof transactionally. Model
+entitlement and current catalog support for generateContent are checked
+separately; membership, account limits and all four quota scopes apply.
+The legacy unscoped reservation remains OpenRouter-only. Claims recheck
+project proof, current model evidence, credential, quota windows and
+original scope charges. Unknown Gemini cost stays ambiguous: a provider
+stream's token counts are not a monetary zero report. No live grant
+is returned and no new inference route is exposed.
+
+Python adds typed Gemini project evidence to account eligibility and
+extends the scoped quota coordinator; no environment-key fallback is
+introduced. Synthetic tests exercise absent, expired, future, mismatched,
+revoked and billing-enabled evidence, model entitlement, duplicate claims,
+quota accounting and refusal to invent zero cost. The 27 new pgTAP
+assertions and new Python cases require exact-head CI. This extends the
+existing unreleased completion migration, not a hosted database.
+The operator proof is a limited-duration attestation, not an automated
+Google billing verification. Production authorization requires trusted
+billing-status provenance and enforcement, credential broker wiring and
+real upstream transport with safe settlement; no actual account or model
+is enabled, no scheduler is activated and no paid inference is attempted.
