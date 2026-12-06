@@ -6,6 +6,7 @@ import { isCatalogRefreshAuthorized } from '@/server/ai/refresh-auth';
 import {
   createDirectCatalogAdapter,
   DirectCatalogError,
+  readPythonGeminiCatalog,
   readPythonGroqCatalog,
 } from '@/server/ai/direct-catalog';
 
@@ -42,22 +43,26 @@ export async function POST(request: Request) {
     }
     // Provider keys and endpoints are server-controlled, never supplied by a
     // workspace user. This endpoint does not accept model or prompt input.
-    const key =
-      provider.data === 'gemini'
-        ? env.GOOGLE_GENERATIVE_AI_API_KEY
-        : env.GROQ_API_KEY;
     const usePython =
-      provider.data === 'groq' &&
-      process.env.PYTHON_GROQ_DISCOVERY_ENABLED === 'true';
+      provider.data === 'groq'
+        ? process.env.PYTHON_GROQ_DISCOVERY_ENABLED === 'true'
+        : process.env.PYTHON_GEMINI_DISCOVERY_ENABLED === 'true';
+    const readPythonCatalog =
+      provider.data === 'groq'
+        ? readPythonGroqCatalog
+        : readPythonGeminiCatalog;
     const catalog = usePython
-      ? await readPythonGroqCatalog(
+      ? await readPythonCatalog(
           privateCoreOrigin(process.env.PYTHON_CORE_URL ?? ''),
           request.headers.get('authorization')!,
           request.signal,
         )
-      : await createDirectCatalogAdapter(provider.data, key).discover(
-          request.signal,
-        );
+      : await createDirectCatalogAdapter(
+          provider.data,
+          provider.data === 'gemini'
+            ? env.GOOGLE_GENERATIVE_AI_API_KEY
+            : env.GROQ_API_KEY,
+        ).discover(request.signal);
     const response = jsonSuccess(
       { ...catalog, inferenceEnabled: false, catalogSource: 'direct-list' },
       { requestId },

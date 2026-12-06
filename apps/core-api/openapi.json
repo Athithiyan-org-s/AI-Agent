@@ -51,6 +51,98 @@
         }
       }
     },
+    "/v1/internal/catalog/openrouter": {
+      "get": {
+        "summary": "Discover Openrouter",
+        "operationId": "discover_openrouter_v1_internal_catalog_openrouter_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenRouterCatalog"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/internal/catalog/gemini": {
+      "get": {
+        "summary": "Discover Gemini",
+        "operationId": "discover_gemini_v1_internal_catalog_gemini_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeminiCatalog"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/version": {
       "get": {
         "summary": "Version",
@@ -399,6 +491,177 @@
         ],
         "title": "CatalogModel"
       },
+      "GeminiCatalog": {
+        "properties": {
+          "providerId": {
+            "type": "string",
+            "const": "gemini",
+            "title": "Providerid",
+            "default": "gemini"
+          },
+          "discoveredAt": {
+            "type": "string",
+            "title": "Discoveredat"
+          },
+          "totalDiscovered": {
+            "type": "integer",
+            "title": "Totaldiscovered"
+          },
+          "zeroPriceCandidates": {
+            "type": "integer",
+            "const": 0,
+            "title": "Zeropricecandidates",
+            "default": 0
+          },
+          "verifiedHostedFree": {
+            "type": "integer",
+            "const": 0,
+            "title": "Verifiedhostedfree",
+            "default": 0
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/GeminiModel"
+            },
+            "type": "array",
+            "title": "Models"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["discoveredAt", "totalDiscovered", "models"],
+        "title": "GeminiCatalog"
+      },
+      "GeminiModel": {
+        "properties": {
+          "providerId": {
+            "type": "string",
+            "const": "gemini",
+            "title": "Providerid",
+            "default": "gemini"
+          },
+          "providerModelId": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^models/[a-zA-Z0-9._-]+$",
+            "title": "Providermodelid"
+          },
+          "displayName": {
+            "type": "string",
+            "title": "Displayname"
+          },
+          "discoveredAt": {
+            "type": "string",
+            "title": "Discoveredat"
+          },
+          "evidenceUrl": {
+            "type": "string",
+            "const": "https://generativelanguage.googleapis.com/v1beta/models",
+            "title": "Evidenceurl",
+            "default": "https://generativelanguage.googleapis.com/v1beta/models"
+          },
+          "inputModalities": {
+            "type": "array",
+            "maxItems": 0,
+            "minItems": 0,
+            "title": "Inputmodalities",
+            "default": []
+          },
+          "outputModalities": {
+            "type": "array",
+            "maxItems": 0,
+            "minItems": 0,
+            "title": "Outputmodalities",
+            "default": []
+          },
+          "reportedMethods": {
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 1
+            },
+            "type": "array",
+            "title": "Reportedmethods"
+          },
+          "contextWindow": {
+            "type": "null",
+            "title": "Contextwindow"
+          },
+          "inputTokenLimit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991,
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inputtokenlimit"
+          },
+          "outputTokenLimit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991,
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outputtokenlimit"
+          },
+          "accessClass": {
+            "type": "string",
+            "const": "unknown",
+            "title": "Accessclass",
+            "default": "unknown"
+          },
+          "verificationStatus": {
+            "type": "string",
+            "const": "unknown",
+            "title": "Verificationstatus",
+            "default": "unknown"
+          },
+          "commercialUse": {
+            "type": "string",
+            "const": "unknown",
+            "title": "Commercialuse",
+            "default": "unknown"
+          },
+          "paymentMethodRequired": {
+            "type": "string",
+            "const": "unknown",
+            "title": "Paymentmethodrequired",
+            "default": "unknown"
+          },
+          "freeEligible": {
+            "type": "boolean",
+            "const": false,
+            "title": "Freeeligible",
+            "default": false
+          },
+          "catalogZeroPriceCandidate": {
+            "type": "boolean",
+            "const": false,
+            "title": "Catalogzeropricecandidate",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "providerModelId",
+          "displayName",
+          "discoveredAt",
+          "reportedMethods",
+          "inputTokenLimit",
+          "outputTokenLimit"
+        ],
+        "title": "GeminiModel"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -444,6 +707,171 @@
         "type": "object",
         "required": ["workspace_id", "role", "status", "workspaces"],
         "title": "Membership"
+      },
+      "OpenRouterCatalog": {
+        "properties": {
+          "discoveredAt": {
+            "type": "string",
+            "title": "Discoveredat"
+          },
+          "totalDiscovered": {
+            "type": "integer",
+            "title": "Totaldiscovered"
+          },
+          "zeroPriceCandidates": {
+            "type": "integer",
+            "title": "Zeropricecandidates"
+          },
+          "verifiedHostedFree": {
+            "type": "integer",
+            "const": 0,
+            "title": "Verifiedhostedfree",
+            "default": 0
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/OpenRouterModel"
+            },
+            "type": "array",
+            "title": "Models"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "discoveredAt",
+          "totalDiscovered",
+          "zeroPriceCandidates",
+          "models"
+        ],
+        "title": "OpenRouterCatalog"
+      },
+      "OpenRouterModel": {
+        "properties": {
+          "providerId": {
+            "type": "string",
+            "const": "openrouter",
+            "title": "Providerid",
+            "default": "openrouter"
+          },
+          "providerModelId": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^[a-zA-Z0-9._-]+/[a-zA-Z0-9._:-]+$",
+            "title": "Providermodelid"
+          },
+          "displayName": {
+            "type": "string",
+            "title": "Displayname"
+          },
+          "inputModalities": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "text",
+                "image",
+                "audio",
+                "video",
+                "file",
+                "embeddings",
+                "rerank",
+                "speech",
+                "transcription",
+                "decisions"
+              ]
+            },
+            "type": "array",
+            "title": "Inputmodalities"
+          },
+          "outputModalities": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "text",
+                "image",
+                "audio",
+                "video",
+                "file",
+                "embeddings",
+                "rerank",
+                "speech",
+                "transcription",
+                "decisions"
+              ]
+            },
+            "type": "array",
+            "title": "Outputmodalities"
+          },
+          "contextWindow": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991,
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contextwindow"
+          },
+          "accessClass": {
+            "type": "string",
+            "enum": ["paid", "unknown"],
+            "title": "Accessclass"
+          },
+          "catalogZeroPriceCandidate": {
+            "type": "boolean",
+            "title": "Catalogzeropricecandidate"
+          },
+          "discoveredAt": {
+            "type": "string",
+            "title": "Discoveredat"
+          },
+          "evidenceUrl": {
+            "type": "string",
+            "const": "https://openrouter.ai/api/v1/models",
+            "title": "Evidenceurl",
+            "default": "https://openrouter.ai/api/v1/models"
+          },
+          "verificationStatus": {
+            "type": "string",
+            "const": "unknown",
+            "title": "Verificationstatus",
+            "default": "unknown"
+          },
+          "freeEligible": {
+            "type": "boolean",
+            "const": false,
+            "title": "Freeeligible",
+            "default": false
+          },
+          "commercialUse": {
+            "type": "string",
+            "const": "unknown",
+            "title": "Commercialuse",
+            "default": "unknown"
+          },
+          "paymentMethodRequired": {
+            "type": "string",
+            "const": "unknown",
+            "title": "Paymentmethodrequired",
+            "default": "unknown"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "providerModelId",
+          "displayName",
+          "inputModalities",
+          "outputModalities",
+          "contextWindow",
+          "accessClass",
+          "catalogZeroPriceCandidate",
+          "discoveredAt"
+        ],
+        "title": "OpenRouterModel"
       },
       "Profile": {
         "properties": {

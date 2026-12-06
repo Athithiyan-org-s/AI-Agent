@@ -1,17 +1,21 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { env, createAdapter, discover, python } = vi.hoisted(() => ({
-  env: vi.fn(),
-  python: vi.fn(),
-  createAdapter: vi.fn(),
-  discover: vi.fn(),
-}));
+const { env, createAdapter, discover, python, pythonGemini } = vi.hoisted(
+  () => ({
+    env: vi.fn(),
+    python: vi.fn(),
+    pythonGemini: vi.fn(),
+    createAdapter: vi.fn(),
+    discover: vi.fn(),
+  }),
+);
 
 vi.mock('@/server/env.server', () => ({ getServerEnv: env }));
 vi.mock('@/server/ai/direct-catalog', () => ({
   createDirectCatalogAdapter: createAdapter,
   readPythonGroqCatalog: python,
+  readPythonGeminiCatalog: pythonGemini,
   DirectCatalogError: class extends Error {},
 }));
 
@@ -31,6 +35,7 @@ describe('operator direct discovery endpoint', () => {
   afterEach(() => vi.unstubAllEnvs());
   beforeEach(() => {
     vi.stubEnv('PYTHON_GROQ_DISCOVERY_ENABLED', 'false');
+    vi.stubEnv('PYTHON_GEMINI_DISCOVERY_ENABLED', 'false');
     vi.resetAllMocks();
     env.mockReturnValue({
       AI_DIRECT_DISCOVERY_ENABLED: true,
@@ -69,6 +74,26 @@ describe('operator direct discovery endpoint', () => {
     );
     python.mockRejectedValueOnce(new Error('synthetic upstream failure'));
     expect((await POST(request('groq'))).status).toBe(503);
+    expect(createAdapter).not.toHaveBeenCalled();
+  });
+
+  it('uses Python Gemini only when explicitly enabled and never falls back', async () => {
+    vi.stubEnv('PYTHON_GEMINI_DISCOVERY_ENABLED', 'true');
+    vi.stubEnv('PYTHON_CORE_URL', 'https://core.example');
+    expect((await POST(request('gemini', false))).status).toBe(401);
+    expect(pythonGemini).not.toHaveBeenCalled();
+    pythonGemini.mockResolvedValueOnce({ models: [], verifiedHostedFree: 0 });
+    const response = await POST(request('gemini'));
+    expect(response.status).toBe(200);
+    expect((await response.json()).data.inferenceEnabled).toBe(false);
+    expect(pythonGemini).toHaveBeenCalledWith(
+      new URL('https://core.example'),
+      'Bearer ' + secret,
+      expect.any(AbortSignal),
+    );
+    pythonGemini.mockRejectedValueOnce(new Error('synthetic upstream failure'));
+    expect((await POST(request('gemini'))).status).toBe(503);
+    expect(python).not.toHaveBeenCalled();
     expect(createAdapter).not.toHaveBeenCalled();
   });
 

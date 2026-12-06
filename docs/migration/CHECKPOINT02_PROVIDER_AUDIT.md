@@ -26,3 +26,34 @@ Existing baseline hosted runs: [Python](https://github.com/Athithiyan-org-s/AI-A
 ## PR #27 reconciliation (metadata-level)
 
 Preserve typed agent/run/event contracts, tenant-scoped durable records and lifecycle constraints subject to source review and migration replay. Do not import the legacy direct inference route. Worker claiming, leases, budgets, recovery, approval/resume, atomic event append and cancellation races remain open. PR #27 untouched. Phase 04 hosted email/auth and Phase 05 acceptance remain open. No phase completion claimed.
+
+## Recovery and integration candidate
+
+The exact original six files were recovered and verified by Git blob hash
+in commit [6b7d1b3](https://github.com/Athithiyan-org-s/AI-Agent/commit/6b7d1b3b92d2961f80da46cd3aab380199807bda)
+on `feat/polyglot-checkpoint02-validation`. Its parent
+[c0cf755](https://github.com/Athithiyan-org-s/AI-Agent/commit/c0cf755e589bac4d2a708e98c7e1b79c20db1e6a)
+is a verified two-parent reconciliation of the reviewed migration and
+Develop heads, including all seven Develop-only changed paths. The central
+draft PR #49 remains unchanged; focused draft [PR #52](https://github.com/Athithiyan-org-s/AI-Agent/pull/52)
+targets the migration branch.
+
+The follow-up integration adds operator-only OpenRouter and Gemini routes,
+separate default-off web/core switches, strict bridge checks, shared wire
+fixtures and Docker packaging. The existing Groq route uses the shared
+operator guard; existing registry RPCs and inference denial remain intact.
+The recovered 52 tests and 26 new route/contract tests passed in the
+available local Python environment. The pinned full suite, schema drift,
+TypeScript checks and browser/database verification require hosted CI.
+The shared fixtures cover common parity cases, not every upstream edge
+case. Do not enable the switches or integrate before exact-head acceptance.
+
+Provider protocol references reviewed on 2026-12-06:
+
+- [OpenRouter list models](https://openrouter.ai/docs/api/api-reference/models/get-models)
+- [Gemini model resources](https://ai.google.dev/api/models)
+- [Gemini API key handling](https://ai.google.dev/gemini-api/docs/api-key)
+- [Groq models API](https://console.groq.com/docs/api-reference)
+
+No real provider calls, hosted database changes or deployment. The
+rollback is documented in the private core README.

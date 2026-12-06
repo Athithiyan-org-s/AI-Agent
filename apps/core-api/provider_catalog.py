@@ -1,8 +1,6 @@
 """Read-only provider catalog transport and strict-free metadata."""
 
 import asyncio
-import hashlib
-import hmac
 import json
 import os
 import re
@@ -12,6 +10,8 @@ from typing import Annotated, Literal
 import httpx
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
+
+from catalog_routes import additional_catalog_router, require_catalog_operator
 
 GROQ_MODELS = "https://api.groq.com/openai/v1/models"
 BODY_LIMIT = 8 * 1024 * 1024
@@ -86,13 +86,7 @@ def catalog_router(transport: httpx.AsyncBaseTransport | None) -> APIRouter:
     async def discover(authorization: str | None = Header(default=None)):
         if os.getenv("PYTHON_GROQ_DISCOVERY_ENABLED") != "true" or os.getenv("AI_DIRECT_DISCOVERY_ENABLED") != "true":
             raise HTTPException(404, "NOT_FOUND")
-        secret = os.getenv("AI_CATALOG_REFRESH_SECRET", "")
-        if not 32 <= len(secret) <= 1017 or not authorization or len(authorization) > 1024:
-            raise HTTPException(401, "UNAUTHORIZED")
-        def digest(value: str) -> bytes:
-            return hashlib.sha256(value.encode()).digest()
-        if not hmac.compare_digest(digest(authorization), digest("Bearer " + secret)):
-            raise HTTPException(401, "UNAUTHORIZED")
+        require_catalog_operator(authorization)
         key = os.getenv("GROQ_API_KEY", "")
         if not key.strip() or not re.fullmatch(r"[!-~]+", key):
             raise HTTPException(503, "CREDENTIAL_MISSING")
@@ -120,4 +114,5 @@ def catalog_router(transport: httpx.AsyncBaseTransport | None) -> APIRouter:
         except (TimeoutError, ValueError, RecursionError, httpx.HTTPError):
             raise HTTPException(503, "PROVIDER_UNAVAILABLE") from None
 
+    router.include_router(additional_catalog_router(transport))
     return router

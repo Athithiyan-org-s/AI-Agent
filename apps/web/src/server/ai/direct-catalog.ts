@@ -242,17 +242,21 @@ export function createDirectCatalogAdapter(
   };
 }
 
-export async function readPythonGroqCatalog(
+async function readPythonDirectCatalog(
+  providerId: DirectProviderId,
   origin: URL,
   operatorAuthorization: string,
   signal: AbortSignal,
 ): Promise<DirectAiCatalog> {
-  const response = await fetch(new URL('/v1/internal/catalog/groq', origin), {
-    headers: { Authorization: operatorAuthorization },
-    redirect: 'error',
-    cache: 'no-store',
-    signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
-  });
+  const response = await fetch(
+    new URL('/v1/internal/catalog/' + providerId, origin),
+    {
+      headers: { Authorization: operatorAuthorization },
+      redirect: 'error',
+      cache: 'no-store',
+      signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
+    },
+  );
   const payload = await boundedJson(response);
   if (!response.ok) {
     const known = z
@@ -271,8 +275,14 @@ export async function readPythonGroqCatalog(
   }
   const catalog = directAiCatalogSchema.parse(payload);
   if (
-    catalog.providerId !== 'groq' ||
-    catalog.models.some((model) => model.providerId !== 'groq') ||
+    catalog.providerId !== providerId ||
+    catalog.models.some(
+      (model) =>
+        model.providerId !== providerId ||
+        model.discoveredAt !== catalog.discoveredAt ||
+        model.evidenceUrl !==
+          (providerId === 'gemini' ? GEMINI_MODELS : GROQ_MODELS),
+    ) ||
     catalog.totalDiscovered !== catalog.models.length ||
     new Set(catalog.models.map((model) => model.providerModelId)).size !==
       catalog.totalDiscovered
@@ -283,4 +293,20 @@ export async function readPythonGroqCatalog(
     a.providerModelId.localeCompare(b.providerModelId),
   );
   return catalog;
+}
+
+export function readPythonGroqCatalog(
+  origin: URL,
+  operatorAuthorization: string,
+  signal: AbortSignal,
+): Promise<DirectAiCatalog> {
+  return readPythonDirectCatalog('groq', origin, operatorAuthorization, signal);
+}
+
+export function readPythonGeminiCatalog(
+  origin: URL,
+  operatorAuthorization: string,
+  signal: AbortSignal,
+): Promise<DirectAiCatalog> {
+  return readPythonDirectCatalog('gemini', origin, operatorAuthorization, signal);
 }

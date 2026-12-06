@@ -98,3 +98,27 @@ metadata grants no inference, payment or free eligibility. Disable the Python
 switch to return to the existing adapter and configure its server-side key
 before routing traffic back. Offline tests use synthetic credentials and
 mock transport. Live account acceptance remains open.
+
+## Additional discovery candidates
+
+The OpenRouter and Gemini adapters use the same private operator boundary as
+Groq. Set `PYTHON_OPENROUTER_DISCOVERY_ENABLED=true` or
+`PYTHON_GEMINI_DISCOVERY_ENABLED=true` on both the web and core services only
+after acceptance. The core requires the matching `AI_CATALOG_REFRESH_SECRET`;
+Gemini also requires `AI_DIRECT_DISCOVERY_ENABLED=true` and its server-owned
+`GOOGLE_GENERATIVE_AI_API_KEY` in the core. OpenRouter retains the existing
+public metadata-only behavior, without provider or user credentials.
+
+The web continues to enforce authenticated active workspace membership for
+public model listing and operator authentication for direct discovery and
+registry refresh. The registry's PostgreSQL RPC boundary is unchanged. The
+OpenRouter cache is separated by selected backend; errors never cause
+automatic fallback. Keep the Python core private. To roll back, disable the
+affected switch on the web and core, restore the legacy server-only
+credential if needed, and restart both processes. No inference is enabled.
+
+Shared synthetic fixtures are in
+`packages/contracts/fixtures/provider-catalog.json`. These are not evidence
+of live free-tier access. See the
+[checkpoint audit](../../docs/migration/CHECKPOINT02_PROVIDER_AUDIT.md) for
+the historical candidate and subsequent verification gates.

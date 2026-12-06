@@ -5,3 +5,7 @@
 !mutations.py
 !workspaces.py
 !provider_catalog.py
+!catalog_support.py
+!catalog_routes.py
+!openrouter_catalog.py
+!gemini_catalog.py
