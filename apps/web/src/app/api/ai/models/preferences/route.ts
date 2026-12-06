@@ -4,6 +4,7 @@ import {
 } from '@ai-platform/contracts';
 import { createSupabaseServerClient } from '@/server/supabase/server';
 import { privateCoreOrigin } from '@/server/python-core';
+import { configuredSameOrigin } from '@/server/request-origin';
 import { boundedText } from '@/server/ai/python-offline';
 
 export const dynamic = 'force-dynamic';
@@ -28,8 +29,13 @@ async function preferences(request: Request, write: boolean) {
     return fail(404);
   if (new URL(request.url).search) return fail(400);
   // Reject cross-site browser writes before reading their bodies.
-  if (write && request.headers.get('origin') !== new URL(request.url).origin)
+  if (write && !configuredSameOrigin(request, process.env.NEXT_PUBLIC_APP_URL))
     return fail(403);
+  if (
+    write &&
+    request.headers.get('content-type')?.split(';', 1)[0] !== 'application/json'
+  )
+    return fail(400);
   try {
     const supabase = await createSupabaseServerClient();
     const {
