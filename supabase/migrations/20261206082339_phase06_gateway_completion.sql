@@ -366,10 +366,15 @@ begin
   if p_limit is null or p_limit not between 1 and 100 then
     raise exception 'invalid recovery batch' using errcode='22023';
   end if;
-  for r in select * from public.ai_free_quota_reservations
+  -- Select the oldest due batch, then acquire accounts in consistent order.
+  -- A concurrent worker may have transitioned a row; the lifecycle RPC
+  -- rechecks state and deadline under the account/reservation locks.
+  for r in select * from (
+    select * from public.ai_free_quota_reservations
     where (execution_state='reserved' and reserved_until<=clock_timestamp())
       or (execution_state='claimed' and claimed_until<=clock_timestamp())
     order by coalesce(claimed_until,reserved_until),request_id limit p_limit
+  ) due order by account_id,request_id
   loop
     v_code := public.transition_ai_free_execution(r.request_id,r.account_id,r.credential_id,
       r.model_id,r.workspace_id,r.user_id,'expire');
@@ -382,3 +387,180 @@ end;
 $$;
 revoke all on function public.expire_due_ai_free_executions(integer) from public,anon,authenticated,service_role;
 grant execute on function public.expire_due_ai_free_executions(integer) to service_role;
+
+-- Fail-closed scoped quota path. This is bookkeeping only, never a live
+-- execution grant. Existing rehearsal RPCs are retained for compatibility.
+-- Operators, not workspace users, configure the current limits. No defaults
+-- or provider entitlements are seeded. Account caps remain authoritative.
+create table private.ai_scoped_quota_windows (
+  scope_kind text not null check (scope_kind in ('provider','model','workspace','user')),
+  scope_key text not null check (length(scope_key) between 1 and 240),
+  window_start timestamptz not null,
+  window_end timestamptz not null,
+  request_limit integer not null check (request_limit between 1 and 1000000),
+  token_limit bigint not null check (token_limit between 1 and 9007199254740991),
+  requests_used integer not null default 0 check (requests_used>=0),
+  tokens_reserved bigint not null default 0 check (tokens_reserved>=0),
+  primary key (scope_kind,scope_key),
+  check (isfinite(window_start) and isfinite(window_end) and window_end>window_start
+    and window_end<=window_start+interval '24 hours'),
+  check (requests_used<=request_limit and tokens_reserved<=token_limit),
+  check (
+    (scope_kind='provider' and scope_key in ('openrouter','gemini','groq','deepseek'))
+    or (scope_kind='model' and scope_key ~ '^(openrouter|gemini|groq|deepseek):[a-zA-Z0-9._:/-]+$'
+      and scope_key !~ '://')
+    or (scope_kind in ('workspace','user') and scope_key ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
+  )
+);
+create table private.ai_scoped_quota_charges (
+  request_id uuid not null references public.ai_free_quota_reservations(request_id) on delete cascade,
+  scope_kind text not null check (scope_kind in ('provider','model','workspace','user')),
+  scope_key text not null,
+  window_start timestamptz not null,
+  window_end timestamptz not null,
+  token_ceiling bigint not null check (token_ceiling between 1 and 1000000),
+  primary key (request_id,scope_kind)
+);
+alter table private.ai_scoped_quota_windows enable row level security;
+alter table private.ai_scoped_quota_windows force row level security;
+alter table private.ai_scoped_quota_charges enable row level security;
+alter table private.ai_scoped_quota_charges force row level security;
+revoke all on private.ai_scoped_quota_windows,private.ai_scoped_quota_charges
+  from public,anon,authenticated,service_role;
+grant usage on schema private to service_role;
+grant select on private.ai_scoped_quota_windows,private.ai_scoped_quota_charges to service_role;
+grant update(requests_used,tokens_reserved) on private.ai_scoped_quota_windows to service_role;
+grant insert on private.ai_scoped_quota_charges to service_role;
+
+-- Charge exactly four scopes in the same transaction as the existing
+-- account reservation. Lock account first, then scope rows in stable order;
+-- a workspace/user cap is shared across all provider accounts. No refunds,
+-- even after cancellation or an ambiguous upstream outcome.
+create function public.reserve_ai_scoped_execution(
+  p_request_id uuid,p_account_id uuid,p_credential_id uuid,p_model_id text,
+  p_workspace_id uuid,p_user_id uuid,p_token_ceiling bigint
+) returns text
+language plpgsql security invoker set search_path = '' as $$
+declare
+  a public.ai_free_accounts%rowtype;
+  r public.ai_free_quota_reservations%rowtype;
+  w private.ai_scoped_quota_windows%rowtype;
+  v_now timestamptz;
+  v_count integer := 0;
+  v_end timestamptz := 'infinity'::timestamptz;
+  v_code text;
+begin
+  if p_request_id is null or p_account_id is null or p_credential_id is null
+    or p_model_id is null or length(p_model_id) not between 1 and 200
+    or p_model_id !~ '^[a-zA-Z0-9._:/-]+$' or p_model_id ~ '://'
+    or p_workspace_id is null or p_user_id is null
+    or p_token_ceiling is null or p_token_ceiling not between 1 and 1000000 then
+    return 'INVALID_REQUEST';
+  end if;
+  if not exists(select 1 from public.workspace_members where workspace_id=p_workspace_id
+    and user_id=p_user_id and status='active' and role in ('owner','admin','manager','member')) then
+    return 'FORBIDDEN';
+  end if;
+  select * into a from public.ai_free_accounts where id=p_account_id for update;
+  if not found or a.provider_id<>'openrouter' then
+    return 'FREE_PROVIDER_NOT_VERIFIED';
+  end if;
+  select * into r from public.ai_free_quota_reservations where request_id=p_request_id;
+  if found then
+    if r.account_id=p_account_id and r.credential_id=p_credential_id and r.model_id=p_model_id
+      and r.workspace_id=p_workspace_id and r.user_id=p_user_id
+      and (select count(*) from private.ai_scoped_quota_charges where request_id=p_request_id
+        and token_ceiling=p_token_ceiling)=4 then return 'ALREADY_RESERVED'; end if;
+    return 'IDEMPOTENCY_CONFLICT';
+  end if;
+  -- Retain row locks until transaction commit; a concurrent policy change
+  -- cannot silently authorize more capacity during this reservation.
+  for w in select * from private.ai_scoped_quota_windows q
+    where (q.scope_kind,q.scope_key) in (
+      ('provider',a.provider_id),('model',a.provider_id||':'||p_model_id),
+      ('workspace',p_workspace_id::text),('user',p_user_id::text))
+    order by q.scope_kind,q.scope_key for update
+  loop
+    v_now := clock_timestamp();
+    if w.window_start>v_now or w.window_end<=v_now then return 'SCOPED_QUOTA_NOT_CONFIGURED'; end if;
+    if w.requests_used>=w.request_limit or p_token_ceiling>w.token_limit-w.tokens_reserved then
+      return 'FREE_CAPACITY_EXHAUSTED';
+    end if;
+    v_count:=v_count+1;
+    v_end:=least(v_end,w.window_end);
+  end loop;
+  if v_count<>4 or v_end<=clock_timestamp() then return 'SCOPED_QUOTA_NOT_CONFIGURED'; end if;
+  v_code := public.reserve_ai_free_execution(p_request_id,p_account_id,p_credential_id,p_model_id,p_workspace_id,p_user_id);
+  if v_code='ALREADY_RESERVED' then return 'IDEMPOTENCY_CONFLICT'; end if;
+  if v_code<>'RESERVED' then return v_code; end if;
+  -- If a scope expired while the account RPC ran, abort the whole transaction.
+  if v_end<=clock_timestamp() then raise exception 'scoped quota window elapsed' using errcode='40001'; end if;
+  update public.ai_free_quota_reservations set reserved_until=least(reserved_until,v_end)
+    where request_id=p_request_id;
+  update private.ai_scoped_quota_windows q set requests_used=q.requests_used+1,
+    tokens_reserved=q.tokens_reserved+p_token_ceiling
+    where (q.scope_kind,q.scope_key) in (
+      ('provider',a.provider_id),('model',a.provider_id||':'||p_model_id),
+      ('workspace',p_workspace_id::text),('user',p_user_id::text));
+  insert into private.ai_scoped_quota_charges(request_id,scope_kind,scope_key,window_start,window_end,token_ceiling)
+    select p_request_id,q.scope_kind,q.scope_key,q.window_start,q.window_end,p_token_ceiling
+    from private.ai_scoped_quota_windows q where (q.scope_kind,q.scope_key) in (
+      ('provider',a.provider_id),('model',a.provider_id||':'||p_model_id),
+      ('workspace',p_workspace_id::text),('user',p_user_id::text));
+  return 'RESERVED';
+end;
+$$;
+revoke all on function public.reserve_ai_scoped_execution(uuid,uuid,uuid,text,uuid,uuid,bigint)
+  from public,anon,authenticated,service_role;
+grant execute on function public.reserve_ai_scoped_execution(uuid,uuid,uuid,text,uuid,uuid,bigint) to service_role;
+
+-- Scoped claim cannot adopt legacy reservations, change token ceilings, or
+-- claim after a limit window was replaced. The original claim rechecks
+-- membership, credentials, account terms, model evidence and expiry.
+create function public.claim_ai_scoped_execution(
+  p_request_id uuid,p_account_id uuid,p_credential_id uuid,p_model_id text,
+  p_workspace_id uuid,p_user_id uuid,p_token_ceiling bigint
+) returns text
+language plpgsql security invoker set search_path = '' as $$
+declare
+  a public.ai_free_accounts%rowtype;
+  r public.ai_free_quota_reservations%rowtype;
+  v_count integer;
+begin
+  if p_request_id is null or p_account_id is null or p_credential_id is null
+    or p_model_id is null or p_workspace_id is null or p_user_id is null
+    or p_token_ceiling is null or p_token_ceiling not between 1 and 1000000 then
+    return 'INVALID_REQUEST';
+  end if;
+  if not exists(select 1 from public.workspace_members where workspace_id=p_workspace_id
+    and user_id=p_user_id and status='active' and role in ('owner','admin','manager','member')) then
+    return 'FORBIDDEN';
+  end if;
+  select * into a from public.ai_free_accounts where id=p_account_id for update;
+  if not found or a.provider_id<>'openrouter' then return 'FREE_PROVIDER_NOT_VERIFIED'; end if;
+  select * into r from public.ai_free_quota_reservations where request_id=p_request_id for update;
+  if not found then return 'NOT_FOUND'; end if;
+  if r.account_id is distinct from p_account_id or r.credential_id is distinct from p_credential_id
+    or r.model_id is distinct from p_model_id or r.workspace_id is distinct from p_workspace_id
+    or r.user_id is distinct from p_user_id then return 'IDEMPOTENCY_CONFLICT'; end if;
+  -- Match and lock the original four windows before handing off to the
+  -- lifecycle RPC; a cap reset or changed scope must never renew an old grant.
+  perform 1 from private.ai_scoped_quota_windows q join private.ai_scoped_quota_charges c
+    on c.scope_kind=q.scope_kind and c.scope_key=q.scope_key
+    and c.window_start=q.window_start and c.window_end=q.window_end
+    where c.request_id=p_request_id and c.token_ceiling=p_token_ceiling
+    and (q.scope_kind,q.scope_key) in (
+      ('provider',a.provider_id),('model',a.provider_id||':'||p_model_id),
+      ('workspace',p_workspace_id::text),('user',p_user_id::text))
+    and q.window_start<=clock_timestamp() and q.window_end>clock_timestamp()
+    and q.requests_used>=1 and q.tokens_reserved>=p_token_ceiling
+    order by q.scope_kind,q.scope_key for update of q;
+  get diagnostics v_count = row_count;
+  if v_count<>4 then return 'SCOPED_QUOTA_NOT_CONFIGURED'; end if;
+  return public.transition_ai_free_execution(p_request_id,p_account_id,p_credential_id,p_model_id,
+    p_workspace_id,p_user_id,'claim');
+end;
+$$;
+revoke all on function public.claim_ai_scoped_execution(uuid,uuid,uuid,text,uuid,uuid,bigint)
+  from public,anon,authenticated,service_role;
+grant execute on function public.claim_ai_scoped_execution(uuid,uuid,uuid,text,uuid,uuid,bigint) to service_role;

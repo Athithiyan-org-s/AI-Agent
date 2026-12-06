@@ -157,3 +157,46 @@ is registry capacity and adapter extensibility now; individually
 verified-free availability is a separate operational target. No real
 API key provisioning, paid usage, hosted migration or deployment is
 part of this PR.
+
+## Scoped quotas and maintenance follow-up
+
+The prior head `4e3d127334a03b59e3f0632989ab3bee31f42186` passed
+both Application CI jobs and Database CI 47632039260, including all
+222 pgTAP assertions, disposable integration and generated-type parity.
+Python reported 646 passes and one OpenAPI mismatch. The contract-only
+follow-up `77840e4b72ae9d368fbba5656f471413acaa28ea` passed
+Python Core CI 47632623205, including Docker verification.
+
+The new scoped reservation path requires current provider, model,
+workspace and user request/token ceilings simultaneously, in addition
+to the existing account cap. It charges all four scopes transactionally
+under ordered locks and records an immutable per-request charge. A
+matching scoped claim checks the original windows and token bound;
+unknown or missing limits fail closed. Existing account-only RPCs
+remain for offline rehearsal compatibility and are not production
+authorization. The Python ScopedQuotaCoordinator selects the new RPCs
+without fallback. The token ceiling must come from a trusted
+provider-aware conservative estimator; caller-supplied estimates
+cannot authorize inference.
+
+The unmerged completion migration has been extended in place because
+it has not been released. New tests and exact-head database parity must
+pass before any hosted application. No default quota limits are seeded,
+no automatic replenishment is enabled, and the currently supported
+reservation provider remains OpenRouter only. Gemini requires a
+provider-specific entitlement and ledger implementation.
+
+A default-off internal POST recovery endpoint accepts only a dedicated
+scheduler credential, invokes one fixed 100-row batch, validates
+aggregate counts, and never replays an ambiguous dispatch or refunds
+capacity. Recovery acquires account locks in consistent order. After
+approval, a trusted scheduler can invoke the endpoint using a separate
+server-side bearer credential. No scheduler is activated or hosted
+configuration modified in this PR. The current recovery job handles
+ledger expiry, not live provider probing or ambiguous-cost reconciliation.
+
+Acceptance for this follow-up: Python contract/unit/build checks,
+database replay, quota isolation and RLS tests, generated type parity,
+and application lint/test/build/browser checks. Provider/model/user/
+workspace caps have authored regression coverage; real cross-account
+concurrency and operational scheduler acceptance remain required.

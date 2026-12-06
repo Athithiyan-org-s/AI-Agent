@@ -110,3 +110,8 @@ Phase 06 is in progress. See [6.1–6.12 crosswalk](PHASE06_CONSOLIDATED_IMPLEME
 for consolidated implementation and evidence. Phase 04/05 final acceptance
 remains deferred until after Phase 21 implementation. Live strict-free
 execution, complete CI and production release gates remain open.
+
+Phase 06 scoped quota and bounded recovery follow-up: implementation
+candidate on PR #72, with exact-head CI pending. No live execution,
+hosted migration or scheduler activation is authorized. The provider
+scope is not a claim of verified free model availability.

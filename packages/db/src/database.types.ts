@@ -587,6 +587,18 @@ export type Database = {
         Args: { invitation_token: string };
         Returns: string;
       };
+      claim_ai_scoped_execution: {
+        Args: {
+          p_account_id: string;
+          p_credential_id: string;
+          p_model_id: string;
+          p_request_id: string;
+          p_token_ceiling: number;
+          p_user_id: string;
+          p_workspace_id: string;
+        };
+        Returns: string;
+      };
       claim_profile_avatar_cleanup: {
         Args: Record<PropertyKey, never>;
         Returns: string[];
@@ -668,6 +680,18 @@ export type Database = {
           p_account_id: string;
           p_model_id: string;
           p_request_id: string;
+          p_user_id: string;
+          p_workspace_id: string;
+        };
+        Returns: string;
+      };
+      reserve_ai_scoped_execution: {
+        Args: {
+          p_account_id: string;
+          p_credential_id: string;
+          p_model_id: string;
+          p_request_id: string;
+          p_token_ceiling: number;
           p_user_id: string;
           p_workspace_id: string;
         };
