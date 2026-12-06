@@ -102,3 +102,58 @@ hosted-free models remain unverified or incomplete. No paid or trial
 fallback, hosted migration, deployment, secret provisioning or merge is
 authorized. Phase 04/05 final acceptance is deferred until after Phase 21
 implementation; automated security and regression testing continue.
+
+## Initial-provider integration follow-up
+
+DeepSeek and Gemini are the first direct-provider test targets. Reuse the
+two existing Vault records rather than duplicating provider secrets.
+DeepSeek's official [API pricing](https://api-docs.deepseek.com/quick_start/pricing/)
+is paid; Gemini's [pricing](https://ai.google.dev/gemini-api/docs/pricing)
+depends on model and project billing configuration. Neither is authorized
+for real inference by this change.
+
+- Extend the Python and shared model/provider contracts, fixed DeepSeek
+  metadata GET adapter, registry reader, operator discovery bridge and
+  authenticated catalog pagination. Direct catalog snapshots remain
+  unverified and non-executable; the registry supports 2,000 models per
+  provider snapshot with bounded pages. No hardcoded DeepSeek model list.
+- Reuse the existing text transport and stream decoders for synthetic
+  DeepSeek and Gemini tests. Reasoning-only deltas are not emitted as
+  answer text. Provider token usage is retained but unknown cost never
+  becomes reported-zero cost.
+- Add a private, audited, least-privilege catalog credential reader with
+  separate database role, validated account/credential/provider binding,
+  expiry, and TLS-verified parameterized SQL transport. Default off.
+  A broker failure cannot fall back to an environment credential.
+- Preserve the OpenRouter reservation lifecycle, with a bounded batch
+  expiry operation that never replays requests or refunds quota. A
+  scheduler is not activated. Direct accounts are database-disabled for
+  inference until provider-specific evidence and quota integration exist.
+- Add synthetic Python tests and database assertions including a
+  1,000-model catalog pagination/storage case. These are test targets,
+  not a claim of 1,000 available or verified-free hosted models.
+
+The completion migration is still an unmerged draft; these changes
+extend it before release and require fresh CI and generated-type parity.
+Prior CI evidence only covers the earlier SQL blob.
+
+### Controlled configuration after review
+
+After approval of the database migration and privileges, an operator
+must bind the existing Vault secret identifiers to separate provider
+accounts and independently verify the bindings. Provision a dedicated
+database login inheriting only the catalog reader role; use TLS and
+the server-only configuration in .env.example. Enable both private
+Python and web catalog switches for the selected provider and Vault
+mode. Keep all inference disabled. Validate metadata retrieval first.
+Never read or print the raw Vault values during setup.
+
+Live Gemini generation requires independently established free-only
+billing and model eligibility plus provider-specific durable quota
+authorization, production transport, settlement and integration tests.
+DeepSeek generation remains blocked under the strict-free policy.
+A catalog credential is not an inference grant. The 200+ requirement
+is registry capacity and adapter extensibility now; individually
+verified-free availability is a separate operational target. No real
+API key provisioning, paid usage, hosted migration or deployment is
+part of this PR.

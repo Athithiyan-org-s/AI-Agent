@@ -3,6 +3,16 @@
 create schema if not exists vault;
 create extension if not exists supabase_vault with schema vault;
 
+-- Direct-provider account references support catalog discovery only. The
+-- existing execution ledger is OpenRouter-specific; direct accounts remain
+-- disabled until independently verified provider-specific execution gates exist.
+alter table public.ai_free_accounts
+  drop constraint ai_free_accounts_provider_id_check,
+  add constraint ai_free_accounts_provider_id_check
+    check (provider_id in ('openrouter','gemini','groq','deepseek')),
+  add constraint ai_free_accounts_direct_execution_disabled
+    check (provider_id='openrouter' or not enabled);
+
 -- Keys stay encrypted inside Vault. These rows contain opaque references only.
 create table private.ai_provider_vault_bindings (
   id uuid primary key default gen_random_uuid(),
@@ -121,10 +131,10 @@ revoke all on function private.read_ai_vault_credential(uuid,uuid,text) from pub
 alter table public.ai_catalog_snapshots
   drop constraint ai_catalog_snapshots_provider_id_check,
   add column direct_catalog jsonb,
-  add constraint ai_catalog_snapshots_provider_id_check check (provider_id in ('openrouter','gemini','groq')),
+  add constraint ai_catalog_snapshots_provider_id_check check (provider_id in ('openrouter','gemini','groq','deepseek')),
   add constraint ai_catalog_direct_shape check (
     (provider_id='openrouter' and direct_catalog is null)
-    or (provider_id in ('gemini','groq') and direct_catalog is not null
+    or (provider_id in ('gemini','groq','deepseek') and direct_catalog is not null
       and jsonb_typeof(direct_catalog)='object'
       and direct_catalog->>'providerId'=provider_id
       and direct_catalog->'verifiedHostedFree'='0'::jsonb
@@ -161,7 +171,7 @@ begin
     raise exception 'invalid direct catalog' using errcode='22023';
   end if;
   v_provider := p_catalog->>'providerId';
-  if v_provider not in ('gemini','groq') or (p_catalog->>'discoveredAt') !~ '(Z|[+-][0-9]{2}:[0-9]{2})$' then
+  if v_provider not in ('gemini','groq','deepseek') or (p_catalog->>'discoveredAt') !~ '(Z|[+-][0-9]{2}:[0-9]{2})$' then
     raise exception 'invalid direct catalog' using errcode='22023';
   end if;
   v_discovered := (p_catalog->>'discoveredAt')::timestamptz;
@@ -206,6 +216,10 @@ begin
       or (v_provider='groq' and (v_model !~ '^[a-zA-Z0-9._:/-]+$'
       or m->>'evidenceUrl' is distinct from 'https://api.groq.com/openai/v1/models'
       or m->'inputTokenLimit' is distinct from 'null'::jsonb
+      or m->'reportedMethods' is distinct from '[]'::jsonb))
+      or (v_provider='deepseek' and (v_model !~ '^[a-zA-Z0-9._-]+$'
+      or m->>'evidenceUrl' is distinct from 'https://api.deepseek.com/models'
+      or m->'inputTokenLimit' is distinct from 'null'::jsonb
       or m->'reportedMethods' is distinct from '[]'::jsonb)) then
       raise exception 'invalid direct provider metadata' using errcode='22023';
     end if;
@@ -225,7 +239,7 @@ begin
       end if;
     end loop;
   end loop;
-  perform pg_advisory_xact_lock(case v_provider when 'gemini' then 6062027 else 6062028 end);
+  perform pg_advisory_xact_lock(case v_provider when 'gemini' then 6062027 when 'groq' then 6062028 else 6062029 end);
   if exists(select 1 from public.ai_catalog_snapshots where provider_id=v_provider
     and stored_at>clock_timestamp()-interval '5 minutes') then
     raise exception 'direct catalog refresh cooldown' using errcode='PT429';
@@ -244,7 +258,7 @@ language sql stable security invoker set search_path = '' as $$
   select case when discovered_at between statement_timestamp()-interval '15 minutes' and statement_timestamp()
     then direct_catalog else null end
   from public.ai_catalog_snapshots
-  where provider_id=p_provider_id and provider_id in ('gemini','groq')
+  where provider_id=p_provider_id and provider_id in ('gemini','groq','deepseek')
   order by discovered_at desc limit 1
 $$;
 revoke all on function public.read_ai_direct_catalog_snapshot(text) from public,anon,authenticated,service_role;
@@ -287,3 +301,84 @@ end;
 $$;
 revoke all on function public.read_ai_workspace_usage(uuid,uuid,timestamptz,timestamptz) from public,anon,authenticated,service_role;
 grant execute on function public.read_ai_workspace_usage(uuid,uuid,timestamptz,timestamptz) to service_role;
+
+-- Narrow database role for the private core's metadata-only credential reader.
+-- A separate operator-provisioned login can inherit this role; no login,
+-- password, hosted grant, or decrypted Vault table access is provisioned here.
+do $$
+begin
+  if not exists(select 1 from pg_catalog.pg_roles where rolname='thinkframe_catalog_reader') then
+    create role thinkframe_catalog_reader nologin noinherit nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
+  elsif exists(select 1 from pg_catalog.pg_roles where rolname='thinkframe_catalog_reader'
+    and (rolcanlogin or rolsuper or rolcreatedb or rolcreaterole or rolreplication or rolbypassrls)) then
+    raise exception 'unsafe existing catalog reader role';
+  end if;
+end;
+$$;
+grant usage on schema private to thinkframe_catalog_reader;
+
+-- SECURITY DEFINER is deliberately private: the group cannot select Vault
+-- tables, and only this exact current, operator-verified binding can be read.
+-- This is a dedicated DB service identity, not a browser/auth.uid identity.
+create function private.read_ai_catalog_vault_credential(
+  p_account_id uuid,p_credential_id uuid,p_provider_id text
+) returns text
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_key text;
+begin
+  if not pg_catalog.pg_has_role(session_user,'thinkframe_catalog_reader','member')
+    or p_provider_id not in ('gemini','deepseek') or p_account_id is null or p_credential_id is null then
+    return null;
+  end if;
+  select v.decrypted_secret into v_key
+  from private.ai_provider_vault_bindings b
+  join public.ai_free_accounts a on a.id=b.account_id
+  join vault.decrypted_secrets v on v.id=b.vault_secret_id
+  where b.id=p_credential_id and b.account_id=p_account_id and b.revoked_at is null
+    and a.provider_id=p_provider_id and a.credential_id=b.id
+    and a.credential_verified_at between statement_timestamp()-interval '24 hours' and statement_timestamp()
+    and a.credential_expires_at>statement_timestamp()
+    and length(v.decrypted_secret) between 1 and 4096 and v.decrypted_secret ~ '^[!-~]+$';
+  if v_key is not null then
+    insert into public.audit_events(event_type,metadata)
+      values ('ai.catalog_credential_read',jsonb_build_object('accountId',p_account_id,'credentialId',p_credential_id,'providerId',p_provider_id));
+  end if;
+  return v_key;
+end;
+$$;
+revoke all on function private.read_ai_catalog_vault_credential(uuid,uuid,text)
+  from public,anon,authenticated,service_role,thinkframe_catalog_reader;
+grant execute on function private.read_ai_catalog_vault_credential(uuid,uuid,text) to thinkframe_catalog_reader;
+
+-- A bounded recovery operation reuses the existing ledger transition and
+-- account->reservation locking. It never refunds quota or dispatches again.
+create function public.expire_due_ai_free_executions(p_limit integer)
+returns jsonb
+language plpgsql security invoker set search_path = '' as $$
+declare
+  r public.ai_free_quota_reservations%rowtype;
+  v_code text;
+  v_expired integer := 0;
+  v_ambiguous integer := 0;
+  v_skipped integer := 0;
+begin
+  if p_limit is null or p_limit not between 1 and 100 then
+    raise exception 'invalid recovery batch' using errcode='22023';
+  end if;
+  for r in select * from public.ai_free_quota_reservations
+    where (execution_state='reserved' and reserved_until<=clock_timestamp())
+      or (execution_state='claimed' and claimed_until<=clock_timestamp())
+    order by coalesce(claimed_until,reserved_until),request_id limit p_limit
+  loop
+    v_code := public.transition_ai_free_execution(r.request_id,r.account_id,r.credential_id,
+      r.model_id,r.workspace_id,r.user_id,'expire');
+    if v_code='EXPIRED' then v_expired:=v_expired+1;
+    elsif v_code='AMBIGUOUS' then v_ambiguous:=v_ambiguous+1;
+    else v_skipped:=v_skipped+1; end if;
+  end loop;
+  return jsonb_build_object('expired',v_expired,'ambiguous',v_ambiguous,'skipped',v_skipped,'replayed',0);
+end;
+$$;
+revoke all on function public.expire_due_ai_free_executions(integer) from public,anon,authenticated,service_role;
+grant execute on function public.expire_due_ai_free_executions(integer) to service_role;

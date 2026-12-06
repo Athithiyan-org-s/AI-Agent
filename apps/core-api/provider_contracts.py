@@ -7,8 +7,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-HostedProvider = Literal["openrouter", "gemini", "groq"]
-ProviderId = Literal["openrouter", "gemini", "groq", "synthetic"]
+HostedProvider = Literal["openrouter", "gemini", "groq", "deepseek"]
+ProviderId = Literal["openrouter", "gemini", "groq", "deepseek", "synthetic"]
 FinishReason = Literal["stop", "length", "content_filter"]
 StreamErrorCode = Literal[
     "PROVIDER_STREAM_INVALID", "PROVIDER_STREAM_TRUNCATED", "PROVIDER_STREAM_FAILED",

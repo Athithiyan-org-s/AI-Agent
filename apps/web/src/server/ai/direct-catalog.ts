@@ -9,6 +9,12 @@ import { boundedJson, type ProviderCatalogAdapter } from './catalog';
 
 const GEMINI_MODELS = 'https://generativelanguage.googleapis.com/v1beta/models';
 const GROQ_MODELS = 'https://api.groq.com/openai/v1/models';
+const DEEPSEEK_MODELS = 'https://api.deepseek.com/models';
+const directEvidenceUrls = {
+  gemini: GEMINI_MODELS,
+  groq: GROQ_MODELS,
+  deepseek: DEEPSEEK_MODELS,
+} as const;
 const MAX_MODELS = 2000;
 const MAX_PAGES = 10;
 
@@ -77,7 +83,7 @@ function metadata(
     accessClass: 'unknown',
     catalogZeroPriceCandidate: false,
     discoveredAt,
-    evidenceUrl: providerId === 'gemini' ? GEMINI_MODELS : GROQ_MODELS,
+    evidenceUrl: directEvidenceUrls[providerId],
     verificationStatus: 'unknown',
     freeEligible: false,
     commercialUse: 'unknown',
@@ -214,6 +220,10 @@ export function createDirectCatalogAdapter(
   return {
     providerId,
     async discover(signal) {
+      // DeepSeek must use the private Python adapter and Vault boundary.
+      if (providerId === 'deepseek') {
+        throw new DirectCatalogError('PROVIDER_UNAVAILABLE');
+      }
       if (!key || !key.trim() || /[\r\n]/.test(key)) {
         throw new DirectCatalogError('CREDENTIAL_MISSING');
       }
@@ -272,7 +282,7 @@ async function readPythonDirect(
     );
   }
   const catalog = directAiCatalogSchema.parse(payload);
-  const evidenceUrl = providerId === 'gemini' ? GEMINI_MODELS : GROQ_MODELS;
+  const evidenceUrl = directEvidenceUrls[providerId];
   if (
     catalog.providerId !== providerId ||
     catalog.models.some(
@@ -307,4 +317,12 @@ export function readPythonGeminiCatalog(
   signal: AbortSignal,
 ): Promise<DirectAiCatalog> {
   return readPythonDirect('gemini', origin, operatorAuthorization, signal);
+}
+
+export function readPythonDeepSeekCatalog(
+  origin: URL,
+  operatorAuthorization: string,
+  signal: AbortSignal,
+): Promise<DirectAiCatalog> {
+  return readPythonDirect('deepseek', origin, operatorAuthorization, signal);
 }

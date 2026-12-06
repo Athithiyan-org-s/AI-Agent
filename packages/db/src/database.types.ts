@@ -607,6 +607,10 @@ export type Database = {
         };
         Returns: string;
       };
+      expire_due_ai_free_executions: {
+        Args: { p_limit: number };
+        Returns: Json;
+      };
       finish_own_profile_avatar_cleanup: {
         Args: { p_path: string };
         Returns: boolean;

@@ -94,7 +94,7 @@ def test_model_detail_is_provider_scoped():
 
 
 @pytest.mark.parametrize("kwargs", [
-    {"limit": 0}, {"limit": 101}, {"offset": -1}, {"offset": 6001},
+    {"limit": 0}, {"limit": 101}, {"offset": -1}, {"offset": 8001},
     {"search": "x" * 161}, {"provider": "synthetic"}, {"provider": "unapproved"},
     {"input_modality": "invalid"}, {"candidates_only": 1}, {"limit": "25"},
 ])

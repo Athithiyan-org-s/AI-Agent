@@ -76,6 +76,15 @@ def prepare_text(request: ExecutionRequest, key: SecretStr) -> PreparedText:
             "max_tokens": request.max_output_tokens,
             "provider": {"allow_fallbacks": False, "data_collection": "deny"},
         })
+    if provider == "deepseek":
+        if re.fullmatch(r"[a-zA-Z0-9._-]+", model) is None:
+            raise RuntimeErrorCode("INVALID_REQUEST")
+        headers["Authorization"] = "Bearer " + value
+        return PreparedText("https://api.deepseek.com/chat/completions", headers, {
+            "model": model, "messages": messages, "stream": True,
+            "max_tokens": request.max_output_tokens, "reasoning_effort": "none",
+            "stream_options": {"include_usage": True},
+        })
     if provider == "groq":
         if re.fullmatch(r"[a-zA-Z0-9._-]+(?:/[a-zA-Z0-9._-]+)?", model) is None:
             raise RuntimeErrorCode("INVALID_REQUEST")

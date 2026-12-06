@@ -1,21 +1,22 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { env, createAdapter, discover, python, pythonGemini } = vi.hoisted(
-  () => ({
+const { env, createAdapter, discover, python, pythonGemini, pythonDeepSeek } =
+  vi.hoisted(() => ({
     env: vi.fn(),
     python: vi.fn(),
     pythonGemini: vi.fn(),
+    pythonDeepSeek: vi.fn(),
     createAdapter: vi.fn(),
     discover: vi.fn(),
-  }),
-);
+  }));
 
 vi.mock('@/server/env.server', () => ({ getServerEnv: env }));
 vi.mock('@/server/ai/direct-catalog', () => ({
   createDirectCatalogAdapter: createAdapter,
   readPythonGroqCatalog: python,
   readPythonGeminiCatalog: pythonGemini,
+  readPythonDeepSeekCatalog: pythonDeepSeek,
   DirectCatalogError: class extends Error {},
 }));
 
@@ -41,6 +42,8 @@ describe('operator direct discovery endpoint', () => {
   beforeEach(() => {
     vi.stubEnv('PYTHON_GROQ_DISCOVERY_ENABLED', 'false');
     vi.stubEnv('PYTHON_GEMINI_DISCOVERY_ENABLED', 'false');
+    vi.stubEnv('PYTHON_DEEPSEEK_DISCOVERY_ENABLED', 'false');
+    vi.stubEnv('PYTHON_VAULT_CATALOG_ENABLED', 'false');
     vi.resetAllMocks();
     env.mockReturnValue({
       AI_DIRECT_DISCOVERY_ENABLED: true,
@@ -99,6 +102,32 @@ describe('operator direct discovery endpoint', () => {
     pythonGemini.mockRejectedValueOnce(new Error('synthetic upstream failure'));
     expect((await POST(request('gemini'))).status).toBe(503);
     expect(python).not.toHaveBeenCalled();
+    expect(createAdapter).not.toHaveBeenCalled();
+  });
+
+  it('requires the private Python adapter for DeepSeek', async () => {
+    expect((await POST(request('deepseek'))).status).toBe(404);
+    vi.stubEnv('PYTHON_DEEPSEEK_DISCOVERY_ENABLED', 'true');
+    vi.stubEnv('PYTHON_CORE_URL', 'https://core.example');
+    expect((await POST(request('deepseek', false))).status).toBe(401);
+    expect(pythonDeepSeek).not.toHaveBeenCalled();
+    pythonDeepSeek.mockResolvedValueOnce({ models: [], verifiedHostedFree: 0 });
+    const response = await POST(request('deepseek'));
+    expect(response.status).toBe(200);
+    expect((await response.json()).data.inferenceEnabled).toBe(false);
+    expect(pythonDeepSeek).toHaveBeenCalledWith(
+      new URL('https://core.example'),
+      'Bearer ' + secret,
+      expect.any(AbortSignal),
+    );
+    pythonDeepSeek.mockRejectedValueOnce(new Error('synthetic failure'));
+    expect((await POST(request('deepseek'))).status).toBe(503);
+    expect(createAdapter).not.toHaveBeenCalled();
+  });
+
+  it('does not fall back to local Gemini keys in Vault mode', async () => {
+    vi.stubEnv('PYTHON_VAULT_CATALOG_ENABLED', 'true');
+    expect((await POST(request('gemini'))).status).toBe(404);
     expect(createAdapter).not.toHaveBeenCalled();
   });
 

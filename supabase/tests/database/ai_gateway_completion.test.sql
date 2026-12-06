@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(30);
+select plan(45);
 
 select ok((select relrowsecurity and relforcerowsecurity from pg_class
   where oid='private.ai_provider_vault_bindings'::regclass),'vault references force RLS');
@@ -35,7 +35,7 @@ create function pg_temp.direct_fixture(provider text,model text, stamp timestamp
  select jsonb_build_object('providerId',provider,'discoveredAt',stamp,'totalDiscovered',1,
    'verifiedHostedFree',0,'zeroPriceCandidates',0,'models',jsonb_build_array(jsonb_build_object(
      'providerId',provider,'providerModelId',model,'displayName','Synthetic direct model',
-     'discoveredAt',stamp,'evidenceUrl',case provider when 'gemini' then 'https://generativelanguage.googleapis.com/v1beta/models' else 'https://api.groq.com/openai/v1/models' end,
+     'discoveredAt',stamp,'evidenceUrl',case provider when 'gemini' then 'https://generativelanguage.googleapis.com/v1beta/models' when 'deepseek' then 'https://api.deepseek.com/models' else 'https://api.groq.com/openai/v1/models' end,
      'inputModalities','[]'::jsonb,'outputModalities','[]'::jsonb,'reportedMethods','[]'::jsonb,
      'contextWindow',null,'inputTokenLimit',null,'outputTokenLimit',128,'accessClass','unknown',
      'verificationStatus','unknown','commercialUse','unknown','paymentMethodRequired','unknown',
@@ -59,5 +59,32 @@ select is((public.read_ai_workspace_usage((select id from public.workspaces wher
 select throws_ok($q$select public.read_ai_workspace_usage((select id from public.workspaces where created_by='a2a2a2a2-a2a2-42a2-82a2-a2a2a2a2a2a2' and kind='personal'),'a3a3a3a3-a3a3-43a3-83a3-a3a3a3a3a3a3',now()-interval '1 hour',now())$q$,'42501','usage access denied','other tenant cannot read usage');
 select throws_ok($q$select public.read_ai_workspace_usage((select id from public.workspaces where created_by='a2a2a2a2-a2a2-42a2-82a2-a2a2a2a2a2a2' and kind='personal'),'a2a2a2a2-a2a2-42a2-82a2-a2a2a2a2a2a2',now()-interval '32 days',now())$q$,'22023','invalid usage range','unbounded usage scan refused');
 reset role;
+
+-- Real stored secret values are never used; only rollback-scoped fixtures.
+select ok(not has_function_privilege('service_role','private.read_ai_catalog_vault_credential(uuid,uuid,text)','execute'),'Data API role cannot read catalog key');
+select ok(not has_function_privilege('authenticated','private.read_ai_catalog_vault_credential(uuid,uuid,text)','execute'),'ordinary user cannot read catalog key');
+select ok(has_function_privilege('thinkframe_catalog_reader','private.read_ai_catalog_vault_credential(uuid,uuid,text)','execute'),'dedicated role may call narrow resolver');
+select ok(not has_table_privilege('thinkframe_catalog_reader','vault.decrypted_secrets','select'),'reader cannot enumerate decrypted secrets');
+insert into public.ai_free_accounts(id,provider_id) values
+ ('a4a4a4a4-a4a4-44a4-84a4-a4a4a4a4a4a4','deepseek'),
+ ('a5a5a5a5-a5a5-45a5-85a5-a5a5a5a5a5a5','gemini');
+select throws_ok($q$update public.ai_free_accounts set enabled=true where id='a4a4a4a4-a4a4-44a4-84a4-a4a4a4a4a4a4'$q$,'23514',null,'DeepSeek remains disabled for execution');
+select throws_ok($q$update public.ai_free_accounts set enabled=true where id='a5a5a5a5-a5a5-45a5-85a5-a5a5a5a5a5a5'$q$,'23514',null,'Gemini remains disabled until free-policy ledger supports it');
+insert into gateway_credentials values ('catalog',private.bind_ai_vault_credential(
+ 'a4a4a4a4-a4a4-44a4-84a4-a4a4a4a4a4a4',vault.create_secret('synthetic-catalog-test-only')));
+select is(private.read_ai_catalog_vault_credential('a4a4a4a4-a4a4-44a4-84a4-a4a4a4a4a4a4',(select credential_id from gateway_credentials where name='catalog'),'deepseek'),null::text,'unverified catalog binding denied');
+select ok(private.verify_ai_vault_credential('a4a4a4a4-a4a4-44a4-84a4-a4a4a4a4a4a4',(select credential_id from gateway_credentials where name='catalog'),clock_timestamp(),clock_timestamp()+interval '1 hour'),'catalog binding verified by operator');
+select ok(private.read_ai_catalog_vault_credential('a4a4a4a4-a4a4-44a4-84a4-a4a4a4a4a4a4',(select credential_id from gateway_credentials where name='catalog'),'deepseek')='synthetic-catalog-test-only','narrow reader resolves matching verified binding');
+select is(private.read_ai_catalog_vault_credential('a4a4a4a4-a4a4-44a4-84a4-a4a4a4a4a4a4',(select credential_id from gateway_credentials where name='catalog'),'gemini'),null::text,'wrong provider denied by broker');
+set local role service_role;
+select lives_ok($q$select public.store_ai_direct_catalog_snapshot(
+ pg_temp.direct_fixture('deepseek','fixture-1')||jsonb_build_object(
+ 'totalDiscovered',1000,'models',(select jsonb_agg(pg_temp.direct_fixture('deepseek','fixture-'||n)->'models'->0) from generate_series(1,1000) n)))$q$,'1000 direct-model metadata rows persist');
+select is((public.read_ai_direct_catalog_snapshot('deepseek')->>'totalDiscovered')::integer,1000,'1000-model snapshot round trips');
+select is((public.read_ai_direct_catalog_snapshot('deepseek')->>'verifiedHostedFree')::integer,0,'registry capacity does not grant free access');
+select is(public.expire_due_ai_free_executions(100),'{"expired":0,"ambiguous":0,"skipped":0,"replayed":0}'::jsonb,'empty recovery batch is safe');
+select throws_ok($q$select public.expire_due_ai_free_executions(101)$q$,'22023','invalid recovery batch','recovery is bounded');
+reset role;
+
 select * from finish();
 rollback;

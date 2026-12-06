@@ -46,10 +46,11 @@ function validateDirectCatalog(
   const seen = new Set<string>();
   const time = Date.parse(catalog.discoveredAt);
   const now = Date.now();
-  const evidenceUrl =
-    provider === 'gemini'
-      ? 'https://generativelanguage.googleapis.com/v1beta/models'
-      : 'https://api.groq.com/openai/v1/models';
+  const evidenceUrl = {
+    gemini: 'https://generativelanguage.googleapis.com/v1beta/models',
+    groq: 'https://api.groq.com/openai/v1/models',
+    deepseek: 'https://api.deepseek.com/models',
+  }[provider];
   if (
     catalog.providerId !== provider ||
     catalog.totalDiscovered !== catalog.models.length ||
@@ -71,9 +72,11 @@ function validateDirectCatalog(
       (provider === 'gemini' &&
         (!/^models\/[a-zA-Z0-9._-]+$/.test(model.providerModelId) ||
           model.contextWindow !== null)) ||
-      (provider === 'groq' &&
+      (provider !== 'gemini' &&
         (model.reportedMethods.length !== 0 ||
           model.inputTokenLimit !== null)) ||
+      (provider === 'deepseek' &&
+        !/^[a-zA-Z0-9._-]+$/.test(model.providerModelId)) ||
       seen.has(model.providerModelId)
     ) {
       throw new Error('Direct catalog unavailable');
