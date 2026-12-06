@@ -113,6 +113,14 @@ async def main():
         require(await retry.run_once(), "Retry handler did not run")
         record = await store.read(job)
         require(record is not None and record.state == "queued" and record.attempt == 1, "Retry was not durably scheduled")
+        # Retire this deliberately resource-less fixture through the same caller
+        # cancellation boundary. Later feature checks share the actual queue.
+        cancelled = await db.post("/rest/v1/rpc/cancel_durable_job", headers=caller_headers,
+                                  json={"p_id": str(job), "p_workspace": workspace})
+        require(cancelled.is_success and cancelled.json() == "CANCELLED", "Retry fixture cancellation failed")
+        record = await store.read(job)
+        require(record is not None and record.state == "cancelled" and record.attempt == 1
+                and record.result is None, "Retry fixture leaked eligible work")
 
         job = await enqueue("workflow_run")
         marked = await store.claim(one, 2, ("workflow_run",))

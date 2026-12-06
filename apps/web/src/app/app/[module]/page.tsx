@@ -12,7 +12,10 @@ export default async function ModulePlaceholder({
   params: Promise<{ module: string }>;
 }) {
   const { module } = await params;
-  if ((module === 'chat' || module === 'compare' || module === 'knowledge') && offlineUiEnabled()) {
+  if (
+    (module === 'chat' || module === 'compare' || module === 'knowledge') &&
+    offlineUiEnabled()
+  ) {
     const supabase = await createSupabaseServerClient();
     const {
       data: { user },
@@ -28,9 +31,20 @@ export default async function ModulePlaceholder({
     const active = store.get('active-workspace')?.value;
     const member =
       memberships?.find((m) => m.workspace_id === active) ?? memberships?.[0];
-    if (error || !member || (member.role === 'viewer' && module !== 'knowledge'))
+    if (
+      error ||
+      !member ||
+      (member.role === 'viewer' && module !== 'knowledge')
+    )
       return <p role="alert">An active writable workspace is required.</p>;
-    if(module==='knowledge')return <KnowledgeWorkspace key={member.workspace_id} workspaceId={member.workspace_id} canWrite={member.role!=='viewer'}/>;
+    if (module === 'knowledge')
+      return (
+        <KnowledgeWorkspace
+          key={member.workspace_id}
+          workspaceId={member.workspace_id}
+          canWrite={member.role !== 'viewer'}
+        />
+      );
     return (
       <OfflineWorkspace
         key={member.workspace_id + module}

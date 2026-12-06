@@ -41,25 +41,6 @@ jobs:
         uses: supabase/setup-cli@v3
         with:
           version: v2.stable
-      - name: Prepare CLI-generated knowledge integration migration for review
-        if: >-
-          github.head_ref == 'feat/polyglot-knowledge-memory' ||
-          github.ref == 'refs/heads/feat/polyglot-knowledge-memory'
-        run: |
-          test "${RUNNER_ENVIRONMENT:-}" = github-hosted
-          supabase migration new knowledge_worker_integration
-          target="$(find supabase/migrations -maxdepth 1 -name '*_knowledge_worker_integration.sql')"
-          test -f "$target"
-          cp supabase/staging/knowledge_worker_integration.sql "$target"
-      - name: Preserve permanent CLI-generated knowledge integration migration
-        if: >-
-          github.head_ref == 'feat/polyglot-knowledge-memory' ||
-          github.ref == 'refs/heads/feat/polyglot-knowledge-memory'
-        uses: actions/upload-artifact@v4
-        with:
-          name: knowledge-worker-migration
-          path: supabase/migrations/*_knowledge_worker_integration.sql
-          if-no-files-found: error
       - name: Test disposable Supabase cleanup policy
         run: bash .github/scripts/test-stop-ci-supabase.sh
       - name: Start required local Supabase services

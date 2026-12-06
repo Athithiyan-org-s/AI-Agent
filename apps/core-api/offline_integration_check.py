@@ -2,7 +2,7 @@
 import asyncio
 import os
 import secrets
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
 
@@ -58,9 +58,14 @@ async def main():
                 path=prefix+"/runs/"+payload["id"]
                 forbidden=await api.get(path,headers=other,params={"workspace_id":workspace})
                 require(forbidden.status_code==403,"Cross-tenant run access")
-                await worker.run_once()
+                require(await worker.run_once(),"Chat worker found no eligible work")
+                persisted=await worker.store.read(UUID(payload["id"]))
                 result=(await api.get(path,headers=actor,params={"workspace_id":workspace})).json()
-                require(result["state"]=="succeeded" and len(result["deltas"])==3,"Chat response not durable")
+                diagnostic="missing" if persisted is None else (
+                    f"state={persisted.state}, attempt={persisted.attempt}, fence={persisted.fence}, error={persisted.error_code}"
+                )
+                require(result["state"]=="succeeded" and len(result["deltas"])==3,
+                        "Chat response not durable: "+diagnostic)
                 lane=result["result"]["lanes"][0]
                 require(lane["text"]=="".join(x["text"] for x in result["deltas"]) and lane["usage"]["cost_status"]=="not_applicable_synthetic","Invalid fixture usage or delta")
                 next_payload={**payload,"id":str(uuid4()),"prompt":"Second fixture"}

@@ -2,13 +2,14 @@
 import asyncio
 import os
 import secrets
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
 
 from main import create_app
 from offline_handlers import OfflineRPC, create_offline_worker
 from offline_contracts import offline_enabled
+from knowledge_ingestion import offline_embedding
 
 
 def require(value,message):
@@ -60,7 +61,26 @@ async def main():
                 require(conflict.status_code==409,"Knowledge changed payload accepted")
                 denied=await command(other,"ingest",**{**payload,"id":str(uuid4())})
                 require(denied.status_code==403,"Cross-account ingestion accepted")
-                await worker.run_once()
+                # Competing workers must share the same durable queue, not claim
+                # a fixture or unrelated type and silently leave this job pending.
+                thread=str(uuid4())
+                created=await api.post("/v1/offline/threads",headers=actor,json={
+                    "workspace_id":workspace,"id":thread,"title":"Mixed workload"})
+                require(created.status_code==200,"Mixed chat thread creation failed")
+                chat_id=str(uuid4())
+                chat=await api.post("/v1/offline/runs",headers=actor,json={
+                    "workspace_id":workspace,"id":chat_id,"thread_id":thread,
+                    "prompt":"Concurrent fixture","models":["fixture/alpha"]})
+                require(chat.status_code==200 and chat.json()["state"]=="queued","Mixed chat admission failed")
+                second=create_offline_worker(OfflineRPC(worker_db))
+                require(all(await asyncio.gather(worker.run_once(),second.run_once())),"Mixed worker claims missing")
+                chat=await api.get("/v1/offline/runs/"+chat_id,headers=actor,params={"workspace_id":workspace})
+                require(chat.status_code==200 and chat.json()["state"]=="succeeded"
+                        and len(chat.json()["deltas"])==3,"Concurrent chat was not durable")
+                ingestion=await worker.store.read(UUID(payload["id"]))
+                require(ingestion is not None and ingestion.state=="succeeded" and ingestion.attempt==1
+                        and ingestion.result is not None and ingestion.result["document_id"]==document,
+                        "Concurrent knowledge completion missing")
                 jobs=await command(actor,"ingests")
                 require(jobs.status_code==200 and any(j["document_id"]==document and j["state"]=="succeeded" for j in jobs.json()["data"]),"Knowledge job not committed")
                 docs=await command(actor,"documents")
@@ -86,7 +106,42 @@ async def main():
                 require(removed.status_code==200 and removed.json()["data"] is True,"Disposable document deletion failed")
                 empty=await command(actor,"search",query=text,method="vector")
                 require(empty.status_code==200 and not empty.json()["data"],"Deleted document still retrievable")
-    print("Disposable real knowledge queue, fenced local embeddings, citation provenance, private memory and tenant isolation passed")
+
+                # A crashed ingestion worker must not write after lease expiry.
+                restart_id=uuid4()
+                restart_text="Silver cedar astronomy."
+                restart=await command(actor,"ingest",id=str(restart_id),title="Restart document",
+                                      content=restart_text,visibility="workspace",media_type="text/plain")
+                require(restart.status_code==200,"Restart fixture enqueue failed")
+                restart_doc=restart.json()["data"]["document_id"]
+                abandoned=uuid4()
+                lease=await worker.store.claim(abandoned,2,("knowledge_ingest",))
+                require(lease is not None and lease.id==restart_id and lease.fence==1,"Initial ingest lease mismatch")
+                binding=worker.store.binding(lease,abandoned)
+                context=await worker_db.post("/rest/v1/rpc/read_knowledge_ingest",json=binding)
+                require(context.status_code==200 and context.json()["document_id"]==restart_doc,"Lease-bound read failed")
+                body=context.json()
+                vectors=[offline_embedding(chunk["content"]) for chunk in body["chunks"]]
+                await asyncio.sleep(2.2)
+                reaped=await worker_db.post("/rest/v1/rpc/reap_durable_jobs",json={"p_limit":10})
+                require(reaped.status_code==200 and reaped.json()>=1,"Ingest lease was not recovered")
+                stale=await worker_db.post("/rest/v1/rpc/finish_knowledge_ingest",json={
+                    **binding,"p_revision":body["revision"],"p_vectors":vectors})
+                require(stale.status_code==403,"Stale worker committed embedding batch")
+                await asyncio.sleep(2.2)
+                require(await second.run_once(),"Replacement knowledge worker found no work")
+                recovered=await second.store.read(restart_id)
+                require(recovered is not None and recovered.state=="succeeded"
+                        and recovered.fence==2 and recovered.attempt==2
+                        and recovered.result is not None and recovered.result["document_id"]==restart_doc,
+                        "Recovered embedding result not durable")
+                retrieval=await command(actor,"search",query=restart_text,method="vector")
+                require(retrieval.status_code==200 and any(c["document_id"]==restart_doc
+                        and c["content"]==restart_text for c in retrieval.json()["data"]),
+                        "Recovered vectors not retrievable")
+                require((await command(actor,"forget_document",id=restart_doc)).json()["data"] is True,
+                        "Restart fixture removal failed")
+    print("Disposable real knowledge queue, fenced local embeddings, citation provenance, private memory, tenant isolation, mixed-worker chat and ingest recovery passed")
 
 
 if __name__=="__main__":

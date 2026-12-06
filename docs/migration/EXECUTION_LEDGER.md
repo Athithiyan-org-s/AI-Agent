@@ -1,6 +1,6 @@
 # Python-first migration execution ledger
 
-Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop remains e6ee5b00f978eda1bfe4f2651cdb51d82e7048cd. Accepted migration head: 41589498d9108c9db9e6b03cf1831e3dbe6e8f28, tree 3ad82aa83d6507e4b762cd5372dee998ce1d5972. No production cutover, hosted database changes, live provider inference, external actions or production workers authorized.
+Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop observed at c7127375db1b47d723c8cad25d9390b2d46ccc2b; branding reconciliation is outstanding. Accepted migration head: 12fac75240c29add98c5bfe7d617c00b6a00da1a (PR #76). No production cutover, hosted database changes, live inference, external actions or production workers authorized.
 
 ## Workstreams
 
@@ -29,17 +29,17 @@ Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop remains
 
 ### M04 Model Hub
 
-- Dependencies: M01-M03.
-- Status: Implemented full vertical Model Hub candidate on #77; verification pending. Caller JWT bridge and private Python list/detail, scoped metadata RPC, shared fixtures/contracts, search, provider/capability filters, pagination, details UI, Auth/RLS tests, actual loopback and browser tests added. Temporary generation only on candidate; retire it and commit generated migration/types/OpenAPI/format before acceptance.
-- Candidate: Existing #77, 987a71713356e6fa36e19e0dbb7a1ee0a6bc7002; reuse #50.
-- Next action: Permanent CLI-generated migration and combined generated types committed; pinned OpenAPI generated data and formatting recovered. Fresh CI required. Removed temporary formatting recovery and normalized acceptance matrix table after formatting-only failure in 47635235209. Never enable execution.
+- Status: Integrated read-only vertical slice, #77 at ccb0afa4c88276dd0a5f210e55b80a0a775011c9.
+- Private Python list/detail, caller JWT registry, filters, pagination, frontend, disposable HTTP and browser acceptance. Combined worker head 8b05d9da7fd63f26e2ad74634386a1bed828bd59 passed all four workflows 47637453481, 47637453475, 47637453451, 47637453446.
+- Phase 07 still requires favorites, recent views, custom configurations/endpoints with SSRF controls and pricing provenance. Never enable execution without authorization.
 
 ### M05 Chat and comparison
 
-- Dependencies: M02-M04.
-- Status: Published partial.
-- Candidate: Existing #76 bda5aaa750b66099d813a5587110c72d2d4cdc3b comparison domain slice, #27 chat history.
-- Next action: Four workflows report success for comparison domain. Durable chat, persistence, actual API/UI and browser journey remain.
+- Status: Integrated offline vertical slice, #76 at 12fac75240c29add98c5bfe7d617c00b6a00da1a, non-forced fast-forward from 8b05d9da7fd63f26e2ad74634386a1bed828bd59.
+- Exact-head runs: Python 47637492365, Application 47637492367, Database 47637492316, Runner 47637492398. All passed: 740 Python, 340 pgTAP, 321 main web + 16 provider HTTP, 27 ordinary + 12 Python browser tests.
+- Source: offline_api.py, offline_handlers.py, offline_contracts.py, model_comparison.py, offline-workspace.tsx, python-offline.ts, packages/contracts/src/offline.ts, permanent offline conversation migration.
+- Durable queue admission, idempotency, fenced deltas, context, regeneration, independent lane cancellation, history and tenant denial verified. Production synthetic fallback remains forbidden.
+- Full Phase 08–09 still requires folders/search/pin/archive, rename/delete/edit/branch, attachments, rendering/export/sharing, retrieval/tools, comparison metrics/ratings/advisory/synthesis.
 
 ### M06 Agent runtime
 
@@ -57,17 +57,17 @@ Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop remains
 
 ### M08 Workers/recovery
 
-- Dependencies: M05-M07.
-- Status: Published worker foundation candidate #80; not integrated or connected to feature handlers.
-- Candidate: 8264e0e57a1e6a8e5c0bf5080e2cee4b76404e06, private queue and Python durable worker. Python 47635344299 and runner 47635344211 passed; Database 47635344207 and Application 47635344245 pending at this checkpoint.
-- Next action: Inspect competing-worker/restart/effect tests; recover permanent migration and generated types; reconcile with #77 and reverify before integrating.
+- Status: Integrated durable foundation #80 at 8b05d9da7fd63f26e2ad74634386a1bed828bd59. Exact gates 47637453481, 47637453475, 47637453451, 47637453446 passed. Chat/comparison uses the worker at accepted #76.
+- Source: durable_worker.py, worker_integration_check.py, 20261206095212_durable_workers.sql. Actual competing workers, lease/fence recovery, cancellation, retry and ambiguous-effect barrier verified.
+- Other domain handlers, production scheduling, agent/workflow orchestration and full operational acceptance remain outstanding.
 
 ### M09 Knowledge/memory
 
-- Status: SQL repair and exact generated-type recovery published; fresh verification required.
-- Current candidate: 999e50df3bf76eb7e1dd4fb2b855f374901a5869; database 47632531229 and Python 47632531196 passed. Earlier 47631938846 passed 176 pgTAP before failing generated parity; exact generated blob d01e3a984216b0826a7a4bdebbe7a265e9b5ea04 committed. Application 47632531401 passed; exact hosted runner verification and full integration still outstanding.
-- PR #75 head 63730464d699b6f84f06651e10ae5a4d8797c805 renames the ambiguous terms variable and adds two assertions (23 planned). Preserve all original checks.
-- Remaining: generated type parity, API, UI, worker ingestion and chat/agent integration.
+- Status: Repair candidate on #75, base 555457541936b72aef6f7faf91a0ea4397f623cb. Prior 368 pgTAP passed, Python strict OpenAPI failed, actual Chat durability failed, both app formatting gates failed.
+- Source cause of likely mixed-queue regression: worker_integration_check leaves a queued retryable resource-less knowledge_ingest fixture; the shared worker now registers knowledge_ingest alongside Chat/Compare. Cancel fixture through authorized RPC, verify terminal state, retain durability assertion with sanitized job diagnostics. Add real competing mixed work and stale-fence/restart ingestion test.
+- Exact generated migration from artifact 15982233103: 20261206102111_knowledge_worker_integration.sql, blob 149b1f35011ac35e519441ba63cff1f2c2669cf2. Retire staging and migration generation in both workflows. Exact generated OpenAPI artifact 15982896251 verified with full canonical JSON blob 51aaeb28df946c6a5200f3135c2169555c682998. Strict equality retained; pinned format still required.
+- Prior ARM64 pinned formatting recovered by applying exact CI diff to all affected TypeScript and browser-test files. Fresh combined schema replay/type generation, actual feature integration and all four gates required.
+- Remaining: expanded document formats/collections, hybrid retrieval, permission-aware Chat and agent context, retention purge and approved memory scopes. No external embedding or production worker activation.
 
 ### M10 Multi-agent/workflows
 
@@ -100,7 +100,7 @@ Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop remains
 
 ## Resume
 
-Read PR #71 current head and fresh workflow runs. Verify combined ancestry, all mandatory jobs and exact tree before advancing the migration branch from 4c460ba2ccb78d557733c30e8758f32e849ce19e. In parallel, inspect PR #75 repair results and the current #72/#73/#77 source and CI. Do not duplicate existing modules, migrations or test suites. No local tests or production activity are claimed for these newly published candidates.
+First verify latest #75 exact-head runs, recover pinned OpenAPI/ledger formatting and combined generated database types; remove temporary formatter recovery; preserve all tests. Reconcile Develop branding using a separate migration-owned candidate with both histories; then reconcile with the accepted knowledge head. Continue Phase 07–21 vertical slices and final acceptance. Do not claim unexecuted checks.
 
 ### Combined gateway preparation
 
