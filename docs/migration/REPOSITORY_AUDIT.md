@@ -110,3 +110,14 @@ validated by the direct catalog contract. Both service switches and the
 operator credential are required. CI uses mocked provider transport. Live
 entitlement, inference, streaming quota enforcement and the Phase 10 runtime
 remain gated. See the private API README for switch order and rollback.
+
+## Python provider gateway checkpoint
+
+Checkpoint 02 is integrated at `0be496fe6122b858021f48f8299583f5e351db94`
+with all four exact-head hosted workflows green, including the 16 dedicated
+web-to-core discovery acceptance tests. See the
+[checkpoint 03 candidate report](CHECKPOINT03_PROVIDER_GATEWAY.md) for follow-up status.
+Checkpoint 03 adds provider-neutral contracts, a common discovery registry,
+bounded text stream decoding and synthetic-only offline inference tests.
+This is not a live execution grant or Phase 06 acceptance. Phase 04 hosted
+Auth/email acceptance and Phase 05 release requirements remain open.

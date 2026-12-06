@@ -7,11 +7,11 @@ import os
 from collections.abc import Awaitable, Callable
 from typing import TypeVar
 
-import httpx
 from fastapi import APIRouter, Header, HTTPException, Request
 
-from gemini_catalog import GeminiCatalog, GeminiCatalogError, discover_gemini_catalog
-from openrouter_catalog import OpenRouterCatalog, OpenRouterCatalogError, discover_openrouter_catalog
+from gemini_catalog import GeminiCatalog, GeminiCatalogError
+from openrouter_catalog import OpenRouterCatalog, OpenRouterCatalogError
+from provider_gateway import DiscoveryRegistry, GatewayError
 
 
 def require_catalog_operator(authorization: str | None) -> None:
@@ -56,7 +56,7 @@ async def run_catalog_operation(request: Request, operation: Callable[[], Awaita
         await asyncio.gather(work, watch, return_exceptions=True)
 
 
-def additional_catalog_router(transport: httpx.AsyncBaseTransport | None) -> APIRouter:
+def additional_catalog_router(registry: DiscoveryRegistry) -> APIRouter:
     router = APIRouter()
 
     @router.get("/v1/internal/catalog/openrouter", response_model=OpenRouterCatalog)
@@ -65,7 +65,9 @@ def additional_catalog_router(transport: httpx.AsyncBaseTransport | None) -> API
             raise HTTPException(404, "NOT_FOUND")
         require_catalog_operator(authorization)
         try:
-            return await run_catalog_operation(request, lambda: discover_openrouter_catalog(transport))
+            return await run_catalog_operation(request, lambda: registry.discover("openrouter"))
+        except GatewayError as error:
+            raise HTTPException(503, error.code) from None
         except OpenRouterCatalogError as error:
             raise HTTPException(429 if error.code == "PROVIDER_RATE_LIMITED" else 503, error.code) from None
 
@@ -75,7 +77,9 @@ def additional_catalog_router(transport: httpx.AsyncBaseTransport | None) -> API
             raise HTTPException(404, "NOT_FOUND")
         require_catalog_operator(authorization)
         try:
-            return await run_catalog_operation(request, lambda: discover_gemini_catalog(os.getenv("GOOGLE_GENERATIVE_AI_API_KEY", ""), transport))
+            return await run_catalog_operation(request, lambda: registry.discover("gemini"))
+        except GatewayError as error:
+            raise HTTPException(503, error.code) from None
         except GeminiCatalogError as error:
             raise HTTPException(429 if error.code == "PROVIDER_RATE_LIMITED" else 503, error.code) from None
 

@@ -1,6 +1,7 @@
 """Shared defensive JSON boundary for discovery adapters."""
 
 import json
+from decimal import Decimal
 from typing import Annotated
 
 from pydantic import Field
@@ -21,5 +22,5 @@ def _reject_constant(_: str) -> None:
     raise ValueError("Non-finite JSON constant")
 
 
-def decode_catalog_json(body: bytes | bytearray) -> object:
-    return json.loads(body.decode("utf-8"), object_pairs_hook=_unique_object, parse_constant=_reject_constant)
+def decode_catalog_json(body: bytes | bytearray, *, exact_floats: bool = False) -> object:
+    return json.loads(body.decode("utf-8"), object_pairs_hook=_unique_object, parse_constant=_reject_constant, parse_float=Decimal if exact_floats else float)

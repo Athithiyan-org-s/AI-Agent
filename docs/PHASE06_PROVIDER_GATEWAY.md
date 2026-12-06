@@ -205,3 +205,14 @@ evidence, durable usage reconciliation and direct-provider registry
 persistence remain outstanding; no execution authorization is enabled.
 Phase 04/05 browser acceptance also remains open. No provider request,
 paid call, hosted data change, merge or deployment was performed.
+
+## Python provider gateway checkpoint
+
+Checkpoint 02 is integrated at `0be496fe6122b858021f48f8299583f5e351db94`
+with all four exact-head hosted workflows green, including the 16 dedicated
+web-to-core discovery acceptance tests. See the
+[checkpoint 03 candidate report](migration/CHECKPOINT03_PROVIDER_GATEWAY.md) for follow-up status.
+Checkpoint 03 adds provider-neutral contracts, a common discovery registry,
+bounded text stream decoding and synthetic-only offline inference tests.
+This is not a live execution grant or Phase 06 acceptance. Phase 04 hosted
+Auth/email acceptance and Phase 05 release requirements remain open.

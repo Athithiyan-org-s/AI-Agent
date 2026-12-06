@@ -9,3 +9,6 @@
 !catalog_routes.py
 !openrouter_catalog.py
 !gemini_catalog.py
+!provider_contracts.py
+!provider_gateway.py
+!provider_stream.py
