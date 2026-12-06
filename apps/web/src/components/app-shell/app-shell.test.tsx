@@ -163,7 +163,7 @@ describe('authenticated application shell', () => {
       </AppShell>,
     );
     expect(
-      screen.getByRole('link', { name: 'AI Workspace dashboard' }),
+      screen.getByRole('link', { name: 'ThinkFrame dashboard' }),
     ).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Search ⌘ K — Open command palette' }),

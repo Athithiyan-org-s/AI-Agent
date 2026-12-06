@@ -41,6 +41,14 @@ name is rendered as real text, rather than a raster image.
   browser checks. Visual acceptance on light/dark and mobile/desktop remains
   required before release.
 
+## Verification history
+
+- Application CI on `f1f478d` passed formatting, lint and type checking.
+  The web unit suite passed 205 of 206 tests; the remaining failure used the
+  pre-rename dashboard accessible name. The test expectation is corrected
+  without changing the accessible product label or removing coverage.
+  Exact-head CI, build and browser verification remain required.
+
 ## Boundaries
 
 No package, database, repository, environment-variable or API identifier is
