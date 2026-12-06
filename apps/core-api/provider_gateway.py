@@ -72,7 +72,7 @@ class OfflineGateway:
                 while True:
                     try:
                         async with asyncio.timeout_at(deadline):
-                            event = await anext(events)
+                            event = await events.__anext__()
                     except StopAsyncIteration:
                         break
                     count += 1

@@ -179,9 +179,9 @@ def test_terminal_and_early_close_clean_up_source():
                     closed.set()
 
             async with aclosing(decode_text_stream(source(), "openai")) as events:
-                assert await anext(events) == TextDelta("x")
+                assert await events.__anext__() == TextDelta("x")
                 if complete:
-                    assert await anext(events) == Finish("stop", None)
+                    assert await events.__anext__() == Finish("stop", None)
                     assert closed.is_set()
             assert closed.is_set()
     asyncio.run(run())

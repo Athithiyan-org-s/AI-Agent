@@ -38,7 +38,7 @@ async def _next_chunk(source: AsyncIterator[bytes], deadline: float, cancel: asy
         raise ProviderStreamError("PROVIDER_STREAM_CANCELLED")
     if remaining <= 0:
         raise ProviderStreamError("PROVIDER_STREAM_TIMEOUT")
-    read = asyncio.ensure_future(anext(source))
+    read = asyncio.ensure_future(source.__anext__())
     watch = asyncio.create_task(cancel.wait()) if cancel is not None else None
     tasks = (read, watch) if watch is not None else (read,)
     try:
