@@ -12,9 +12,7 @@ export function BrandLink({ workspace = false }: { workspace?: boolean }) {
         className={workspace ? 'brand-mark' : 'logo-mark'}
         aria-hidden="true"
       />
-      <span className={workspace ? 'brand-name' : undefined}>
-        {brand.name}
-      </span>
+      <span className={workspace ? 'brand-name' : undefined}>{brand.name}</span>
     </Link>
   );
 }
