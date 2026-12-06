@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
+import { OrganizationActivity } from '@/components/app-shell/organization-activity';
 import { createSupabaseServerClient } from '@/server/supabase/server';
 import {
   loadPythonDashboard,
@@ -177,6 +178,22 @@ export default async function Dashboard() {
               <p>Verified catalog and usage summaries are not available yet.</p>
             </article>
           </div>
+          {process.env.PYTHON_ORG_ACTIVITY_READS_ENABLED === 'true' &&
+            summary.organization &&
+            summary.workspace &&
+            summary.recent_activity !== null && (
+              <OrganizationActivity
+                key={summary.workspace.id}
+                organizationId={summary.organization.id}
+                workspaceId={summary.workspace.id}
+                initialFrom={new Date(Date.now() - 7 * 86400000)
+                  .toISOString()
+                  .slice(0, 10)}
+                initialTo={new Date(Date.now() + 86400000)
+                  .toISOString()
+                  .slice(0, 10)}
+              />
+            )}
           <article className="dashboard-card">
             <h3>Recent activity</h3>
             {summary.recent_activity === null ? (

@@ -146,6 +146,7 @@ jobs:
           PYTHON_WORKSPACE_MUTATIONS_ENABLED: 'true'
           PYTHON_ACTIVITY_READS_ENABLED: 'true'
           PYTHON_DASHBOARD_READS_ENABLED: 'true'
+          PYTHON_ORG_ACTIVITY_READS_ENABLED: 'true'
         run: |
           python -m pip install -r apps/core-api/requirements.txt
           export SUPABASE_URL="$NEXT_PUBLIC_SUPABASE_URL"
@@ -165,6 +166,7 @@ jobs:
           grep -Fq '"route": "/v1/workspaces/{workspace_id}/members", "status": 200, "method": "DELETE"' "$log"
           grep -Fq '"route": "/v1/workspaces/{workspace_id}/activity", "status": 200, "method": "GET"' "$log"
           grep -Fq '"route": "/v1/dashboard/summary", "status": 200, "method": "GET"' "$log"
+          grep -Fq '"route": "/v1/organizations/{organization_id}/activity", "status": 200, "method": "GET"' "$log"
       - name: Verify actual web-to-Python provider discovery
         env:
           CATALOG_HTTP_TEST: 'true'

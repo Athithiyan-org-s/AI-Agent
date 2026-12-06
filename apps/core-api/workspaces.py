@@ -246,19 +246,27 @@ async def read_workspace_activity(upstream: httpx.AsyncClient, headers: dict[str
     result = await upstream.get("/rest/v1/audit_events", headers=headers, params=params)
     result.raise_for_status()
     rows = TypeAdapter(list[ActivityEvent]).validate_python(result.json())
+    page = validated_activity_page(rows, {workspace_id}, limit, cursor)
+    # RLS authorizes the actual select. Rechecking avoids treating a newly
+    # revoked membership as a legitimate empty page.
+    await require_workspace_admin(upstream, headers, workspace_id, user_id)
+    return page
+
+
+def validated_activity_page(
+    rows: list[ActivityEvent], workspace_ids: set[UUID], limit: int,
+    cursor: tuple[datetime, UUID] | None,
+) -> ActivityPage:
     if len(rows) > limit + 1:
         raise ValueError("Unexpected activity page size")
     seen = set()
     previous = cursor
     for row in rows:
         key = (activity_time(row.created_at), row.id)
-        if row.workspace_id != workspace_id or row.id in seen or (previous is not None and key >= previous):
+        if row.workspace_id not in workspace_ids or row.id in seen or (previous is not None and key >= previous):
             raise ValueError("Invalid activity scope or ordering")
         seen.add(row.id)
         previous = key
-    # RLS authorizes the actual select. Rechecking avoids treating a newly
-    # revoked membership as a legitimate empty page.
-    await require_workspace_admin(upstream, headers, workspace_id, user_id)
     page = rows[:limit]
     next_cursor = ActivityCursor(created_at=page[-1].created_at, id=page[-1].id) if len(rows) > limit else None
     return ActivityPage(events=page, next_cursor=next_cursor)

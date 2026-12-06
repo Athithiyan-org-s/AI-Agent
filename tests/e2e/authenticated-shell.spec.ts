@@ -118,6 +118,20 @@ test.describe('authenticated Phase 05 shell', () => {
       await expect(
         summary.getByRole('heading', { name: 'Recent activity' }),
       ).toBeVisible();
+      if (process.env.PYTHON_ORG_ACTIVITY_READS_ENABLED === 'true') {
+        const activity = summary.getByRole('article', { name: 'Organization activity' });
+        await expect(activity).toBeVisible();
+        await activity.getByLabel('Event category').selectOption('workspace');
+        const request = page.waitForResponse(
+          (response) => response.url().includes('/api/organizations/') &&
+            response.url().includes('/activity?'),
+        );
+        await activity.getByRole('button', { name: 'Load organization activity' }).click();
+        expect((await request).status()).toBe(200);
+        await expect(activity.getByText('Organization activity loaded.')).toBeVisible();
+        await page.setViewportSize({ width: 375, height: 812 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      }
     }
   });
 
