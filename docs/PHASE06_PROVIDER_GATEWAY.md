@@ -233,3 +233,10 @@ See [Phase 06 routing plan](PHASE06_ROUTING_PLAN.md) for the offline planner,
 its trust boundaries, retry rules, local verification and outstanding gates.
 This candidate reuses the existing Python execution policy and PR #65 retry
 module. No production route or execution authorization is introduced.
+
+## Account health and circuit-breaker candidate
+
+See [Phase 06 provider health](PHASE06_PROVIDER_HEALTH.md). The offline
+state machine and route wrapper implement account-wide cooldowns, review
+latches, monotonic revisions and fail-closed health projection. The
+persistence adapter, trusted recovery and exact-head CI remain pending.

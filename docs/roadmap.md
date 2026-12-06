@@ -98,3 +98,12 @@ adds a fail-closed Python policy boundary. See the
 [checkpoint 04 report](migration/CHECKPOINT04_EXECUTION_POLICY.md) for implementation and verification status.
 No live inference is authorized; durable recovery scheduling and verified
 credential provenance remain separate acceptance gates.
+
+## Phase 06 routing and health candidate
+
+Remaining Phase 04/05 final acceptance is deferred until after Phase 21
+implementation by owner direction. Phase 06 is in progress: compatible
+strict-free routing and account health/cooldown logic are implemented in
+stacked offline candidates. See [routing](PHASE06_ROUTING_PLAN.md) and
+[health](PHASE06_PROVIDER_HEALTH.md). Production persistence, trusted
+observations, live inference and release verification remain pending.

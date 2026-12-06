@@ -60,3 +60,9 @@ without duplicating their shared retry files. Resolve any concurrent changes
 on the Python migration branch through review. Full pinned Python,
 Application, Database and hosted runner CI must pass on the candidate.
 No live provider calls, paid usage, hosted mutations, merges or deployments.
+
+## Health follow-up
+
+The stacked [provider health candidate](PHASE06_PROVIDER_HEALTH.md) adds
+account-health projection to the existing planner and a revision-checked
+persistence contract. Durable storage and trusted observations remain open.
