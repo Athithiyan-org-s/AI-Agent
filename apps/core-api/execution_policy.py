@@ -1,6 +1,7 @@
 """Strict-free eligibility and durable quota RPC contracts. No execution grant."""
 
 import asyncio
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Literal, Protocol
@@ -9,6 +10,16 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict
 
 from provider_contracts import CredentialReference, ExecutionDecision, ExecutionRequest, HostedProvider, TokenUsage
+
+
+class GeminiProjectEvidence(BaseModel):
+    """Operator-attested project billing status, not catalog metadata."""
+    model_config = ConfigDict(strict=True, frozen=True, extra="forbid")
+    account_id: UUID
+    credential_id: UUID
+    billing_disabled: bool
+    verified_at: datetime
+    expires_at: datetime
 
 
 class AccountEvidence(BaseModel):
@@ -25,6 +36,7 @@ class AccountEvidence(BaseModel):
     credential_id: UUID
     credential_verified_at: datetime
     credential_expires_at: datetime
+    gemini_project: GeminiProjectEvidence | None = None
 
 
 class ModelEvidence(BaseModel):
@@ -65,12 +77,13 @@ def evaluate_eligibility(request: ExecutionRequest, account: AccountEvidence | N
     discovered = Eligibility("discovered", "FREE_PROVIDER_NOT_VERIFIED")
     candidate = Eligibility("zero_price_candidate", "FREE_PROVIDER_NOT_VERIFIED")
     if (model is None or model.provider_id != request.model.provider_id or model.model_id != request.model.model_id
-            or not model.zero_price_candidate or model.catalog_discovered_at.tzinfo is None
+            or (not model.zero_price_candidate and not (model.provider_id == "gemini" and model.pricing_zero))
+            or model.catalog_discovered_at.tzinfo is None
             or model.catalog_discovered_at.utcoffset() is None
             or not now - timedelta(minutes=15) <= model.catalog_discovered_at <= now):
         return discovered
     credential = request.credential
-    if (account is None or credential is None or request.model.provider_id != "openrouter"
+    if (account is None or credential is None or request.model.provider_id not in ("openrouter", "gemini")
             or account.provider_id != request.model.provider_id or credential.provider_id != account.provider_id
             or account.account_id != credential.account_id or model.account_id != account.account_id
             or account.credential_id != credential.credential_id):
@@ -83,6 +96,15 @@ def evaluate_eligibility(request: ExecutionRequest, account: AccountEvidence | N
             and model.data_policy_approved and model.access_class in ("permanent_free", "limited_free")
             and _fresh(model.verified_at, model.expires_at, now)):
         return candidate
+    if account.provider_id == "gemini":
+        proof = account.gemini_project
+        if (proof is None or proof.account_id != account.account_id or proof.credential_id != credential.credential_id
+                or proof.billing_disabled is not True or not _fresh(proof.verified_at, proof.expires_at, now)
+                or proof.expires_at - proof.verified_at > timedelta(hours=1)
+                or not now - timedelta(hours=1) <= proof.verified_at
+                or proof.verified_at < account.credential_verified_at
+                or re.fullmatch(r"models/[a-zA-Z0-9._-]+", request.model.model_id) is None):
+            return candidate
     return Eligibility("verified_free_eligible", "LIVE_EXECUTION_DISABLED")
 
 
@@ -121,6 +143,10 @@ class QuotaCoordinator:
             return QuotaResult("RESERVATION_OUTCOME_UNKNOWN")
         return QuotaResult(result if isinstance(result, str) and result in codes else "RESERVATION_OUTCOME_UNKNOWN")
 
+    def _supports(self, request: ExecutionRequest) -> bool:
+        return (request.credential is not None and request.model.provider_id == "openrouter"
+                and request.credential.provider_id == "openrouter")
+
     @staticmethod
     def _binding(request: ExecutionRequest, credential: CredentialReference) -> dict[str, object]:
         return {"p_request_id": str(request.request_id), "p_account_id": str(credential.account_id),
@@ -128,13 +154,15 @@ class QuotaCoordinator:
                 "p_workspace_id": str(request.workspace_id), "p_user_id": str(request.user_id)}
 
     async def reserve(self, request: ExecutionRequest, account: AccountEvidence | None, model: ModelEvidence | None) -> QuotaResult:
-        # This method is not wired to a production endpoint; its DB counterpart rechecks evidence under lock.
+        # This legacy path remains OpenRouter-only.
+        if not self._supports(request):
+            return QuotaResult("FREE_PROVIDER_NOT_VERIFIED")
         if evaluate_eligibility(request, account, model).state != "verified_free_eligible" or request.credential is None:
             return QuotaResult("FREE_PROVIDER_NOT_VERIFIED")
         return await self._call("reserve_ai_free_execution", self._binding(request, request.credential), _RESERVE_CODES)
 
     async def transition(self, request: ExecutionRequest, action: Literal["claim", "cancel", "expire", "settle", "reconcile"], *, usage: TokenUsage | None = None, reconciliation_id: UUID | None = None) -> QuotaResult:
-        if request.credential is None or request.model.provider_id != "openrouter" or request.credential.provider_id != "openrouter":
+        if not self._supports(request):
             return QuotaResult("INVALID_REQUEST")
         if action not in ("claim", "cancel", "expire", "settle", "reconcile"):
             return QuotaResult("INVALID_REQUEST")
@@ -159,6 +187,13 @@ class ScopedQuotaCoordinator(QuotaCoordinator):
     output tokens, including overhead. A reserve/claim is never live permission.
     """
 
+    def _supports(self, request: ExecutionRequest) -> bool:
+        if super()._supports(request):
+            return True
+        return (request.credential is not None and request.model.provider_id == "gemini"
+                and request.credential.provider_id == "gemini"
+                and re.fullmatch(r"models/[a-zA-Z0-9._-]+", request.model.model_id) is not None)
+
     def __init__(self, rpc: TrustedQuotaRPC, *, token_ceiling: int):
         super().__init__(rpc)
         if type(token_ceiling) is not int or not 1 <= token_ceiling <= 1_000_000:
@@ -168,6 +203,8 @@ class ScopedQuotaCoordinator(QuotaCoordinator):
     async def reserve(self, request: ExecutionRequest, account: AccountEvidence | None, model: ModelEvidence | None) -> QuotaResult:
         if self._token_ceiling < request.max_output_tokens:
             return QuotaResult("INVALID_REQUEST")
+        if not self._supports(request):
+            return QuotaResult("FREE_PROVIDER_NOT_VERIFIED")
         if evaluate_eligibility(request, account, model).state != "verified_free_eligible" or request.credential is None:
             return QuotaResult("FREE_PROVIDER_NOT_VERIFIED")
         params = self._binding(request, request.credential)
@@ -176,9 +213,11 @@ class ScopedQuotaCoordinator(QuotaCoordinator):
 
     async def transition(self, request: ExecutionRequest, action: Literal["claim", "cancel", "expire", "settle", "reconcile"], *, usage: TokenUsage | None = None, reconciliation_id: UUID | None = None) -> QuotaResult:
         if action != "claim":
+            if request.model.provider_id == "gemini" and usage is not None and usage.cost_status == "zero_reported":
+                return QuotaResult("INVALID_REQUEST")
             return await super().transition(request, action, usage=usage, reconciliation_id=reconciliation_id)
         if (usage is not None or reconciliation_id is not None or request.credential is None
-                or request.model.provider_id != "openrouter" or request.credential.provider_id != "openrouter"
+                or not self._supports(request)
                 or self._token_ceiling < request.max_output_tokens):
             return QuotaResult("INVALID_REQUEST")
         params = self._binding(request, request.credential)

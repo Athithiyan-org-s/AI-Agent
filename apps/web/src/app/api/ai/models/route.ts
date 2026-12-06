@@ -27,6 +27,8 @@ export async function GET(request: Request) {
   };
 
   try {
+    if (process.env.PYTHON_GEMINI_BYOK_ENABLED === 'true')
+      return error('NOT_FOUND', 'Use the Gemini connection settings.', 404);
     const supabase = await createSupabaseServerClient();
     const {
       data: { user },

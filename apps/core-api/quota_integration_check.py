@@ -80,7 +80,7 @@ async def main():
                                 "verificationStatus": "unknown", "freeEligible": False, "commercialUse": "unknown", "paymentMethodRequired": "unknown"}]}
         response = await client.post("/rest/v1/rpc/store_ai_catalog_snapshot", json={"p_catalog": snapshot})
         require(response.is_success, "Synthetic catalog storage failed")
-        account_row = account.model_dump(mode="json", exclude={"account_id"})
+        account_row = account.model_dump(mode="json", exclude={"account_id", "gemini_project"})
         account_row.update(id=str(account_id), quota_start=now.isoformat(), quota_end=expiry.isoformat(), quota_limit=2)
         response = await client.post("/rest/v1/ai_free_accounts", json=account_row)
         require(response.is_success, "Synthetic quota account creation failed")

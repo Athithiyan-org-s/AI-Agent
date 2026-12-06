@@ -1,5 +1,18 @@
 # Product Roadmap
 
+## Current Phase 06 scope — Gemini only
+
+The owner narrowed Phase 06 to one eligible Gemini text model with
+user-provided API keys (BYOK). The previous bulk-model and multi-provider
+implementation target is retired. Existing adapters and historical
+verification evidence are preserved, not additional acceptance gates.
+Use the [revised Phase 06 prompt](prompts/phases-00-06.md#06-gemini-provider-engine-byok),
+[implementation roadmap](requirements/ai-model-integration/10-implementation-roadmap.md)
+and [acceptance criteria](requirements/ai-model-integration/09-testing-and-acceptance.md).
+Strict free-only execution, tenant isolation, secure credentials and
+full integration verification remain mandatory. Phase 06 remains in
+progress; this scope change is not evidence of completed implementation.
+
 Status values: Not Started / Planning / In Progress / Implemented / Testing / Verified / Blocked.
 
 0. Planning and architecture — inspect repo, choose stack, MVP, risks, decisions.
@@ -115,3 +128,33 @@ Phase 06 scoped quota and bounded recovery follow-up: implementation
 candidate on PR #72, with exact-head CI pending. No live execution,
 hosted migration or scheduler activation is authorized. The provider
 scope is not a claim of verified free model availability.
+
+Phase 06 Gemini-specific authorization and scoped ledger candidate:
+independent, expiring billing evidence, metadata-only catalog identities,
+shared quota bookkeeping, and conservative unknown-cost handling. CI
+verification and hosted/live acceptance remain outstanding.
+
+The Gemini-specific suite passed disposable database CI (276 assertions
+in the prior candidate) and Python Core CI. The reconciliation retains
+canonical caller-scoped usage and requires fresh integrated CI.
+
+Phase 06 scoped runtime rehearsal: selected-target token ceilings,
+atomic scoped reserve/claim, conservative unknown-cost settlement,
+redacted attempt timing and Gemini durable health support. Fresh CI
+required. Production inference and live health monitoring stay off.
+
+Phase 06 runtime credential broker candidate: private Gemini-only atomic
+claim and Vault release, short leases, redacted audit, separate default-off
+SQL connector. Prior integrated CI is green; new database tests and full
+CI remain required. Live inference remains disabled.
+
+Phase 06 claim-bound Gemini streaming candidate: scoped reserve,
+atomic credential claim, bounded HTTP/SSE lifecycle with lease and
+cancellation, conservative unknown-cost accounting. Mock transport
+only; production dispatch remains disabled pending separate acceptance.
+
+Phase 06 Gemini-only BYOK candidate: authenticated connection settings,
+private Vault write broker, owner/workspace/model binding, replacement
+and disconnect, redacted status and scoped claim protection. Fresh CI
+and hosted configuration are required; credential storage remains
+pending verification and inference remains disabled.

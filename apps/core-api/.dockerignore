@@ -24,8 +24,11 @@
 !catalog_vault.py
 !organization_activity.py
 !usage.py
+!runtime_vault.py
 !model_hub_api.py
 !durable_worker.py
+!gemini_runtime.py
+!gemini_byok.py
 !offline_api.py
 !offline_contracts.py
 !offline_handlers.py
