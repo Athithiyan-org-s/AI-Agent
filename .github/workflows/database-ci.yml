@@ -116,6 +116,14 @@ jobs:
           python apps/core-api/quota_integration_check.py
       - name: Generate TypeScript database types
         run: pnpm db:types
+      - name: Preserve CLI-generated scoped usage files for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: scoped-usage-generated
+          path: |
+            supabase/migrations/*_scoped_usage_accounting.sql
+            packages/db/src/database.types.ts
+          if-no-files-found: error
       - name: Type-check generated types and app
         run: pnpm typecheck
       - name: Verify checked-in database type parity
