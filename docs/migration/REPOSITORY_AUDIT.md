@@ -1,0 +1,103 @@
+# Python-first migration baseline
+
+Develop was inspected at `4690f5b4878013ce8160d445552f9811062464df`.
+The isolated migration branch fast-forwards to draft #47 at
+`c259bd1df4e81bbc3ef18f7cd2a3c9570a5148e8`. That head already contains
+Develop and the Phase 06 registry from #46. Reusing its ancestry retains
+review history, authorization checks and existing compatibility switches.
+Draft #27 contains separate runtime work with outstanding lifecycle,
+recovery and authorization gates. It is excluded. #28 is a requirements
+proposal, and #25 overlaps earlier remediation already represented on Develop.
+
+## Verification before local changes
+
+| Commit  | GitHub Actions run                                                                   | Successful steps reviewed                                                                                                                              |
+| ------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 4690f5b | [Application](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47598687731) | X64 format, lint, types, units, production build and authenticated/responsive/accessibility browser suite. ARM64 format, lint, types, units and build. |
+| 4690f5b | [Database](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47598687738)    | Disposable migration replay, lint, pgTAP, database type generation and application type check.                                                         |
+| c259bd1 | [Application](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47598799961) | Both hosted architectures passed, including browser tests on X64.                                                                                      |
+| c259bd1 | [Database](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47598799989)    | Replay, lint, pgTAP, generated types and Python-to-disposable-Supabase Auth/RLS integration.                                                           |
+| c259bd1 | [Python](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47598799987)      | Pinned install, dependency check, compilation and unit tests. Local Python 3.13 reproduced 59 passing tests before edits.                              |
+
+These runs apply to their listed commits. Hosted inbox journeys, screenshot
+review, container verification and migration-head CI are separate gates.
+
+## System and data boundaries
+
+The pnpm/Turborepo workspace has a Next.js web app and contracts, shared,
+UI and database packages. Cookie-aware route handlers call Supabase and its
+RPCs. The optional server-only Python bridge authenticates the bearer with
+Supabase Auth, then submits the same bearer to PostgREST. PostgreSQL filters
+rows by the caller's RLS context. Profiles belong to Auth users, memberships
+join users to workspaces, and organization workspaces reference organizations.
+Invitation acceptance and role changes depend on database-side invariants.
+Private avatars and audit history also depend on existing Storage and SQL
+policies. The database CI owns replay and type generation.
+
+The Phase 06 migration introduces catalog snapshots, model registry, free
+accounts, free evidence and quota reservations. The TypeScript catalog,
+registry, direct discovery and stream normalizer are candidate Python ports.
+A zero-price catalog result alone grants no execution entitlement. No agent
+worker or inference cutover is part of this checkpoint.
+
+## Compatibility and rollback
+
+| Web surface                                          | Current owner and boundary                                                                                 |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Health, readiness                                    | Existing Next.js probes. The Python service has independent private probes.                                |
+| Profile read and update                              | Python bridge behind server configuration. User identity and returned record ID must agree.                |
+| Workspaces list and create                           | Optional Python bridge. Reads filter active memberships. Creates use the existing atomic organization RPC. |
+| Active workspace, members and settings               | Next.js and existing SQL authorization.                                                                    |
+| Invitation create, resend, revoke, accept and reject | Next.js and existing SQL RPCs. Preserve token rotation, cooldown, expiry and membership checks.            |
+| Avatar, auth callback and signout                    | Existing web, Auth and Storage boundaries.                                                                 |
+| Model listing and internal catalog refresh           | TypeScript discovery and registry policy. Preserve authenticated workspace and internal access checks.     |
+
+On validation, latency or authorization regression, disable Python writes on
+the web first, then the service. Unset PYTHON_CORE_URL and restart the web
+service to restore TypeScript reads. Check profile, workspace list and
+organization creation using synthetic tenants. Inspect the durable result
+before retrying an ambiguous mutation. This checkpoint adds no SQL migration.
+
+## Phase impact
+
+| Phase | Checklist scope                           | Migration status and dependency                                                            |
+| ----- | ----------------------------------------- | ------------------------------------------------------------------------------------------ |
+| 00    | Repository audit and product discovery    | Original audit complete. M01 rechecks Develop and pending drafts.                          |
+| 01    | Technology and architecture decisions     | Original decisions complete. Python migration decisions extend ADRs 002, 004 and 006.      |
+| 02    | Project foundation                        | Original foundation complete. Verify Python CI and contract changes on the migration head. |
+| 03    | Supabase database foundation and security | Original DB foundation complete. Preserve SQL/RLS and replay the full chain.               |
+| 04    | Authentication and workspace management   | Partial. Keep live email, recovery and invitations pending controlled hosted evidence.     |
+| 05    | Application shell and design system       | Partial. Preserve shell and review browser artifacts and outstanding acceptance.           |
+| 06    | Provider gateway                          | In progress on #46/#47. Python provider parity and verified execution remain open.         |
+| 07    | Model registry and Model Hub              | Scheduled. Requires preceding product gates and phase-specific acceptance.                 |
+| 08    | AI chat                                   | Scheduled. Requires preceding product gates and phase-specific acceptance.                 |
+| 09    | Model comparison and AI routing           | Scheduled. Requires preceding product gates and phase-specific acceptance.                 |
+| 10    | Agent runtime                             | Separate draft #27. Requires gateway, budgets, recovery and audit verification.            |
+| 11    | Tool registry and approvals               | Scheduled. Requires preceding product gates and phase-specific acceptance.                 |
+| 12    | Knowledge base and memory                 | Scheduled. Requires preceding product gates and phase-specific acceptance.                 |
+| 13    | Multi-agent teams                         | Scheduled. Requires preceding product gates and phase-specific acceptance.                 |
+| 14    | Workflow automation                       | Scheduled. Requires preceding product gates and phase-specific acceptance.                 |
+| 15    | Productivity studios                      | Scheduled. Requires preceding product gates and phase-specific acceptance.                 |
+| 16    | Creative media                            | Scheduled. Requires preceding product gates and phase-specific acceptance.                 |
+| 17    | Local and hybrid AI                       | Scheduled. Requires preceding product gates and phase-specific acceptance.                 |
+| 18    | Integrations and marketplace              | Scheduled. Requires preceding product gates and phase-specific acceptance.                 |
+| 19    | Organization, analytics, and billing      | Scheduled. Requires preceding product gates and phase-specific acceptance.                 |
+| 20    | Desktop and mobile clients                | Scheduled. Requires preceding product gates and phase-specific acceptance.                 |
+| 21    | Production readiness                      | Scheduled. Requires preceding product gates and phase-specific acceptance.                 |
+
+## Migration checklist
+
+- M01: Develop and #47 CI job steps checked. The migration head still needs hosted execution and review of browser artifacts.
+- M02: Existing FastAPI factory, configuration checks, health/readiness and authenticated application reused. The new slice adds private version discovery, route-template logging, request IDs and a non-root container. Container execution and build remain hosted gates.
+- M03: Checked-in OpenAPI and schema drift test added. A synthetic profile-read response is validated by both Python and the TypeScript consumer. Further operations require equivalent fixtures, error cases and consumer compatibility checks.
+- M04 and M08: Opt-in profile and workspace operations inherited from #47. Public keys and caller tokens travel together to enforce RLS. Recheck disposable two-user integration before expanding to invitation, member or avatar operations.
+- M05–M07: Existing TypeScript provider discovery remains the reference. Inference depends on verified free access, budgets and cancellation. Worker leases, durable replay, memory isolation and safe recovery require separate implementation and tests.
+- M09: No measured requirement to extract Go/Rust services, add GPU dependencies or introduce native clients in this checkpoint.
+- M10–M11: Cookie handling stays in the web app. Existing bridge validation, timeouts, redirect restrictions and write switches remain in place. Outstanding security work includes negative authorization tests for each new route and tenant-scoped retrieval before enabling memory.
+- M12–M14: Hosted branch filters and Docker build verification added. Acceptance still requires hosted regression runs, security and performance evidence, rollback verification, review and owner approval.
+
+The integrated tree contains 16 SQL migrations. The final two handle invitation
+membership conflicts and the Phase 06 registry. Reuse both database suites in
+supabase/tests/database. Local filesystem review also found tracked build caches
+and documentation pairs that differ only by case. Use a case-sensitive checkout
+until repository issue #38 is resolved.

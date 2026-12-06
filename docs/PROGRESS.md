@@ -1,6 +1,12 @@
 # Project Progress
 
-## Current Phase
+## Migration checkpoint
+
+The current Python migration baseline and phase mapping are in
+[the repository audit](migration/REPOSITORY_AUDIT.md). The original
+planning checkpoint below is retained as history.
+
+## Historical planning checkpoint
 
 **Phase 00 — Planning and Architecture**
 

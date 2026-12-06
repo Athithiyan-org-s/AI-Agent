@@ -21,7 +21,7 @@ flowchart TD
  Normalize --> Feature
 ```
 
-Illustrative contracts:
+The existing TypeScript adapters define compatibility behavior for the Python migration. Python owns new provider engine logic after contract, authorization and strict-free policy parity checks. The following TypeScript contracts document the original boundary.
 
 ```ts
 type Capability = 'supported' | 'unsupported' | 'unknown' | 'beta';

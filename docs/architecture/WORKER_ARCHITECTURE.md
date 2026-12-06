@@ -1,6 +1,6 @@
 # Worker Architecture
 
-Status: Proposed.
+Status: Historical TypeScript proposal. ADR-007 supersedes the worker technology selection. The durability and recovery requirements below apply to the Python worker evaluation.
 
 Decision: Trigger.dev proposed for MVP behind platform ExecutionService; Supabase is authoritative run/task state. Use one engine, not Trigger + Temporal + BullMQ.
 

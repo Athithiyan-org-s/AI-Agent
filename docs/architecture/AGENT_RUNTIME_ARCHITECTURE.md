@@ -4,7 +4,7 @@ Status: Proposed.
 
 ## Decision
 
-Custom bounded TypeScript runtime/state machine for MVP. Persist runs and steps. Graph/DAG semantics later; evaluate LangGraph if branching, checkpoint and interrupt/resume complexity warrants.
+Custom bounded Python runtime/state machine, as specified in ADR-004 and ADR-007. Persist runs and steps. Graph/DAG semantics later; evaluate LangGraph if branching, checkpoint and interrupt/resume complexity warrants.
 
 ```mermaid
 flowchart TD

@@ -74,3 +74,13 @@ Use the statuses in docs/roadmap.md. "Implemented" is not the same as "Verified"
 Stop and ask before destructive data operations, production deployment, real payment processing, paid API usage beyond configured limits, permission escalation, external publication, or a significant architecture change that conflicts with the approved ADRs.
 
 For routine reversible development decisions within the approved architecture, proceed without repeatedly asking the user.
+
+## Python-first migration
+
+Use apps/core-api for new core domain logic. Keep browser rendering, session
+cookies and compatibility routes in Next.js. Supabase Auth, caller-scoped RLS
+and SQL migrations remain authoritative. Validate the private API contract
+with the pinned Python 3.13 test suite. Keep existing reads and writes behind
+their separate server-side switches until parity and rollback are verified.
+Use docs/PROMPT-STAGE-CHECKLIST.md for phase numbers and docs/migration for
+migration evidence. Introduce another runtime only after measuring a need.
