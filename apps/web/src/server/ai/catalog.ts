@@ -25,7 +25,7 @@ const upstreamModelSchema = z.object({
     })
     .optional(),
   context_length: z.number().int().positive().nullish(),
-  pricing: z.record(z.unknown()).optional(),
+  pricing: z.record(z.string(), z.unknown()).optional(),
   expiration_date: z.string().nullish(),
 });
 

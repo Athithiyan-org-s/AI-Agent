@@ -52,3 +52,12 @@ Python backend running and its write switch enabled. The workflow requires a
 201 in the core service request log. This detects a successful legacy
 fallback that a browser-only assertion could miss. The original browser and
 two-user database suites still run. This check uses disposable fixtures.
+
+## Web dependency remediation
+
+The audited lockfile updates the Next.js 15 patch, Playwright, Vitest,
+Turborepo, PostCSS, Sharp and Zod. Next-specific dependency overrides cover
+its nested PostCSS and image processing dependencies. The catalog pricing
+record explicitly accepts string keys under Zod 4. The refreshed lockfile
+returned zero pnpm audit findings. Application CI audits the locked web
+tree, and Python Core CI audits the pinned Python closure independently.
