@@ -1,6 +1,10 @@
 'use client';
 
-import { usageSummarySchema, type UsageCursor, type UsageSummary } from '@ai-platform/contracts';
+import {
+  usageSummarySchema,
+  type UsageCursor,
+  type UsageSummary,
+} from '@ai-platform/contracts';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 const labels = {

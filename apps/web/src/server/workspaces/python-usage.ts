@@ -110,7 +110,8 @@ export async function readPythonUsage(
       timeKey(data.from_reserved_at) !== start ||
       timeKey(data.to_reserved_at) !== end ||
       data.history.length > limit ||
-      (before === null && data.history.length !== Math.min(limit, data.counts.total))
+      (before === null &&
+        data.history.length !== Math.min(limit, data.counts.total))
     )
       return { status: 502 as const };
     let previousTime = before;

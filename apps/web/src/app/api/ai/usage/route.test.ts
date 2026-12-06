@@ -35,7 +35,10 @@ describe('caller-scoped usage route', () => {
     vi.stubGlobal('fetch', fetcher);
     getUser.mockResolvedValue({
       data: {
-        user: { id: fixture.user_id, email_confirmed_at: base.from_reserved_at },
+        user: {
+          id: fixture.user_id,
+          email_confirmed_at: base.from_reserved_at,
+        },
       },
       error: null,
     });
@@ -65,7 +68,9 @@ describe('caller-scoped usage route', () => {
     const [url, options] = fetcher.mock.calls[0];
     expect(url.pathname).toBe('/v1/workspaces/' + base.workspace_id + '/usage');
     expect(url.searchParams.get('organization_id')).toBe(base.organization_id);
-    expect(url.searchParams.get('from_reserved_at')).toBe(base.from_reserved_at);
+    expect(url.searchParams.get('from_reserved_at')).toBe(
+      base.from_reserved_at,
+    );
     expect(options.headers).toEqual({
       Authorization: 'Bearer synthetic-caller-token',
     });
@@ -101,7 +106,9 @@ describe('caller-scoped usage route', () => {
     fetcher.mockResolvedValueOnce(json({ detail: 'private detail' }, 403));
     const response = await GET(request());
     expect(response.status).toBe(403);
-    expect(JSON.stringify(await response.json())).not.toContain('private detail');
+    expect(JSON.stringify(await response.json())).not.toContain(
+      'private detail',
+    );
     fetcher.mockResolvedValueOnce(json({ detail: 'private detail' }, 500));
     expect((await GET(request())).status).toBe(503);
   });
@@ -110,7 +117,10 @@ describe('caller-scoped usage route', () => {
     for (const report of [
       { ...base, workspace_id: fixture.foreign_id },
       { ...base, quota_limit: 100 },
-      { ...base, history: [{ ...base.history[0], credential_id: fixture.foreign_id }] },
+      {
+        ...base,
+        history: [{ ...base.history[0], credential_id: fixture.foreign_id }],
+      },
     ]) {
       fetcher.mockResolvedValueOnce(json(report));
       expect((await GET(request())).status).toBe(502);
@@ -138,14 +148,16 @@ describe('caller-scoped usage route', () => {
   it('rejects a cursor that does not match the last reservation', async () => {
     const one = new URLSearchParams(query);
     one.set('limit', '1');
-    fetcher.mockResolvedValueOnce(json({
-      ...base,
-      history: [base.history[0]],
-      next_cursor: {
-        reserved_at: base.history[0].reserved_at,
-        id: fixture.foreign_id,
-      },
-    }));
+    fetcher.mockResolvedValueOnce(
+      json({
+        ...base,
+        history: [base.history[0]],
+        next_cursor: {
+          reserved_at: base.history[0].reserved_at,
+          id: fixture.foreign_id,
+        },
+      }),
+    );
     expect((await GET(request(one))).status).toBe(502);
   });
 });

@@ -217,33 +217,6 @@ jobs:
       - name: Formatting and whitespace
         id: usage_format
         run: pnpm format && git diff --check
-      - name: Recover scoped usage formatting on disposable candidate
-        id: usage_format_recovery
-        if: >-
-          failure() && steps.usage_format.outcome == 'failure' &&
-          (github.head_ref == 'feat/polyglot-scoped-usage' ||
-          github.ref == 'refs/heads/feat/polyglot-scoped-usage')
-        run: |
-          pnpm exec prettier --write apps/web/src/app/api/ai/usage/route.ts apps/web/src/app/api/ai/usage/route.test.ts apps/web/src/server/workspaces/python-usage.ts apps/web/src/components/app-shell/workspace-usage.tsx apps/web/src/components/app-shell/workspace-usage.test.tsx apps/web/src/app/app/page.tsx apps/web/src/app/app/page.test.tsx packages/contracts/src/usage.ts packages/contracts/src/index.ts docs/migration/EXECUTION_LEDGER.md docs/migration/SCOPED_USAGE.md
-          git diff --check
-      - name: Preserve exact pinned formatting for review
-        if: always() && steps.usage_format_recovery.outcome == 'success'
-        uses: actions/upload-artifact@v4
-        with:
-          name: scoped-usage-formatted
-          path: |
-            apps/web/src/app/api/ai/usage/route.ts
-            apps/web/src/app/api/ai/usage/route.test.ts
-            apps/web/src/server/workspaces/python-usage.ts
-            apps/web/src/components/app-shell/workspace-usage.tsx
-            apps/web/src/components/app-shell/workspace-usage.test.tsx
-            apps/web/src/app/app/page.tsx
-            apps/web/src/app/app/page.test.tsx
-            packages/contracts/src/usage.ts
-            packages/contracts/src/index.ts
-            docs/migration/EXECUTION_LEDGER.md
-            docs/migration/SCOPED_USAGE.md
-          if-no-files-found: error
       - name: Show Phase 06 formatting diff
         if: >-
           failure() &&

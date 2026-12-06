@@ -3,7 +3,9 @@ import { z } from 'zod';
 export const usageTimestamp = z
   .string()
   .max(40)
-  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/)
+  .regex(
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/,
+  )
   .datetime({ offset: true });
 const uuid = z.string().uuid();
 const count = z.number().int().min(0).max(10000);
@@ -36,9 +38,15 @@ const usageRecord = z
   })
   .strict()
   .refine((record) => {
-    const values = [record.input_tokens, record.output_tokens, record.total_tokens];
+    const values = [
+      record.input_tokens,
+      record.output_tokens,
+      record.total_tokens,
+    ];
     if (record.execution_state !== 'settled')
-      return record.cost_status === 'unknown' && values.every((v) => v === null);
+      return (
+        record.cost_status === 'unknown' && values.every((v) => v === null)
+      );
     if (
       record.cost_status !== 'zero_reported' ||
       record.input_tokens === null ||
@@ -49,7 +57,9 @@ const usageRecord = z
     if (values.some((v) => !token.safeParse(v).success)) return false;
     const total = BigInt(record.total_tokens);
     return (
-      values.every((v) => v !== null && BigInt(v) <= BigInt(Number.MAX_SAFE_INTEGER)) &&
+      values.every(
+        (v) => v !== null && BigInt(v) <= BigInt(Number.MAX_SAFE_INTEGER),
+      ) &&
       total >= BigInt(record.input_tokens) &&
       total >= BigInt(record.output_tokens)
     );
@@ -96,7 +106,13 @@ export const usageSummarySchema = z
       report.history.length > total
     )
       return false;
-    if (settled && [settled.input_tokens, settled.output_tokens, settled.total_tokens].some((v) => !token.safeParse(v).success)) return false;
+    if (
+      settled &&
+      [settled.input_tokens, settled.output_tokens, settled.total_tokens].some(
+        (v) => !token.safeParse(v).success,
+      )
+    )
+      return false;
     if (
       settled &&
       (BigInt(settled.total_tokens) < BigInt(settled.input_tokens) ||
@@ -114,7 +130,12 @@ export const usageSummarySchema = z
       if (n > states[row.execution_state]) return false;
       pageCounts.set(row.execution_state, n);
       if (row.execution_state === 'settled') {
-        if ([row.input_tokens, row.output_tokens, row.total_tokens].some((v) => !token.safeParse(v).success)) return false;
+        if (
+          [row.input_tokens, row.output_tokens, row.total_tokens].some(
+            (v) => !token.safeParse(v).success,
+          )
+        )
+          return false;
         tokens[0] += BigInt(row.input_tokens ?? '0');
         tokens[1] += BigInt(row.output_tokens ?? '0');
         tokens[2] += BigInt(row.total_tokens ?? '0');
