@@ -132,3 +132,5 @@ PR #76 preserves its original comparison implementation and now stacks on the co
 - Restored UUID import, recovered exact pinned formatter blobs, and preserved CLI-generated migration `20261206100316_offline_conversations.sql` (byte-identical to staging). Removed temporary migration/format recovery. OpenAPI generation and type parity still require exact artifacts and rerun.
 
 - `c4d7987e6eb49aa87b3d60a69642ecee9fa984c7`: Ruff and 739 Python tests passed; checked-in OpenAPI parity was the remaining Python failure. Application ARM64 reached unit tests and found the placeholder test missing mocks for its new server-only dependencies. Recovered the generated OpenAPI schemas/routes and retained all placeholder assertions with explicit disabled-flag mocks. Exact-head CI still required.
+
+- Database CI `47636733693`: schema lint and 340 pgTAP assertions passed; private Python integration including offline Chat/Compare completed; checked-in generated database type parity was the remaining failure. Restored the byte-exact generated blob `dd7d48f92c48f0ec420016accf8d42419f9dfd6e` from its CI diff. Rerun all four gates.
