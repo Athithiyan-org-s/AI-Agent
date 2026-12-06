@@ -30,12 +30,21 @@ with explicit time and optional organization scope. Its OpenAPI contract and
 mock-transport route tests are included. BFF and dashboard wiring remain
 outstanding; this is not a completed or accepted application slice.
 
-The local environment lacks Supabase CLI/Docker and cannot install the
-CLI from the public npm registry. The temporary branch-only hosted CI
-step runs supabase migration new on a disposable runner, materializes the
-reviewed SQL candidate and runs the unchanged migration/lint/pgTAP/type
-parity checks. The generated migration filename must be recovered and
-committed, the temporary step and staging source removed, and all checks
-rerun before integration. The TypeScript RPC declaration is a candidate
-projection, not accepted generated parity until the hosted check passes.
-No hosted database changes or production cutover are authorized.
+The permanent migration is the exact disposable Supabase CLI output:
+`supabase/migrations/20261206083038_scoped_usage_accounting.sql`.
+Database CI run [47628132855](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47628132855)
+at head `16a1289236d1647192f87282d7c975e3a86fed73` reports 183
+passing pgTAP assertions, including the new scoped usage suite, and
+generated-type parity. Artifact 15978706994 was downloaded and its
+archive SHA-256 verified as
+`e8f40a15be15c9ccde31e56be5fd5dbc8086d92cb37b66839bd2de316c89fba0`.
+The SQL and generated TypeScript blob IDs match the previously published
+staging and type files byte-for-byte:
+`1210b2a39b41e1f6686f3c9c45cba8c77bdfc64d` and
+`34c3f29f3450458fd1e27a89b04a0e78128f9524` respectively.
+The permanent migration reuses the verified SQL blob and removes the
+temporary staging source and branch-only workflow steps. Fresh CI must
+replay the committed migration and reverify generated types. BFF, UI,
+actual disposable usage HTTP coverage and reconciliation with #66 remain
+outstanding. No local Docker, Supabase CLI or hosted database execution
+was performed for this recovery. No production cutover is authorized.

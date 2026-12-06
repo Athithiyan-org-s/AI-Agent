@@ -41,18 +41,6 @@ jobs:
         uses: supabase/setup-cli@v3
         with:
           version: v2.stable
-      - name: Materialize scoped usage migration on disposable candidate
-        if: >-
-          github.head_ref == 'feat/polyglot-scoped-usage' ||
-          github.ref == 'refs/heads/feat/polyglot-scoped-usage'
-        run: |
-          test "${RUNNER_ENVIRONMENT:-}" = github-hosted
-          test -f supabase/scoped_usage_candidate.sql
-          supabase migration new scoped_usage_accounting
-          migration=$(find supabase/migrations -maxdepth 1 -name '*_scoped_usage_accounting.sql')
-          test -n "$migration" && test -f "$migration"
-          cp supabase/scoped_usage_candidate.sql "$migration"
-          echo "Generated scoped usage migration: $migration"
       - name: Test disposable Supabase cleanup policy
         run: bash .github/scripts/test-stop-ci-supabase.sh
       - name: Start required local Supabase services
@@ -116,14 +104,6 @@ jobs:
           python apps/core-api/quota_integration_check.py
       - name: Generate TypeScript database types
         run: pnpm db:types
-      - name: Preserve CLI-generated scoped usage files for review
-        uses: actions/upload-artifact@v4
-        with:
-          name: scoped-usage-generated
-          path: |
-            supabase/migrations/*_scoped_usage_accounting.sql
-            packages/db/src/database.types.ts
-          if-no-files-found: error
       - name: Type-check generated types and app
         run: pnpm typecheck
       - name: Verify checked-in database type parity
