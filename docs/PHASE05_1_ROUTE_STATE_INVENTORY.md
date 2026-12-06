@@ -127,3 +127,12 @@ These are source-level changes and test files. **The tests have not yet been exe
 - Removed duplicate navigation title attribute while retaining explicit accessible names and planned-state titles.
 - Added focused regression tests for skip link, account menu, notification close and command palette focus lifecycle.
 - **Verification remains pending:** tests have been committed but not run; no authenticated browser, screen-reader, responsive, or CI evidence is available yet.
+
+## Account settings follow-up — 2026-12-06
+
+The owner identified the account settings placeholder in a running shell.
+The candidate now implements this route with authenticated email display,
+shared appearance controls, existing profile/recovery/workspace links and
+POST sign-out. Update the historical row above only after browser evidence
+on the new candidate is available. Email changes, MFA and live email
+delivery remain outstanding; no new backend service is introduced.
