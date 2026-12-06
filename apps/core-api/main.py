@@ -17,7 +17,7 @@ from pydantic import BaseModel, JsonValue, ValidationError
 
 from mutations import OrganizationBody, ProfilePatchBody, mutation_body_schema, UpdatedProfileResponse, WorkspaceCreated, create_organization, read_object, update_profile
 from provider_catalog import catalog_router
-from workspaces import WorkspaceResponse, read_workspaces
+from workspaces import (MembersResponse, WorkspaceDetailResponse, WorkspaceResponse, read_workspace_detail, read_workspace_members, read_workspaces, workspace_uuid)
 
 
 BearerHeader = Annotated[str | None, Security(APIKeyHeader(
@@ -169,6 +169,34 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                 return await read_workspaces(upstream, headers, user_id)
         except (httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
             raise HTTPException(502, "Could not load workspaces") from None
+
+    def require_workspace_reads():
+        if os.getenv("PYTHON_WORKSPACE_READS_ENABLED") != "true":
+            raise HTTPException(404, "NOT_FOUND")
+
+    @app.get("/v1/workspaces/{workspace_id}", response_model=WorkspaceDetailResponse)
+    async def workspace_detail(workspace_id: str, authorization: BearerHeader):
+        require_workspace_reads()
+        origin, headers = credentials(authorization)
+        try:
+            async with client(origin) as upstream:
+                await authenticated_user(upstream, headers)
+                identifier = workspace_uuid(workspace_id, 404, "Workspace not found")
+                return await read_workspace_detail(upstream, headers, identifier)
+        except (httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(502, "Workspace settings unavailable") from None
+
+    @app.get("/v1/workspaces/{workspace_id}/members", response_model=MembersResponse)
+    async def workspace_members(workspace_id: str, authorization: BearerHeader):
+        require_workspace_reads()
+        origin, headers = credentials(authorization)
+        try:
+            async with client(origin) as upstream:
+                user_id = await authenticated_user(upstream, headers)
+                identifier = workspace_uuid(workspace_id, 403, "Forbidden")
+                return await read_workspace_members(upstream, headers, identifier, user_id)
+        except (httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(502, "Unavailable") from None
 
     def require_writes():
         if os.getenv("PYTHON_CORE_WRITES_ENABLED") != "true":

@@ -72,6 +72,24 @@ def main():
                 )
                 require(other.is_success and other.json() == [], "Cross-user membership RLS failure")
             require(workspace_ids[0] != workspace_ids[1], "Cross-user workspace disclosure")
+
+            # Exercise both new read routes under actual caller JWTs and RLS.
+            os.environ["PYTHON_WORKSPACE_READS_ENABLED"] = "true"
+            for index, (user_id, token) in enumerate(users):
+                own = workspace_ids[index]
+                foreign = workspace_ids[1 - index]
+                headers = {"Authorization": f"Bearer {token}"}
+                detail = core.get(f"/v1/workspaces/{own}", headers=headers)
+                require(detail.status_code == 200 and detail.json()["workspace"]["id"] == own
+                        and detail.json()["organization"] is None, "Personal workspace detail parity failed")
+                members = core.get(f"/v1/workspaces/{own}/members", headers=headers)
+                require(members.status_code == 200 and len(members.json()["members"]) == 1
+                        and members.json()["members"][0]["user_id"] == user_id
+                        and members.json()["members"][0]["role"] == "owner", "Personal member read parity failed")
+                require(core.get(f"/v1/workspaces/{foreign}", headers=headers).status_code == 404,
+                        "Cross-tenant workspace detail disclosed")
+                require(core.get(f"/v1/workspaces/{foreign}/members", headers=headers).status_code == 403,
+                        "Cross-tenant member list disclosed")
             # This process is restricted to disposable CI above. Opt in only here.
             os.environ["PYTHON_CORE_WRITES_ENABLED"] = "true"
             actor_id, actor_token = users[0]
@@ -100,6 +118,16 @@ def main():
             other_list = core.get("/v1/workspaces", headers=other_headers)
             require(other_list.status_code == 200, "Other listing failed")
             require(all(row["workspace_id"] != created_id for row in other_list.json()["workspaces"]), "Organization visible to another user")
+            org_detail = core.get(f"/v1/workspaces/{created_id}", headers=actor_headers)
+            require(org_detail.status_code == 200 and org_detail.json()["workspace"]["id"] == created_id
+                    and org_detail.json()["organization"]["slug"] == organization["slug"], "Organization detail parity failed")
+            require(core.get(f"/v1/workspaces/{created_id}", headers=other_headers).status_code == 404,
+                    "Cross-tenant organization detail disclosed")
+            require(core.get(f"/v1/workspaces/{created_id}/members", headers=other_headers).status_code == 403,
+                    "Cross-tenant organization members disclosed")
+            os.environ["PYTHON_WORKSPACE_READS_ENABLED"] = "false"
+            require(core.get(f"/v1/workspaces/{created_id}", headers=actor_headers).status_code == 404,
+                    "Disabled Python detail route accepted")
     print("Disposable Supabase Auth, profile/workspace reads and writes, and two-user RLS integration passed.")
 
 

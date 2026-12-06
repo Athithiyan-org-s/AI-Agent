@@ -107,6 +107,7 @@ jobs:
         env:
           PYTHON_CORE_URL: http://127.0.0.1:8000
           PYTHON_CORE_WRITES_ENABLED: 'true'
+          PYTHON_WORKSPACE_READS_ENABLED: 'true'
         run: |
           python -m pip install -r apps/core-api/requirements.txt
           export SUPABASE_URL="$NEXT_PUBLIC_SUPABASE_URL"
@@ -116,9 +117,11 @@ jobs:
           core_pid=$!
           trap 'kill "$core_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 10 --retry-delay 1 --retry-connrefused --max-time 5 "$PYTHON_CORE_URL/ready" >/dev/null
-          pnpm exec playwright test tests/e2e/authenticated-shell.spec.ts --grep 'authorized workspace creation and switching' --output=test-results-core
+          pnpm exec playwright test tests/e2e/authenticated-shell.spec.ts tests/e2e/workspace-read-parity.spec.ts --grep 'authorized workspace creation and switching|workspace read parity' --output=test-results-core
           # Require evidence at the core boundary to detect accidental BFF fallback.
           grep -Fq '"route": "/v1/workspaces", "status": 201' "$log"
+          grep -Fq '"route": "/v1/workspaces/{workspace_id}", "status": 200' "$log"
+          grep -Fq '"route": "/v1/workspaces/{workspace_id}/members", "status": 200' "$log"
       - name: Verify actual web-to-Python provider discovery
         env:
           CATALOG_HTTP_TEST: 'true'
