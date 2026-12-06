@@ -32,6 +32,70 @@ test.describe('authenticated Phase 05 shell', () => {
     await expect(page.getByLabel('Active workspace')).toBeEnabled();
   });
 
+  test('models preview renders a read-only catalog and fits mobile', async ({
+    page,
+  }) => {
+    const discoveredAt = '2026-12-06T00:00:00.000Z';
+    await login(page);
+    await page.route(
+      (url) => url.pathname === '/api/ai/models',
+      async (route) => {
+        await route.fulfill({
+          json: {
+            data: {
+              discoveredAt,
+              totalDiscovered: 1,
+              zeroPriceCandidates: 1,
+              verifiedHostedFree: 0,
+              inferenceEnabled: false,
+              catalogSource: 'live-discovery',
+              models: [
+                {
+                  providerId: 'openrouter',
+                  providerModelId: 'example/browser-fixture:free',
+                  displayName: 'Synthetic browser model',
+                  inputModalities: ['text'],
+                  outputModalities: ['text'],
+                  contextWindow: 8192,
+                  accessClass: 'unknown',
+                  catalogZeroPriceCandidate: true,
+                  discoveredAt,
+                  evidenceUrl: 'https://openrouter.ai/api/v1/models',
+                  verificationStatus: 'unknown',
+                  freeEligible: false,
+                  commercialUse: 'unknown',
+                  paymentMethodRequired: 'unknown',
+                },
+              ],
+              nextOffset: null,
+            },
+          },
+        });
+      },
+    );
+    await page
+      .getByRole('navigation', { name: 'Application navigation' })
+      .first()
+      .getByRole('link', { name: 'Models', exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/app\/models$/);
+    await expect(
+      page.getByRole('heading', { name: 'Synthetic browser model' }),
+    ).toBeVisible();
+    await expect(page.getByRole('note')).toContainText(
+      'AI execution is disabled',
+    );
+    await expect(
+      page.getByText('Zero-price candidate — not verified'),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+      .toBeLessThanOrEqual(375);
+  });
+
   test('profile and workspace settings navigation', async ({ page }) => {
     await login(page);
     const navigation = page

@@ -206,17 +206,16 @@ export default async function Dashboard() {
         <div>
           <p className="page-eyebrow">In development</p>
           <h2 id="dashboard-next-heading">
-            AI capabilities are planned—not active yet
+            AI execution is planned—not active yet
           </h2>
           <p>
-            Chat, model selection, agent runtime, workflows, knowledge and
-            integrations will be enabled as their roadmap phases ship. These
-            links currently open informational placeholders, not working AI
-            tools.
+            Browse the read-only model catalog to inspect discovery metadata.
+            Chat, model execution, agent runtime, workflows, knowledge and
+            integrations remain unavailable until their verification gates pass.
           </p>
         </div>
-        <Link className="button-secondary" href="/app/agents">
-          View planned capabilities
+        <Link className="button-secondary" href="/app/models">
+          Browse model catalog
         </Link>
       </section>
     </section>
