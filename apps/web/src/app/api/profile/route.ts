@@ -1,9 +1,6 @@
 import type { Json } from '@ai-platform/db/types';
 import { NextResponse } from 'next/server';
-import {
-  readPythonProfile,
-  updatePythonProfile,
-} from '@/server/python-core';
+import { readPythonProfile, updatePythonProfile } from '@/server/python-core';
 import { createSupabaseServerClient } from '@/server/supabase/server';
 export async function GET() {
   const s = await createSupabaseServerClient();

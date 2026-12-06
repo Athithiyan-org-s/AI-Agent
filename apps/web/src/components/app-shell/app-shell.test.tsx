@@ -121,6 +121,7 @@ describe('authenticated application shell', () => {
     const agents = screen.getByRole('link', { name: 'Agents Planned' });
     expect(agents.getAttribute('aria-label')).toBe('Agents Planned');
     expect(agents.getAttribute('title')).toBe('Agents · Planned');
+    expect(agents.textContent).toContain('Agents Planned');
   });
 
   it('includes visible labels in the accessible control names', () => {
@@ -135,11 +136,10 @@ describe('authenticated application shell', () => {
     expect(
       screen.getByRole('button', { name: 'Search ⌘ K — Open command palette' }),
     ).toBeTruthy();
-    expect(
-      screen.getByRole('button', {
-        name: 'Open account menu: DE demo@example.test',
-      }),
-    ).toBeTruthy();
+    const account = screen.getByRole('button', {
+      name: 'Open account menu: DE demo@example.test',
+    });
+    expect(account.textContent).toContain('DE demo@example.test');
   });
 
   it('keeps all topbar actions present for narrow responsive layouts', () => {

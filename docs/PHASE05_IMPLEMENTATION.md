@@ -148,3 +148,22 @@ axe-core bundled from the pinned lockfile instead of an external CDN. Preserve
 all existing assertions. Re-run the complete suite on the new commit; manual
 keyboard, focus, screen-reader and rendered contrast review still require
 recorded evidence. The runner/fork policy settings gate remains separate.
+
+## Consolidation acceptance remediation
+
+PR #45 Application CI run 47543691017 passed 19 of 21 browser tests.
+Workspace creation/switching passed. The two failures were the command
+palette trigger assertion after the background became inert and the
+axe label-content-name-mismatch rule on adjacent navigation label/badge
+and account initials/email text. The candidate adds explicit text
+separators, unit regressions and a DOM-based trigger state assertion
+while preserving the modal's inert background and focus restoration.
+The existing axe scan and all responsive checks remain enabled.
+
+Exact-head CI and live acceptance remain required. No production
+acceptance, merge or deployment is claimed.
+
+The subsequent run 47593159976 stopped on formatting in the shell. The
+space separators are now part of the corresponding text nodes, rather
+than standalone JSX whitespace. The visible words, ARIA names, inert
+behavior and regression assertions are unchanged; CI must verify them.

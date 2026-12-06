@@ -94,3 +94,8 @@ organization/workspace provisioning using the existing RLS and RPC
 contracts, with separate default-off write activation and disposable
 two-user mutation acceptance tests. Implemented in draft; verification
 pending. Phase 04/05 hosted and integrated release gates are unchanged.
+
+Phase 05 consolidation remediation: PR #45 previously passed 19 of 21
+browser tests; candidate fixes address the inert command trigger test
+and accessible visible-label spacing. Exact-head application and database
+CI must pass before merge consideration. Live acceptance remains open.
