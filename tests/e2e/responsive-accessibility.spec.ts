@@ -122,18 +122,47 @@ test('axe-core checks dashboard/profile, themes, command palette, notifications 
 
   await scan('dashboard-system');
   await page.getByLabel('Theme').selectOption('dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await scan('dashboard-dark');
+
+  // Navigation can return before the streamed authenticated layout and
+  // client-loaded profile are ready. Assert the intended screen, not a
+  // transient document, before auditing it.
   await page.goto('/app/profile');
+  await expect(page).toHaveURL(/\/app\/profile$/);
+  await expect(page.locator('[data-app-shell-hydrated="true"]')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Profile', level: 1, exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Profile details' }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save profile' })).toBeEnabled();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await scan('profile-dark');
+
   await page.getByLabel('Theme').selectOption('light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await scan('profile-light');
+
   await page.getByRole('button', { name: /Open command palette/ }).click();
+  const palette = page.getByRole('dialog', { name: 'Search commands' });
+  await expect(palette).toBeVisible();
   await scan('command-palette');
   await page.keyboard.press('Escape');
+  await expect(palette).toBeHidden();
+
   await page.getByRole('button', { name: 'Notifications' }).click();
+  const notifications = page.getByRole('dialog', { name: 'Notifications' });
+  await expect(notifications).toBeVisible();
   await scan('notifications');
   await page.keyboard.press('Escape');
+  await expect(notifications).toBeHidden();
+
   await page.setViewportSize({ width: 375, height: 812 });
   await page.getByRole('button', { name: 'Open navigation' }).click();
+  await expect(
+    page.getByRole('dialog', { name: 'Application navigation' }),
+  ).toBeVisible();
   await scan('mobile-drawer');
 });
