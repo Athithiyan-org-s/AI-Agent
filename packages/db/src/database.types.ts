@@ -553,12 +553,77 @@ export type Database = {
         Args: { p_path: string };
         Returns: boolean;
       };
+      forget_knowledge_document: {
+        Args: { p_document: string; p_workspace: string };
+        Returns: boolean;
+      };
+      forget_preference: {
+        Args: { p_memory: string; p_workspace: string };
+        Returns: boolean;
+      };
+      list_knowledge_documents: {
+        Args: { p_workspace: string };
+        Returns: {
+          created_at: string;
+          expires_at: string;
+          id: string;
+          revision: string;
+          title: string;
+          visibility: string;
+        }[];
+      };
+      list_knowledge_memories: {
+        Args: { p_workspace: string };
+        Returns: {
+          author_id: string;
+          content: string;
+          created_at: string;
+          expires_at: string;
+          id: string;
+          visibility: string;
+        }[];
+      };
+      match_knowledge_chunks: {
+        Args: {
+          p_embedding: number[];
+          p_limit: number;
+          p_version: string;
+          p_workspace: string;
+        };
+        Returns: {
+          content: string;
+          distance: number;
+          document_id: string;
+          ordinal: number;
+          revision: string;
+          start_character: number;
+        }[];
+      };
       read_ai_catalog_snapshot: {
         Args: Record<PropertyKey, never>;
         Returns: Json;
       };
+      register_knowledge_document: {
+        Args: {
+          p_chunks: string[];
+          p_media_type: string;
+          p_title: string;
+          p_visibility: string;
+          p_workspace: string;
+        };
+        Returns: string;
+      };
       reject_workspace_invitation: {
         Args: { invitation_token: string };
+        Returns: string;
+      };
+      remember_preference: {
+        Args: {
+          p_content: string;
+          p_retention_days: number;
+          p_visibility: string;
+          p_workspace: string;
+        };
         Returns: string;
       };
       resend_workspace_invitation: {
@@ -592,6 +657,16 @@ export type Database = {
       };
       reserve_profile_avatar: { Args: { p_path: string }; Returns: boolean };
       retire_profile_avatar: { Args: { p_path: string }; Returns: boolean };
+      search_knowledge_documents: {
+        Args: { p_limit: number; p_query: string; p_workspace: string };
+        Returns: {
+          content: string;
+          document_id: string;
+          ordinal: number;
+          revision: string;
+          start_character: number;
+        }[];
+      };
       store_ai_catalog_snapshot: { Args: { p_catalog: Json }; Returns: string };
       transition_ai_free_execution: {
         Args: {
