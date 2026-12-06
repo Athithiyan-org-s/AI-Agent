@@ -226,6 +226,7 @@ export default function ModelHubClient() {
         <label className={styles.filter}>
           Provider
           <select
+            aria-label="Provider"
             value={filters.provider}
             onChange={(e) => {
               const provider = e.target.value as HubProvider;

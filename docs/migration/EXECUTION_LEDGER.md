@@ -117,3 +117,7 @@ The accepted gateway is 41589498d9108c9db9e6b03cf1831e3dbe6e8f28. PR #77 now sta
 ### Model Hub generated artifacts
 
 First candidate 95a6e35baf3c7f4fa036baa2b84cc728a382773a: Python 717 passed with only checked-in OpenAPI mismatch (47634664646); DB 293 pgTAP, actual loopback list/detail/authorization/capability checks passed (47634664578), but app typecheck failed on a relative fixture import. Corrected import; exact CLI-generated migration 20261206094423_model_hub_reader.sql (blob bc256f824d9f65e6b3a06e7e57cdc6a83778b78e) and generated DB types blob 12f8614d8d60ce09694e076c8adae8d13b997a5e committed. Retired temporary migration and schema generation steps. The OpenAPI reconstruction matches all generated path and schema digests; final formatting and exact-head contract test required. Recovered pinned Prettier blobs from ARM64 output, preserving assertions. No real provider calls. Next: inspect new exact-head CI and repair only actual failures.
+
+### Model Hub browser accessibility correction
+
+Exact head ff99c442c4d3de141922086970594e8f04f0d073: Python 47635532218, database 47635532304 (293 assertions and real registry loopback), runner 47635532246 passed; application 47635532214 passed ARM64, lint, tests, build, baseline browser tests and 10 of 11 Python bridge browser tests. Model Hub provider filter lacked an unambiguous accessible name; exact Provider label lookup timed out. Explicit aria-label added to the existing selector; test assertions remain unchanged. Fresh all-four gates required.
