@@ -52,22 +52,22 @@ describe('shared provider discovery contracts', () => {
     });
 
     it(entry.name + ' matches the private Python bridge', async () => {
-      const transport = vi.fn<typeof fetch>().mockResolvedValue(
-        Response.json(entry.expected),
-      );
+      const transport = vi.fn<typeof fetch>();
+      transport.mockResolvedValue(Response.json(entry.expected));
       vi.stubGlobal('fetch', transport);
+      const python = createPythonOpenRouterCatalogAdapter(
+        origin,
+        secret,
+        transport,
+      );
+      const readDirect =
+        entry.provider === 'gemini'
+          ? readPythonGeminiCatalog
+          : readPythonGroqCatalog;
       const result =
         entry.provider === 'openrouter'
-          ? await createPythonOpenRouterCatalogAdapter(
-              origin,
-              secret,
-              transport,
-            ).discover(signal)
-          : await (
-              entry.provider === 'gemini'
-                ? readPythonGeminiCatalog
-                : readPythonGroqCatalog
-            )(new URL(origin), 'Bearer ' + secret, signal);
+          ? await python.discover(signal)
+          : await readDirect(new URL(origin), 'Bearer ' + secret, signal);
       expect(result).toEqual(entry.expected);
       expect(transport).toHaveBeenCalledTimes(1);
       expect(transport).toHaveBeenCalledWith(
@@ -93,13 +93,12 @@ describe('private Python catalog failure handling', () => {
         transport,
       ).discover(),
     ).rejects.toThrow();
-    await expect(
-      createPythonOpenRouterCatalogAdapter(
-        origin,
-        undefined,
-        transport,
-      ).discover(),
-    ).rejects.toThrow();
+    const missing = createPythonOpenRouterCatalogAdapter(
+      origin,
+      undefined,
+      transport,
+    );
+    await expect(missing.discover()).rejects.toThrow();
     expect(transport).not.toHaveBeenCalled();
   });
 
@@ -107,7 +106,8 @@ describe('private Python catalog failure handling', () => {
     vi.stubEnv('PYTHON_OPENROUTER_DISCOVERY_ENABLED', 'true');
     vi.stubEnv('PYTHON_CORE_URL', origin);
     vi.stubEnv('AI_CATALOG_REFRESH_SECRET', secret);
-    const transport = vi.fn<typeof fetch>().mockResolvedValue(
+    const transport = vi.fn<typeof fetch>();
+    transport.mockResolvedValue(
       new Response('synthetic private error', { status: 503 }),
     );
     vi.stubGlobal('fetch', transport);
@@ -126,16 +126,16 @@ describe('private Python catalog failure handling', () => {
       (item) => item.name === 'openrouter-pricing-and-duplicates',
     )!;
     const invalid = { ...entry.expected, totalDiscovered: 999 };
-    const transport = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(Response.json(invalid));
-    await expect(
-      createPythonOpenRouterCatalogAdapter(
-        origin,
-        secret,
-        transport,
-      ).discover(),
-    ).rejects.toThrow('Provider catalog unavailable');
+    const transport = vi.fn<typeof fetch>();
+    transport.mockResolvedValue(Response.json(invalid));
+    const adapter = createPythonOpenRouterCatalogAdapter(
+      origin,
+      secret,
+      transport,
+    );
+    await expect(adapter.discover()).rejects.toThrow(
+      'Provider catalog unavailable',
+    );
     vi.stubGlobal(
       'fetch',
       vi.fn<typeof fetch>().mockResolvedValue(Response.json(entry.expected)),
