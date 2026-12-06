@@ -62,7 +62,7 @@ describe('workspace usage reporting', () => {
     });
   });
 
-  it('rejects disabled and unauthenticated requests before privileged access', async () => {
+  it('denies disabled and unauthenticated requests', async () => {
     env.mockReturnValueOnce({ AI_GATEWAY_USAGE_ENABLED: false });
     expect((await GET(request())).status).toBe(404);
     getUser.mockResolvedValueOnce({ data: { user: null } });
@@ -70,7 +70,7 @@ describe('workspace usage reporting', () => {
     expect(admin).not.toHaveBeenCalled();
   });
 
-  it('takes the actor from Auth and preserves exact token totals', async () => {
+  it('uses Auth identity and preserves exact token totals', async () => {
     const response = await GET(request('&userId=forged'));
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
@@ -98,7 +98,8 @@ describe('workspace usage reporting', () => {
     });
     const response = await GET(request());
     expect(response.status).toBe(403);
-    expect(JSON.stringify(await response.json())).not.toContain('private detail');
+    const body = await response.json();
+    expect(JSON.stringify(body)).not.toContain('private detail');
   });
 
   it('rejects a mismatched workspace report', async () => {

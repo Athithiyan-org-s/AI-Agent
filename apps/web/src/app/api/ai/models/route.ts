@@ -9,7 +9,9 @@ import { readDirectRegistry, readRegistry } from '@/server/ai/registry';
 export const dynamic = 'force-dynamic';
 
 const querySchema = z.object({
-  provider: z.enum(['openrouter', 'gemini', 'groq', 'deepseek']).default('openrouter'),
+  provider: z
+    .enum(['openrouter', 'gemini', 'groq', 'deepseek'])
+    .default('openrouter'),
   offset: z.coerce.number().int().min(0).max(2000).default(0),
   limit: z.coerce.number().int().min(1).max(100).default(25),
   candidatesOnly: z.enum(['true', 'false']).default('true'),
