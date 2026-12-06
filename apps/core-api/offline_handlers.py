@@ -7,6 +7,7 @@ from uuid import UUID, uuid4, uuid5, NAMESPACE_URL
 from pydantic import BaseModel, ConfigDict, Field
 
 from durable_worker import DurableJob, DurableWorker, JobFailure, WorkerRPC, WorkerStore, WorkerUnavailable
+from knowledge_worker import make_knowledge_handler
 from model_comparison import ComparisonBudget, ComparisonLane, compare_models
 from offline_contracts import FIXTURE_MODELS, FixtureModel, FixtureUsage, Lane, Result, offline_enabled
 from provider_contracts import ExecutionDecision, ExecutionRequest, Finish, Message, ModelCapabilities, ModelReference, TextDelta
@@ -45,7 +46,7 @@ class FixtureAdapter:
 
 
 class OfflineRPC(WorkerRPC):
-    _names = WorkerRPC._names | {"read_offline_job_context", "append_offline_delta"}
+    _names = WorkerRPC._names | {"read_offline_job_context", "append_offline_delta", "read_knowledge_ingest", "finish_knowledge_ingest"}
 
 
 def fixture_units(context, text):
@@ -131,4 +132,4 @@ def create_offline_worker(rpc, *, worker_id=None):
                     with suppress(asyncio.CancelledError):
                         await task
 
-    return DurableWorker(store,{"chat_response":chat,"comparison":comparison},lease_seconds=6,worker_id=worker_id)
+    return DurableWorker(store,{"chat_response":chat,"comparison":comparison,"knowledge_ingest":make_knowledge_handler(rpc,store,worker_id)},lease_seconds=6,worker_id=worker_id)

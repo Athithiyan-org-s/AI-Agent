@@ -21,6 +21,10 @@ class WorkerUnavailable(Exception):
     """An RPC may have committed. Do not replay that call automatically."""
 
 
+class JobCommitted(Exception):
+    """A fenced handler has atomically committed its terminal state and result."""
+
+
 class JobFailure(Exception):
     def __init__(self, code: str, *, retryable: bool = False):
         if not re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", code):
@@ -166,6 +170,8 @@ class DurableWorker:
             if not isinstance(result, dict) or len(json.dumps(result, allow_nan=False).encode()) > 60000:
                 return "failed", None, "INVALID_HANDLER_RESULT"
             return "succeeded", result, None
+        except JobCommitted:
+            return "committed", None, None
         except TimeoutError:
             return "failed", None, "DEADLINE_EXCEEDED"
         except JobFailure as failure:
@@ -187,7 +193,8 @@ class DurableWorker:
                 return True
             outcome, result, error = handler.result()
             # SQL rechecks membership, cancellation, fence, lease and deadline atomically.
-            await self.store.finish(job, self.id, outcome, result, error)
+            if outcome != "committed":
+                await self.store.finish(job, self.id, outcome, result, error)
             return True
         except asyncio.CancelledError:
             # Graceful shutdown leaves the authoritative lease for bounded recovery.

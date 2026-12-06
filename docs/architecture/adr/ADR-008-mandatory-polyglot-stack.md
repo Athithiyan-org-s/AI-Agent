@@ -10,7 +10,7 @@ ThinkFrame has a TypeScript web foundation and an incremental Python migration. 
 
 The [mandatory technology stack](../TECH_STACK_FINAL.md) is binding: Next.js/React/TypeScript/JavaScript web; Tauri/TypeScript/Rust desktop; Swift/SwiftUI Apple; Kotlin/Jetpack Compose Android; Python/FastAPI/Pydantic core and custom agent engine with agent SDKs; Python/LangGraph multi-agent orchestration; Go/gRPC ingress; Rust isolated execution; PyTorch/Transformers training; C++/Python/llama.cpp/PyTorch inference and C++/CUDA GPU; Supabase/PostgreSQL/SQL/pgvector; Python/Go/Redis workers and cache; Bash/HCL/YAML/Docker/Terraform/GitHub Actions.
 
-Gemini is the sole active Phase 06 cloud provider, using authenticated user-owned keys with encrypted server-side storage. The 200+ model target and other cloud providers are superseded. Preserve compatible historical code and test evidence with non-Gemini paths disabled. Keep independently verified strict-free policy and no paid fallback.
+Gemini is the sole active Phase 06 cloud provider, using authenticated user-owned keys with encrypted server-side storage. The 200+ model target and other cloud providers are superseded. Preserve compatible historical code and test evidence with non-Gemini paths disabled. Keep independently verified strict-free policy and no paid fallback. Initial live acceptance is limited to one eligible Gemini text model with a separately approved user-owned key. Additional eligible models do not become callable until individually validated and authorized.
 
 ## Alternatives considered
 

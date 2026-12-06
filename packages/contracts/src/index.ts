@@ -61,3 +61,4 @@ export * from './ai-provider';
 export * from './usage';
 export * from './model-hub';
 export * from './offline';
+export * from './knowledge';

@@ -30,3 +30,6 @@
 !offline_contracts.py
 !offline_handlers.py
 !model_comparison.py
+!knowledge_ingestion.py
+!knowledge_api.py
+!knowledge_worker.py

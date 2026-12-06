@@ -17,6 +17,7 @@ from pydantic import BaseModel, JsonValue, ValidationError
 
 from dashboard import DashboardSummary, read_dashboard_summary
 from offline_api import install_offline_routes
+from knowledge_api import install_knowledge_routes
 from model_hub import ModelHubError, ModelQuery
 from model_hub_api import HubDetail, HubPage, catalog_detail, catalog_page, hub_http_error
 from openrouter_catalog import Modality
@@ -411,6 +412,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
             raise HTTPException(503, "Catalog unavailable") from None
 
     install_offline_routes(app, credentials, authenticated_user, client)
+    install_knowledge_routes(app, credentials, authenticated_user, client)
     return app
 
 

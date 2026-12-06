@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { createSupabaseServerClient } from '@/server/supabase/server';
 import { offlineUiEnabled } from '@/server/ai/python-offline';
+import KnowledgeWorkspace from '@/components/app-shell/knowledge-workspace';
 import OfflineWorkspace from '@/components/app-shell/offline-workspace';
 import { navigationItems } from '@/components/app-shell/routes';
 
@@ -11,7 +12,10 @@ export default async function ModulePlaceholder({
   params: Promise<{ module: string }>;
 }) {
   const { module } = await params;
-  if ((module === 'chat' || module === 'compare') && offlineUiEnabled()) {
+  if (
+    (module === 'chat' || module === 'compare' || module === 'knowledge') &&
+    offlineUiEnabled()
+  ) {
     const supabase = await createSupabaseServerClient();
     const {
       data: { user },
@@ -27,8 +31,20 @@ export default async function ModulePlaceholder({
     const active = store.get('active-workspace')?.value;
     const member =
       memberships?.find((m) => m.workspace_id === active) ?? memberships?.[0];
-    if (error || !member || member.role === 'viewer')
+    if (
+      error ||
+      !member ||
+      (member.role === 'viewer' && module !== 'knowledge')
+    )
       return <p role="alert">An active writable workspace is required.</p>;
+    if (module === 'knowledge')
+      return (
+        <KnowledgeWorkspace
+          key={member.workspace_id}
+          workspaceId={member.workspace_id}
+          canWrite={member.role !== 'viewer'}
+        />
+      );
     return (
       <OfflineWorkspace
         key={member.workspace_id + module}

@@ -16,7 +16,9 @@ Bearer = Annotated[str | None, Security(APIKeyHeader(name="Authorization", schem
     description="Bearer followed by the caller's Supabase access token.",auto_error=False))]
 
 RPC_NAMES = {"create_offline_thread","list_offline_threads","submit_offline_run","list_offline_runs",
-             "read_offline_run","cancel_durable_job","cancel_offline_lane"}
+             "read_offline_run","cancel_durable_job","cancel_offline_lane",
+             "list_knowledge_documents","list_knowledge_ingests","list_knowledge_memories","queue_knowledge_ingest",
+             "search_knowledge_documents","match_knowledge_chunks","remember_preference","forget_knowledge_document","forget_preference"}
 
 
 async def rpc(upstream,headers,name,params,shape):

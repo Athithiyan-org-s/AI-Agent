@@ -672,12 +672,30 @@ export type Database = {
         };
         Returns: string;
       };
+      finish_knowledge_ingest: {
+        Args: {
+          p_fence: number;
+          p_id: string;
+          p_revision: string;
+          p_vectors: Json;
+          p_worker: string;
+        };
+        Returns: string;
+      };
       finish_own_profile_avatar_cleanup: {
         Args: { p_path: string };
         Returns: boolean;
       };
       finish_profile_avatar_cleanup_job: {
         Args: { p_path: string };
+        Returns: boolean;
+      };
+      forget_knowledge_document: {
+        Args: { p_document: string; p_workspace: string };
+        Returns: boolean;
+      };
+      forget_preference: {
+        Args: { p_memory: string; p_workspace: string };
         Returns: boolean;
       };
       heartbeat_durable_job: {
@@ -688,6 +706,29 @@ export type Database = {
           p_worker: string;
         };
         Returns: string;
+      };
+      list_knowledge_documents: {
+        Args: { p_workspace: string };
+        Returns: {
+          created_at: string;
+          expires_at: string;
+          id: string;
+          revision: string;
+          title: string;
+          visibility: string;
+        }[];
+      };
+      list_knowledge_ingests: { Args: { p_workspace: string }; Returns: Json };
+      list_knowledge_memories: {
+        Args: { p_workspace: string };
+        Returns: {
+          author_id: string;
+          content: string;
+          created_at: string;
+          expires_at: string;
+          id: string;
+          visibility: string;
+        }[];
       };
       list_offline_runs: {
         Args: { p_limit: number; p_thread: string; p_workspace: string };
@@ -700,6 +741,33 @@ export type Database = {
       mark_durable_job_effect: {
         Args: { p_fence: number; p_id: string; p_worker: string };
         Returns: string;
+      };
+      match_knowledge_chunks: {
+        Args: {
+          p_embedding: number[];
+          p_limit: number;
+          p_version: string;
+          p_workspace: string;
+        };
+        Returns: {
+          content: string;
+          distance: number;
+          document_id: string;
+          ordinal: number;
+          revision: string;
+          start_character: number;
+        }[];
+      };
+      queue_knowledge_ingest: {
+        Args: {
+          p_chunks: string[];
+          p_id: string;
+          p_media_type: string;
+          p_title: string;
+          p_visibility: string;
+          p_workspace: string;
+        };
+        Returns: Json;
       };
       read_ai_account_health: {
         Args: { p_account_id: string; p_provider_id: string };
@@ -726,6 +794,10 @@ export type Database = {
         Returns: Json;
       };
       read_durable_job: { Args: { p_id: string }; Returns: Json };
+      read_knowledge_ingest: {
+        Args: { p_fence: number; p_id: string; p_worker: string };
+        Returns: Json;
+      };
       read_model_hub_snapshot: {
         Args: { p_provider_id: string };
         Returns: Json;
@@ -739,8 +811,27 @@ export type Database = {
         Returns: Json;
       };
       reap_durable_jobs: { Args: { p_limit: number }; Returns: number };
+      register_knowledge_document: {
+        Args: {
+          p_chunks: string[];
+          p_media_type: string;
+          p_title: string;
+          p_visibility: string;
+          p_workspace: string;
+        };
+        Returns: string;
+      };
       reject_workspace_invitation: {
         Args: { invitation_token: string };
+        Returns: string;
+      };
+      remember_preference: {
+        Args: {
+          p_content: string;
+          p_retention_days: number;
+          p_visibility: string;
+          p_workspace: string;
+        };
         Returns: string;
       };
       resend_workspace_invitation: {
@@ -786,6 +877,16 @@ export type Database = {
       };
       reserve_profile_avatar: { Args: { p_path: string }; Returns: boolean };
       retire_profile_avatar: { Args: { p_path: string }; Returns: boolean };
+      search_knowledge_documents: {
+        Args: { p_limit: number; p_query: string; p_workspace: string };
+        Returns: {
+          content: string;
+          document_id: string;
+          ordinal: number;
+          revision: string;
+          start_character: number;
+        }[];
+      };
       store_ai_catalog_snapshot: { Args: { p_catalog: Json }; Returns: string };
       store_ai_direct_catalog_snapshot: {
         Args: { p_catalog: Json };

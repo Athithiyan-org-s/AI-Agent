@@ -63,7 +63,7 @@ export function offlineError(status: number) {
   );
 }
 
-async function sessionToken() {
+export async function sessionToken() {
   const supabase = await createSupabaseServerClient();
   const {
     data: { user },

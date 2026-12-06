@@ -26,7 +26,7 @@ Existing compatible supporting tools (pnpm, Turborepo, Tailwind, Zod, HTTPX, pyt
 
 Next.js owns rendering, browser sessions and a thin transitional BFF. Go owns ingress and high-concurrency routing; public clients use HTTPS and internal services use gRPC. Python owns domain policy, provider adapters, AI intelligence and durable execution; Go must not duplicate business policy. Rust owns isolated execution. PostgreSQL remains authoritative for identity, RLS, audit, durable jobs, usage and results; Redis coordinates cache and dispatch, never sole job or permission authority. Use outbox, idempotency and fencing. Training and GPU inference run separately with data permissions and resource limits.
 
-Phase 06 supports Gemini only, with the user's own API key, encrypted server-side credential references and independently verified strict-free eligibility. No 200+ model requirement, other hosted providers, aggregators or arbitrary endpoints in active scope. Preserve disabled legacy adapters and evidence.
+Phase 06 supports Gemini only, with the user's own API key, encrypted server-side credential references and independently verified strict-free eligibility. No 200+ model requirement, other hosted providers, aggregators or arbitrary endpoints in active scope. Preserve disabled legacy adapters and evidence. Initial live acceptance is limited to one eligible Gemini text model with a separately approved user-owned key. Additional eligible models do not become callable until individually validated and authorized.
 
 ## Delivery
 

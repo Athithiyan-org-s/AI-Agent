@@ -5,7 +5,7 @@ from uuid import uuid4
 
 import pytest
 
-from durable_worker import DurableWorker, JobFailure, WorkerStore, WorkerUnavailable
+from durable_worker import DurableWorker, JobCommitted, JobFailure, WorkerStore, WorkerUnavailable
 
 
 def fixture():
@@ -88,3 +88,17 @@ def test_lost_heartbeat_cancels_handler_and_never_finishes():
         return {"stale": True}
     assert asyncio.run(DurableWorker(WorkerStore(rpc), {"agent_run": handler}, lease_seconds=3).run_once())
     assert calls == ["claim_durable_job", "heartbeat_durable_job"]
+
+
+def test_atomic_handler_commit_is_not_finished_twice():
+    row = fixture()
+    row["kind"] = "knowledge_ingest"
+    calls = []
+    async def rpc(name, params):
+        calls.append((name, params))
+        return json.dumps(row).encode()
+    async def committed(_):
+        raise JobCommitted()
+    worker = DurableWorker(WorkerStore(rpc), {"knowledge_ingest": committed}, lease_seconds=3)
+    assert asyncio.run(worker.run_once())
+    assert [name for name, _ in calls] == ["claim_durable_job"]

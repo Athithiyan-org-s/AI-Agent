@@ -1653,6 +1653,79 @@
           }
         }
       }
+    },
+    "/v1/knowledge": {
+      "post": {
+        "summary": "Knowledge Command",
+        "operationId": "knowledge_command_v1_knowledge_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/KnowledgeList"
+                  },
+                  {
+                    "$ref": "#/components/schemas/KnowledgeIngest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/KnowledgeSearch"
+                  },
+                  {
+                    "$ref": "#/components/schemas/KnowledgeRemember"
+                  },
+                  {
+                    "$ref": "#/components/schemas/KnowledgeForget"
+                  }
+                ],
+                "title": "Body",
+                "discriminator": {
+                  "propertyName": "operation",
+                  "mapping": {
+                    "documents": "#/components/schemas/KnowledgeList",
+                    "ingests": "#/components/schemas/KnowledgeList",
+                    "memories": "#/components/schemas/KnowledgeList",
+                    "ingest": "#/components/schemas/KnowledgeIngest",
+                    "search": "#/components/schemas/KnowledgeSearch",
+                    "remember": "#/components/schemas/KnowledgeRemember",
+                    "forget_document": "#/components/schemas/KnowledgeForget",
+                    "forget_memory": "#/components/schemas/KnowledgeForget"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -1945,6 +2018,60 @@
         ],
         "title": "CatalogModel"
       },
+      "Citation": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Revision"
+          },
+          "ordinal": {
+            "type": "integer",
+            "maximum": 511,
+            "minimum": 0,
+            "title": "Ordinal"
+          },
+          "start_character": {
+            "type": "integer",
+            "maximum": 262143,
+            "minimum": 0,
+            "title": "Start Character"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 1024,
+            "title": "Content"
+          },
+          "distance": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1,
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "document_id",
+          "revision",
+          "ordinal",
+          "start_character",
+          "content"
+        ],
+        "title": "Citation"
+      },
       "DashboardSummary": {
         "properties": {
           "visible_workspace_count": {
@@ -2221,6 +2348,51 @@
         "type": "object",
         "required": ["sequence", "text"],
         "title": "Delta"
+      },
+      "Document": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 160,
+            "title": "Title"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": ["private", "workspace"],
+            "title": "Visibility"
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Revision"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "visibility",
+          "revision",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "Document"
       },
       "FixtureUsage": {
         "properties": {
@@ -2587,7 +2759,263 @@
         ],
         "title": "HubPage"
       },
+      "IngestStatus": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled",
+              "reconciliation_required"
+            ],
+            "title": "State"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["id", "document_id", "state"],
+        "title": "IngestStatus"
+      },
       "JsonValue": {},
+      "KnowledgeForget": {
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "operation": {
+            "type": "string",
+            "enum": ["forget_document", "forget_memory"],
+            "title": "Operation"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["workspace_id", "operation", "id"],
+        "title": "KnowledgeForget"
+      },
+      "KnowledgeIngest": {
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "operation": {
+            "type": "string",
+            "const": "ingest",
+            "title": "Operation"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": ["private", "workspace"],
+            "title": "Visibility"
+          },
+          "media_type": {
+            "type": "string",
+            "enum": ["text/plain", "text/markdown"],
+            "title": "Media Type"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 32768,
+            "minLength": 1,
+            "title": "Content"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "workspace_id",
+          "operation",
+          "id",
+          "title",
+          "visibility",
+          "media_type",
+          "content"
+        ],
+        "title": "KnowledgeIngest"
+      },
+      "KnowledgeList": {
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "operation": {
+            "type": "string",
+            "enum": ["documents", "ingests", "memories"],
+            "title": "Operation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["workspace_id", "operation"],
+        "title": "KnowledgeList"
+      },
+      "KnowledgeRemember": {
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "operation": {
+            "type": "string",
+            "const": "remember",
+            "title": "Operation"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Content"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": ["private", "workspace"],
+            "title": "Visibility"
+          },
+          "retention_days": {
+            "type": "integer",
+            "maximum": 90,
+            "minimum": 1,
+            "title": "Retention Days"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "workspace_id",
+          "operation",
+          "content",
+          "visibility",
+          "retention_days"
+        ],
+        "title": "KnowledgeRemember"
+      },
+      "KnowledgeResponse": {
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "documents",
+              "ingests",
+              "memories",
+              "ingest",
+              "search",
+              "remember",
+              "forget_document",
+              "forget_memory"
+            ],
+            "title": "Operation"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Document"
+                },
+                "type": "array"
+              },
+              {
+                "items": {
+                  "$ref": "#/components/schemas/IngestStatus"
+                },
+                "type": "array"
+              },
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Citation"
+                },
+                "type": "array"
+              },
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Memory"
+                },
+                "type": "array"
+              },
+              {
+                "$ref": "#/components/schemas/IngestStatus"
+              },
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "boolean"
+              }
+            ],
+            "title": "Data"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["operation", "data"],
+        "title": "KnowledgeResponse"
+      },
+      "KnowledgeSearch": {
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "operation": {
+            "type": "string",
+            "const": "search",
+            "title": "Operation"
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Query"
+          },
+          "method": {
+            "type": "string",
+            "enum": ["text", "vector"],
+            "title": "Method",
+            "default": "text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["workspace_id", "operation", "query"],
+        "title": "KnowledgeSearch"
+      },
       "Lane": {
         "properties": {
           "model_id": {
@@ -2740,6 +3168,51 @@
         "type": "object",
         "required": ["workspace_id", "role", "status", "workspaces"],
         "title": "Membership"
+      },
+      "Memory": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "author_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Author Id"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 1024,
+            "title": "Content"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": ["private", "workspace"],
+            "title": "Visibility"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "author_id",
+          "content",
+          "visibility",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "Memory"
       },
       "OpenRouterCatalog": {
         "properties": {
