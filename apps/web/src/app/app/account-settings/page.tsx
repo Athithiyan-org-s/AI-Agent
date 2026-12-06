@@ -74,8 +74,8 @@ export default function AccountSettings() {
             Request a password reset
           </Link>
           <p className="muted">
-            Email address changes and multi-factor authentication management
-            are not available yet.
+            Email address changes and multi-factor authentication management are
+            not available yet.
           </p>
         </section>
 
