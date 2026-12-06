@@ -121,3 +121,8 @@ First candidate 95a6e35baf3c7f4fa036baa2b84cc728a382773a: Python 717 passed with
 ### Combined Model Hub and worker foundation
 
 Worker candidate #80 at 207f142c781643afe6c464f461b7ce9a9f477fa2 contains the permanent CLI-generated durable worker migration and exact generated types. Database 47635344207 passed all 307 pgTAP assertions and real competing workers, concurrent idempotency, lease expiry, restart fencing, cancellation, bounded retry and effect reconciliation. Its only failure was generated parity, now corrected. This tree preserves #77 ff99c442c4d3de141922086970594e8f04f0d073 ancestry, both migrations, both disposable integration checks, and unioned generated signatures provisionally; combined generated parity and all four CI gates must verify. Domain integration remains pending.
+
+### Combined Model Hub / worker repair
+
+- `46dbbb13d94260213405de4d5fb292d91fe99f07`: Python, database (including real competing workers and generated-type parity), and hosted-runner checks passed. Application CI failed the Model Hub exact Provider label browser check; the other 10 private Python browser journeys passed.
+- Incorporated the exact Model Hub accessible label repair from `ccb0afa4c88276dd0a5f210e55b80a0a775011c9` without weakening the test. New combined candidate requires all four checks before acceptance.
