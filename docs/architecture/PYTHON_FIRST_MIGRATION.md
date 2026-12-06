@@ -144,3 +144,22 @@ request-size parity, live email/SMTP, hosted acceptance and strict-free
 provider entitlement remain open. Python writes remain disabled by default;
 no new executable provider, production deployment or hosted mutation is
 approved. No code or workflow changed in this documentation update.
+
+## Owner-approved development sequencing — 2026-12-06
+
+Proceed with Phase 06 through Phase 21 implementation now. Preserve all
+existing Phase 04 and 05 implementations, tests, open PRs and acceptance
+evidence. Their remaining final acceptance work is deferred until after
+Phase 21 implementation, not waived or marked complete.
+
+Development PRs and automated verification may continue without waiting
+for hosted/manual Phase 04/05 acceptance. Retain prerequisite security,
+tenant isolation, regression and phase-specific tests throughout.
+Development sequencing is not permission to merge or deploy. Before a
+production release, complete outstanding Phase 04/05 acceptance and the
+integrated Phase 21 release verification, subject to owner approval.
+
+The above sequencing supersedes the earlier requirement to finish
+Phase 04/05 final acceptance before migrating Phase 06–09. Reuse the
+existing Python migration checkpoints and maintain the approved Python-first
+architecture; no separate competing gateway is introduced.
