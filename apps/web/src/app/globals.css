@@ -763,7 +763,7 @@ kbd {
 .app-page {
   min-width: 0;
 }
-\n.app-content {
+.app-content {
   width: 100%;
   max-width: 90rem;
   margin-inline: auto;

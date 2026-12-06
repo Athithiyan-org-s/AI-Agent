@@ -2,8 +2,12 @@
 
 **Status:** Draft baseline for engineering review  
 **Related issue:** [#2 — Integrate 200+ Free AI Models](https://github.com/Athithiyan-org-s/AI-Agent/issues/2)  
-**Target branch:** `feat/ai-platform-foundation`  
-**Project alignment:** Coordinate implementation with the platform's Phase 06 AI Agent Runtime. This requirements package does not declare Phase 06 started or complete.
+**Target branch:** `Develop` (reviewed implementation branches)  
+**Project alignment:** Phase 06 provider gateway, Phase 07 model hub and Phases 08–09 chat/comparison; coordinate with Phase 10 agent runtime and the approved Python-first migration. This requirements package does not declare any phase verified.
+
+## Related product-wide requirements
+
+The broader multi-model workspace, agent collaboration, research, knowledge, MCP/tools, workflows, evaluation, privacy and developer ecosystem requirements are maintained in the [Competitor-Gap Requirements Addendum](../../product/COMPETITOR_GAP_REQUIREMENTS.md). This addendum extends existing issue ownership; it does not duplicate the provider/model requirements in this package.
 
 ## Purpose
 
