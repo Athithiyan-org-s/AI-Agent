@@ -726,6 +726,10 @@ export type Database = {
         Returns: Json;
       };
       read_durable_job: { Args: { p_id: string }; Returns: Json };
+      read_model_hub_preferences: {
+        Args: Record<PropertyKey, never>;
+        Returns: Json;
+      };
       read_model_hub_snapshot: {
         Args: { p_provider_id: string };
         Returns: Json;
@@ -818,6 +822,15 @@ export type Database = {
           p_workspace_id: string;
         };
         Returns: string;
+      };
+      update_model_hub_preferences: {
+        Args: {
+          p_action: string;
+          p_favorite: boolean;
+          p_model_id: string;
+          p_provider_id: string;
+        };
+        Returns: Json;
       };
       update_workspace_settings: {
         Args: {
