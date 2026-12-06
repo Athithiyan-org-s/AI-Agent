@@ -99,3 +99,7 @@ Phase 05 consolidation remediation: PR #45 previously passed 19 of 21
 browser tests; candidate fixes address the inert command trigger test
 and accessible visible-label spacing. Exact-head application and database
 CI must pass before merge consideration. Live acceptance remains open.
+
+## Product requirements addendum
+
+See the [competitor-gap requirements and existing issue crosswalk](product/COMPETITOR_GAP_REQUIREMENTS.md). Proposed requirements remain subject to owner review; phase statuses and implementation ownership are not changed by this link.
