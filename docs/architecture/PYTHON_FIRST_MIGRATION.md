@@ -117,3 +117,30 @@ The Python body limit is 64 KiB; request-size parity and full browser
 acceptance remain follow-ups. Workspace settings, invitations, avatars,
 provider migration and agent execution are not included in this slice.
 No hosted schema change, deployment or merge is authorized.
+
+## Consolidated foundation verification
+
+PR #46 has merged into Develop at `71fe828dcb5271dd9019426c797380b1503a63bd`.
+The post-merge Application and Database CI runs 47599876455 and 47599876434
+passed. PR #47 now targets Develop directly. Its synchronized source head
+`cc6acb2dab918172aa3f10bc07aab08f26133840` passed these hosted checks:
+
+- [Application CI 47599931979](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47599931979):
+  X64 and ARM64 validation, web suite 193 unit tests, 21 Playwright tests,
+  formatting, lint, typecheck and build.
+- [Database CI 47599931902](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47599931902):
+  migration replay, lint, 99 pgTAP assertions, generated types/typecheck,
+  disposable two-user Auth/RLS integration covering Python profile/workspace
+  reads and writes, and local cleanup.
+- [Python Core CI 47599931970](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47599931970):
+  pinned dependencies, dependency consistency, compile and 59 pytest cases.
+- Python PR check 47599936117 and hosted runner verification 47599936013
+  also passed. Application and Database evidence above is push evidence;
+  require fresh checks against the new Develop PR base on this docs update.
+
+This verifies the bounded implementation under disposable CI conditions,
+not live hosted acceptance. Browser-to-Python opt-in end-to-end parity,
+request-size parity, live email/SMTP, hosted acceptance and strict-free
+provider entitlement remain open. Python writes remain disabled by default;
+no new executable provider, production deployment or hosted mutation is
+approved. No code or workflow changed in this documentation update.
