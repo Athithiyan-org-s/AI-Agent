@@ -136,7 +136,6 @@ export type HubDetail = z.infer<typeof hubDetailSchema>;
 export type HubModel = z.infer<typeof hubModelSchema>;
 export type HubProvider = z.infer<typeof hubProviderSchema>;
 
-
 export const hubPreferenceIdentitySchema = z
   .object({ providerId: hubProviderSchema, modelId: hubModelIdSchema })
   .strict();

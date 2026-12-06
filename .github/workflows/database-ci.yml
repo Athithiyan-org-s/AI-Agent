@@ -41,21 +41,6 @@ jobs:
         uses: supabase/setup-cli@v3
         with:
           version: v2.stable
-      - name: Generate disposable Model Hub preference migration
-        if: github.head_ref == 'feat/polyglot-model-hub-preferences' || github.ref == 'refs/heads/feat/polyglot-model-hub-preferences'
-        run: |
-          test "${RUNNER_ENVIRONMENT:-}" = github-hosted
-          supabase migration new model_hub_preferences
-          generated="$(find supabase/migrations -name '*_model_hub_preferences.sql' -print)"
-          test -n "$generated"
-          cp supabase/staging/model_hub_preferences.sql "$generated"
-      - name: Preserve generated Model Hub preference migration
-        if: github.head_ref == 'feat/polyglot-model-hub-preferences' || github.ref == 'refs/heads/feat/polyglot-model-hub-preferences'
-        uses: actions/upload-artifact@v4
-        with:
-          name: model-hub-preferences-migration
-          path: supabase/migrations/*_model_hub_preferences.sql
-          if-no-files-found: error
       - name: Test disposable Supabase cleanup policy
         run: bash .github/scripts/test-stop-ci-supabase.sh
       - name: Start required local Supabase services

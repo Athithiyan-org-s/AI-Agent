@@ -13,11 +13,17 @@ function key(item: HubPreferenceIdentity) {
   return item.providerId + ':' + item.modelId;
 }
 
-async function requestPreferences(command?: HubPreferenceCommand, signal?: AbortSignal) {
+async function requestPreferences(
+  command?: HubPreferenceCommand,
+  signal?: AbortSignal,
+) {
   const response = await fetch('/api/ai/models/preferences', {
     method: command ? 'POST' : 'GET',
     ...(command
-      ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(command) }
+      ? {
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(command),
+        }
       : {}),
     cache: 'no-store',
     credentials: 'same-origin',
@@ -49,7 +55,9 @@ export default function ModelPreferences({
     void (async () => {
       try {
         const next = await requestPreferences(
-          providerId && modelId ? { providerId, modelId, action: 'view' } : undefined,
+          providerId && modelId
+            ? { providerId, modelId, action: 'view' }
+            : undefined,
           controller.signal,
         );
         if (generation.current === current) {
@@ -58,7 +66,9 @@ export default function ModelPreferences({
         }
       } catch {
         if (generation.current === current)
-          setError('Personal model preferences unavailable. Reload before retrying.');
+          setError(
+            'Personal model preferences unavailable. Reload before retrying.',
+          );
       } finally {
         clearTimeout(timeout);
         if (generation.current === current) setLoadedKey(viewKey);
@@ -77,7 +87,9 @@ export default function ModelPreferences({
     setError('');
     try {
       const next = await requestPreferences({
-        ...item, action: 'favorite', favorite: value,
+        ...item,
+        action: 'favorite',
+        favorite: value,
       });
       if (generation.current === current) setData(next);
     } catch {
@@ -89,7 +101,8 @@ export default function ModelPreferences({
   }
 
   const pending = busy || loadedKey !== viewKey;
-  const isFavorite = viewed && data?.favorites.some((item) => key(item) === key(viewed));
+  const isFavorite =
+    viewed && data?.favorites.some((item) => key(item) === key(viewed));
   return (
     <section className={styles.tile} aria-label="Personal model preferences">
       <h3>Personal model preferences</h3>
@@ -103,7 +116,9 @@ export default function ModelPreferences({
           disabled={pending || !data || !!error}
           onClick={() => void favorite(viewed, !isFavorite)}
         >
-          {isFavorite ? 'Remove current favorite' : 'Save current model as favorite'}
+          {isFavorite
+            ? 'Remove current favorite'
+            : 'Save current model as favorite'}
         </button>
       )}
       <section aria-label="Favorite models">
@@ -111,12 +126,20 @@ export default function ModelPreferences({
         {!data?.favorites.length && <p>No saved models.</p>}
         {data?.favorites.map((item) => (
           <div key={key(item)}>
-            <button className="button-secondary" type="button" disabled={busy}
-              onClick={() => onOpen(item)}>
+            <button
+              className="button-secondary"
+              type="button"
+              disabled={busy}
+              onClick={() => onOpen(item)}
+            >
               Open favorite {item.providerId} / {item.modelId}
             </button>
-            <button className="button-secondary" type="button" disabled={pending || !!error}
-              onClick={() => void favorite(item, false)}>
+            <button
+              className="button-secondary"
+              type="button"
+              disabled={pending || !!error}
+              onClick={() => void favorite(item, false)}
+            >
               Remove favorite {item.providerId} / {item.modelId}
             </button>
           </div>
@@ -127,8 +150,14 @@ export default function ModelPreferences({
         {!data?.recent.length && <p>No recent views.</p>}
         {data?.recent.map((item) => (
           <div key={key(item)}>
-            <button className="button-secondary" type="button" disabled={busy}
-              onClick={() => onOpen({ providerId: item.providerId, modelId: item.modelId })}>
+            <button
+              className="button-secondary"
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                onOpen({ providerId: item.providerId, modelId: item.modelId })
+              }
+            >
               Open recent {item.providerId} / {item.modelId}
             </button>
             <time dateTime={item.viewedAt}>{item.viewedAt}</time>

@@ -30,6 +30,7 @@ select set_config('request.jwt.claim.sub','a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1'
 select is(jsonb_array_length(public.update_model_hub_preferences('openrouter','fixture/preference:free','favorite',false)->'favorites'),0,'favorite removed');
 select is(jsonb_array_length(public.read_model_hub_preferences()->'recent'),1,'view retained');
 reset role;
+select set_config('request.jwt.claim.sub','',true);
 update public.workspace_members set status='revoked' where user_id='a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
 set local role authenticated;
 select set_config('request.jwt.claim.sub','a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1',true);

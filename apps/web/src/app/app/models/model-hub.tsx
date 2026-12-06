@@ -90,7 +90,11 @@ function failure(status: number) {
   return 'The model registry is unavailable or stale. Try again later.';
 }
 
-export default function ModelHubClient({ preferencesEnabled = false }: { preferencesEnabled?: boolean }) {
+export default function ModelHubClient({
+  preferencesEnabled = false,
+}: {
+  preferencesEnabled?: boolean;
+}) {
   const [filters, setFilters] = useState<Filters>(initial);
   const [query, setQuery] = useState<Query>({ ...initial, offset: 0 });
   const [result, setResult] = useState<{
@@ -98,7 +102,10 @@ export default function ModelHubClient({ preferencesEnabled = false }: { prefere
     data?: HubPage;
     error?: string;
   } | null>(null);
-  const [selected, setSelected] = useState<Pick<HubModel, 'providerId' | 'providerModelId'> | null>(null);
+  const [selected, setSelected] = useState<Pick<
+    HubModel,
+    'providerId' | 'providerModelId'
+  > | null>(null);
   const [detail, setDetail] = useState<{
     selected: Pick<HubModel, 'providerId' | 'providerModelId'>;
     data?: HubDetail;
@@ -362,12 +369,19 @@ export default function ModelHubClient({ preferencesEnabled = false }: { prefere
       )}
       {preferencesEnabled && (
         <ModelPreferences
-          viewed={currentDetail?.data ? {
-            providerId: currentDetail.data.metadata.providerId,
-            modelId: currentDetail.data.metadata.providerModelId,
-          } : null}
+          viewed={
+            currentDetail?.data
+              ? {
+                  providerId: currentDetail.data.metadata.providerId,
+                  modelId: currentDetail.data.metadata.providerModelId,
+                }
+              : null
+          }
           onOpen={(item: HubPreferenceIdentity) =>
-            setSelected({ providerId: item.providerId, providerModelId: item.modelId })
+            setSelected({
+              providerId: item.providerId,
+              providerModelId: item.modelId,
+            })
           }
         />
       )}

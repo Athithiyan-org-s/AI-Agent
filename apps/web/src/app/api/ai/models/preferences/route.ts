@@ -10,7 +10,12 @@ export const dynamic = 'force-dynamic';
 
 function fail(status: number) {
   return Response.json(
-    { error: { code: 'PREFERENCES_UNAVAILABLE', message: 'Request not completed.' } },
+    {
+      error: {
+        code: 'PREFERENCES_UNAVAILABLE',
+        message: 'Request not completed.',
+      },
+    },
     { status, headers: { 'Cache-Control': 'no-store' } },
   );
 }
@@ -27,9 +32,15 @@ async function preferences(request: Request, write: boolean) {
     return fail(403);
   try {
     const supabase = await createSupabaseServerClient();
-    const { data: { user }, error } = await supabase.auth.getUser();
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser();
     if (error || !user?.email_confirmed_at) return fail(401);
-    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+    const {
+      data: { session },
+      error: sessionError,
+    } = await supabase.auth.getSession();
     if (sessionError || session?.user.id !== user.id) return fail(401);
     let body: string | undefined;
     if (write) {
@@ -44,7 +55,10 @@ async function preferences(request: Request, write: boolean) {
       }
     }
     const response = await fetch(
-      new URL('/v1/models/preferences', privateCoreOrigin(process.env.PYTHON_CORE_URL ?? '')),
+      new URL(
+        '/v1/models/preferences',
+        privateCoreOrigin(process.env.PYTHON_CORE_URL ?? ''),
+      ),
       {
         method: write ? 'POST' : 'GET',
         headers: {
@@ -58,12 +72,19 @@ async function preferences(request: Request, write: boolean) {
       },
     );
     if (response.status !== 200)
-      return fail([400, 401, 403, 404, 413].includes(response.status) ? response.status : 503);
+      return fail(
+        [400, 401, 403, 404, 413].includes(response.status)
+          ? response.status
+          : 503,
+      );
     const parsed = hubPreferencesSchema.safeParse(
       JSON.parse(await boundedText(response, 128 * 1024)),
     );
     if (!parsed.success) return fail(502);
-    return Response.json({ data: parsed.data }, { headers: { 'Cache-Control': 'no-store' } });
+    return Response.json(
+      { data: parsed.data },
+      { headers: { 'Cache-Control': 'no-store' } },
+    );
   } catch {
     return fail(503);
   }
