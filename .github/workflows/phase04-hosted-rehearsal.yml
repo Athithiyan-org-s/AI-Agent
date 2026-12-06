@@ -1,0 +1,22 @@
+name: Phase 04 historical upgrade rehearsal
+on:
+  push:
+    branches: [fix/phase04-hosted-rehearsal]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v3
+        with:
+          version: v2.stable
+      - name: Check script syntax
+        run: bash -n .github/scripts/rehearse-phase04-hosted-upgrade.sh
+      - name: Rehearse known history with synthetic data on isolated local Supabase
+        run: bash .github/scripts/rehearse-phase04-hosted-upgrade.sh

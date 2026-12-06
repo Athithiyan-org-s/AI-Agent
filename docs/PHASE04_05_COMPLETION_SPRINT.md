@@ -1,6 +1,6 @@
 # Phase 04–05 completion sprint
 
-Status: Previous candidate verified in disposable CI; real cleanup worker integration acceptance pending.
+Status: Foundation implementation merged and verified in disposable CI; hosted acceptance pending.
 
 ## Scope and evidence
 
@@ -107,3 +107,17 @@ by pgTAP; the new integration exercises a retired object, not elapsed
 real-time expiry or hosted scheduling. Hosted migration reconciliation,
 scheduler configuration, live email delivery and manual accessibility
 acceptance remain open. No hosted mutation, deployment or merge.
+
+## Merged verification and hosted rehearsal
+
+PR #53 exact head `de19587b6931ffda459478397f4ac1b577304b03`
+passed all seven workflows, including the real cleanup endpoint
+integration (206 web unit tests, 25 production-mode browser tests,
+119 pgTAP assertions and 59 Python tests). It was merged as
+`e6ee5b00f978eda1bfe4f2651cdb51d82e7048cd`, with the identical tested tree.
+Post-merge Application CI 47615040024, Database CI 47615039966 and
+Python Core CI 47615039963 all passed.
+
+Stage 5 is complete. See the [hosted upgrade rehearsal](PHASE04_HOSTED_UPGRADE_REHEARSAL.md)
+for the isolated Stage 6 regression and explicit remaining hosted
+reconciliation/rollout gates. Do not mark either phase fully complete.
