@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { createClient, discover, getUser, membership } = vi.hoisted(() => ({
   createClient: vi.fn(),
@@ -15,6 +15,15 @@ vi.mock('@/server/ai/catalog', () => ({
   providerCatalog: { discover },
 }));
 
+const { readRegistry } = vi.hoisted(() => ({ readRegistry: vi.fn() }));
+vi.mock('@/server/ai/registry', () => ({ readRegistry }));
+vi.mock('@/server/env.server', () => ({
+  getServerEnv: () => ({
+    AI_PERSISTENT_CATALOG_ENABLED:
+      process.env.AI_PERSISTENT_CATALOG_ENABLED === 'true',
+  }),
+}));
+
 import { GET } from './route';
 
 function request(query = '') {
@@ -24,6 +33,7 @@ function request(query = '') {
 describe('authenticated provider discovery', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.stubEnv('AI_PERSISTENT_CATALOG_ENABLED', 'false');
     getUser.mockResolvedValue({
       data: {
         user: { id: 'test-user', email_confirmed_at: '2026-12-05' },
@@ -61,6 +71,24 @@ describe('authenticated provider discovery', () => {
         },
       ],
     });
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('uses persistent storage without live fallback when enabled', async () => {
+    vi.stubEnv('AI_PERSISTENT_CATALOG_ENABLED', 'true');
+    readRegistry.mockResolvedValueOnce(await discover());
+    discover.mockClear();
+    const response = await GET(request());
+    expect(response.status).toBe(200);
+    expect((await response.json()).data.catalogSource).toBe('registry');
+    expect(readRegistry).toHaveBeenCalledTimes(1);
+    expect(discover).not.toHaveBeenCalled();
+    readRegistry.mockRejectedValueOnce(new Error('stale'));
+    expect((await GET(request())).status).toBe(503);
+    expect(discover).not.toHaveBeenCalled();
   });
 
   it('blocks unauthenticated and unverified accounts before discovery', async () => {

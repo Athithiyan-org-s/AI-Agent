@@ -31,7 +31,7 @@ export const aiModelSchema = z.object({
   contextWindow: z.number().int().positive().nullable(),
   accessClass: aiAccessClassSchema,
   catalogZeroPriceCandidate: z.boolean(),
-  discoveredAt: z.string().datetime(),
+  discoveredAt: z.string().datetime({ offset: true }),
   evidenceUrl: z.string().url(),
   verificationStatus: z.literal('unknown'),
   freeEligible: z.literal(false),
@@ -40,7 +40,7 @@ export const aiModelSchema = z.object({
 });
 
 export const aiCatalogSchema = z.object({
-  discoveredAt: z.string().datetime(),
+  discoveredAt: z.string().datetime({ offset: true }),
   totalDiscovered: z.number().int().nonnegative(),
   zeroPriceCandidates: z.number().int().nonnegative(),
   verifiedHostedFree: z.literal(0),

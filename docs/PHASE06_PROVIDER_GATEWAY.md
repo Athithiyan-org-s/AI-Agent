@@ -85,3 +85,40 @@ from paid or funded-account offerings. No quota value in the fixture
 represents a provider guarantee. Supabase's [Data API security guidance](https://supabase.com/docs/guides/api/securing-your-api)
 requires explicit grants together with RLS; both are included. No hosted
 changes or inference calls were made.
+
+## Third implementation slice — persistent refresh and registry reads
+
+Run 47544706693 generated
+`20261205165445_phase06_provider_registry.sql`, applied the draft schema and
+passed database lint. pgTAP stopped at a duplicate personal workspace fixture
+because signup provisions one automatically. The fixture now reuses that
+workspace; the migration is committed at the exact CLI-generated path and
+temporary migration generation is removed. New assertions cover a fresh
+snapshot read, empty registry, RPC authorization, and publication cooldown
+(24 planned assertions). The previous formatting error is corrected in source.
+Re-run all checks before claiming verified migration acceptance.
+
+Persistent catalog mode is opt-in via server-only
+`AI_PERSISTENT_CATALOG_ENABLED=true`. The dedicated internal POST route
+`/api/internal/ai/catalog/refresh` requires a separately configured
+`AI_CATALOG_REFRESH_SECRET` of at least 32 characters. Generate and keep it
+in the approved secret store; do not put a value in source or send it to
+browser clients. A trusted operator or future scheduler may call the route
+with a Bearer header; do not expose the credential to untrusted CI or
+configure a live scheduler before approval. The server obtains the fixed
+public catalog itself; request bodies are not used. The RPC publishes one
+atomic snapshot, serializes publication, and rejects a second refresh
+within five minutes. The read RPC returns only public discovery metadata,
+never account/evidence/reservation records.
+
+Authenticated GET /api/ai/models now reads the registry when opted in and
+returns 503 if the latest snapshot is missing or older than 15 minutes. It
+does not silently fall back to live discovery. Default mode retains the
+original live catalog route. Both modes report zero verified hosted-free
+models and disable inference. Existing server-only service-role client is
+used only after authorization. Two RPC declarations are added to the checked
+in database type file as provisional interface declarations; Database CI
+regenerates and typechecks the full schema, which remains to be reconciled
+with the repository. No hosted mutation, credential change or scheduler
+creation occurred. Full upstream response validation, retention, actual
+account verification, concurrency acceptance and direct adapters are pending.

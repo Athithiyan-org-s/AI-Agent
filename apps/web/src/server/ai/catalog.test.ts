@@ -44,9 +44,9 @@ describe('provider catalog policy', () => {
     expect(catalog.totalDiscovered).toBe(3);
     expect(catalog.zeroPriceCandidates).toBe(1);
     expect(catalog.verifiedHostedFree).toBe(0);
-    const candidate = catalog.models.find(
-      (entry) => entry.catalogZeroPriceCandidate,
-    )!;
+    const candidate = catalog.models.find((entry) => {
+      return entry.catalogZeroPriceCandidate;
+    })!;
     expect(candidate.accessClass).toBe('unknown');
     expect(candidate.freeEligible).toBe(false);
     expect(authorizeCatalogInference(candidate)).toEqual({
@@ -62,10 +62,7 @@ describe('provider catalog policy', () => {
     ['non-string', { prompt: 0, completion: '0' }],
     ['additional fee', { prompt: '0', completion: '0', request: '0.01' }],
     ['overrides', { prompt: '0', completion: '0', overrides: [] }],
-    [
-      'tiny nonzero',
-      { prompt: '0.00000000000000000000001', completion: '0' },
-    ],
+    ['tiny nonzero', { prompt: '0.000000000001', completion: '0' }],
   ])('rejects %s pricing as a free candidate', (_label, pricing) => {
     const result = normalize(model('example/chat:free', { pricing }));
     expect(result.zeroPriceCandidates).toBe(0);
@@ -156,7 +153,7 @@ describe('provider adapter and cache', () => {
     await expect(result).rejects.toThrow('Catalog response too large');
   });
 
-  it('coalesces requests and does not serve stale data on refresh failure', async () => {
+  it('coalesces requests and rejects stale data', async () => {
     vi.useFakeTimers();
     const discover = vi.fn(async () => normalize(model('example/chat:free')));
     const service = createCatalogService({

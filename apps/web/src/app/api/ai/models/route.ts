@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { requestIdFor } from '@/server/http';
 import { createSupabaseServerClient } from '@/server/supabase/server';
 import { providerCatalog } from '@/server/ai/catalog';
+import { getServerEnv } from '@/server/env.server';
+import { readRegistry } from '@/server/ai/registry';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,7 +49,10 @@ export async function GET(request: Request) {
     if (!query.success) {
       return error('INVALID_QUERY', 'Invalid catalog pagination.', 400);
     }
-    const catalog = await providerCatalog.discover();
+    const persistent = getServerEnv().AI_PERSISTENT_CATALOG_ENABLED;
+    const catalog = persistent
+      ? await readRegistry()
+      : await providerCatalog.discover();
     const { offset, limit, candidatesOnly } = query.data;
     const filtered =
       candidatesOnly === 'true'
@@ -60,6 +65,7 @@ export async function GET(request: Request) {
         zeroPriceCandidates: catalog.zeroPriceCandidates,
         verifiedHostedFree: catalog.verifiedHostedFree,
         inferenceEnabled: false,
+        catalogSource: persistent ? 'registry' : 'live-discovery',
         models: filtered.slice(offset, offset + limit),
         nextOffset: offset + limit < filtered.length ? offset + limit : null,
       },

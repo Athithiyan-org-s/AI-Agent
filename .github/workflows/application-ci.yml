@@ -33,8 +33,6 @@ jobs:
       - uses: supabase/setup-cli@v3
         with:
           version: v2.stable
-      - name: Generate temporary Phase 06 registry migration
-        run: bash .github/scripts/prepare-phase06-registry.sh
       - name: Test disposable Supabase cleanup policy
         run: bash .github/scripts/test-stop-ci-supabase.sh
       - name: Start disposable Supabase and apply migrations
