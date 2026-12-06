@@ -33,3 +33,7 @@ jobs:
       - run: python -m pytest -q
       - name: Verify private API container builds
         run: docker build -t core-api-ci .
+      - name: Verify offline provider intelligence is packaged
+        run: >-
+          docker run --rm --network none --entrypoint python core-api-ci
+          -c 'import provider_retry, provider_routing, provider_health'
