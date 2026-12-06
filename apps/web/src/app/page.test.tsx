@@ -6,6 +6,8 @@ describe('home page', () => {
     render(<HomePage />);
     const brand = screen.getByRole('link', { name: 'ThinkFrame home' });
     expect(brand).toHaveAttribute('href', '/');
+    expect(brand).toHaveTextContent('ThinkFrame');
+    expect(screen.getByText('Think beyond boundaries.')).toBeVisible();
     expect(brand.querySelector('.logo-mark')).toHaveAttribute(
       'aria-hidden',
       'true',

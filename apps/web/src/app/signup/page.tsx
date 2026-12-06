@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { BrandLink } from '@/components/brand/brand-link';
+import { brand } from '@/lib/brand';
 import { useState } from 'react';
 import { safeNextPath } from '@/server/auth-redirect';
 import { createSupabaseBrowserClient } from '@/server/supabase/browser';
@@ -95,7 +96,7 @@ export default function Signup() {
       <section className="auth-card">
         <BrandLink />
         <h1>Create your account</h1>
-        <p className="muted">Start your personal AI workspace.</p>
+        <p className="muted">Start your personal {brand.name} workspace.</p>
         <form className="auth-form" onSubmit={submit}>
           <label>
             Full name

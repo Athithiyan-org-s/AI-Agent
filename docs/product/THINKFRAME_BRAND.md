@@ -2,6 +2,9 @@
 
 Status: Implemented in review branch; verification pending.
 
+The user-facing product name is **ThinkFrame**. The former generic product
+name AI Agent Platform is retained only in historical context.
+
 The owner selected ThinkFrame and supplied a reference mark consisting of four
 open frame corners and a central four-point sparkle, with midnight navy and
 electric blue. The web app uses a vector recreation of the reference's dark
@@ -13,8 +16,13 @@ app icon, not the full raster presentation board.
 - Navy: `#0A1D45`; blue: `#0875FF`; white: `#FFFFFF`.
 - `BrandLink`: accessible product wordmark and decorative icon, with distinct
   destinations for public pages and the authenticated workspace.
+- `apps/web/src/lib/brand.ts`: shared product name, tagline, description and
+  icon path for application code.
 - Browser metadata: ThinkFrame application name, page-title template and SVG
   favicon.
+- Landing-page tagline, signup copy and workspace header use the shared brand.
+- Invitation email subjects identify ThinkFrame. The actual sender remains
+  operator-configured through `INVITATION_FROM_EMAIL`.
 
 Keep the logo proportions and use the existing responsive and light/dark
 design system. The tagline is “Think beyond boundaries.” The product
@@ -26,6 +34,8 @@ name is rendered as real text, rather than a raster image.
   navigation screens, including the mobile drawer and collapsed desktop sidebar.
 - Brand links retain their home/dashboard destinations and accessible names.
 - Browser tabs show ThinkFrame and the matching favicon.
+- Product metadata, public copy and invitation subjects agree with the
+  shared product name.
 - Existing authentication, navigation, theming and workspace behavior is preserved.
 - Application CI must pass formatting, lint, type checking, unit tests, build and
   browser checks. Visual acceptance on light/dark and mobile/desktop remains
@@ -36,4 +46,6 @@ name is rendered as real text, rather than a raster image.
 No package, database, repository, environment-variable or API identifier is
 renamed. No global theme redesign, native app release, hosted changes or
 deployment is included. The owner must confirm trademark and domain clearance
-before public launch.
+before public launch. Hosted Supabase Auth email templates, verified sender
+names and domains must be reviewed during hosted acceptance; this branch
+makes no live email configuration changes.

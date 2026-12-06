@@ -1,3 +1,5 @@
+import { brand } from '@/lib/brand';
+
 export type InvitationEmail = {
   to: string;
   workspaceName: string;
@@ -62,7 +64,7 @@ class ResendInvitationProvider implements InvitationEmailProvider {
       body: JSON.stringify({
         from: this.from,
         to: [input.to],
-        subject: 'Invitation to ' + input.workspaceName,
+        subject: `${brand.name}: Invitation to ${input.workspaceName}`,
         html,
       }),
     });

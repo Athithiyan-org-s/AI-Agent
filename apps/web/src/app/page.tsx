@@ -1,4 +1,5 @@
 import { BrandLink } from '@/components/brand/brand-link';
+import { brand } from '@/lib/brand';
 import { Badge, Button, Card } from '@ai-platform/ui';
 const features = [
   ['Model freedom', 'Connect the providers and models you choose.'],
@@ -24,7 +25,7 @@ export default function Home() {
         </header>
         <section className="grid flex-1 items-center gap-14 py-20 lg:grid-cols-2">
           <div>
-            <p className="eyebrow">A new kind of AI workspace</p>
+            <p className="eyebrow">{brand.tagline}</p>
             <h1 className="mt-6 text-5xl font-semibold tracking-tight sm:text-7xl">
               Your AI stack.
               <br />

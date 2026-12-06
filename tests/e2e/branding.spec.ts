@@ -11,6 +11,11 @@ test('ThinkFrame branding and favicon render on public pages', async ({
 
   await page.goto('/');
   await expect(page).toHaveTitle('ThinkFrame');
+  await expect(page.locator('meta[name="application-name"]')).toHaveAttribute(
+    'content',
+    'ThinkFrame',
+  );
+  await expect(page.getByText('Think beyond boundaries.')).toBeVisible();
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute(
     'href',
     '/brand/thinkframe.svg',
@@ -20,6 +25,7 @@ test('ThinkFrame branding and favicon render on public pages', async ({
     await page.goto(path);
     const brand = page.getByRole('link', { name: 'ThinkFrame home' });
     await expect(brand).toBeVisible();
+    await expect(brand).toHaveText('ThinkFrame');
     await expect(brand).toHaveAttribute('href', '/');
     await expect(brand.locator('.logo-mark')).toHaveCSS(
       'background-image',

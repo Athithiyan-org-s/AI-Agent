@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { BrandLink } from '@/components/brand/brand-link';
+import { brand } from '@/lib/brand';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   useCallback,
@@ -824,7 +825,7 @@ export function AppShell({
         >
           <div className="page-title-row">
             <div>
-              <p className="page-eyebrow">AI workspace</p>
+              <p className="page-eyebrow">{brand.name} workspace</p>
               <h1>{title}</h1>
             </div>
             {pathname === '/app' && (

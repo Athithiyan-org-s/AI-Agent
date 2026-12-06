@@ -31,7 +31,7 @@ describe('invitation email provider', () => {
 
   it('sends through Resend using server-only credentials', async () => {
     vi.stubEnv('RESEND_API_KEY', 'synthetic-test-key');
-    vi.stubEnv('INVITATION_FROM_EMAIL', 'AI Agent <no-reply@example.test>');
+    vi.stubEnv('INVITATION_FROM_EMAIL', 'ThinkFrame <no-reply@example.test>');
     const fetchMock = vi.fn().mockResolvedValue({ ok: true });
     vi.stubGlobal('fetch', fetchMock);
 
@@ -45,6 +45,9 @@ describe('invitation email provider', () => {
       'https://api.resend.com/emails',
       expect.objectContaining({
         method: 'POST',
+        body: expect.stringContaining(
+          '"subject":"ThinkFrame: Invitation to Example workspace"',
+        ),
         signal: expect.any(AbortSignal),
         headers: expect.objectContaining({
           Authorization: 'Bearer synthetic-test-key',
@@ -55,7 +58,7 @@ describe('invitation email provider', () => {
 
   it('surfaces provider failures without exposing credentials', async () => {
     vi.stubEnv('RESEND_API_KEY', 'synthetic-test-key');
-    vi.stubEnv('INVITATION_FROM_EMAIL', 'AI Agent <no-reply@example.test>');
+    vi.stubEnv('INVITATION_FROM_EMAIL', 'ThinkFrame <no-reply@example.test>');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }));
     await expect(deliverInvitation(invitation)).rejects.toThrow(
       'Invitation email provider rejected the request',
