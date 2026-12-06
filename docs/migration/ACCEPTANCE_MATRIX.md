@@ -1,6 +1,6 @@
 # Python-first migration acceptance matrix
 
-Checkpoint: accepted migration SHA 12fac75240c29add98c5bfe7d617c00b6a00da1a. PR #49 stays draft. Verified means actual applicable checks passed for the accepted offline slice; full product requirements and production release gates are tracked separately.
+Checkpoint: accepted migration SHA beebbf3d06cafff51a83005443bf490efa78030f. PR #49 stays draft. Verified means actual applicable checks passed for the accepted offline slice; full product requirements and production release gates are tracked separately.
 
 | Workstream                              | Domain implementation | Database persistence | Private API     | Shared contracts | Application bridge | Frontend        | Security             | Unit tests           | Integration tests    | Browser tests        | Exact-head hosted CI | Migration integration | External release gates |
 | --------------------------------------- | --------------------- | -------------------- | --------------- | ---------------- | ------------------ | --------------- | -------------------- | -------------------- | -------------------- | -------------------- | -------------------- | --------------------- | ---------------------- |
@@ -29,7 +29,7 @@ Checkpoint: accepted migration SHA 12fac75240c29add98c5bfe7d617c00b6a00da1a. PR 
 
 These rows track the broader product mandate, not merely the accepted migration slices. All remain externally gated for production deployment and real inference/effects as applicable.
 
-- Phase 07 Model Hub: Implementing. Read-only registry integrated #77; favorites, recent views, custom endpoints/configuration, pricing provenance outstanding.
+- Phase 07 Model Hub: Implementing. Read-only registry integrated #77; favorites and recent views candidate #82 awaits CI/artifact recovery; custom endpoints/configuration and pricing provenance outstanding.
 - Phase 08 Chat: Implementing. Durable synthetic Chat #76 integrated; organization and editing, attachments, export/sharing, retrieval/tools outstanding.
 - Phase 09 Comparison: Implementing. Offline comparison #76 integrated; metrics, ratings, advisory and user-controlled synthesis outstanding.
 - Phase 10 Agent Studio: Implementing. PR #74 bounded plans; persistence, private APIs, worker handler and Studio missing.

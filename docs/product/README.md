@@ -1,4 +1,7 @@
-# Product Requirements
+# ThinkFrame Product Requirements
+
+- [ThinkFrame product identity](THINKFRAME_BRAND.md) — product name, tagline,
+  logo assets and branding acceptance criteria.
 
 ## Current product-wide requirements
 

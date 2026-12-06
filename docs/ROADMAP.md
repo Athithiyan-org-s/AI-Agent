@@ -42,12 +42,12 @@ Real implementation, tests, relevant build/lint checks, verified functionality, 
 04 Authentication/workspaces — **Partially complete.** Hosted migrations 004 and 009–014 applied. Signup/sign-in/callback, verification resend, recovery/reset, profile/avatar, workspaces, settings, membership roles, invitation lifecycle, audit, digest-only tokens, rotation, durable expiry and DB resend cooldown implemented. Public privileged RPCs are SECURITY INVOKER wrappers; private SECURITY DEFINER implementations have empty search paths and constrained grants. Hosted RLS/RPC checks passed; security and health advisors have zero findings. Application CI and Database CI passed on source snapshot 6f28473 (runs 46139799192 and 46139799244). Application CI includes 38 unit tests and 5 Playwright browser smoke tests; Database CI includes migration replay, DB lint, pgTAP and generated-type/application type-check. Live hosted Auth/SMTP, real Resend delivery and account-to-account browser journeys remain unverified. Vercel deployment is deferred by owner for the final hosting pass.
 05 App shell/design system — **Partially complete under owner-approved sequencing exception.** Shell implementation and 61 unit tests exist; on remediation commit `5cdbe84` format/lint/typecheck, 61 unit tests, build, and all 6 Playwright smoke tests passed; database CI also passed on that SHA (a parallel DB run had an environment port collision). Authenticated responsive checks at six widths and rendered accessibility/contrast verification remain outstanding. Authenticated responsive checks at six widths and rendered accessibility/contrast verification remain outstanding. See `docs/PHASE05_IMPLEMENTATION.md`.
 06 Provider gateway — In Progress (see [consolidated report](PHASE06_CONSOLIDATED_IMPLEMENTATION.md)).
-07 Model Hub — Not Started.
-08 Chat — Not Started.
-09 Compare/routing — Not Started.
-10 Agent runtime — Not Started.
+07 Model Hub — In Progress; read-only Python registry and authenticated browser verified, full product requirements remain.
+08 Chat — In Progress; durable offline Chat accepted, full product requirements and live inference remain.
+09 Compare/routing — In Progress; durable offline comparison accepted, full metrics/evaluation requirements remain.
+10 Agent runtime — In Progress; bounded plan candidate exists, full runtime and Agent Studio remain.
 11 Tools/approvals — Not Started.
-12 Knowledge/memory — Not Started.
+12 Knowledge/memory — In Progress; durable knowledge application candidate under repair.
 13 Multi-agent — Not Started.
 14 Workflow automation — Not Started.
 15 Productivity studios — Not Started.
@@ -115,3 +115,11 @@ Phase 06 scoped quota and bounded recovery follow-up: implementation
 candidate on PR #72, with exact-head CI pending. No live execution,
 hosted migration or scheduler activation is authorized. The provider
 scope is not a claim of verified free model availability.
+
+## ThinkFrame product name and visual identity
+
+The ThinkFrame product rename and web branding are implemented in a dedicated
+review branch. See
+[ThinkFrame brand assets and acceptance criteria](product/THINKFRAME_BRAND.md).
+Application CI and rendered visual acceptance are required before release. No
+phase completion statuses or backend migration gates change.

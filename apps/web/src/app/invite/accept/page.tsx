@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { BrandLink } from '@/components/brand/brand-link';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
@@ -51,6 +52,7 @@ export default function AcceptInvitation() {
   return (
     <main className="auth-shell">
       <section className="auth-card">
+        <BrandLink />
         <h1>Workspace invitation</h1>
         <p>Sign in with the email address invited to this workspace.</p>
         <p className="muted">

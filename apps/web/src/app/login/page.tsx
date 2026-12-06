@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { BrandLink } from '@/components/brand/brand-link';
 import { useEffect, useState } from 'react';
 import { createSupabaseBrowserClient } from '@/server/supabase/browser';
 import { safeNextPath } from '@/server/auth-redirect';
@@ -40,7 +41,7 @@ export default function Login() {
   return (
     <main className="auth-shell">
       <section className="auth-card">
-        <Link href="/">✦ AI Agent Platform</Link>
+        <BrandLink />
         <h1>Sign in</h1>
         <form
           className="auth-form"
