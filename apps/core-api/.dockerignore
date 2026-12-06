@@ -11,6 +11,7 @@
 !gemini_catalog.py
 !provider_contracts.py
 !provider_gateway.py
+!model_comparison.py
 !provider_stream.py
 !execution_policy.py
 !model_hub.py
