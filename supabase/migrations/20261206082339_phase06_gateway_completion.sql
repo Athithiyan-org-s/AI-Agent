@@ -132,6 +132,33 @@ language sql stable security invoker set search_path = '' as $$
 $$;
 revoke all on function private.read_ai_vault_credential(uuid,uuid,text) from public,anon,authenticated,service_role;
 
+
+-- BYOK bindings are private to a user and workspace, including shared workspaces.
+create table private.ai_gemini_owner_connections (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  account_id uuid not null unique references public.ai_free_accounts(id),
+  credential_id uuid unique references private.ai_provider_vault_bindings(id),
+  model_id text not null check (length(model_id) between 8 and 200 and model_id ~ '^models/[a-zA-Z0-9._-]+$'),
+  revision integer not null check (revision between 1 and 2147483647),
+  updated_at timestamptz not null default clock_timestamp(),
+  primary key (user_id,workspace_id)
+);
+alter table private.ai_gemini_owner_connections enable row level security;
+alter table private.ai_gemini_owner_connections force row level security;
+revoke all on private.ai_gemini_owner_connections from public,anon,authenticated,service_role;
+grant select on private.ai_gemini_owner_connections to service_role;
+
+create function private.ai_gemini_owner_matches(p_account uuid,p_credential uuid,
+  p_user uuid,p_workspace uuid,p_model text)
+returns boolean language sql stable security invoker set search_path = '' as $$
+  select exists(select 1 from private.ai_gemini_owner_connections c
+    where c.account_id=p_account and c.credential_id=p_credential
+      and c.user_id=p_user and c.workspace_id=p_workspace and c.model_id=p_model)
+$$;
+revoke all on function private.ai_gemini_owner_matches(uuid,uuid,uuid,uuid,text) from public,anon,authenticated,service_role;
+grant execute on function private.ai_gemini_owner_matches(uuid,uuid,uuid,uuid,text) to service_role;
+
 -- Independently attested Google project billing status, not catalog metadata.
 -- Only the operator may write this proof. One account per project.
 create table private.ai_gemini_project_attestations (
@@ -408,6 +435,7 @@ begin
   join vault.decrypted_secrets v on v.id=b.vault_secret_id
   where b.id=p_credential_id and b.account_id=p_account_id and b.revoked_at is null
     and a.provider_id=p_provider_id and a.credential_id=b.id
+    and not exists(select 1 from private.ai_gemini_owner_connections c where c.account_id=a.id)
     and a.credential_verified_at between statement_timestamp()-interval '24 hours' and statement_timestamp()
     and a.credential_expires_at>statement_timestamp()
     and length(v.decrypted_secret) between 1 and 4096 and v.decrypted_secret ~ '^[!-~]+$';
@@ -518,6 +546,8 @@ declare
 begin
   select * into a from public.ai_free_accounts where id=p_account_id for update;
   if not found or a.provider_id<>'gemini' then return 'FREE_PROVIDER_NOT_VERIFIED'; end if;
+  if not private.ai_gemini_owner_matches(a.id,p_credential_id,p_user_id,p_workspace_id,p_model_id)
+    then return 'FREE_PROVIDER_NOT_VERIFIED'; end if;
   v_now:=clock_timestamp();
   v_expiry:=private.ai_gemini_billing_expiry(a.id,p_credential_id,v_now);
   if v_expiry is null or not a.enabled or not a.free_only_confirmed or not a.no_payment_required
@@ -593,6 +623,8 @@ begin
   if not found or a.provider_id not in ('openrouter','gemini') then
     return 'FREE_PROVIDER_NOT_VERIFIED';
   end if;
+  if a.provider_id='gemini' and not private.ai_gemini_owner_matches(a.id,p_credential_id,p_user_id,p_workspace_id,p_model_id)
+    then return 'FREE_PROVIDER_NOT_VERIFIED'; end if;
   select * into r from public.ai_free_quota_reservations where request_id=p_request_id;
   if found then
     if r.account_id=p_account_id and r.credential_id=p_credential_id and r.model_id=p_model_id
@@ -761,6 +793,8 @@ begin
       or a.quota_end <= v_now or a.quota_limit is null or a.quota_used < 1
       then return 'FREE_PROVIDER_NOT_VERIFIED'; end if;
     if a.provider_id='gemini' then
+      if not private.ai_gemini_owner_matches(a.id,p_credential_id,p_user_id,p_workspace_id,p_model_id)
+        then return 'FREE_PROVIDER_NOT_VERIFIED'; end if;
       v_billing_expiry:=private.ai_gemini_billing_expiry(a.id,p_credential_id,v_now);
       if v_billing_expiry is null then return 'FREE_PROVIDER_NOT_VERIFIED'; end if;
       -- Legacy claim cannot bypass the four scoped quota charges.
@@ -989,7 +1023,8 @@ begin
   end if;
   -- Same account lock as rotation, billing-proof changes and scoped claims.
   select * into a from public.ai_free_accounts where id=p_account_id for update;
-  if not found or a.provider_id<>'gemini' or a.credential_id is distinct from p_credential_id then
+  if not found or a.provider_id<>'gemini' or a.credential_id is distinct from p_credential_id
+    or not private.ai_gemini_owner_matches(p_account_id,p_credential_id,p_user_id,p_workspace_id,p_model_id) then
     return null;
   end if;
   select * into h from public.ai_provider_account_health where account_id=a.id for share;
@@ -1030,3 +1065,144 @@ revoke all on function private.claim_ai_gemini_vault_credential(uuid,uuid,uuid,t
   from public,anon,authenticated,service_role,thinkframe_catalog_reader,thinkframe_runtime_reader;
 grant execute on function private.claim_ai_gemini_vault_credential(uuid,uuid,uuid,text,uuid,uuid,bigint)
   to thinkframe_runtime_reader;
+
+
+-- The BYOK writer has one private capability, not a Vault read grant.
+do $$
+begin
+  if not exists(select 1 from pg_catalog.pg_roles where rolname='thinkframe_byok_writer') then
+    create role thinkframe_byok_writer nologin noinherit nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
+  elsif exists(select 1 from pg_catalog.pg_roles where rolname='thinkframe_byok_writer'
+    and (rolcanlogin or rolsuper or rolcreatedb or rolcreaterole or rolreplication or rolbypassrls)) then
+    raise exception 'unsafe existing BYOK role';
+  end if;
+end;
+$$;
+grant usage on schema private to thinkframe_byok_writer;
+
+-- Remove only the old value from this owned binding; retain audit identity.
+create function private.retire_ai_gemini_owner_secret(p_account uuid,p_credential uuid)
+returns void language plpgsql security invoker set search_path = '' as $$
+declare
+  v_secret uuid;
+begin
+  if p_credential is null then return; end if;
+  select vault_secret_id into v_secret from private.ai_provider_vault_bindings
+    where id=p_credential and account_id=p_account;
+  if not found then raise exception 'connection binding unavailable' using errcode='22023'; end if;
+  perform private.revoke_ai_vault_credential(p_account,p_credential);
+  update public.ai_model_free_evidence set enabled=false where account_id=p_account;
+  delete from vault.secrets where id=v_secret;
+end;
+$$;
+revoke all on function private.retire_ai_gemini_owner_secret(uuid,uuid) from public,anon,authenticated,service_role,thinkframe_byok_writer;
+
+create function private.cleanup_ai_gemini_owner_connection()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  perform 1 from public.ai_free_accounts where id=old.account_id for update;
+  perform private.retire_ai_gemini_owner_secret(old.account_id,old.credential_id);
+  return old;
+end;
+$$;
+revoke all on function private.cleanup_ai_gemini_owner_connection() from public,anon,authenticated,service_role,thinkframe_byok_writer;
+create trigger cleanup_ai_gemini_owner_connection before delete on private.ai_gemini_owner_connections
+for each row execute function private.cleanup_ai_gemini_owner_connection();
+
+-- The private core first verifies the caller bearer against Supabase Auth.
+-- p_user is that server-derived identity. No user id or destination is taken
+-- from the key-entry form. SQL independently enforces active membership.
+-- An optimistic revision prevents stale browser writes. A stored credential
+-- is pending verification, never an inference grant.
+create function private.manage_ai_gemini_owner_connection(
+  p_user uuid,p_workspace uuid,p_action text,p_revision integer,p_model text,p_key text
+) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  c private.ai_gemini_owner_connections%rowtype;
+  a public.ai_free_accounts%rowtype;
+  v_account uuid;
+  v_secret uuid;
+  v_binding uuid;
+  v_revision integer:=0;
+  v_state text:='disconnected';
+  v_now timestamptz;
+  v_verified_until timestamptz;
+begin
+  if not pg_catalog.pg_has_role(session_user,'thinkframe_byok_writer','member') then return null; end if;
+  if p_user is null or p_workspace is null or p_action is null or p_action not in ('get','save','disconnect')
+    or (p_action='get' and (p_revision is not null or p_model is not null or p_key is not null))
+    or (p_action='disconnect' and (p_revision is null or p_revision<0 or p_model is not null or p_key is not null))
+    or (p_action='save' and (p_revision is null or p_revision<0 or p_model is null or length(p_model)>200
+      or p_model !~ '^models/[a-zA-Z0-9._-]+$' or p_key is null or length(p_key) not between 16 and 4096
+      or p_key !~ '^[!-~]+$')) then
+    raise exception 'invalid connection request' using errcode='22023';
+  end if;
+  if not exists(select 1 from auth.users where id=p_user and email_confirmed_at is not null
+      and coalesce(is_anonymous,false)=false)
+    or not exists(select 1 from public.workspace_members where workspace_id=p_workspace
+      and user_id=p_user and status='active' and role in ('owner','admin','manager','member')) then
+    return null;
+  end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_user::text||':'||p_workspace::text,6062026));
+  select * into c from private.ai_gemini_owner_connections where user_id=p_user and workspace_id=p_workspace;
+  if found then
+    v_revision:=c.revision;
+    select * into a from public.ai_free_accounts where id=c.account_id for update;
+    if not found or a.provider_id<>'gemini' then raise exception 'connection unavailable' using errcode='22023'; end if;
+  end if;
+  -- Recheck membership after waiting for the account lock.
+  if not exists(select 1 from public.workspace_members where workspace_id=p_workspace
+      and user_id=p_user and status='active' and role in ('owner','admin','manager','member')) then return null; end if;
+  v_now:=clock_timestamp();
+  if p_action<>'get' and v_revision<>p_revision then
+    raise exception 'connection revision changed' using errcode='P0002';
+  end if;
+  if p_action='save' then
+    if v_revision>0 and c.updated_at>v_now-interval '5 seconds' then
+      raise exception 'connection write cooldown' using errcode='P0003';
+    end if;
+    if v_revision=0 then
+      insert into public.ai_free_accounts(provider_id) values('gemini') returning id into v_account;
+    else
+      v_account:=c.account_id;
+      perform private.retire_ai_gemini_owner_secret(v_account,c.credential_id);
+    end if;
+    v_secret:=vault.create_secret(p_key);
+    v_binding:=private.bind_ai_vault_credential(v_account,v_secret);
+    insert into private.ai_gemini_owner_connections(user_id,workspace_id,account_id,credential_id,model_id,revision,updated_at)
+      values(p_user,p_workspace,v_account,v_binding,p_model,v_revision+1,clock_timestamp())
+    on conflict(user_id,workspace_id) do update set credential_id=excluded.credential_id,
+      model_id=excluded.model_id,revision=excluded.revision,updated_at=excluded.updated_at;
+  elsif p_action='disconnect' and v_revision>0 and c.credential_id is not null then
+    perform private.retire_ai_gemini_owner_secret(c.account_id,c.credential_id);
+    update private.ai_gemini_owner_connections set credential_id=null,revision=revision+1,updated_at=clock_timestamp()
+      where user_id=p_user and workspace_id=p_workspace;
+  end if;
+  select * into c from private.ai_gemini_owner_connections where user_id=p_user and workspace_id=p_workspace;
+  if not found then
+    return jsonb_build_object('state','disconnected','revision',0,'model_id',null,
+      'updated_at',null,'verified_until',null,'inference_enabled',false);
+  end if;
+  select * into a from public.ai_free_accounts where id=c.account_id;
+  if c.credential_id is not null and exists(select 1 from private.ai_provider_vault_bindings b
+      join vault.secrets v on v.id=b.vault_secret_id where b.id=c.credential_id
+      and b.account_id=c.account_id and b.revoked_at is null) then
+    v_state:='pending_verification';
+    if a.credential_id=c.credential_id and a.credential_verified_at is not null then
+      if a.credential_expires_at>clock_timestamp()
+        and a.credential_verified_at between clock_timestamp()-interval '24 hours' and clock_timestamp() then
+        v_state:='credential_verified';
+        v_verified_until:=a.credential_expires_at;
+      else
+        v_state:='verification_expired';
+      end if;
+    end if;
+  end if;
+  return jsonb_build_object('state',v_state,'revision',c.revision,'model_id',c.model_id,
+    'updated_at',c.updated_at,'verified_until',v_verified_until,'inference_enabled',false);
+end;
+$$;
+revoke all on function private.manage_ai_gemini_owner_connection(uuid,uuid,text,integer,text,text)
+  from public,anon,authenticated,service_role,thinkframe_catalog_reader,thinkframe_runtime_reader,thinkframe_byok_writer;
+grant execute on function private.manage_ai_gemini_owner_connection(uuid,uuid,text,integer,text,text)
+  to thinkframe_byok_writer;

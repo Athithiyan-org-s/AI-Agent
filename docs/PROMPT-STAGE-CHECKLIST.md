@@ -93,3 +93,9 @@ credential provenance remain separate acceptance gates.
 See [Phase 06 crosswalk](PHASE06_CONSOLIDATED_IMPLEMENTATION.md) for the
 candidate scope and outstanding live acceptance. Phase 04/05 remaining
 acceptance is deferred until after Phase 21 implementation.
+
+Phase 06 Gemini-only BYOK candidate: authenticated connection settings,
+private Vault write broker, owner/workspace/model binding, replacement
+and disconnect, redacted status and scoped claim protection. Fresh CI
+and hosted configuration are required; credential storage remains
+pending verification and inference remains disabled.

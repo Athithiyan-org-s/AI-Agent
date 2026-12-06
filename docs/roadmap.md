@@ -143,3 +143,9 @@ No live inference or hosted credential provisioning is authorized.
 The claim-bound runtime broker passed Python and disposable database
 CI. See the [streaming integration follow-up](PHASE06_CONSOLIDATED_IMPLEMENTATION.md)
 for the new mock-only Gemini wire pipeline and remaining live gates.
+
+Phase 06 Gemini-only BYOK candidate: authenticated connection settings,
+private Vault write broker, owner/workspace/model binding, replacement
+and disconnect, redacted status and scoped claim protection. Fresh CI
+and hosted configuration are required; credential storage remains
+pending verification and inference remains disabled.

@@ -386,3 +386,60 @@ is available through the GitHub connector rather than a local clone.
 All new exact-head checks must pass before acceptance.
 No hosted database changes, real credentials, network inference,
 deployment or merge into the integration branch were performed.
+
+## Gemini-only BYOK connection implementation
+
+The owner-approved revised scope removes the bulk model count and other
+provider integration requirements. Documentation head `770cecc7ddf6dcaa896aaa73d6f6a57d2ede7b33`
+passed all seven workflows. This implementation candidate adds the
+missing authenticated user connection path instead of requiring a shared
+owner API key.
+
+- Account settings links to Connect Google Gemini for the active
+  workspace. A masked key field submits through the authenticated web
+  route; the UI never persists or redisplays the key, and displays only
+  disconnected, pending, verified or expired credential status.
+- The private Python API verifies the caller bearer with Supabase Auth,
+  accepts bounded strict JSON and calls a dedicated, parameterized SQL
+  write boundary over verified TLS. A revision check and save cooldown
+  prevent stale or repeated replacements. Cookie-authenticated writes
+  require exact same-origin requests. Error responses are sanitized and
+  an uncertain write must be followed by a status refresh, not replay.
+- The private database ownership table binds a Gemini account, credential
+  and configured model to one user and workspace. The existing Vault
+  lifecycle encrypts new secrets. Replacement/disconnect revoke the old
+  binding and remove its encrypted value; owner/workspace deletion
+  cascades through the cleanup trigger. No shared organization
+  connection or platform-owner fallback is allowed.
+- Existing Gemini reservation and claim checks require exact owner,
+  workspace and model binding. The legacy global catalog broker cannot
+  retrieve an owned key. Existing other-provider adapters and their
+  regression tests are preserved, not expanded. In BYOK mode the legacy
+  Model Hub entry and catalog route direct users to Gemini settings.
+- This is a credential connection candidate, not a live authorization.
+  The new SQL writer has no login or direct Vault read grant. Both web
+  and core switches are default off. Set a reviewed Gemini model ID
+  explicitly; no model eligibility is inferred from that setting.
+
+### Validation and remaining gates
+
+Added 24 disposable pgTAP assertions, Python API/broker cases and five
+web route tests. Updated the prior synthetic Gemini runtime fixture to
+include an explicit owner binding. The existing unreleased completion
+migration is extended in place, preserving its history and all hosted
+data. The private tables require no public generated-type additions.
+Updated the private OpenAPI contract and Docker allowlist. Full
+repository and disposable database execution are required on the new
+commit; local authenticated clone, exact pinned runtime and Supabase CLI
+are unavailable in this session. No claim of passing unexecuted tests.
+
+Before activating real key submission, approve migration replay and
+restricted writer-login provisioning, validate database parameter and
+audit/proxy log redaction (the connector rejects unsafe parameter
+logging), configure the selected model and test the real TLS boundary.
+Saving creates a pending-verification connection. Independent
+credential/model metadata verification, Google project binding and
+billing evidence, trusted runtime candidate resolution, production
+streaming authorization and external monetary cost reconciliation
+remain required. No real key is accessed or submitted, and no inference,
+hosted migration, grant, merge or deployment is performed by this PR.

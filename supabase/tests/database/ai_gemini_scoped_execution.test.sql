@@ -18,6 +18,12 @@ insert into gemini_test_binding select private.bind_ai_vault_credential(
 select ok(private.verify_ai_vault_credential('b3b3b3b3-b3b3-43b3-83b3-b3b3b3b3b3b3',
  (select id from gemini_test_binding),clock_timestamp(),clock_timestamp()+interval '1 hour'),'operator verifies fixture binding');
 grant select on gemini_test_binding to service_role;
+-- Explicit owner/model binding for existing synthetic runtime tests.
+insert into private.ai_gemini_owner_connections(user_id,workspace_id,account_id,credential_id,model_id,revision)
+select 'b1b1b1b1-b1b1-41b1-81b1-b1b1b1b1b1b1',id,'b3b3b3b3-b3b3-43b3-83b3-b3b3b3b3b3b3',
+ (select id from gemini_test_binding),'models/gemini-fixture',1
+from public.workspaces where created_by='b1b1b1b1-b1b1-41b1-81b1-b1b1b1b1b1b1' and kind='personal';
+
 update public.ai_free_accounts set enabled=true,free_only_confirmed=true,no_payment_required=true,
  paid_overage_disabled=true,auto_topup_disabled=true,verified_at=now(),expires_at=now()+interval '1 hour',
  quota_start=now()-interval '1 minute',quota_end=now()+interval '1 hour',quota_limit=3

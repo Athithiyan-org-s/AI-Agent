@@ -152,3 +152,9 @@ Phase 06 claim-bound Gemini streaming candidate: scoped reserve,
 atomic credential claim, bounded HTTP/SSE lifecycle with lease and
 cancellation, conservative unknown-cost accounting. Mock transport
 only; production dispatch remains disabled pending separate acceptance.
+
+Phase 06 Gemini-only BYOK candidate: authenticated connection settings,
+private Vault write broker, owner/workspace/model binding, replacement
+and disconnect, redacted status and scoped claim protection. Fresh CI
+and hosted configuration are required; credential storage remains
+pending verification and inference remains disabled.

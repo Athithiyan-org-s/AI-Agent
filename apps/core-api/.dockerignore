@@ -28,3 +28,4 @@
 !model_hub_api.py
 !durable_worker.py
 !gemini_runtime.py
+!gemini_byok.py
