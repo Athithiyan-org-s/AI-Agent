@@ -38,6 +38,7 @@ async function assertNoOverflow(page: Page) {
 test.describe('authenticated responsive shell', () => {
   for (const viewport of viewports) {
     test(`${viewport.width}x${viewport.height}`, async ({ page }) => {
+      test.setTimeout(90000);
       await page.setViewportSize(viewport);
       await login(page);
       const mainContent = page.locator('#main-content');
@@ -54,6 +55,26 @@ test.describe('authenticated responsive shell', () => {
       await page.goto('/app/profile');
       await expect(page.getByRole('heading', { name: 'Profile details' })).toBeVisible();
       await assertNoOverflow(page);
+
+      for (const [path, heading] of [
+        ['/app/account-settings', 'Manage your account'],
+        ['/app/team', 'Workspace team'],
+        ['/app/settings', 'Workspace settings'],
+        ['/app/help', 'Get help with your workspace'],
+      ]) {
+        await page.goto(path);
+        await expect(
+          page.getByRole('heading', { name: heading, level: 2, exact: true }),
+        ).toBeVisible();
+        await expect(page.locator('[data-app-shell-hydrated="true"]')).toBeVisible();
+        if (path === '/app/team') {
+          await expect(page.getByRole('button', { name: 'Create invitation' })).toBeEnabled();
+        }
+        if (path === '/app/settings') {
+          await expect(page.getByRole('button', { name: 'Save settings' })).toBeEnabled();
+        }
+        await assertNoOverflow(page);
+      }
 
       await page.getByRole('button', { name: /Open command palette/ }).click();
       const palette = page.getByRole('dialog', { name: 'Search commands' });
@@ -91,6 +112,7 @@ test.describe('authenticated responsive shell', () => {
 });
 
 test('axe-core checks dashboard/profile, themes, command palette, notifications and drawer', async ({ page }) => {
+  test.setTimeout(120000);
   if (!email || !password) throw new Error('Missing disposable E2E fixture credentials.');
   await page.goto('/login');
   await expect(page.locator('[data-auth-hydrated="true"]')).toBeVisible();
@@ -149,6 +171,25 @@ test('axe-core checks dashboard/profile, themes, command palette, notifications 
   await page.getByLabel('Theme').selectOption('light');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await scan('profile-light');
+
+  for (const [path, heading, control] of [
+    ['/app/account-settings', 'Manage your account', 'Appearance theme'],
+    ['/app/team', 'Workspace team', 'Email'],
+    ['/app/settings', 'Workspace settings', 'Workspace name'],
+    ['/app/help', 'Get help with your workspace', ''],
+  ]) {
+    await page.goto(path);
+    await expect(
+      page.getByRole('heading', { name: heading, level: 2, exact: true }),
+    ).toBeVisible();
+    await expect(page.locator('[data-app-shell-hydrated="true"]')).toBeVisible();
+    if (control) await expect(page.getByLabel(control, { exact: true })).toBeEnabled();
+    for (const theme of ['light', 'dark']) {
+      await page.getByLabel('Theme', { exact: true }).selectOption(theme);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await scan(path.slice('/app/'.length) + '-' + theme);
+    }
+  }
 
   await page.getByRole('button', { name: /Open command palette/ }).click();
   const palette = page.getByRole('dialog', { name: 'Search commands' });

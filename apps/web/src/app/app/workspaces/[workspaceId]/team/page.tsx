@@ -408,11 +408,13 @@ export default function Team({
     <section className="app-page">
       <section className="dashboard" aria-busy={loading || Boolean(busyId)}>
         <h2>Workspace team</h2>
-        <p>
-          <Link href={'/app/workspaces/' + workspaceId + '/settings'}>
-            Workspace settings →
-          </Link>
-        </p>
+        {workspaceId && (
+          <p>
+            <Link href={'/app/workspaces/' + workspaceId + '/settings'}>
+              Workspace settings →
+            </Link>
+          </p>
+        )}
         <p className="muted">Database policies authorize every action.</p>
 
         {loading && (
@@ -473,6 +475,9 @@ export default function Team({
                     }
                     disabled={member.role === 'owner' || Boolean(busyId)}
                   >
+                    {member.role === 'owner' && (
+                      <option value="owner">Owner</option>
+                    )}
                     <option value="admin">Admin</option>
                     <option value="manager">Manager</option>
                     <option value="member">Member</option>

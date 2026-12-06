@@ -1,12 +1,13 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { auth, read, write, upload, remove, client } = vi.hoisted(() => ({
+const { auth, read, write, upload, remove, rpc, client } = vi.hoisted(() => ({
   auth: { getUser: vi.fn() },
   read: vi.fn(),
   write: vi.fn(),
   upload: vi.fn(),
   remove: vi.fn(),
+  rpc: vi.fn(),
   client: vi.fn(),
 }));
 
@@ -47,8 +48,10 @@ describe('avatar lifecycle', () => {
     });
     upload.mockResolvedValue({ error: null });
     remove.mockResolvedValue({ error: null });
+    rpc.mockResolvedValue({ data: true, error: null });
     client.mockResolvedValue({
       auth,
+      rpc,
       storage: { from: () => ({ upload, remove }) },
       from: () => ({
         select: () => ({ eq: () => ({ maybeSingle: read }) }),
@@ -75,6 +78,36 @@ describe('avatar lifecycle', () => {
         }),
       }),
     });
+  });
+
+  it('requires a durable reservation before any upload', async () => {
+    rpc.mockResolvedValueOnce({ data: false, error: null });
+    expect((await POST(imageRequest())).status).toBe(503);
+    expect(rpc).toHaveBeenCalledWith(
+      'reserve_profile_avatar',
+      expect.objectContaining({ p_path: expect.stringContaining(userId) }),
+    );
+    expect(upload).not.toHaveBeenCalled();
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it('keeps the durable record when storage acknowledgement fails', async () => {
+    rpc.mockImplementation(async (name) => ({
+      data: name !== 'finish_own_profile_avatar_cleanup',
+      error: null,
+    }));
+    const response = await DELETE();
+    expect(response.status).toBe(200);
+    expect((await response.json()).cleanupPending).toBe(true);
+    expect(current).toBeNull();
+    expect(remove).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not delete a candidate when its retirement is denied', async () => {
+    rpc.mockResolvedValueOnce({ data: false, error: null });
+    const response = await DELETE();
+    expect((await response.json()).cleanupPending).toBe(true);
+    expect(remove).not.toHaveBeenCalled();
   });
 
   it('does not remove storage when the profile cannot be loaded', async () => {
