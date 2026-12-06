@@ -69,3 +69,17 @@ CI security refinement: local Supabase startup output is suppressed to avoid pri
 The first full CI browser execution exposed a real public-environment bundling defect: the client helper passed the complete `process.env` object to validation, preventing Next.js from statically replacing `NEXT_PUBLIC_*` variables in the client bundle. The authenticated browser therefore displayed a missing Supabase configuration alert and all login-dependent scenarios failed before authentication. Fixed in `env.ts` by referencing each public variable directly, with a regression unit test. Re-run CI on the fix commit is required before acceptance. Responsive and axe tests did not reach their intended authenticated states in the failed run; no responsive/accessibility pass is claimed.
 
 Latest Application CI was blocked during Supabase CLI setup by a GitHub API rate limit. The workflows have been updated to use `supabase/setup-cli@v3` with `v2.stable` (fixed CLI major) to avoid the `latest` GitHub-release lookup. Re-run CI on the workflow-fix SHA remains pending.
+
+## Owner-approved development sequencing — 2026-12-06
+
+Proceed with Phase 06 through Phase 21 implementation now. Preserve all
+existing Phase 04 and 05 implementations, tests, open PRs and acceptance
+evidence. Their remaining final acceptance work is deferred until after
+Phase 21 implementation, not waived or marked complete.
+
+Development PRs and automated verification may continue without waiting
+for hosted/manual Phase 04/05 acceptance. Retain prerequisite security,
+tenant isolation, regression and phase-specific tests throughout.
+Development sequencing is not permission to merge or deploy. Before a
+production release, complete outstanding Phase 04/05 acceptance and the
+integrated Phase 21 release verification, subject to owner approval.

@@ -1,8 +1,9 @@
 # Phase 06 — Provider gateway
 
 Status: In Progress. The owner requested starting the next phases on a
-separate development branch. Phase 04 and 05 remain release and merge gates;
-this is not an acceptance or deployment exception.
+separate development branch. The owner has deferred remaining Phase 04/05
+final acceptance until after Phase 21 implementation. These remain production
+release gates, not blockers to developing Phase 06–21.
 
 ## First implementation slice (issue #2)
 
@@ -205,3 +206,47 @@ evidence, durable usage reconciliation and direct-provider registry
 persistence remain outstanding; no execution authorization is enabled.
 Phase 04/05 browser acceptance also remains open. No provider request,
 paid call, hosted data change, merge or deployment was performed.
+
+## Owner-approved development sequencing — 2026-12-06
+
+Proceed with Phase 06 through Phase 21 implementation now. Preserve all
+existing Phase 04 and 05 implementations, tests, open PRs and acceptance
+evidence. Their remaining final acceptance work is deferred until after
+Phase 21 implementation, not waived or marked complete.
+
+Development PRs and automated verification may continue without waiting
+for hosted/manual Phase 04/05 acceptance. Retain prerequisite security,
+tenant isolation, regression and phase-specific tests throughout.
+Development sequencing is not permission to merge or deploy. Before a
+production release, complete outstanding Phase 04/05 acceptance and the
+integrated Phase 21 release verification, subject to owner approval.
+
+## Next implementation slice — Python provider failure advice
+
+The Python migration branch at `9592e066dc0ef1d8784dc34d49ef4a687f155da1`
+already includes shared provider contracts, catalog discovery, stream decoding,
+offline gateway execution, evidence evaluation and quota lifecycle coordination.
+All four exact-head pull-request workflows passed. PR #49 and the migration
+branch remain unchanged; reuse those components during integration instead
+of constructing a parallel gateway. PR #50's read-only catalog preview also
+passed its exact-head CI; preserve its existing review state.
+
+Add a standard-library-only Python failure advice module on a separate
+Develop-based branch. It normalizes status and transport failures, flags
+credential review for 401/403, blocks unsafe cost responses, and allows
+only bounded replanning advice for transient failures proven not dispatched
+or rejected before execution. Unknown dispatch or partial output requires
+reconciliation, never automatic replay. The response remains non-executable.
+
+The local retry budget is at most two replans within the existing 30-second
+request budget. Exponential backoff accepts injected jitter and respects
+a valid Retry-After delta or canonical HTTP-date (see [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html#name-retry-after)).
+A malformed header or delay outside the available deadline blocks replanning.
+These are application safety bounds, not provider quota guarantees.
+
+Python 3.13.5 compilation and 45 targeted pytest cases passed in an isolated
+local directory. Full branch CI remains required. The module is intentionally
+not wired to provider transport or a user endpoint. Future integration must
+recheck strict-free evidence, capabilities and fresh atomic quota reservations,
+and reconcile unknown outcomes before permitting any new attempt.
+No live provider request, secret access, schema change, merge or deployment.
