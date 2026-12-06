@@ -148,7 +148,7 @@ export const navigationGroups: NavigationGroup[] = [
         phaseOwner: 'Phase 04',
         href: '/app/team',
         icon: 'users',
-        availability: 'planned',
+        availability: 'available',
         description: 'Workspace team management (select a workspace first)',
       },
       {
@@ -156,7 +156,7 @@ export const navigationGroups: NavigationGroup[] = [
         phaseOwner: 'Phase 04',
         href: '/app/settings',
         icon: 'settings',
-        availability: 'planned',
+        availability: 'available',
         description: 'Workspace settings (select a workspace first)',
       },
     ],
@@ -188,6 +188,7 @@ export const routeLabels: Record<string, string> = Object.fromEntries(
   navigationItems.map((item) => [item.href, item.label]),
 );
 
+routeLabels['/app/help'] = 'Help & support';
 routeLabels['/app/workspaces/[workspaceId]/team'] = 'Team';
 routeLabels['/app/workspaces/[workspaceId]/settings'] = 'Workspace settings';
 

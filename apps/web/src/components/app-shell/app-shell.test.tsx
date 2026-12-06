@@ -93,6 +93,24 @@ describe('authenticated application shell', () => {
     );
   });
 
+  it('persists the desktop sidebar preference and restores it on remount', () => {
+    const { unmount } = render(
+      <AppShell userEmail="demo@example.test">
+        <p>Content</p>
+      </AppShell>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+    expect(localStorage.getItem('ai-platform-sidebar-collapsed')).toBe('true');
+    unmount();
+    render(
+      <AppShell userEmail="demo@example.test">
+        <p>Content</p>
+      </AppShell>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
+    expect(localStorage.getItem('ai-platform-sidebar-collapsed')).toBe('false');
+  });
+
   it('opens the mobile navigation drawer, focuses close, and restores trigger on Escape', () => {
     render(
       <AppShell userEmail="demo@example.test">

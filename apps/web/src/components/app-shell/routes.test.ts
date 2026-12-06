@@ -62,6 +62,16 @@ describe('application route metadata', () => {
     ).toBe('Phase 12');
   });
 
+  it('labels real workspace destinations available and resolves help', () => {
+    for (const href of ['/app/team', '/app/settings', '/app/account-settings']) {
+      expect(
+        navigationItems.find((item) => item.href === href)?.availability,
+      ).toBe('available');
+    }
+    expect(getRouteTitle('/app/help')).toBe('Help & support');
+    expect(getBreadcrumbs('/app/help').at(-1)?.label).toBe('Help & support');
+  });
+
   it('uses dashboard as exact root match', () => {
     expect(isNavigationActive('/app', navigationItems[0])).toBe(true);
     expect(isNavigationActive('/app/profile', navigationItems[0])).toBe(false);

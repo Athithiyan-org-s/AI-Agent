@@ -377,17 +377,17 @@ select:disabled {
   color: white;
   background: linear-gradient(135deg, #7c3aed, #0891b2);
 }
-.sidebar-collapsed .brand-name,
-.sidebar-collapsed .navigation-group-label,
-.sidebar-collapsed .navigation-link span,
-.sidebar-collapsed .sidebar-bottom span:not(.status-dot) {
+.sidebar-collapsed .app-sidebar .brand-name,
+.sidebar-collapsed .app-sidebar .navigation-group-label,
+.sidebar-collapsed .app-sidebar .navigation-link span,
+.sidebar-collapsed .app-sidebar .sidebar-bottom span:not(.status-dot) {
   display: none;
 }
-.sidebar-collapsed .sidebar-brand {
+.sidebar-collapsed .app-sidebar .sidebar-brand {
   justify-content: space-between;
   padding-inline: 0;
 }
-.sidebar-collapsed .sidebar-collapse {
+.sidebar-collapsed .app-sidebar .sidebar-collapse {
   display: inline-grid;
 }
 .sidebar-navigation {
@@ -436,7 +436,7 @@ select:disabled {
   background: hsl(var(--surface-raised));
   font-weight: 650;
 }
-.sidebar-collapsed .navigation-link {
+.sidebar-collapsed .app-sidebar .navigation-link {
   justify-content: center;
   padding-inline: 0.35rem;
 }
@@ -1264,7 +1264,7 @@ kbd {
   color: hsl(var(--muted));
   background: hsl(var(--surface) / 0.65);
 }
-.sidebar-collapsed .navigation-status {
+.sidebar-collapsed .app-sidebar .navigation-status {
   display: none;
 }
 .mobile-nav-drawer .navigation-status {
