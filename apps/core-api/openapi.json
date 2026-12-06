@@ -303,7 +303,11 @@
                   }
                 },
                 "type": "object",
-                "required": ["name", "slug", "workspaceName"],
+                "required": [
+                  "name",
+                  "slug",
+                  "workspaceName"
+                ],
                 "title": "OrganizationBody"
               }
             }
@@ -410,7 +414,9 @@
                   }
                 },
                 "type": "object",
-                "required": ["workspaceName"],
+                "required": [
+                  "workspaceName"
+                ],
                 "title": "WorkspaceSettingsBody"
               }
             }
@@ -514,12 +520,20 @@
                   },
                   "role": {
                     "type": "string",
-                    "enum": ["admin", "manager", "member", "viewer"],
+                    "enum": [
+                      "admin",
+                      "manager",
+                      "member",
+                      "viewer"
+                    ],
                     "title": "Role"
                   }
                 },
                 "type": "object",
-                "required": ["userId", "role"],
+                "required": [
+                  "userId",
+                  "role"
+                ],
                 "title": "MemberRoleBody"
               }
             }
@@ -579,7 +593,9 @@
                   }
                 },
                 "type": "object",
-                "required": ["userId"],
+                "required": [
+                  "userId"
+                ],
                 "title": "MemberRemovalBody"
               }
             }
@@ -752,6 +768,150 @@
         }
       }
     },
+    "/v1/organizations/{organization_id}/activity": {
+      "get": {
+        "summary": "Organization Activity",
+        "operationId": "organization_activity_v1_organizations__organization_id__activity_get",
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organization_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Organization Id"
+            }
+          },
+          {
+            "name": "from_created_at",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "title": "From Created At"
+            }
+          },
+          {
+            "name": "to_created_at",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "title": "To Created At"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "workspace_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 36
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Workspace Id"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "name": "before_created_at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before Created At"
+            }
+          },
+          {
+            "name": "before_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 36
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/workspaces/{workspace_id}/usage": {
       "get": {
         "summary": "Workspace Usage",
@@ -895,7 +1055,10 @@
           }
         },
         "type": "object",
-        "required": ["created_at", "id"],
+        "required": [
+          "created_at",
+          "id"
+        ],
         "title": "ActivityCursor"
       },
       "ActivityEvent": {
@@ -964,7 +1127,10 @@
           }
         },
         "type": "object",
-        "required": ["events", "next_cursor"],
+        "required": [
+          "events",
+          "next_cursor"
+        ],
         "title": "ActivityPage"
       },
       "Catalog": {
@@ -1004,7 +1170,11 @@
           }
         },
         "type": "object",
-        "required": ["discoveredAt", "totalDiscovered", "models"],
+        "required": [
+          "discoveredAt",
+          "totalDiscovered",
+          "models"
+        ],
         "title": "Catalog"
       },
       "CatalogModel": {
@@ -1199,17 +1369,31 @@
           },
           "kind": {
             "type": "string",
-            "enum": ["personal", "organization"],
+            "enum": [
+              "personal",
+              "organization"
+            ],
             "title": "Kind"
           },
           "role": {
             "type": "string",
-            "enum": ["owner", "admin", "manager", "member", "viewer"],
+            "enum": [
+              "owner",
+              "admin",
+              "manager",
+              "member",
+              "viewer"
+            ],
             "title": "Role"
           }
         },
         "type": "object",
-        "required": ["id", "name", "kind", "role"],
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "role"
+        ],
         "title": "DashboardWorkspace"
       },
       "GeminiCatalog": {
@@ -1250,7 +1434,11 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": ["discoveredAt", "totalDiscovered", "models"],
+        "required": [
+          "discoveredAt",
+          "totalDiscovered",
+          "models"
+        ],
         "title": "GeminiCatalog"
       },
       "GeminiModel": {
@@ -1406,7 +1594,9 @@
           }
         },
         "type": "object",
-        "required": ["ok"],
+        "required": [
+          "ok"
+        ],
         "title": "MemberRemovedResponse"
       },
       "MemberSummary": {
@@ -1423,12 +1613,23 @@
           },
           "role": {
             "type": "string",
-            "enum": ["owner", "admin", "manager", "member", "viewer"],
+            "enum": [
+              "owner",
+              "admin",
+              "manager",
+              "member",
+              "viewer"
+            ],
             "title": "Role"
           },
           "status": {
             "type": "string",
-            "enum": ["active", "pending", "suspended", "revoked"],
+            "enum": [
+              "active",
+              "pending",
+              "suspended",
+              "revoked"
+            ],
             "title": "Status"
           },
           "joined_at": {
@@ -1444,7 +1645,13 @@
           }
         },
         "type": "object",
-        "required": ["id", "user_id", "role", "status", "joined_at"],
+        "required": [
+          "id",
+          "user_id",
+          "role",
+          "status",
+          "joined_at"
+        ],
         "title": "MemberSummary"
       },
       "MemberUpdatedResponse": {
@@ -1454,7 +1661,9 @@
           }
         },
         "type": "object",
-        "required": ["member"],
+        "required": [
+          "member"
+        ],
         "title": "MemberUpdatedResponse"
       },
       "MembersResponse": {
@@ -1468,7 +1677,9 @@
           }
         },
         "type": "object",
-        "required": ["members"],
+        "required": [
+          "members"
+        ],
         "title": "MembersResponse"
       },
       "Membership": {
@@ -1480,7 +1691,13 @@
           },
           "role": {
             "type": "string",
-            "enum": ["owner", "admin", "manager", "member", "viewer"],
+            "enum": [
+              "owner",
+              "admin",
+              "manager",
+              "member",
+              "viewer"
+            ],
             "title": "Role"
           },
           "status": {
@@ -1500,7 +1717,12 @@
           }
         },
         "type": "object",
-        "required": ["workspace_id", "role", "status", "workspaces"],
+        "required": [
+          "workspace_id",
+          "role",
+          "status",
+          "workspaces"
+        ],
         "title": "Membership"
       },
       "OpenRouterCatalog": {
@@ -1612,7 +1834,10 @@
           },
           "accessClass": {
             "type": "string",
-            "enum": ["paid", "unknown"],
+            "enum": [
+              "paid",
+              "unknown"
+            ],
             "title": "Accessclass"
           },
           "catalogZeroPriceCandidate": {
@@ -1685,7 +1910,11 @@
           }
         },
         "type": "object",
-        "required": ["id", "name", "slug"],
+        "required": [
+          "id",
+          "name",
+          "slug"
+        ],
         "title": "OrganizationSummary"
       },
       "Profile": {
@@ -1749,7 +1978,9 @@
           }
         },
         "type": "object",
-        "required": ["profile"],
+        "required": [
+          "profile"
+        ],
         "title": "ProfileResponse"
       },
       "SettledUsage": {
@@ -1844,7 +2075,9 @@
           }
         },
         "type": "object",
-        "required": ["profile"],
+        "required": [
+          "profile"
+        ],
         "title": "UpdatedProfileResponse"
       },
       "UpdatedWorkspaceMember": {
@@ -1861,12 +2094,23 @@
           },
           "role": {
             "type": "string",
-            "enum": ["owner", "admin", "manager", "member", "viewer"],
+            "enum": [
+              "owner",
+              "admin",
+              "manager",
+              "member",
+              "viewer"
+            ],
             "title": "Role"
           },
           "status": {
             "type": "string",
-            "enum": ["active", "pending", "suspended", "revoked"],
+            "enum": [
+              "active",
+              "pending",
+              "suspended",
+              "revoked"
+            ],
             "title": "Status"
           },
           "joined_at": {
@@ -1986,7 +2230,10 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": ["reserved_at", "id"],
+        "required": [
+          "reserved_at",
+          "id"
+        ],
         "title": "UsageCursor"
       },
       "UsageHistoryRecord": {
@@ -2062,7 +2309,10 @@
           },
           "cost_status": {
             "type": "string",
-            "enum": ["unknown", "zero_reported"],
+            "enum": [
+              "unknown",
+              "zero_reported"
+            ],
             "title": "Cost Status"
           }
         },
@@ -2191,7 +2441,11 @@
           }
         },
         "type": "object",
-        "required": ["loc", "msg", "type"],
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
         "title": "ValidationError"
       },
       "Version": {
@@ -2202,7 +2456,9 @@
           }
         },
         "type": "object",
-        "required": ["version"],
+        "required": [
+          "version"
+        ],
         "title": "Version"
       },
       "Workspace": {
@@ -2218,7 +2474,10 @@
           },
           "kind": {
             "type": "string",
-            "enum": ["personal", "organization"],
+            "enum": [
+              "personal",
+              "organization"
+            ],
             "title": "Kind"
           },
           "organization_id": {
@@ -2239,7 +2498,13 @@
           }
         },
         "type": "object",
-        "required": ["id", "name", "kind", "organization_id", "created_at"],
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "organization_id",
+          "created_at"
+        ],
         "title": "Workspace"
       },
       "WorkspaceCreated": {
@@ -2251,7 +2516,9 @@
           }
         },
         "type": "object",
-        "required": ["workspaceId"],
+        "required": [
+          "workspaceId"
+        ],
         "title": "WorkspaceCreated"
       },
       "WorkspaceDetail": {
@@ -2267,7 +2534,10 @@
           },
           "kind": {
             "type": "string",
-            "enum": ["personal", "organization"],
+            "enum": [
+              "personal",
+              "organization"
+            ],
             "title": "Kind"
           },
           "organization_id": {
@@ -2320,7 +2590,10 @@
           }
         },
         "type": "object",
-        "required": ["workspace", "organization"],
+        "required": [
+          "workspace",
+          "organization"
+        ],
         "title": "WorkspaceDetailResponse"
       },
       "WorkspaceResponse": {
@@ -2334,7 +2607,9 @@
           }
         },
         "type": "object",
-        "required": ["workspaces"],
+        "required": [
+          "workspaces"
+        ],
         "title": "WorkspaceResponse"
       }
     },

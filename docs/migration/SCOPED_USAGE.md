@@ -27,8 +27,7 @@ history ordering, token totals, cursor and unknown-cost semantics, and
 bounds the response body. It introduces no live provider calls. Unit and
 pgTAP tests use only synthetic fixtures. The private API exposes a default-off GET /v1/workspaces/{workspace_id}/usage
 with explicit time and optional organization scope. Its OpenAPI contract and
-mock-transport route tests are included. BFF and dashboard wiring remain
-outstanding; this is not a completed or accepted application slice.
+mock-transport route tests are included. The opt-in caller-token Next.js bridge, shared runtime validation and dashboard controls are included in the combined candidate. Application acceptance remains pending fresh hosted verification.
 
 The permanent migration is the exact disposable Supabase CLI output:
 `supabase/migrations/20261206083038_scoped_usage_accounting.sql`.
@@ -44,7 +43,21 @@ staging and type files byte-for-byte:
 `34c3f29f3450458fd1e27a89b04a0e78128f9524` respectively.
 The permanent migration reuses the verified SQL blob and removes the
 temporary staging source and branch-only workflow steps. Fresh CI must
-replay the committed migration and reverify generated types. BFF, UI,
-actual disposable usage HTTP coverage and reconciliation with #66 remain
-outstanding. No local Docker, Supabase CLI or hosted database execution
+replay the committed migration and reverify generated types. The combined candidate retains #66 organization activity and adds disposable API and browser checks. Inspect exact-head results before acceptance. No local Docker, Supabase CLI or hosted database execution
 was performed for this recovery. No production cutover is authorized.
+
+## Application boundary and rollback
+
+The single canonical reporting path is `GET /api/ai/usage` backed by
+`GET /v1/workspaces/{workspace_id}/usage`. The bridge uses a confirmed
+user's matching session token, a fixed private origin, bounded responses,
+strict shared validation and no privileged database client. Unknown cost
+remains unknown. The dashboard displays current reservation lifecycle
+counts, settled token strings and paginated history. Its retrieval time is
+a client receipt time, not an accounting snapshot timestamp.
+
+Both web and private core use `PYTHON_USAGE_READS_ENABLED`, default false.
+Disable both switches for rollback. No automatic legacy fallback is
+permitted. PR #72's unintegrated service-role report is not the canonical
+projection; reconcile its SQL signature and route tests before gateway
+integration. No provider execution permission is introduced.
