@@ -66,3 +66,21 @@ backend after a failure, because an upstream commit may already have occurred.
 Only display name and preferences may be updated. Body size is capped at
 64 KiB in Python; invalid JSON and non-finite numbers fail closed. Workspace
 settings, invitation and avatar mutations remain on their legacy paths.
+
+## Contract and container verification
+
+Use Python 3.13 and the committed requirements. On Windows, activate the
+virtual environment with `.venv\Scripts\Activate.ps1`. Regenerate the private
+service description with `python export_openapi.py` after an intentional API
+change, then run the repository Prettier on openapi.json. Pytest compares the committed JSON with the application schema.
+The public Next.js response envelopes and the browser's cookie session remain
+owned by the web routes. The version endpoint is `GET /api/v1/version`.
+Each completed private HTTP response carries a server-generated X-Request-ID.
+The structured completion log contains the matched route template, status and
+request ID. The container disables raw access logs.
+
+Build from this directory with `docker build -t ai-agent-core .`. For a
+liveness check run `docker run --rm -p 127.0.0.1:8000:8000 ai-agent-core`
+and request /health. Supply a reachable development Supabase origin and public
+key for readiness and authenticated operations. Container loopback refers to
+the container itself.

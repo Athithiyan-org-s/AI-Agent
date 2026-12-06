@@ -1,4 +1,5 @@
 // @vitest-environment node
+import profileRead from '../../../../packages/contracts/fixtures/profile-read.json';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createPythonOrganization,
@@ -8,13 +9,7 @@ import {
 } from './python-core';
 
 const id = '11111111-1111-4111-8111-111111111111';
-const profile = {
-  user_id: id,
-  display_name: 'Test',
-  avatar_path: null,
-  preferences: {},
-  updated_at: '2026-01-01T00:00:00Z',
-};
+const { profile } = profileRead;
 
 describe('Python core profile bridge', () => {
   afterEach(() => vi.unstubAllGlobals());

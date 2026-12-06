@@ -5,9 +5,29 @@ from uuid import UUID
 
 import httpx
 from fastapi import HTTPException, Request
-from pydantic import BaseModel, JsonValue
+from pydantic import BaseModel, JsonValue, TypeAdapter
+from typing_extensions import TypedDict
 
 MAX_BODY = 65536
+
+
+class ProfilePatchBody(TypedDict, total=False):
+    display_name: str
+    preferences: dict[str, object]
+
+
+class OrganizationBody(TypedDict):
+    name: str
+    slug: str
+    workspaceName: str
+
+
+def mutation_body_schema(body_type):
+    # The streaming reader enforces the byte limit before parsing any JSON.
+    schema = TypeAdapter(body_type).json_schema()
+    return {"requestBody": {"required": True, "content": {
+        "application/json": {"schema": schema}
+    }}}
 
 
 class UpdatedProfile(BaseModel):

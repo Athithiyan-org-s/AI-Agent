@@ -1,18 +1,32 @@
 """Private Python API; Supabase remains the identity and RLS authority."""
 
+import asyncio
 import base64
 import binascii
 import json
+import logging
 import os
+from typing import Annotated
 from urllib.parse import urlsplit
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Security
+from fastapi.security import APIKeyHeader
 from pydantic import BaseModel, JsonValue, ValidationError
 
-from mutations import UpdatedProfileResponse, WorkspaceCreated, create_organization, read_object, update_profile
+from mutations import OrganizationBody, ProfilePatchBody, mutation_body_schema, UpdatedProfileResponse, WorkspaceCreated, create_organization, read_object, update_profile
 from workspaces import WorkspaceResponse, read_workspaces
+
+
+BearerHeader = Annotated[str | None, Security(APIKeyHeader(
+    name="Authorization", scheme_name="SupabaseAccessToken",
+    description="Bearer followed by the caller's Supabase access token.", auto_error=False,
+))]
+
+
+class Version(BaseModel):
+    version: str
 
 
 class Profile(BaseModel):
@@ -80,16 +94,27 @@ async def authenticated_user(upstream: httpx.AsyncClient, headers: dict[str, str
 
 
 def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
-    app = FastAPI(title="AI Agent Core API", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="AI Agent Core API", version="1", docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.middleware("http")
-    async def no_cache(request, call_next):
+    async def trace_request(request: Request, call_next):
+        request_id = str(uuid4())
         response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Request-ID"] = request_id
+        route = request.scope.get("route")
+        logging.getLogger("uvicorn.error").info(json.dumps({
+            "request_id": request_id, "route": getattr(route, "path", None),
+            "status": response.status_code,
+        }))
         return response
 
     def client(origin: str) -> httpx.AsyncClient:
         return httpx.AsyncClient(base_url=origin, transport=transport, timeout=5.0, follow_redirects=False, trust_env=False)
+
+    @app.get("/api/v1/version", response_model=Version)
+    async def version():
+        return Version(version="1")
 
     @app.get("/health")
     async def health():
@@ -99,16 +124,16 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     async def ready():
         origin, key = settings()
         try:
-            async with client(origin) as upstream:
-                result = await upstream.get("/rest/v1/", headers={"apikey": key, "Accept": "application/openapi+json"})
-            if not result.is_success:
-                raise HTTPException(503, "Data API unavailable")
-        except httpx.HTTPError:
+            async with asyncio.timeout(5), client(origin) as upstream:
+                async with upstream.stream("GET", "/rest/v1/", headers={"apikey": key, "Accept": "application/openapi+json"}) as result:
+                    if not result.is_success:
+                        raise HTTPException(503, "Data API unavailable")
+        except (TimeoutError, httpx.HTTPError):
             raise HTTPException(503, "Data API unavailable") from None
         return {"status": "ready"}
 
     @app.get("/v1/profile", response_model=ProfileResponse)
-    async def profile(authorization: str | None = Header(default=None)):
+    async def profile(authorization: BearerHeader):
         origin, headers = credentials(authorization)
         try:
             async with client(origin) as upstream:
@@ -133,7 +158,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
             raise HTTPException(502, "Profile fetch failed") from None
 
     @app.get("/v1/workspaces", response_model=WorkspaceResponse)
-    async def workspaces(authorization: str | None = Header(default=None)):
+    async def workspaces(authorization: BearerHeader):
         origin, headers = credentials(authorization)
         try:
             async with client(origin) as upstream:
@@ -146,8 +171,8 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         if os.getenv("PYTHON_CORE_WRITES_ENABLED") != "true":
             raise HTTPException(503, "Python writes disabled")
 
-    @app.patch("/v1/profile", response_model=UpdatedProfileResponse)
-    async def patch_profile(request: Request, authorization: str | None = Header(default=None)):
+    @app.patch("/v1/profile", response_model=UpdatedProfileResponse, openapi_extra=mutation_body_schema(ProfilePatchBody))
+    async def patch_profile(request: Request, authorization: BearerHeader):
         require_writes()
         origin, headers = credentials(authorization)
         try:
@@ -157,8 +182,8 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         except (httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
             raise HTTPException(502, "Profile update failed") from None
 
-    @app.post("/v1/workspaces", response_model=WorkspaceCreated, status_code=201)
-    async def post_workspace(request: Request, authorization: str | None = Header(default=None)):
+    @app.post("/v1/workspaces", response_model=WorkspaceCreated, status_code=201, openapi_extra=mutation_body_schema(OrganizationBody))
+    async def post_workspace(request: Request, authorization: BearerHeader):
         require_writes()
         origin, headers = credentials(authorization)
         try:

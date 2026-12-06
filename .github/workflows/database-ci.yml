@@ -1,10 +1,12 @@
 name: Supabase Database CI
 on:
   push:
-    branches: [Develop, main, 'feat/**', 'fix/**']
+    branches:
+      [Develop, main, develop-python-first-polyglot, 'feat/**', 'fix/**']
   pull_request:
     branches:
       - Develop
+      - develop-python-first-polyglot
       - main
       - feat/ai-platform-foundation
       - fix/ci-runner-isolation
