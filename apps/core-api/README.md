@@ -84,3 +84,17 @@ liveness check run `docker run --rm -p 127.0.0.1:8000:8000 ai-agent-core`
 and request /health. Supply a reachable development Supabase origin and public
 key for readiness and authenticated operations. Container loopback refers to
 the container itself.
+
+## Direct Groq catalog migration
+
+Enable AI_DIRECT_DISCOVERY_ENABLED and PYTHON_GROQ_DISCOVERY_ENABLED in both
+services, configure their matching operator refresh secret, and keep the Groq
+key in the private core. The existing internal web route still authenticates
+the operator and requires an explicit provider selection. It sends only the
+operator credential to the validated private core origin. Python lists
+metadata from Groq's fixed HTTPS models endpoint, bounds elapsed time and
+response size, rejects redirects and excludes duplicate model IDs. Account
+metadata grants no inference, payment or free eligibility. Disable the Python
+switch to return to the existing adapter and configure its server-side key
+before routing traffic back. Offline tests use synthetic credentials and
+mock transport. Live account acceptance remains open.

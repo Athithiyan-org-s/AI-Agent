@@ -16,6 +16,7 @@ from fastapi.security import APIKeyHeader
 from pydantic import BaseModel, JsonValue, ValidationError
 
 from mutations import OrganizationBody, ProfilePatchBody, mutation_body_schema, UpdatedProfileResponse, WorkspaceCreated, create_organization, read_object, update_profile
+from provider_catalog import catalog_router
 from workspaces import WorkspaceResponse, read_workspaces
 
 
@@ -95,6 +96,8 @@ async def authenticated_user(upstream: httpx.AsyncClient, headers: dict[str, str
 
 def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     app = FastAPI(title="AI Agent Core API", version="1", docs_url=None, redoc_url=None, openapi_url=None)
+
+    app.include_router(catalog_router(transport))
 
     @app.middleware("http")
     async def trace_request(request: Request, call_next):

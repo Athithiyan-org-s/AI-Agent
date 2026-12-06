@@ -241,3 +241,46 @@ export function createDirectCatalogAdapter(
     },
   };
 }
+
+export async function readPythonGroqCatalog(
+  origin: URL,
+  operatorAuthorization: string,
+  signal: AbortSignal,
+): Promise<DirectAiCatalog> {
+  const response = await fetch(new URL('/v1/internal/catalog/groq', origin), {
+    headers: { Authorization: operatorAuthorization },
+    redirect: 'error',
+    cache: 'no-store',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
+  });
+  const payload = await boundedJson(response);
+  if (!response.ok) {
+    const known = z
+      .object({
+        detail: z.enum([
+          'CREDENTIAL_MISSING',
+          'PROVIDER_AUTH_FAILED',
+          'PROVIDER_RATE_LIMITED',
+          'PROVIDER_UNAVAILABLE',
+        ]),
+      })
+      .safeParse(payload);
+    throw new DirectCatalogError(
+      known.success ? known.data.detail : 'PROVIDER_UNAVAILABLE',
+    );
+  }
+  const catalog = directAiCatalogSchema.parse(payload);
+  if (
+    catalog.providerId !== 'groq' ||
+    catalog.models.some((model) => model.providerId !== 'groq') ||
+    catalog.totalDiscovered !== catalog.models.length ||
+    new Set(catalog.models.map((model) => model.providerModelId)).size !==
+      catalog.totalDiscovered
+  ) {
+    throw new DirectCatalogError('PROVIDER_UNAVAILABLE');
+  }
+  catalog.models.sort((a, b) =>
+    a.providerModelId.localeCompare(b.providerModelId),
+  );
+  return catalog;
+}

@@ -101,3 +101,12 @@ membership conflicts and the Phase 06 registry. Reuse both database suites in
 supabase/tests/database. Local filesystem review also found tracked build caches
 and documentation pairs that differ only by case. Use a case-sensitive checkout
 until repository issue #38 is resolved.
+
+### M05 discovery checkpoint
+
+The opt-in Python direct Groq adapter lists account model metadata using a fixed
+origin, bounded timeout and response size. The browser-facing response remains
+validated by the direct catalog contract. Both service switches and the
+operator credential are required. CI uses mocked provider transport. Live
+entitlement, inference, streaming quota enforcement and the Phase 10 runtime
+remain gated. See the private API README for switch order and rollback.

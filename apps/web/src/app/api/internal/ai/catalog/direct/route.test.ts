@@ -1,8 +1,9 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { env, createAdapter, discover } = vi.hoisted(() => ({
+const { env, createAdapter, discover, python } = vi.hoisted(() => ({
   env: vi.fn(),
+  python: vi.fn(),
   createAdapter: vi.fn(),
   discover: vi.fn(),
 }));
@@ -10,6 +11,7 @@ const { env, createAdapter, discover } = vi.hoisted(() => ({
 vi.mock('@/server/env.server', () => ({ getServerEnv: env }));
 vi.mock('@/server/ai/direct-catalog', () => ({
   createDirectCatalogAdapter: createAdapter,
+  readPythonGroqCatalog: python,
   DirectCatalogError: class extends Error {},
 }));
 
@@ -26,7 +28,9 @@ function request(provider: string, authorized = true) {
 }
 
 describe('operator direct discovery endpoint', () => {
+  afterEach(() => vi.unstubAllEnvs());
   beforeEach(() => {
+    vi.stubEnv('PYTHON_GROQ_DISCOVERY_ENABLED', 'false');
     vi.resetAllMocks();
     env.mockReturnValue({
       AI_DIRECT_DISCOVERY_ENABLED: true,
@@ -47,6 +51,24 @@ describe('operator direct discovery endpoint', () => {
     env.mockReturnValueOnce({ AI_DIRECT_DISCOVERY_ENABLED: false });
     expect((await POST(request('groq'))).status).toBe(404);
     expect((await POST(request('gemini', false))).status).toBe(401);
+    expect(createAdapter).not.toHaveBeenCalled();
+  });
+
+  it('uses the private origin only for authorized Groq discovery and fails closed', async () => {
+    vi.stubEnv('PYTHON_GROQ_DISCOVERY_ENABLED', 'true');
+    vi.stubEnv('PYTHON_CORE_URL', 'https://core.example');
+    expect((await POST(request('groq', false))).status).toBe(401);
+    expect(python).not.toHaveBeenCalled();
+    python.mockResolvedValueOnce({ models: [], verifiedHostedFree: 0 });
+    const response = await POST(request('groq'));
+    expect((await response.json()).data.inferenceEnabled).toBe(false);
+    expect(python).toHaveBeenCalledWith(
+      new URL('https://core.example'),
+      'Bearer ' + secret,
+      expect.any(AbortSignal),
+    );
+    python.mockRejectedValueOnce(new Error('synthetic upstream failure'));
+    expect((await POST(request('groq'))).status).toBe(503);
     expect(createAdapter).not.toHaveBeenCalled();
   });
 

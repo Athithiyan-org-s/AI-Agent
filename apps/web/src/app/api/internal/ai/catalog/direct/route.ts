@@ -6,7 +6,10 @@ import { isCatalogRefreshAuthorized } from '@/server/ai/refresh-auth';
 import {
   createDirectCatalogAdapter,
   DirectCatalogError,
+  readPythonGroqCatalog,
 } from '@/server/ai/direct-catalog';
+
+import { privateCoreOrigin } from '@/server/python-core';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -43,8 +46,18 @@ export async function POST(request: Request) {
       provider.data === 'gemini'
         ? env.GOOGLE_GENERATIVE_AI_API_KEY
         : env.GROQ_API_KEY;
-    const adapter = createDirectCatalogAdapter(provider.data, key);
-    const catalog = await adapter.discover(request.signal);
+    const usePython =
+      provider.data === 'groq' &&
+      process.env.PYTHON_GROQ_DISCOVERY_ENABLED === 'true';
+    const catalog = usePython
+      ? await readPythonGroqCatalog(
+          privateCoreOrigin(process.env.PYTHON_CORE_URL ?? ''),
+          request.headers.get('authorization')!,
+          request.signal,
+        )
+      : await createDirectCatalogAdapter(provider.data, key).discover(
+          request.signal,
+        );
     const response = jsonSuccess(
       { ...catalog, inferenceEnabled: false, catalogSource: 'direct-list' },
       { requestId },
