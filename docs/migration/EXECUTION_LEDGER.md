@@ -1,6 +1,6 @@
 # Python-first migration execution ledger
 
-Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop remains e6ee5b00f978eda1bfe4f2651cdb51d82e7048cd. Accepted migration head: 64b517b175b626b03c1826a73f8141f9618048fe, tree 01d046485362ff76b47629cc2af59025a352ab5d. No production cutover, hosted database changes, live provider inference, external actions or production workers authorized.
+Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop remains e6ee5b00f978eda1bfe4f2651cdb51d82e7048cd. Accepted migration head: 41589498d9108c9db9e6b03cf1831e3dbe6e8f28, tree 3ad82aa83d6507e4b762cd5372dee998ce1d5972. No production cutover, hosted database changes, live provider inference, external actions or production workers authorized.
 
 ## Workstreams
 
@@ -23,7 +23,7 @@ Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop remains
 ### M03 Durable provider health
 
 - Dependencies: #69; M01/M02 integration.
-- Status: Standalone #73 passed all four gates; combined candidate requires fresh verification.
+- Status: Integrated through #79; exact head all four workflows passed. 714 Python, 309 web, 36 browser, 279 pgTAP, 16 dedicated provider HTTP.
 - Candidate: Reuse #73 feat/polyglot-durable-provider-health, d834a365cda70f89be7b1abf35a7cd9fb33eacc4; original #70 preserved; related #72.
 - Next action: Existing #73 includes permanent migration and packaging. Verify Application CI, exact blob reuse, routing and conflicts; reconcile with #66 and #71. Do not duplicate.
 
@@ -57,10 +57,10 @@ Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop remains
 
 ### M08 Workers/recovery
 
-- Dependencies: M05-M07.
-- Status: Pending.
-- Candidate: Reuse quota and health.
-- Next action: Atomic claims, leases/fencing, cancellation, conservative recovery, disposable concurrency tests.
+- Dependencies: accepted M03; foundation precedes M05/M06/M07/M09/M10.
+- Status: Implemented private shared durable queue and Python engine, verification pending.
+- Candidate: feat/polyglot-durable-workers. Actual concurrent claims, resource-id idempotency, lease fencing, restart recovery, bounded retry, cancellation and effect barrier tests added. No production startup hook.
+- Next action: Retrieve permanent CLI migration and generated types, run all four exact-head checks, then reconcile with accepted Model Hub; domain-specific enqueue and fenced result publication must reuse this engine.
 
 ### M09 Knowledge/memory
 
@@ -109,3 +109,7 @@ The next candidate joins #71 at 64b517b175b626b03c1826a73f8141f9618048fe, #72 at
 ### Reconciled gateway verification checkpoint
 
 PR #79 contains the three-parent reconciliation. Database run 47633204283 passed 279 pgTAP assertions, migration replay, lint, Auth/RLS, concurrent quota, health CAS/restart, and generated app typecheck; its checked-in parity comparison failed as expected on the provisional blob. Exact CI-generated artifact 15980482449 was recovered; SHA-256 3c4db597a4c2f4b5ff6a351b1ae470fa830765bd0e4e8fbd54e12817f835b22a, Git blob 0c3ef55ee594f27cbe90cb67cd8f448938d40da8. Formatting artifact 15980841007 (run 47633419775) yielded exact OpenAPI blob d0027fe11668d25d5ff4afc54f9ffe5eb9c81020 and recovery route blob c7046a8e40bdbe04d053b53a62e7a4e45d73257e. Temporary formatter recovery steps removed; mandatory gates unchanged. The intervening #72 head bf3337366de5b5425bf4873391352e05ee1ad0fc incorporates #66; its organization activity files were already preserved, with overlapping env, Docker, OpenAPI, dashboard, tests and ledger reconciled through #71. Preserve its ancestry. Verify the newest #79 exact head, all four workflow conclusions and mandatory test steps. If green and central still at 64b517b175b626b03c1826a73f8141f9618048fe, fast-forward non-forced, then implement #77 actual caller-authorized snapshot query routes and BFF/UI using the established model_hub domain. Do not claim live or production acceptance.
+
+### Worker foundation resume
+
+PR #79 accepted. PR #77 is now at 31b95757d3356fad369c1d4ab4ed60af0839e040 for complete Model Hub acceptance. Worker candidate independently stacks on accepted #79 to avoid shared-file races. Reconcile with #77 once accepted, regenerating combined types. Then implement atomic Chat and comparison resource creation and worker handlers, agent run/version persistence and approvals, and knowledge ingestion/workflow orchestration. Do not treat worker foundation as completed application integration.

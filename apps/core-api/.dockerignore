@@ -24,3 +24,4 @@
 !catalog_vault.py
 !organization_activity.py
 !usage.py
+!durable_worker.py
