@@ -11,6 +11,16 @@ const schema = z.object({
     .default('false')
     .transform((value) => value === 'true'),
   WORKER_SECRET: z.string().optional(),
+  AI_PERSISTENT_CATALOG_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  AI_CATALOG_REFRESH_SECRET: z.string().optional(),
+  AI_DIRECT_DISCOVERY_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  GROQ_API_KEY: z.string().optional(),
   OPENAI_API_KEY: z.string().optional(),
   ANTHROPIC_API_KEY: z.string().optional(),
   GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional(),
