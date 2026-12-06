@@ -49,9 +49,10 @@ export default function AccountSettings() {
             Your theme is saved in this browser and stays synchronized with the
             theme control in the top bar.
           </p>
-          <label className={styles.field}>
-            Appearance theme
+          <div className={styles.field}>
+            <label htmlFor="account-appearance-theme">Appearance theme</label>
             <select
+              id="account-appearance-theme"
               value={themeMode}
               disabled={!hydrated}
               aria-describedby="account-theme-help"
@@ -61,7 +62,7 @@ export default function AccountSettings() {
               <option value="light">Light</option>
               <option value="dark">Dark</option>
             </select>
-          </label>
+          </div>
         </section>
 
         <section className={styles.card} aria-labelledby="security-heading">

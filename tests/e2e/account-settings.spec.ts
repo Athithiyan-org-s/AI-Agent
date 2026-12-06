@@ -36,7 +36,7 @@ test('account settings use the authenticated shell and existing account flows', 
     main.getByRole('link', { name: 'Manage workspaces' }),
   ).toHaveAttribute('href', '/app/workspaces');
 
-  const theme = main.getByLabel('Appearance theme');
+  const theme = main.getByLabel('Appearance theme', { exact: true });
   await expect(theme).toBeEnabled();
   await theme.selectOption('dark');
   await expect(page.getByLabel('Theme', { exact: true })).toHaveValue('dark');

@@ -60,12 +60,26 @@ async function removeDetachedAvatar(
 ) {
   if (!path) return true;
   if (!ownsGeneratedPath(userId, path)) return false;
+  try {
+    const { data, error } = await client.rpc('retire_profile_avatar', {
+      p_path: path,
+    });
+    if (error || data !== true) return false;
+  } catch {
+    return false;
+  }
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       const { error } = await client.storage
         .from('profile-avatars')
         .remove([path]);
-      if (!error) return true;
+      if (!error) {
+        const completed = await client.rpc(
+          'finish_own_profile_avatar_cleanup',
+          { p_path: path },
+        );
+        if (!completed.error && completed.data === true) return true;
+      }
     } catch {
       // Do not expose storage errors or object names.
     }
@@ -146,10 +160,25 @@ export async function POST(request: Request) {
   if (!previous) return unavailable();
 
   const path = `${user.id}/${crypto.randomUUID()}.${format.extension}`;
-  const { error } = await supabase.storage
-    .from('profile-avatars')
-    .upload(path, file, { contentType: format.contentType, upsert: false });
-  if (error) {
+  try {
+    const reservation = await supabase.rpc('reserve_profile_avatar', {
+      p_path: path,
+    });
+    if (reservation.error || reservation.data !== true) return unavailable();
+  } catch {
+    return unavailable();
+  }
+
+  let uploaded = false;
+  try {
+    const { error } = await supabase.storage
+      .from('profile-avatars')
+      .upload(path, file, { contentType: format.contentType, upsert: false });
+    uploaded = !error;
+  } catch {
+    // An uncertain upload is tracked before the Storage request starts.
+  }
+  if (!uploaded) {
     const cleaned = await removeDetachedAvatar(supabase, user.id, path);
     return NextResponse.json(
       { error: 'Upload failed', cleanupPending: !cleaned },

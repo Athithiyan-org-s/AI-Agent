@@ -20,6 +20,7 @@ import {
 import { ShellIcon } from './icons';
 import { WorkspaceSelector } from './workspace-selector';
 import { AccountContext, type ThemeMode } from './account-context';
+const sidebarPreferenceKey = 'ai-platform-sidebar-collapsed';
 type UserMenuProps = { email: string; close: () => void };
 
 function initials(email: string) {
@@ -122,6 +123,12 @@ const commands: Command[] = [
         : item.label + ' · Available',
     href: item.href,
   })),
+  {
+    id: '/app/help',
+    label: 'Go to Help & support',
+    detail: 'Workspace guidance · Available',
+    href: '/app/help',
+  },
   {
     id: 'theme-light',
     label: 'Set light theme',
@@ -438,6 +445,11 @@ export function AppShell({
   }, []);
 
   useEffect(() => {
+    try {
+      setCollapsed(localStorage.getItem(sidebarPreferenceKey) === 'true');
+    } catch {
+      // A restricted browser can still use the current in-memory preference.
+    }
     setHydrated(true);
   }, []);
 
@@ -612,14 +624,27 @@ export function AppShell({
             className="icon-button sidebar-collapse"
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            onClick={() => setCollapsed((value) => !value)}
+            onClick={() => {
+              const next = !collapsed;
+              setCollapsed(next);
+              try {
+                localStorage.setItem(sidebarPreferenceKey, String(next));
+              } catch {
+                // Local persistence is optional.
+              }
+            }}
           >
             <ShellIcon name="panel" size={17} />
           </button>
         </div>
         {navigation}
         <div className="sidebar-bottom">
-          <Link className="sidebar-help" href="/app/help">
+          <Link
+            className="sidebar-help"
+            href="/app/help"
+            aria-label="Help & support"
+            aria-current={pathname === '/app/help' ? 'page' : undefined}
+          >
             <ShellIcon name="help" />
             <span>Help & support</span>
           </Link>
@@ -692,6 +717,15 @@ export function AppShell({
               </button>
             </div>
             {navigation}
+            <Link
+              className="sidebar-help"
+              href="/app/help"
+              aria-current={pathname === '/app/help' ? 'page' : undefined}
+              onClick={() => setMobileOpen(false)}
+            >
+              <ShellIcon name="help" />
+              <span>Help & support</span>
+            </Link>
           </div>
         </div>
       )}

@@ -200,3 +200,28 @@ authentication mutation or backend dependency is introduced. Email changes,
 MFA, hosted recovery delivery, manual accessibility and other release gates
 remain open. This is a source implementation follow-up, not a hosted
 acceptance claim.
+
+## Phase 04–05 completion sprint — 2026-12-06
+
+PR #51 merged the Account Settings implementation after 194 web unit tests
+and 22 browser tests passed on its exact candidate. Develop baseline
+`7f1df3542115651fdc27170b9d5e96b0743b71ca` passed Application, Database and Python Core CI.
+
+The next candidate labels the existing Team and Workspace Settings routes
+available, supplies a real Help & Support page with working internal links,
+safe problem-reporting guidance and honest capability limitations, and
+provides Help access through the desktop sidebar, mobile drawer and command
+palette. The desktop collapsed preference is stored locally and restored
+after reload without hiding the mobile drawer labels. No support-ticket
+backend or AI execution is simulated. Workspace settings discard pending
+save feedback on route change; unit regression coverage is included.
+
+New tests extend all six viewport overflow checks and light/dark axe
+scans to account settings, team, workspace settings and help. A separate
+browser journey checks sidebar persistence, help navigation and mobile
+drawer usability. Phase 04 adds two-account and avatar browser tests
+against the existing disposable Supabase stack. Exact-head formatting,
+lint, type-check, unit, production-build and browser CI must pass before
+acceptance. Manual keyboard/focus, screen-reader, rendered contrast and
+touch-target review remain human/assistive-technology verification gates.
+No deployment or Python migration branch change is included.

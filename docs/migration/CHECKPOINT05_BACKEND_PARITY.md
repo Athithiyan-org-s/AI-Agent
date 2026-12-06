@@ -61,3 +61,24 @@ its live-execution gates remain closed. Workspace settings writes, invitations, 
 mutations, audit, dashboard, registry, chat, agent runtime and durable
 workers require subsequent implementation slices. Phase 04 hosted
 email/auth and Phase 05 release gates remain open.
+
+## Reconciliation candidate: Develop foundation
+
+The prior exact-head candidate `45419aa8fc732ff8186f8a9a8d7d2ca0a6f32cc4`
+passed all four workflows, including 289 Python tests, real disposable
+Auth/RLS and browser bridge evidence:
+
+- [Python](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47614349912)
+- [Application](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47614349846)
+- [Database](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47614349861)
+- [Runner](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47614349899)
+
+Merge Develop `e6ee5b00f978eda1bfe4f2651cdb51d82e7048cd` into this candidate
+without rewriting either history. PR #53's avatar lifecycle, help, shell,
+workspace forms, generated types and acceptance tests are preserved. The
+three overlapping files are resolved by retaining both environment flag
+sets, both CI test paths and the deterministic avatar race barrier with
+the durable reservation/cleanup tests. Avatar migration 20261206050149
+precedes quota lifecycle 20261206051900 during disposable replay.
+The combined head requires all four exact-head checks again. No hosted
+migration, deployment or Python cutover is approved.
