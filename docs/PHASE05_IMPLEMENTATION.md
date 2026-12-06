@@ -30,13 +30,13 @@ Excluded: AI provider integrations, chat execution, agent/workflow runtime, know
 | Workspace                | /app/workspaces, /app/team, /app/settings                                           |
 | Account                  | /app/profile, /app/account-settings                                                 |
 
-Dashboard, profile, workspace list, team, and workspace settings remain implemented. Future modules and Account Settings/Help are clearly labelled placeholders without fake records or inert operational controls.
+Dashboard, profile, workspace list, team, and workspace settings remain implemented. Future modules and Help are clearly labelled placeholders without fake records or inert operational controls. The account settings route is addressed in the Phase 04 follow-up below.
 
 ## Shell interactions
 
 - Sidebar: active route, desktop collapse/expand, mobile drawer, backdrop close, Escape close, focus restoration and Tab boundary handling.
 - Workspace selector: authorized list and active workspace; loading/error handling; POST switch and router refresh.
-- Account menu: profile, workspace management, account-settings placeholder, POST sign-out through existing server route.
+- Account menu: profile, workspace management, account settings, POST sign-out through existing server route.
 - Theme: Light/Dark/System, local preference, system media query changes while System selected, early document bootstrap to reduce flash.
 - Command palette: Ctrl+K/Cmd+K and visible trigger, search filtering, arrow navigation, Enter activation, Escape, focus restoration, route commands and implemented theme commands. Slash shortcut is enabled outside editable controls.
 - Notifications: panel and accurate disconnected empty state; no fake unread counts or records.
@@ -113,7 +113,7 @@ Accessibility review of source and component behavior:
 - Future module routes are placeholders.
 - Theme preference is local to the browser, not synced to the account.
 - Sidebar collapse is not persisted.
-- Account Settings and Help remain placeholders.
+- Help remains a placeholder. Account settings previously remained a placeholder; see the follow-up below.
 - Responsive and accessibility reviews are not formal audits.
 - Vercel and production runtime configuration are deferred.
 
@@ -185,3 +185,18 @@ or retries are added. Fresh full CI must confirm the remediation.
 PR #45 remains unchanged with its passing checks. Hosted Phase 04/05
 acceptance and approval requirements remain outstanding. No merge or
 deployment is authorized.
+
+## Account settings follow-up — 2026-12-06
+
+Owner browser verification exposed the Phase 04 account-settings placeholder.
+The candidate adds a real account settings route under the verified-email
+layout. It uses the shell's existing authenticated email and appearance
+state, synchronizes theme changes in both controls and retains local browser
+persistence. It links to the existing profile, password-recovery and
+workspace pages and submits sign-out to the existing POST route. Navigation
+now labels the implemented settings page available, not planned. Unit and
+authenticated browser coverage must pass on the exact candidate. No new
+authentication mutation or backend dependency is introduced. Email changes,
+MFA, hosted recovery delivery, manual accessibility and other release gates
+remain open. This is a source implementation follow-up, not a hosted
+acceptance claim.
