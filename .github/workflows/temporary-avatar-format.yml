@@ -1,0 +1,30 @@
+name: Temporary exact avatar formatter
+on:
+  push:
+    branches: [fix/phase04-05-foundation-completion]
+permissions:
+  contents: read
+jobs:
+  format-diff:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.22.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Obtain exact formatter diff
+        shell: bash
+        run: |
+          path=apps/web/src/app/api/internal/avatar-cleanup/route.ts
+          pnpm exec prettier --stdin-filepath "$path" < "$path" > "$RUNNER_TEMP/format-output"
+          printf 'FORMAT_BEGIN %s\n' "$path"
+          diff -u --label "$path" --label "$path" "$path" "$RUNNER_TEMP/format-output" || test "$?" -eq 1
+          printf 'FORMAT_END %s\n' "$path"
