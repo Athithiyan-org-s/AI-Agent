@@ -13,6 +13,7 @@ from typing import Literal, Protocol
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from catalog_support import decode_catalog_json
+from deepseek_catalog import DEEPSEEK_MODELS, DeepSeekCatalog, DeepSeekModel
 from gemini_catalog import GeminiCatalog, GeminiModel
 from openrouter_catalog import Modality, OpenRouterCatalog, OpenRouterModel
 from provider_catalog import Catalog, CatalogModel, GROQ_MODELS
@@ -21,9 +22,9 @@ from provider_contracts import HostedProvider
 MAX_BYTES = 8 * 1024 * 1024
 MAX_MODELS = 2000
 MAX_AGE = timedelta(minutes=15)
-PROVIDERS = ("openrouter", "gemini", "groq")
-CatalogType = OpenRouterCatalog | GeminiCatalog | Catalog
-ModelType = OpenRouterModel | GeminiModel | CatalogModel
+PROVIDERS = ("openrouter", "gemini", "groq", "deepseek")
+CatalogType = OpenRouterCatalog | GeminiCatalog | Catalog | DeepSeekCatalog
+ModelType = OpenRouterModel | GeminiModel | CatalogModel | DeepSeekModel
 SnapshotReader = Callable[[], Awaitable[bytes]]
 
 
@@ -39,11 +40,16 @@ class TrustedRegistryRPC(Protocol):
 
 
 class RegistrySnapshotReader:
-    def __init__(self, rpc: TrustedRegistryRPC):
+    def __init__(self, rpc: TrustedRegistryRPC, provider: HostedProvider = "openrouter"):
+        if provider not in PROVIDERS:
+            raise ValueError("Invalid registry provider")
         self._rpc = rpc
+        self._provider = provider
 
     async def __call__(self) -> bytes:
-        return await self._rpc.call("read_ai_catalog_snapshot", {})
+        if self._provider == "openrouter":
+            return await self._rpc.call("read_ai_catalog_snapshot", {})
+        return await self._rpc.call("read_ai_direct_catalog_snapshot", {"p_provider_id": self._provider})
 
 
 class ModelQuery(BaseModel):
@@ -93,8 +99,8 @@ def _timestamp(value: str) -> datetime:
 def _decode(provider: HostedProvider, body: bytes, now: datetime) -> CatalogType:
     if type(body) is not bytes or not body or len(body) > MAX_BYTES:
         raise ModelHubError("MODEL_HUB_INVALID_SNAPSHOT")
-    catalog_cls = {"openrouter": OpenRouterCatalog, "gemini": GeminiCatalog, "groq": Catalog}[provider]
-    model_cls = {"openrouter": OpenRouterModel, "gemini": GeminiModel, "groq": CatalogModel}[provider]
+    catalog_cls = {"openrouter": OpenRouterCatalog, "gemini": GeminiCatalog, "groq": Catalog, "deepseek": DeepSeekCatalog}[provider]
+    model_cls = {"openrouter": OpenRouterModel, "gemini": GeminiModel, "groq": CatalogModel, "deepseek": DeepSeekModel}[provider]
     try:
         raw = decode_catalog_json(body)
         if not isinstance(raw, dict) or set(raw) != set(catalog_cls.model_fields):
@@ -131,6 +137,8 @@ def _decode(provider: HostedProvider, body: bytes, now: datetime) -> CatalogType
                 raise ValueError("Unsupported direct-provider claim")
             if provider == "groq" and (record["evidenceUrl"] != GROQ_MODELS or record["reportedMethods"]):
                 raise ValueError("Unsupported Groq metadata")
+            if provider == "deepseek" and (record["evidenceUrl"] != DEEPSEEK_MODELS or record["reportedMethods"] or record.get("inputTokenLimit") is not None):
+                raise ValueError("Unsupported DeepSeek metadata")
             if record["catalogZeroPriceCandidate"] and (
                 record["accessClass"] != "unknown" or not model_id.endswith(":free")
                 or "text" not in record["inputModalities"] or "text" not in record["outputModalities"]

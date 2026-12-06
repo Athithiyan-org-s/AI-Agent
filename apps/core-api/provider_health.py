@@ -163,12 +163,20 @@ async def record_health_event(store: HealthStore, event: HealthEvent, *, now: da
         async with asyncio.timeout(5):
             saved = await store.compare_and_swap(event.scope, previous.revision if previous is not None else None, updated)
     except Exception:
-        raise HealthError("HEALTH_WRITE_OUTCOME_UNKNOWN") from None
+        saved = None
+    if saved is True:
+        return updated
     if saved is False:
         raise HealthError("HEALTH_REVISION_CONFLICT")
-    if saved is not True:
-        raise HealthError("HEALTH_WRITE_OUTCOME_UNKNOWN")
-    return updated
+    # An ambiguous response permits one read-back, never another write.
+    try:
+        async with asyncio.timeout(5):
+            confirmed = await store.read(event.scope)
+    except Exception:
+        confirmed = None
+    if confirmed == updated:
+        return updated
+    raise HealthError("HEALTH_WRITE_OUTCOME_UNKNOWN")
 
 
 def apply_account_health(candidate: RouteCandidate, snapshot: AccountHealth | None, *, now: datetime) -> RouteCandidate:

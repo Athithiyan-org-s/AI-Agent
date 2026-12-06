@@ -19,7 +19,8 @@ class GatewayError(Exception):
 class DiscoveryRegistry:
     """Fixed, trusted adapter registration; does not accept arbitrary URLs or credentials."""
     def __init__(self, adapters: Mapping[HostedProvider, CatalogDiscovery]):
-        if set(adapters) != {"openrouter", "gemini", "groq"}:
+        required = {"openrouter", "gemini", "groq"}
+        if not required <= set(adapters) <= required | {"deepseek"}:
             raise ValueError("Incomplete provider registry")
         self._adapters = dict(adapters)
 

@@ -240,3 +240,17 @@ See [Phase 06 provider health](PHASE06_PROVIDER_HEALTH.md). The offline
 state machine and route wrapper implement account-wide cooldowns, review
 latches, monotonic revisions and fail-closed health projection. The
 persistence adapter, trusted recovery and exact-head CI remain pending.
+
+## Consolidated Phase 06 candidate
+
+See [consolidated implementation](PHASE06_CONSOLIDATED_IMPLEMENTATION.md)
+for the 6.1–6.12 crosswalk, verified health migration, credential lifecycle,
+direct metadata registry, usage report, synthetic runtime and remaining
+production gates. No live execution is authorized.
+
+## Durable provider health storage
+
+See [durable provider health](PHASE06_DURABLE_PROVIDER_HEALTH.md) for the
+revision-checked store, concurrency and restart evidence. The combined
+candidate preserves the #73 single-read reconciliation of ambiguous writes;
+no replay or live probing is enabled.

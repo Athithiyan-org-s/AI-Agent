@@ -15,6 +15,7 @@ Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop remains
 ### M02 Scoped usage
 
 - Status: Combined application candidate; exact-head verification required.
+- Current candidate: 64b517b175b626b03c1826a73f8141f9618048fe. Prior combined database run 47632334342 passed all 183 pgTAP assertions, Auth/RLS, quota lifecycle and generated parity. Formatting recovered from pinned CI; corrected separately rendered settlement/cost labels after ARM64 unit failure. Fresh runs: Python 47632973266, Application 47632973283, Database 47632973274, Runner 47632973256.
 - Branch: feat/polyglot-scoped-usage, PR #71. Parent 27764d5c7c062612c41ffbb60a42264b5e14406b passed four workflows; 183 pgTAP assertions verified in 47629187156.
 - Preserve both accepted #66 and #71 histories. Reuse exact migration and generated database-type blobs; add caller-token BFF, strict shared contract, dashboard card, mock-route and browser assertions, disposable usage API checks.
 - Next: inspect new exact-head CI; repair formatting without weakening gates, verify actual authorized browser and API evidence, then fast-forward only after acceptance.
@@ -22,7 +23,7 @@ Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop remains
 ### M03 Durable provider health
 
 - Dependencies: #69; M01/M02 integration.
-- Status: Testing.
+- Status: Standalone #73 passed all four gates; combined candidate requires fresh verification.
 - Candidate: Reuse #73 feat/polyglot-durable-provider-health, d834a365cda70f89be7b1abf35a7cd9fb33eacc4; original #70 preserved; related #72.
 - Next action: Existing #73 includes permanent migration and packaging. Verify Application CI, exact blob reuse, routing and conflicts; reconcile with #66 and #71. Do not duplicate.
 
@@ -63,7 +64,8 @@ Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop remains
 
 ### M09 Knowledge/memory
 
-- Status: SQL repair published, fresh verification required.
+- Status: SQL repair and exact generated-type recovery published; fresh verification required.
+- Current candidate: 999e50df3bf76eb7e1dd4fb2b855f374901a5869; database 47632531229 and Python 47632531196 passed. Earlier 47631938846 passed 176 pgTAP before failing generated parity; exact generated blob d01e3a984216b0826a7a4bdebbe7a265e9b5ea04 committed. Application 47632531401 pending at this checkpoint.
 - PR #75 head 63730464d699b6f84f06651e10ae5a4d8797c805 renames the ambiguous terms variable and adds two assertions (23 planned). Preserve all original checks.
 - Remaining: generated type parity, API, UI, worker ingestion and chat/agent integration.
 
@@ -91,11 +93,15 @@ Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop remains
 
 - Usage: #71 caller-authorized reporting projection and Python API are canonical. Preserve #72 public web path and verified-user pattern, not its competing service-role summary. Consolidate the older four-argument service-role SQL reporting signature and tests before the combined gateway is accepted.
 - Durable health: #72 and #73 use identical permanent health migration blob 3ee2c2378958b98e64fea16d06e437c1176a5a8d and adapter blob f56dfc9db8a273167fb798cf826b5c39ff75e928. Retain the additional conflict/read-back behavior from #73 after source review; one migration only.
-- Gateway, Vault, metadata persistence: reuse #72. Latest reviewed repair 288df37d2df84b68315931523a36331af6ea840b removes a Ruff-unused import after intervening DeepSeek changes. No live credential broker activation.
+- Gateway, Vault, metadata persistence: reuse #72 at 4aa5da3ac98e3feb1c5972fa1f9027cb6b3eb3f8, including scoped quota and bounded recovery. Preserve original branch history. Do not activate credentials or workers.
 - Catalog: #72 model hub domain and registry snapshot contracts; #77/#50 frontend/navigation. Add real private query routes, caller authorization and narrowly scoped trusted metadata-only access, not broad service-role credentials.
-- Shared generated database types: current #71 exact generated type blob is valid only for the #71 schema. Regenerate the complete combined schema on disposable CI; do not overwrite with an unrelated branch's types.
+- Shared generated database types: retain the #72 candidate blob temporarily for its new RPC clients. It is not combined generated parity. Recover the exact full-schema artifact from disposable CI and commit before acceptance.
 - Docker and CI: union explicit module allowlists and mandatory verification, preserving runner isolation and no-force branch updates.
 
 ## Resume
 
 Read PR #71 current head and fresh workflow runs. Verify combined ancestry, all mandatory jobs and exact tree before advancing the migration branch from 4c460ba2ccb78d557733c30e8758f32e849ce19e. In parallel, inspect PR #75 repair results and the current #72/#73/#77 source and CI. Do not duplicate existing modules, migrations or test suites. No local tests or production activity are claimed for these newly published candidates.
+
+### Combined gateway preparation
+
+The next candidate joins #71 at 64b517b175b626b03c1826a73f8141f9618048fe, #72 at 4aa5da3ac98e3feb1c5972fa1f9027cb6b3eb3f8 and #73 at d834a365cda70f89be7b1abf35a7cd9fb33eacc4. One health migration and one scoped usage projection are retained. The old four-argument service-role usage routine is excluded from the unreleased gateway migration; its authorization tests are ported to the canonical caller JWT RPC. Preserve the existing scoped quota and recovery tests. Full schema replay, type artifact recovery, browser and all four exact-head checks remain mandatory. Do not advance PR #49 ahead of the usage acceptance gate. Recheck intervening #72 changes before accepting the reconciled candidate.

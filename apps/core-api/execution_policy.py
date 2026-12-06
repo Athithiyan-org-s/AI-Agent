@@ -150,3 +150,37 @@ class QuotaCoordinator:
                           p_cost_status=usage.cost_status if usage else "unknown",
                           p_reconciliation_id=str(reconciliation_id) if reconciliation_id else None)
         return await self._call("transition_ai_free_execution", parameters, _TRANSITION_CODES)
+
+
+class ScopedQuotaCoordinator(QuotaCoordinator):
+    """Opt-in strict reservation path for a trusted conservative token bound.
+
+    The caller must supply a provider-aware upper bound for total input and
+    output tokens, including overhead. A reserve/claim is never live permission.
+    """
+
+    def __init__(self, rpc: TrustedQuotaRPC, *, token_ceiling: int):
+        super().__init__(rpc)
+        if type(token_ceiling) is not int or not 1 <= token_ceiling <= 1_000_000:
+            raise ValueError("Invalid token ceiling")
+        self._token_ceiling = token_ceiling
+
+    async def reserve(self, request: ExecutionRequest, account: AccountEvidence | None, model: ModelEvidence | None) -> QuotaResult:
+        if self._token_ceiling < request.max_output_tokens:
+            return QuotaResult("INVALID_REQUEST")
+        if evaluate_eligibility(request, account, model).state != "verified_free_eligible" or request.credential is None:
+            return QuotaResult("FREE_PROVIDER_NOT_VERIFIED")
+        params = self._binding(request, request.credential)
+        params["p_token_ceiling"] = self._token_ceiling
+        return await self._call("reserve_ai_scoped_execution", params, _RESERVE_CODES | {"SCOPED_QUOTA_NOT_CONFIGURED"})
+
+    async def transition(self, request: ExecutionRequest, action: Literal["claim", "cancel", "expire", "settle", "reconcile"], *, usage: TokenUsage | None = None, reconciliation_id: UUID | None = None) -> QuotaResult:
+        if action != "claim":
+            return await super().transition(request, action, usage=usage, reconciliation_id=reconciliation_id)
+        if (usage is not None or reconciliation_id is not None or request.credential is None
+                or request.model.provider_id != "openrouter" or request.credential.provider_id != "openrouter"
+                or self._token_ceiling < request.max_output_tokens):
+            return QuotaResult("INVALID_REQUEST")
+        params = self._binding(request, request.credential)
+        params["p_token_ceiling"] = self._token_ceiling
+        return await self._call("claim_ai_scoped_execution", params, _TRANSITION_CODES | {"SCOPED_QUOTA_NOT_CONFIGURED"})

@@ -102,6 +102,7 @@ jobs:
           echo "::add-mask::$CORE_TEST_SERVICE_KEY"
           python apps/core-api/integration_check.py
           python apps/core-api/quota_integration_check.py
+          python apps/core-api/health_integration_check.py
       - name: Generate TypeScript database types
         run: pnpm db:types
       - name: Type-check generated types and app
@@ -117,6 +118,7 @@ jobs:
         timeout-minutes: 3
         run: bash .github/scripts/stop-ci-supabase.sh
       - name: Upload generated database types
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: supabase-database-types

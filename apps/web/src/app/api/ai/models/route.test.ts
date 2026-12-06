@@ -15,12 +15,17 @@ vi.mock('@/server/ai/catalog', () => ({
   providerCatalog: { discover },
 }));
 
-const { readRegistry } = vi.hoisted(() => ({ readRegistry: vi.fn() }));
-vi.mock('@/server/ai/registry', () => ({ readRegistry }));
+const { readRegistry, readDirectRegistry } = vi.hoisted(() => ({
+  readRegistry: vi.fn(),
+  readDirectRegistry: vi.fn(),
+}));
+vi.mock('@/server/ai/registry', () => ({ readRegistry, readDirectRegistry }));
 vi.mock('@/server/env.server', () => ({
   getServerEnv: () => ({
     AI_PERSISTENT_CATALOG_ENABLED:
       process.env.AI_PERSISTENT_CATALOG_ENABLED === 'true',
+    AI_DIRECT_DISCOVERY_ENABLED:
+      process.env.AI_DIRECT_DISCOVERY_ENABLED === 'true',
   }),
 }));
 
@@ -34,6 +39,7 @@ describe('authenticated provider discovery', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.stubEnv('AI_PERSISTENT_CATALOG_ENABLED', 'false');
+    vi.stubEnv('AI_DIRECT_DISCOVERY_ENABLED', 'false');
     getUser.mockResolvedValue({
       data: {
         user: { id: 'test-user', email_confirmed_at: '2026-12-05' },
@@ -88,6 +94,29 @@ describe('authenticated provider discovery', () => {
     expect(discover).not.toHaveBeenCalled();
     readRegistry.mockRejectedValueOnce(new Error('stale'));
     expect((await GET(request())).status).toBe(503);
+    expect(discover).not.toHaveBeenCalled();
+  });
+
+  it('reads direct catalogs only from the opted-in registry', async () => {
+    const query = '?provider=groq&candidatesOnly=false';
+    expect((await GET(request(query))).status).toBe(404);
+    vi.stubEnv('AI_PERSISTENT_CATALOG_ENABLED', 'true');
+    vi.stubEnv('AI_DIRECT_DISCOVERY_ENABLED', 'true');
+    readDirectRegistry.mockResolvedValueOnce({
+      discoveredAt: '2026-12-05T00:00:00.000Z',
+      totalDiscovered: 1,
+      zeroPriceCandidates: 0,
+      verifiedHostedFree: 0,
+      models: [{ providerModelId: 'fixture/model', freeEligible: false }],
+    });
+    const response = await GET(request(query));
+    expect(response.status).toBe(200);
+    expect((await response.json()).data.inferenceEnabled).toBe(false);
+    expect(readDirectRegistry).toHaveBeenCalledWith('groq');
+    expect(discover).not.toHaveBeenCalled();
+    expect(readRegistry).not.toHaveBeenCalled();
+    readDirectRegistry.mockRejectedValueOnce(new Error('missing'));
+    expect((await GET(request(query))).status).toBe(503);
     expect(discover).not.toHaveBeenCalled();
   });
 
