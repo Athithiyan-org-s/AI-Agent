@@ -90,3 +90,7 @@ starts the incremental migration without replacing Supabase or changing
 hosted data. See the [core API](apps/core-api/README.md) and
 [architecture migration](docs/architecture/PYTHON_FIRST_MIGRATION.md).
 Existing phase acceptance and deployment restrictions remain in force.
+
+For the isolated Python migration, see the [repository audit and phase matrix](docs/migration/REPOSITORY_AUDIT.md),
+[private API setup and rollback controls](apps/core-api/README.md), and
+[service boundaries decision](docs/architecture/adr/ADR-007-python-core-boundaries.md).
