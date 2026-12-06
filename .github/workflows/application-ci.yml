@@ -214,16 +214,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Formatting and whitespace
-        id: org_format
         run: pnpm format && git diff --check
-      - name: Show organization candidate formatting diff
-        if: >-
-          failure() && steps.org_format.outcome == 'failure' &&
-          (github.head_ref == 'feat/polyglot-organization-activity' ||
-          github.ref == 'refs/heads/feat/polyglot-organization-activity')
-        run: |
-          pnpm exec prettier --write apps/web/src/server/workspaces/python-organization-activity.ts apps/web/src/server/workspaces/python-organization-activity.test.ts 'apps/web/src/app/api/organizations/[organizationId]/activity/route.ts' apps/web/src/components/app-shell/organization-activity.tsx apps/web/src/app/app/page.tsx apps/web/src/app/app/page.test.tsx docs/migration/CHECKPOINT05_BACKEND_PARITY.md docs/migration/ORGANIZATION_ACTIVITY.md apps/core-api/openapi.json packages/contracts/fixtures/organization-activity.json
-          git diff -- apps/web/src/server/workspaces/python-organization-activity.ts apps/web/src/server/workspaces/python-organization-activity.test.ts 'apps/web/src/app/api/organizations/[organizationId]/activity/route.ts' apps/web/src/components/app-shell/organization-activity.tsx apps/web/src/app/app/page.tsx apps/web/src/app/app/page.test.tsx docs/migration/CHECKPOINT05_BACKEND_PARITY.md docs/migration/ORGANIZATION_ACTIVITY.md apps/core-api/openapi.json packages/contracts/fixtures/organization-activity.json
       - name: Show Phase 06 formatting diff
         if: >-
           failure() &&

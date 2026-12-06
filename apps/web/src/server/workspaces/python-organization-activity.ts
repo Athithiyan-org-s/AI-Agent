@@ -7,15 +7,23 @@ const uuid = z.string().uuid();
 const timestamp = z
   .string()
   .max(40)
-  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/)
+  .regex(
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/,
+  )
   .datetime({ offset: true });
 const filters = z
   .object({
     workspace_id: uuid,
     from_created_at: timestamp,
     to_created_at: timestamp,
-    category: z.string().regex(/^[a-z][a-z0-9]{0,31}$/).optional(),
-    limit: z.string().regex(/^\d{1,3}$/).default('25'),
+    category: z
+      .string()
+      .regex(/^[a-z][a-z0-9]{0,31}$/)
+      .optional(),
+    limit: z
+      .string()
+      .regex(/^\d{1,3}$/)
+      .default('25'),
     before_created_at: timestamp.optional(),
     before_id: uuid.optional(),
   })

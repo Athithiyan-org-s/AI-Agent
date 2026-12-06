@@ -186,8 +186,12 @@ export default async function Dashboard() {
                 key={summary.workspace.id}
                 organizationId={summary.organization.id}
                 workspaceId={summary.workspace.id}
-                initialFrom={new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10)}
-                initialTo={new Date(Date.now() + 86400000).toISOString().slice(0, 10)}
+                initialFrom={new Date(Date.now() - 7 * 86400000)
+                  .toISOString()
+                  .slice(0, 10)}
+                initialTo={new Date(Date.now() + 86400000)
+                  .toISOString()
+                  .slice(0, 10)}
               />
             )}
           <article className="dashboard-card">

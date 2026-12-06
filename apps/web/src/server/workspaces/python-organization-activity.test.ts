@@ -27,7 +27,12 @@ const query = new URLSearchParams({
 });
 const cursor = { id: first.id, created_at: first.created_at };
 const request = (params = query.toString()) =>
-  new Request('https://app.example.test/api/organizations/' + organizationId + '/activity?' + params);
+  new Request(
+    'https://app.example.test/api/organizations/' +
+      organizationId +
+      '/activity?' +
+      params,
+  );
 const page = { events: [first], next_cursor: cursor };
 
 beforeEach(() => {
@@ -39,7 +44,12 @@ beforeEach(() => {
     error: null,
   });
   auth.getSession.mockResolvedValue({
-    data: { session: { user: { id: fixture.user_id }, access_token: 'synthetic-organization-token' } },
+    data: {
+      session: {
+        user: { id: fixture.user_id },
+        access_token: 'synthetic-organization-token',
+      },
+    },
     error: null,
   });
 });
@@ -59,8 +69,12 @@ describe('organization activity bridge', () => {
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     const [url, options] = fetcher.mock.calls[0];
     expect(url.origin).toBe(origin);
-    expect(url.pathname).toBe('/v1/organizations/' + organizationId + '/activity');
-    expect(Object.fromEntries(url.searchParams)).toEqual(Object.fromEntries(query));
+    expect(url.pathname).toBe(
+      '/v1/organizations/' + organizationId + '/activity',
+    );
+    expect(Object.fromEntries(url.searchParams)).toEqual(
+      Object.fromEntries(query),
+    );
     expect(options).toMatchObject({
       headers: { Authorization: 'Bearer synthetic-organization-token' },
       redirect: 'error',
@@ -70,16 +84,30 @@ describe('organization activity bridge', () => {
   });
 
   it('preserves empty and cursor pages', async () => {
-    vi.stubGlobal('fetch', vi.fn()
-      .mockResolvedValueOnce(Response.json({ events: [last], next_cursor: null }))
-      .mockResolvedValueOnce(Response.json({ events: [], next_cursor: null })));
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          Response.json({ events: [last], next_cursor: null }),
+        )
+        .mockResolvedValueOnce(
+          Response.json({ events: [], next_cursor: null }),
+        ),
+    );
     const next = new URLSearchParams(query);
     next.set('before_id', cursor.id);
     next.set('before_created_at', cursor.created_at);
     const response = await GET(request(next.toString()), context);
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ events: [last], next_cursor: null });
-    expect(await (await GET(request(), context)).json()).toEqual({ events: [], next_cursor: null });
+    expect(await response.json()).toEqual({
+      events: [last],
+      next_cursor: null,
+    });
+    expect(await (await GET(request(), context)).json()).toEqual({
+      events: [],
+      next_cursor: null,
+    });
   });
 
   it('rolls back to not found, and rejects absent or mismatched sessions', async () => {
@@ -92,7 +120,12 @@ describe('organization activity bridge', () => {
     auth.getUser.mockResolvedValueOnce({ data: { user: null }, error: null });
     expect((await GET(request(), context)).status).toBe(401);
     auth.getSession.mockResolvedValueOnce({
-      data: { session: { user: { id: fixture.foreign_workspace }, access_token: 'synthetic-other' } },
+      data: {
+        session: {
+          user: { id: fixture.foreign_workspace },
+          access_token: 'synthetic-other',
+        },
+      },
       error: null,
     });
     expect((await GET(request(), context)).status).toBe(401);
@@ -127,10 +160,16 @@ describe('organization activity bridge', () => {
   });
 
   it.each([
-    { ...page, events: [{ ...first, workspace_id: fixture.foreign_workspace }] },
+    {
+      ...page,
+      events: [{ ...first, workspace_id: fixture.foreign_workspace }],
+    },
     { ...page, events: [{ ...first, metadata: { private: 'synthetic' } }] },
     { ...page, events: [{ ...first, created_at: fixture.to_created_at }] },
-    { ...page, events: [{ ...first, event_type: 'organization.settings.updated' }] },
+    {
+      ...page,
+      events: [{ ...first, event_type: 'organization.settings.updated' }],
+    },
     { ...page, next_cursor: { ...cursor, id: last.id } },
     { ...page, events: [first, first] },
   ])('rejects inconsistent or private response data', async (body) => {
@@ -142,16 +181,33 @@ describe('organization activity bridge', () => {
     const next = new URLSearchParams(query);
     next.set('before_id', cursor.id);
     next.set('before_created_at', '2026-12-06T10:00:00.000002Z');
-    vi.stubGlobal('fetch', vi.fn()
-      .mockResolvedValueOnce(Response.json({ events: [{ ...first, created_at: '2026-12-06T10:00:00.000002Z' }], next_cursor: null }))
-      .mockResolvedValueOnce(Response.json({ events: [{ ...first, created_at: '2026-12-06T10:00:00.000001Z' }], next_cursor: null })));
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          Response.json({
+            events: [{ ...first, created_at: '2026-12-06T10:00:00.000002Z' }],
+            next_cursor: null,
+          }),
+        )
+        .mockResolvedValueOnce(
+          Response.json({
+            events: [{ ...first, created_at: '2026-12-06T10:00:00.000001Z' }],
+            next_cursor: null,
+          }),
+        ),
+    );
     expect((await GET(request(next.toString()), context)).status).toBe(502);
     expect((await GET(request(next.toString()), context)).status).toBe(200);
   });
 
   it('preserves denied and unavailable outcomes without fallback', async () => {
-    const fetcher = vi.fn()
-      .mockResolvedValueOnce(Response.json({ detail: 'Forbidden' }, { status: 403 }))
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json({ detail: 'Forbidden' }, { status: 403 }),
+      )
       .mockRejectedValueOnce(new Error('synthetic offline'));
     vi.stubGlobal('fetch', fetcher);
     expect((await GET(request(), context)).status).toBe(403);

@@ -57,7 +57,9 @@ export function OrganizationActivity({
       );
       if (controller.signal.aborted) return;
       if (response.status === 403) {
-        setError('Organization activity is restricted to owners and administrators.');
+        setError(
+          'Organization activity is restricted to owners and administrators.',
+        );
         return;
       }
       if (!response.ok) {
@@ -142,7 +144,11 @@ export function OrganizationActivity({
                 <li key={event.id}>
                   {event.event_type.replaceAll('.', ' ')}{' '}
                   <time dateTime={event.created_at}>
-                    {new Date(event.created_at).toISOString().slice(0, 16).replace('T', ' ')} UTC
+                    {new Date(event.created_at)
+                      .toISOString()
+                      .slice(0, 16)
+                      .replace('T', ' ')}{' '}
+                    UTC
                   </time>
                 </li>
               ))}

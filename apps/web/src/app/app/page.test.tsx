@@ -132,7 +132,9 @@ describe('enabled Python dashboard rendering', () => {
     vi.stubEnv('PYTHON_ORG_ACTIVITY_READS_ENABLED', 'true');
     vi.mocked(loadPythonDashboard).mockResolvedValue(fixture.owner as never);
     render(await Dashboard());
-    expect(screen.getByRole('heading', { name: 'Organization activity' })).toBeVisible();
+    expect(
+      screen.getByRole('heading', { name: 'Organization activity' }),
+    ).toBeVisible();
   });
 
   it('hides organization activity when rolled back', async () => {
@@ -140,7 +142,9 @@ describe('enabled Python dashboard rendering', () => {
     vi.stubEnv('PYTHON_ORG_ACTIVITY_READS_ENABLED', 'false');
     vi.mocked(loadPythonDashboard).mockResolvedValue(fixture.owner as never);
     render(await Dashboard());
-    expect(screen.queryByRole('heading', { name: 'Organization activity' })).toBeNull();
+    expect(
+      screen.queryByRole('heading', { name: 'Organization activity' }),
+    ).toBeNull();
   });
 
   it('shows restricted statistics rather than zero', async () => {
@@ -154,7 +158,9 @@ describe('enabled Python dashboard rendering', () => {
     expect(
       screen.getByText('Activity requires an owner or administrator.'),
     ).toBeVisible();
-    expect(screen.queryByRole('heading', { name: 'Organization activity' })).toBeNull();
+    expect(
+      screen.queryByRole('heading', { name: 'Organization activity' }),
+    ).toBeNull();
   });
 
   it('does not load legacy membership data after an enabled bridge failure', async () => {
