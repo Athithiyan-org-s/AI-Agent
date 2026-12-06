@@ -205,3 +205,27 @@ evidence, durable usage reconciliation and direct-provider registry
 persistence remain outstanding; no execution authorization is enabled.
 Phase 04/05 browser acceptance also remains open. No provider request,
 paid call, hosted data change, merge or deployment was performed.
+
+## Sixth implementation slice — authenticated catalog preview
+
+The owner reported verifying through Phase 05 and approved continued
+development on 2026-12-06. This does not waive hosted acceptance or security
+gates. The merged Phase 06 gateway exposes authenticated, paginated discovery
+metadata. The Models navigation now opens a read-only catalog preview using
+the existing GET /api/ai/models contract, without modifying that backend,
+provider credentials, migrations or the independent Python migration branch.
+
+The preview distinguishes discovered records, zero-price candidates and
+verified hosted-free models. It validates the response against the existing
+catalog schema and bounded pagination, requires inferenceEnabled=false and
+zero verified hosted-free models, and fails closed on malformed or inconsistent
+metadata. It provides loading, permission, empty, retry, filter and pagination
+states. The user cannot select or execute a model, invoke a tool or submit a
+prompt. Direct discovery remains operator-only. No catalog price is presented
+as verified account eligibility.
+
+Unit tests and a browser test with synthetic intercepted metadata cover
+the preview. The browser test uses the real disposable login and checks
+mobile overflow. No live provider or paid inference is required. Exact-head
+CI is pending. Full Phase 07 model hub, live provider verification, durable
+quota/usage enforcement and hosted Phase 04/05 release gates remain open.
