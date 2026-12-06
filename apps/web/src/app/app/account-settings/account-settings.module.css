@@ -1,0 +1,69 @@
+.root {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+  min-width: 0;
+}
+
+.card {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 1.25rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 1rem;
+  background: hsl(var(--surface));
+}
+
+.card h3 {
+  font-size: 1.1rem;
+  font-weight: 650;
+}
+
+.details {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.details dt {
+  font-size: 0.875rem;
+  color: hsl(var(--muted));
+}
+
+.details dd {
+  margin: 0.25rem 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.field {
+  display: grid;
+  gap: 0.5rem;
+  width: min(100%, 18rem);
+  font-weight: 500;
+}
+
+.field select {
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.5rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.75rem;
+  color: hsl(var(--foreground));
+  background: hsl(var(--surface));
+}
+
+.field select:focus-visible {
+  outline: 2px solid hsl(var(--focus));
+  outline-offset: 2px;
+}

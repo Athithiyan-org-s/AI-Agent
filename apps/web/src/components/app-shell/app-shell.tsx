@@ -19,8 +19,7 @@ import {
 } from './routes';
 import { ShellIcon } from './icons';
 import { WorkspaceSelector } from './workspace-selector';
-
-type ThemeMode = 'light' | 'dark' | 'system';
+import { AccountContext, type ThemeMode } from './account-context';
 type UserMenuProps = { email: string; close: () => void };
 
 function initials(email: string) {
@@ -810,7 +809,11 @@ export function AppShell({
               </span>
             )}
           </div>
-          {children}
+          <AccountContext.Provider
+            value={{ userEmail, themeMode, applyTheme, hydrated }}
+          >
+            {children}
+          </AccountContext.Provider>
         </main>
       </div>
       <CommandPalette

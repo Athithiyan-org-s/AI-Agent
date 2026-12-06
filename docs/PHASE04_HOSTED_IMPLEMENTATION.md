@@ -140,3 +140,19 @@ branch; database replay, race testing and final application CI must be verified
 before acceptance. The hosted database has not been modified. Live HTTPS,
 Auth/SMTP and Resend acceptance remain open under #4. Do not mark this phase
 complete from disposable CI evidence alone.
+
+## Account settings completion slice — 2026-12-06
+
+Owner verification identified that /app/account-settings was still a
+placeholder. The candidate implements account identity display using the
+existing verified-email application shell, a real browser-local appearance
+selector sharing the shell's theme state, and entry points to the existing
+profile editor, password recovery, workspace management and POST sign-out.
+The route remains under the existing Auth layout. No user-controlled
+identity, new Auth service, password mutation API, credential, database
+migration or hosted configuration change is added. Email changes and MFA
+management are explicitly unavailable. Password recovery delivery remains
+dependent on the previously documented hosted Auth/SMTP acceptance gates.
+Unit and disposable authenticated browser tests cover the settings route,
+theme persistence/synchronization, link targets, mobile fit and sign-out.
+Fresh CI and owner acceptance are pending; this does not close Phase 04.

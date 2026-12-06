@@ -20,6 +20,10 @@ describe('application route metadata', () => {
         ?.availability,
     ).toBe('available');
     expect(
+      navigationItems.find((item) => item.href === '/app/account-settings')
+        ?.availability,
+    ).toBe('available');
+    expect(
       navigationItems.find((item) => item.href === '/app/agents')?.availability,
     ).toBe('planned');
     expect(
