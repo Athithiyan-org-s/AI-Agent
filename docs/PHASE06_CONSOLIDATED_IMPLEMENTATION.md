@@ -1,6 +1,6 @@
 # Phase 06 — Consolidated gateway candidate
 
-**Historical implementation evidence:** Phase 06 now uses Gemini-only BYOK under [ADR-008](architecture/adr/ADR-008-mandatory-polyglot-stack.md). Earlier multi-provider/200+ requirements are superseded by the [active implementation roadmap](requirements/ai-model-integration/10-implementation-roadmap.md). Preserve existing code and tests; disable non-Gemini paths before acceptance. No live inference is authorized.
+**Historical implementation evidence:** Phase 06 now uses Gemini-only BYOK under [ADR-008](architecture/adr/ADR-008-mandatory-polyglot-stack.md). Earlier multi-provider/200+ requirements are superseded by the [active implementation roadmap](requirements/ai-model-integration/10-implementation-roadmap.md) and [single-model Gemini acceptance criteria](requirements/ai-model-integration/09-testing-and-acceptance.md). The requirement crosswalk and prior results below are historical evidence, not additional provider acceptance gates. Preserve existing code and tests; disable non-Gemini paths before acceptance. No live inference is authorized.
 
 Status: consolidated implementation candidate; NOT live execution or
 Phase 06 completion. Owner requested all 6.1–6.12 remaining work together.

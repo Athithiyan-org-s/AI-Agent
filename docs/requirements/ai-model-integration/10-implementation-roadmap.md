@@ -1,6 +1,6 @@
 # Phase 06 — Gemini-only bring-your-own-key implementation roadmap
 
-Status: Owner-approved scope under [ADR-008](../../architecture/adr/ADR-008-mandatory-polyglot-stack.md); implementation and live verification pending. This replaces the 200+ model implementation plan. Phase 06 is provider gateway; agent runtime belongs to Phase 10.
+Status: Owner-approved scope under [ADR-008](../../architecture/adr/ADR-008-mandatory-polyglot-stack.md); implementation and live verification pending. This replaces the 200+ model implementation plan. Phase 06 is provider gateway; agent runtime belongs to Phase 10. The initial acceptance target is one eligible Gemini text model, governed by the [active testing and acceptance criteria](09-testing-and-acceptance.md). Additional eligible models require independent validation and authorization.
 
 ## Implementation stages and acceptance
 
