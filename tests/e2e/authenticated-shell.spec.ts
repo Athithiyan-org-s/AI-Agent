@@ -115,14 +115,19 @@ test.describe('authenticated Phase 05 shell', () => {
   }) => {
     await login(page);
     await expect(page.getByLabel('Theme')).toBeEnabled();
-    await page.getByRole('button', { name: /Open command palette/ }).click();
+    const trigger = page.locator('button.command-trigger');
+    await expect(
+      page.getByRole('button', { name: /Open command palette/ }),
+    ).toBeVisible();
+    await trigger.click();
     const dialog = page.locator(
       '[role="dialog"][aria-label="Search commands"]',
     );
     await expect(dialog).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: /Open command palette/ }),
-    ).toHaveAttribute('aria-expanded', 'true');
+    // The background becomes inert while the modal is open. Query the
+    // DOM to assert the retained trigger state, not its accessibility role.
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('.app-main')).toHaveAttribute('inert', '');
     const input = page.getByRole('combobox', { name: 'Search commands' });
     await input.fill('Profile');
     await expect(
@@ -134,6 +139,9 @@ test.describe('authenticated Phase 05 shell', () => {
     await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('.app-main')).not.toHaveAttribute('inert', '');
+    await expect(trigger).toBeFocused();
   });
 
   test('theme persists and notification empty state closes', async ({
