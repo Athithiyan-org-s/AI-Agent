@@ -32,7 +32,7 @@ Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop remains
 - Dependencies: M01-M03.
 - Status: Implemented full vertical Model Hub candidate on #77; verification pending. Caller JWT bridge and private Python list/detail, scoped metadata RPC, shared fixtures/contracts, search, provider/capability filters, pagination, details UI, Auth/RLS tests, actual loopback and browser tests added. Temporary generation only on candidate; retire it and commit generated migration/types/OpenAPI/format before acceptance.
 - Candidate: Existing #77, 987a71713356e6fa36e19e0dbb7a1ee0a6bc7002; reuse #50.
-- Next action: Permanent CLI-generated migration and combined generated types committed; pinned OpenAPI generated data and formatting recovered. Fresh CI required; remove temporary formatting recovery before acceptance. Never enable execution.
+- Next action: Permanent CLI-generated migration and combined generated types committed; pinned OpenAPI generated data and formatting recovered. Fresh CI required. Removed temporary formatting recovery and normalized acceptance matrix table after formatting-only failure in 47635235209. Never enable execution.
 
 ### M05 Chat and comparison
 
@@ -58,9 +58,9 @@ Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop remains
 ### M08 Workers/recovery
 
 - Dependencies: M05-M07.
-- Status: Pending.
-- Candidate: Reuse quota and health.
-- Next action: Atomic claims, leases/fencing, cancellation, conservative recovery, disposable concurrency tests.
+- Status: Published worker foundation candidate #80; not integrated or connected to feature handlers.
+- Candidate: 8264e0e57a1e6a8e5c0bf5080e2cee4b76404e06, private queue and Python durable worker. Python 47635344299 and runner 47635344211 passed; Database 47635344207 and Application 47635344245 pending at this checkpoint.
+- Next action: Inspect competing-worker/restart/effect tests; recover permanent migration and generated types; reconcile with #77 and reverify before integrating.
 
 ### M09 Knowledge/memory
 
