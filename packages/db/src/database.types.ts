@@ -700,6 +700,10 @@ export type Database = {
         Returns: Json;
       };
       read_durable_job: { Args: { p_id: string }; Returns: Json };
+      read_model_hub_snapshot: {
+        Args: { p_provider_id: string };
+        Returns: Json;
+      };
       reap_durable_jobs: { Args: { p_limit: number }; Returns: number };
       reject_workspace_invitation: {
         Args: { invitation_token: string };

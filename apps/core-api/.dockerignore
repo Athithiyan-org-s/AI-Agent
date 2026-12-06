@@ -24,4 +24,5 @@
 !catalog_vault.py
 !organization_activity.py
 !usage.py
+!model_hub_api.py
 !durable_worker.py

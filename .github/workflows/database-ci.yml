@@ -103,6 +103,7 @@ jobs:
           python apps/core-api/integration_check.py
           python apps/core-api/quota_integration_check.py
           python apps/core-api/health_integration_check.py
+          python apps/core-api/model_hub_integration_check.py
           python apps/core-api/worker_integration_check.py
       - name: Generate TypeScript database types
         run: pnpm db:types

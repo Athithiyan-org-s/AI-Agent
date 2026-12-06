@@ -1,12 +1,15 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { createClient, discover, getUser, membership } = vi.hoisted(() => ({
-  createClient: vi.fn(),
-  discover: vi.fn(),
-  getUser: vi.fn(),
-  membership: vi.fn(),
-}));
+const { createClient, discover, getUser, membership, getSession } = vi.hoisted(
+  () => ({
+    createClient: vi.fn(),
+    discover: vi.fn(),
+    getUser: vi.fn(),
+    membership: vi.fn(),
+    getSession: vi.fn(),
+  }),
+);
 
 vi.mock('@/server/supabase/server', () => ({
   createSupabaseServerClient: createClient,
@@ -38,6 +41,7 @@ function request(query = '') {
 describe('authenticated provider discovery', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.stubEnv('PYTHON_MODEL_HUB_ENABLED', 'false');
     vi.stubEnv('AI_PERSISTENT_CATALOG_ENABLED', 'false');
     vi.stubEnv('AI_DIRECT_DISCOVERY_ENABLED', 'false');
     getUser.mockResolvedValue({
@@ -50,7 +54,7 @@ describe('authenticated provider discovery', () => {
       error: null,
     });
     createClient.mockResolvedValue({
-      auth: { getUser },
+      auth: { getUser, getSession },
       from: () => ({
         select: () => ({
           eq: () => ({
@@ -81,6 +85,17 @@ describe('authenticated provider discovery', () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
+  });
+
+  it('fails closed without a matching caller session when Python Hub is enabled', async () => {
+    vi.stubEnv('PYTHON_MODEL_HUB_ENABLED', 'true');
+    getSession.mockResolvedValue({
+      data: { session: { user: { id: 'foreign' } } },
+      error: null,
+    });
+    expect((await GET(request())).status).toBe(401);
+    expect(discover).not.toHaveBeenCalled();
+    expect(readRegistry).not.toHaveBeenCalled();
   });
 
   it('uses persistent storage without live fallback when enabled', async () => {
