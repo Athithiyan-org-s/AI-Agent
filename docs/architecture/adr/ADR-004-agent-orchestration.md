@@ -19,3 +19,15 @@ isolated interfaces. No model inference or new tool execution is enabled by
 this architecture migration.
 
 See [Python-first migration](../PYTHON_FIRST_MIGRATION.md).
+
+## Structured plan validation
+
+The version 1 graph accepts up to 25 named tasks, each with an action identifier
+and an explicit dependency list. Python validates the complete graph before
+selecting ready tasks in declaration order. A task becomes a candidate only
+when all dependencies have completed and there is concurrency capacity.
+Execution authorization, durable claims and approvals belong to the dispatcher.
+
+Defer LangGraph for this phase. Dependency checks and candidate selection need
+no persistence framework. Revisit this decision when durable branching and
+interrupt/resume integration can be compared using measured recovery behavior.
