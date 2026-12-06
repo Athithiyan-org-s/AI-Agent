@@ -3,8 +3,9 @@
 import asyncio
 import os
 import secrets
+import tomllib
 from datetime import UTC, datetime, timedelta
-from urllib.parse import urlsplit
+from pathlib import Path
 from uuid import UUID, uuid4
 
 import httpx
@@ -16,6 +17,24 @@ from provider_contracts import CredentialReference, ExecutionRequest, Message, M
 def require(condition: bool, message: str):
     if not condition:
         raise RuntimeError(message)
+
+
+def require_disposable_origin(origin: str) -> None:
+    # Use the checked-in local project configuration, not a caller-supplied port.
+    config_path = Path(__file__).resolve().parents[2] / "supabase" / "config.toml"
+    with config_path.open("rb") as config_file:
+        config = tomllib.load(config_file)
+    api = config.get("api", {})
+    port = api.get("port")
+    require(
+        config.get("project_id") == "ai-agent-platform"
+        and api.get("enabled") is True
+        and type(port) is int and 1 <= port <= 65535
+        and os.getenv("GITHUB_ACTIONS") == "true"
+        and os.getenv("RUNNER_ENVIRONMENT") == "github-hosted"
+        and origin == f"http://127.0.0.1:{port}",
+        "Refusing quota fixtures outside disposable loopback CI",
+    )
 
 
 class DisposableRPC:
@@ -31,11 +50,7 @@ class DisposableRPC:
 
 async def main():
     origin = os.environ["SUPABASE_URL"]
-    url = urlsplit(origin)
-    require(os.getenv("GITHUB_ACTIONS") == "true" and os.getenv("RUNNER_ENVIRONMENT") == "github-hosted"
-            and url.scheme == "http" and url.hostname == "127.0.0.1" and url.port == 54321
-            and not (url.username or url.password or url.path or url.query or url.fragment),
-            "Refusing quota fixtures outside disposable loopback CI")
+    require_disposable_origin(origin)
     key = os.environ["CORE_TEST_SERVICE_KEY"]
     headers = {"apikey": key, "Authorization": "Bearer " + key}
     async with httpx.AsyncClient(base_url=origin, headers=headers, timeout=10, trust_env=False, follow_redirects=False) as client:
