@@ -13,3 +13,4 @@
 !provider_gateway.py
 !provider_stream.py
 !execution_policy.py
+!model_hub.py
