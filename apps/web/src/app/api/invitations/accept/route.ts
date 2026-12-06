@@ -28,6 +28,17 @@ export async function POST(request: Request) {
     },
   );
 
+  if (error?.code === 'PT409') {
+    return NextResponse.json(
+      {
+        error:
+          'A membership already exists for this workspace. Contact a workspace administrator.',
+        code: 'WORKSPACE_MEMBERSHIP_EXISTS',
+      },
+      { status: 409 },
+    );
+  }
+
   if (error) {
     return NextResponse.json(
       { error: 'Invitation is invalid or cannot be accepted by this account.' },

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createSupabaseBrowserClient } from '@/server/supabase/browser';
 import { safeNextPath } from '@/server/auth-redirect';
 
@@ -11,6 +11,9 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => setHydrated(true), []);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -39,7 +42,11 @@ export default function Login() {
       <section className="auth-card">
         <Link href="/">✦ AI Agent Platform</Link>
         <h1>Sign in</h1>
-        <form className="auth-form" onSubmit={submit}>
+        <form
+          className="auth-form"
+          onSubmit={submit}
+          data-auth-hydrated={hydrated ? 'true' : 'false'}
+        >
           <label>
             Email
             <input

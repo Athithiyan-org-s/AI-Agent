@@ -5,9 +5,11 @@
 Supabase is mandatory for PostgreSQL, Auth, Storage, Realtime, RLS, pgvector, migrations, and generated types. Secrets/provider credentials must remain server-side. Long-running agents, workflows, and file processing require suitable workers.
 
 ## Selection criteria
+
 Developer productivity, type safety, maturity, maintainability, performance, cross-platform support, security, accessibility, streaming, background jobs, deployment complexity, and cost.
 
 ## Options to evaluate
+
 - Web: React + TypeScript ecosystem versus alternatives; prioritize streaming, accessible components, complex workflow/node editors, and reuse.
 - Desktop: Tauri versus Electron; evaluate footprint, local AI, filesystem access, OS permissions, updates, and frontend reuse.
 - Mobile: React Native versus Flutter; evaluate shared design, native voice/camera/files, notifications, performance, and team familiarity.

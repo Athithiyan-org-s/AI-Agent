@@ -26,10 +26,13 @@ Status values: Not Started / Planning / In Progress / Implemented / Testing / Ve
 21. Security/production — audit, threat tests, monitoring, recovery, release gates.
 
 ## MVP
+
 Phases 1–10 with limited tested providers and tools. Defer marketplace, media, mobile and complex workflow features until core reliability.
 
 ## Definition of Done
+
 Real implementation, tests, relevant build/lint checks, verified functionality, docs updated, and limitations recorded.
+
 # Roadmap
 
 00 Repository audit — Complete.
@@ -66,3 +69,8 @@ CI security refinement: local Supabase startup output is suppressed to avoid pri
 The first full CI browser execution exposed a real public-environment bundling defect: the client helper passed the complete `process.env` object to validation, preventing Next.js from statically replacing `NEXT_PUBLIC_*` variables in the client bundle. The authenticated browser therefore displayed a missing Supabase configuration alert and all login-dependent scenarios failed before authentication. Fixed in `env.ts` by referencing each public variable directly, with a regression unit test. Re-run CI on the fix commit is required before acceptance. Responsive and axe tests did not reach their intended authenticated states in the failed run; no responsive/accessibility pass is claimed.
 
 Latest Application CI was blocked during Supabase CLI setup by a GitHub API rate limit. The workflows have been updated to use `supabase/setup-cli@v3` with `v2.stable` (fixed CLI major) to avoid the `latest` GitHub-release lookup. Re-run CI on the workflow-fix SHA remains pending.
+
+Phase 05 consolidation remediation: PR #45 previously passed 19 of 21
+browser tests; candidate fixes address the inert command trigger test
+and accessible visible-label spacing. Exact-head application and database
+CI must pass before merge consideration. Live acceptance remains open.
