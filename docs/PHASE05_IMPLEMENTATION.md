@@ -8,6 +8,20 @@ A responsive authenticated workspace shell was implemented without starting late
 
 Excluded: AI provider integrations, chat execution, agent/workflow runtime, knowledge ingestion, billing, production hosting, and Vercel.
 
+## Public landing page refinement
+
+The public homepage no longer renders the internal platform-foundation card or
+Phase 04 milestone badge. The existing hero, feature summaries and sign-in and
+signup links remain, in a centered single-column layout. Authentication,
+workspace provisioning, permissions and phase acceptance gates are unchanged.
+Regression coverage checks the removed content and preserved account links.
+The homepage uses dynamic viewport height and height-aware spacing to fit
+standard desktop, tablet, mobile and landscape viewports without scrolling.
+Browser tests assert that the header, hero actions, feature summaries and footer
+remain in view and that the document does not overflow. Extremely short or
+zoomed viewports retain natural scrolling rather than clipping content. These
+layout rules are scoped to the public homepage; other routes remain unchanged.
+
 ## Architecture and implementation
 
 - app/app/layout.tsx: server-side session and email-confirmation checks before shell rendering.
