@@ -36,4 +36,4 @@ jobs:
       - name: Verify offline provider intelligence is packaged
         run: >-
           docker run --rm --network none --entrypoint python core-api-ci
-          -c 'import provider_retry, provider_routing, provider_health, provider_health_store, provider_runtime, deepseek_catalog, catalog_vault'
+          -c 'import provider_retry, provider_routing, provider_health, provider_health_store, provider_runtime, deepseek_catalog, catalog_vault, runtime_vault'

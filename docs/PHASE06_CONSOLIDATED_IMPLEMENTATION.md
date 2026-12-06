@@ -287,3 +287,40 @@ This extends the unmerged gateway completion migration only; new
 regression assertions require disposable CI. No live probing or automatic
 recovery scheduler is activated. No provider keys, real calls, hosted
 migrations or deployments are part of this change.
+
+## Claim-bound runtime credential broker
+
+The reconciled scoped runtime head `9bb8e8ca8781c65d4f17a453e98eb8e1d20df5b8` passed all seven
+push and pull-request workflows, including Python Core CI 47634574682,
+Database CI 47634574623 and Application CI 47634574643.
+
+The next candidate introduces a private Gemini-only SQL broker. It
+requires a current credential-bound healthy snapshot, exact scoped
+reservation identity and token ceiling. The existing atomic claim
+rechecks membership, quota, model evidence and expiring project billing
+proof. Only a new successful claim may return a Vault secret, with a
+short lease capped by both claim and health expiry. Repeated claims,
+missing keys, revoked bindings and changed evidence cannot release a key.
+A missing key or expired lease aborts the transaction. The audit event
+contains only opaque request/account/credential references.
+
+The new no-login group has execution permission on the single private
+claim function, not direct Vault access, raw resolver access or Data API
+membership. No login or membership is created in the migration. The
+Python broker uses parameterized SQL, a separate dedicated-login DSN,
+verified TLS, bounded timeouts, strict response identity/lease validation
+and redacted SecretStr values. Unknown outcomes are not retried and
+cannot fall back to catalog or environment API keys. Configuration is
+default off; neither the production application nor the rehearsal
+dispatch path invokes this connector. A returned credential explicitly
+does not constitute permission for live inference.
+
+Local isolated validation: 34 Python cases passed using synthetic
+query responses and a matching request-contract schema; both uploaded
+source and test blobs were checked against the local Git object hashes.
+The dedicated role, private claim function and 22 new synthetic SQL
+assertions extend the unreleased gateway completion migration and require
+fresh disposable CI. Real dedicated-login/TLS connectivity, operator
+grant, trusted billing provenance, provider-side restrictions, final
+transport orchestration and external cost reconciliation remain release
+gates. No hosted migration or secret retrieval has occurred.

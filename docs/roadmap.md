@@ -121,3 +121,8 @@ See [durable provider health](PHASE06_DURABLE_PROVIDER_HEALTH.md) for the
 revision-checked store, concurrency and restart evidence. The combined
 candidate preserves the #73 single-read reconciliation of ambiguous writes;
 no replay or live probing is enabled.
+
+The reconciled scoped runtime candidate passed all seven exact-head CI
+workflows. The next draft adds a private, default-off claim-bound Gemini
+Vault broker; see the [consolidated report](PHASE06_CONSOLIDATED_IMPLEMENTATION.md).
+No live inference or hosted credential provisioning is authorized.

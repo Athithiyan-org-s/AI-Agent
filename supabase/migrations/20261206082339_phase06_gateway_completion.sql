@@ -945,3 +945,88 @@ alter table public.ai_provider_account_health
   drop constraint ai_provider_account_health_provider_id_check,
   add constraint ai_provider_account_health_provider_id_check
     check (provider_id in ('openrouter','gemini'));
+
+
+-- Private runtime credential boundary. Separate from the catalog reader.
+-- No LOGIN, memberships, DSN, account enablement or hosted grants are seeded.
+do $$
+begin
+  if not exists(select 1 from pg_catalog.pg_roles where rolname='thinkframe_runtime_reader') then
+    create role thinkframe_runtime_reader nologin noinherit nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
+  elsif exists(select 1 from pg_catalog.pg_roles where rolname='thinkframe_runtime_reader'
+    and (rolcanlogin or rolsuper or rolcreatedb or rolcreaterole or rolreplication or rolbypassrls)) then
+    raise exception 'unsafe existing runtime reader role';
+  end if;
+end;
+$$;
+grant usage on schema private to thinkframe_runtime_reader;
+
+-- One successful scoped claim and one credential release in the same
+-- transaction. The dedicated SQL identity is trusted, not a browser actor.
+-- The existing claim function independently checks membership, quota windows,
+-- current model evidence, account terms and Gemini billing attestation.
+-- A second claim, unavailable key, stale health or changed binding cannot
+-- release a key. The returned lease is not permission for live inference.
+create function private.claim_ai_gemini_vault_credential(
+  p_request_id uuid,p_account_id uuid,p_credential_id uuid,p_model_id text,
+  p_workspace_id uuid,p_user_id uuid,p_token_ceiling bigint
+) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  a public.ai_free_accounts%rowtype;
+  h public.ai_provider_account_health%rowtype;
+  v_key text;
+  v_code text;
+  v_now timestamptz;
+  v_until timestamptz;
+begin
+  if not pg_catalog.pg_has_role(session_user,'thinkframe_runtime_reader','member')
+    or p_request_id is null or p_account_id is null or p_credential_id is null
+    or p_model_id is null or length(p_model_id)>200 or p_model_id !~ '^models/[a-zA-Z0-9._-]+$'
+    or p_workspace_id is null or p_user_id is null
+    or p_token_ceiling is null or p_token_ceiling not between 1 and 1000000 then
+    return null;
+  end if;
+  -- Same account lock as rotation, billing-proof changes and scoped claims.
+  select * into a from public.ai_free_accounts where id=p_account_id for update;
+  if not found or a.provider_id<>'gemini' or a.credential_id is distinct from p_credential_id then
+    return null;
+  end if;
+  select * into h from public.ai_provider_account_health where account_id=a.id for share;
+  if not found then return null; end if;
+  v_now:=clock_timestamp();
+  if h.provider_id<>'gemini' or h.credential_id is distinct from p_credential_id
+    or not h.last_successful or h.failures<>0 or h.circuit_until is not null
+    or h.rate_limit_until is not null or h.rate_limit_unknown or h.review_reason is not null
+    or h.observed_at not between v_now-interval '30 seconds' and v_now then
+    return null;
+  end if;
+  v_code:=public.claim_ai_scoped_execution(p_request_id,p_account_id,p_credential_id,p_model_id,
+    p_workspace_id,p_user_id,p_token_ceiling);
+  if v_code is distinct from 'CLAIMED' then return null; end if;
+
+  -- Fetch the key only after a successful new claim. A missing key or
+  -- elapsed lease aborts the transaction instead of returning a partial grant.
+  v_key:=private.read_ai_vault_credential(p_account_id,p_credential_id,'gemini');
+  select least(r.claimed_until,h.observed_at+interval '30 seconds') into v_until
+    from public.ai_free_quota_reservations r where r.request_id=p_request_id
+      and r.execution_state='claimed' and r.claimed_until is not null;
+  if v_key is null or v_until is null or v_until<=clock_timestamp()+interval '1 second' then
+    raise exception 'credential lease unavailable' using errcode='40001';
+  end if;
+  insert into public.audit_events(event_type,metadata) values
+    ('ai.runtime_credential_claimed',jsonb_build_object('requestId',p_request_id,
+      'accountId',p_account_id,'credentialId',p_credential_id,'providerId','gemini'));
+  if v_until<=clock_timestamp()+interval '1 second' then
+    raise exception 'credential lease unavailable' using errcode='40001';
+  end if;
+  return jsonb_build_object('request_id',p_request_id,'account_id',p_account_id,
+    'credential_id',p_credential_id,'provider_id','gemini','model_id',p_model_id,
+    'workspace_id',p_workspace_id,'user_id',p_user_id,'token_ceiling',p_token_ceiling,
+    'claimed_until',v_until,'secret',v_key);
+end;
+$$;
+revoke all on function private.claim_ai_gemini_vault_credential(uuid,uuid,uuid,text,uuid,uuid,bigint)
+  from public,anon,authenticated,service_role,thinkframe_catalog_reader,thinkframe_runtime_reader;
+grant execute on function private.claim_ai_gemini_vault_credential(uuid,uuid,uuid,text,uuid,uuid,bigint)
+  to thinkframe_runtime_reader;

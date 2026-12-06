@@ -129,3 +129,8 @@ Phase 06 scoped runtime rehearsal: selected-target token ceilings,
 atomic scoped reserve/claim, conservative unknown-cost settlement,
 redacted attempt timing and Gemini durable health support. Fresh CI
 required. Production inference and live health monitoring stay off.
+
+Phase 06 runtime credential broker candidate: private Gemini-only atomic
+claim and Vault release, short leases, redacted audit, separate default-off
+SQL connector. Prior integrated CI is green; new database tests and full
+CI remain required. Live inference remains disabled.
