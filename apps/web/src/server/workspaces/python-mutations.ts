@@ -99,7 +99,8 @@ async function mutate<T>(
     }
     if (response.status !== 200) return failure(outcomeUnknown, 503);
     const parsed = schema.safeParse(await response.json());
-    if (!parsed.success || !validate(parsed.data)) return failure(outcomeUnknown, 503);
+    if (!parsed.success || !validate(parsed.data))
+      return failure(outcomeUnknown, 503);
     return NextResponse.json(parsed.data, {
       headers: { 'Cache-Control': 'no-store' },
     });

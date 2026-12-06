@@ -209,14 +209,6 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Formatting and whitespace
         run: pnpm format && git diff --check
-      - name: Show workspace mutation formatting diff
-        if: >-
-          failure() &&
-          github.event_name == 'push' &&
-          github.ref == 'refs/heads/feat/polyglot-workspace-mutations'
-        run: |
-          pnpm exec prettier --write apps/web/src/server/workspaces/python-mutations.ts apps/web/src/server/workspaces/python-mutations.test.ts
-          git diff -- apps/web/src/server/workspaces/python-mutations.ts apps/web/src/server/workspaces/python-mutations.test.ts
       - name: Show Phase 06 formatting diff
         if: >-
           failure() &&

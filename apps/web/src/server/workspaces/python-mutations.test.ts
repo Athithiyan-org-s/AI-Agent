@@ -178,12 +178,13 @@ describe('workspace mutation bridge', () => {
       'fetch',
       vi
         .fn()
-        .mockResolvedValueOnce(
-          Response.json({ workspaceId: fixture.targetId }),
-        )
+        .mockResolvedValueOnce(Response.json({ workspaceId: fixture.targetId }))
         .mockResolvedValueOnce(
           Response.json({
-            member: { ...fixture.role.response.member, user_id: fixture.actorId },
+            member: {
+              ...fixture.role.response.member,
+              user_id: fixture.actorId,
+            },
           }),
         )
         .mockResolvedValueOnce(Response.json({ ok: false })),
