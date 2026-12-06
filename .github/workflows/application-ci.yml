@@ -170,6 +170,14 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Formatting and whitespace
         run: pnpm format && git diff --check
+      - name: Show workspace parity formatting diff
+        if: >-
+          failure() &&
+          github.event_name == 'push' &&
+          github.ref == 'refs/heads/feat/polyglot-checkpoint05-backend-parity'
+        run: |
+          pnpm exec prettier --write apps/web/src/server/workspaces/python-reads.ts apps/web/src/server/workspaces/python-reads.test.ts
+          git diff -- apps/web/src/server/workspaces/python-reads.ts apps/web/src/server/workspaces/python-reads.test.ts
       - name: Show Phase 06 formatting diff
         if: >-
           failure() &&
