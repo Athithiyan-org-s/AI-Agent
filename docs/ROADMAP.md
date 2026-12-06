@@ -124,3 +124,8 @@ verification and hosted/live acceptance remain outstanding.
 The Gemini-specific suite passed disposable database CI (276 assertions
 in the prior candidate) and Python Core CI. The reconciliation retains
 canonical caller-scoped usage and requires fresh integrated CI.
+
+Phase 06 scoped runtime rehearsal: selected-target token ceilings,
+atomic scoped reserve/claim, conservative unknown-cost settlement,
+redacted attempt timing and Gemini durable health support. Fresh CI
+required. Production inference and live health monitoring stay off.

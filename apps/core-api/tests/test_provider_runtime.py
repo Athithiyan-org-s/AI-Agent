@@ -7,7 +7,7 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
-from execution_policy import QuotaCoordinator
+from execution_policy import GeminiProjectEvidence, QuotaCoordinator
 from provider_contracts import CredentialReference, ExecutionRequest, Finish, Message, ModelReference, TextDelta
 from provider_health import HealthEvent, HealthScope, transition_health
 from provider_runtime import RuntimeErrorCode, SyntheticTextTransport, VaultCredentials, prepare_text, rehearse_text_completion
@@ -139,16 +139,21 @@ class QuotaRPC:
         self.calls = []
 
     async def call(self, name, params):
-        action = params.get("p_action", "reserve")
+        action = params.get("p_action", "claim" if name == "claim_ai_scoped_execution" else "reserve")
         self.calls.append((action, params))
         return {"reserve": self.reserve, "claim": self.claim, "settle": self.settle, "cancel": "AMBIGUOUS"}[action]
 
 
-def fresh_fixture(request):
+def fresh_fixture(request, provider="openrouter", model="fixture/a:free"):
     now = datetime.now(UTC)
-    item = candidate(request)
+    item = candidate(request, name=model, provider=provider)
     account = item.account.model_copy(update={"verified_at": now, "expires_at": now + timedelta(hours=1), "credential_verified_at": now, "credential_expires_at": now + timedelta(hours=1)})
     evidence = item.evidence.model_copy(update={"verified_at": now, "expires_at": now + timedelta(hours=1), "catalog_discovered_at": now})
+    if provider == "gemini":
+        proof = GeminiProjectEvidence(account_id=account.account_id, credential_id=account.credential_id,
+            billing_disabled=True, verified_at=now, expires_at=now + timedelta(minutes=30))
+        account = account.model_copy(update={"gemini_project": proof})
+        evidence = evidence.model_copy(update={"zero_price_candidate": False})
     item = item.model_copy(update={"account": account, "evidence": evidence, "observed_at": now})
     ref = item.target.credential
     scope = HealthScope(provider_id=ref.provider_id, account_id=ref.account_id)
@@ -217,3 +222,116 @@ def test_unknown_cost_or_settlement_never_returns_output(request_data, body, set
     result = run_rehearsal(request_data, rpc, transport)
     assert result.code == "ACCOUNTING_PENDING" and result.text is None
     assert [action for action, _ in rpc.calls] == ["reserve", "claim", "settle"] and len(calls) == 1
+
+
+class ScopedRPC(QuotaRPC):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.names = []
+
+    async def call(self, name, params):
+        self.names.append(name)
+        return await super().call(name, params)
+
+
+def test_scoped_runtime_uses_selected_model_bound(request_data):
+    rpc, broker = ScopedRPC(), Broker()
+    transport, calls = mock_stream()
+    item, health = fresh_fixture(request_data)
+    result = asyncio.run(rehearse_text_completion(request_data, (item,), health,
+        scoped_rpc=rpc, credentials=VaultCredentials(broker), transport=transport))
+    assert result.code == "SIMULATED_SETTLED" and result.text == "ok"
+    assert rpc.names == ["reserve_ai_scoped_execution", "claim_ai_scoped_execution", "transition_ai_free_execution"]
+    assert rpc.calls[0][1]["p_token_ceiling"] == rpc.calls[1][1]["p_token_ceiling"] == 150
+    assert result.metrics.token_ceiling == 150 and result.metrics.dispatch_attempted
+    assert 0 <= result.metrics.first_text_ms <= result.metrics.elapsed_ms
+    assert not result.metrics.reconciliation_required and len(calls) == 1
+    assert result.metrics.observed_usage == result.usage
+    assert "synthetic input" not in repr(result) and "synthetic-secret" not in repr(result)
+
+
+def test_scoped_runtime_selects_compatible_gemini_but_preserves_unknown_cost(request_data):
+    rpc = ScopedRPC(settle="AMBIGUOUS")
+    transport, calls = mock_stream(GEMINI)
+    item, health = fresh_fixture(request_data, "gemini", "models/fixture")
+    result = asyncio.run(rehearse_text_completion(request_data, (item,), health,
+        scoped_rpc=rpc, credentials=VaultCredentials(Broker()), transport=transport, automatic=True))
+    assert result.provider == "gemini" and result.code == "ACCOUNTING_PENDING"
+    assert result.text is None and result.usage is None
+    assert result.metrics.observed_usage.total_tokens == 3
+    assert result.metrics.observed_usage.cost_status == "unknown"
+    assert result.metrics.reconciliation_required and len(calls) == 1
+    assert rpc.calls[-1][1]["p_cost_status"] == "unknown"
+    assert rpc.names[:2] == ["reserve_ai_scoped_execution", "claim_ai_scoped_execution"]
+
+
+@pytest.mark.parametrize("field,body", [
+    ("total", COMPATIBLE.replace(b'"total_tokens":3', b'"total_tokens":151')),
+    ("input", COMPATIBLE.replace(b'"prompt_tokens":2', b'"prompt_tokens":51').replace(b'"total_tokens":3', b'"total_tokens":52')),
+    ("output", COMPATIBLE.replace(b'"completion_tokens":1', b'"completion_tokens":101').replace(b'"total_tokens":3', b'"total_tokens":103')),
+])
+def test_scoped_runtime_over_bound_keeps_accounting_ambiguous(request_data, field, body):
+    rpc = ScopedRPC(settle="AMBIGUOUS")
+    transport, calls = mock_stream(body)
+    item, health = fresh_fixture(request_data)
+    result = asyncio.run(rehearse_text_completion(request_data, (item,), health,
+        scoped_rpc=rpc, credentials=VaultCredentials(Broker()), transport=transport))
+    assert result.code == "TOKEN_CEILING_EXCEEDED" and result.text is None
+    assert result.metrics.reconciliation_required
+    assert rpc.calls[-1][1]["p_cost_status"] == "unknown"
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("reserve", ["FREE_CAPACITY_EXHAUSTED", "SCOPED_QUOTA_NOT_CONFIGURED", "unexpected"])
+def test_scoped_denial_never_uses_legacy_or_dispatches(request_data, reserve):
+    rpc, broker = ScopedRPC(reserve=reserve), Broker()
+    transport, calls = mock_stream()
+    item, health = fresh_fixture(request_data)
+    result = asyncio.run(rehearse_text_completion(request_data, (item,), health,
+        scoped_rpc=rpc, credentials=VaultCredentials(broker), transport=transport))
+    assert result.code == (reserve if reserve != "unexpected" else "RESERVATION_OUTCOME_UNKNOWN")
+    assert not result.metrics.dispatch_attempted and not calls and not broker.calls
+    assert rpc.names == ["reserve_ai_scoped_execution"]
+
+
+def test_invalid_scoped_bound_denied_before_reservation(request_data):
+    rpc, broker = ScopedRPC(), Broker()
+    transport, calls = mock_stream()
+    item, health = fresh_fixture(request_data)
+    item = item.model_copy(update={"input_tokens_upper_bound": 1_000_000, "context_window": 2_000_000})
+    result = asyncio.run(rehearse_text_completion(request_data, (item,), health,
+        scoped_rpc=rpc, credentials=VaultCredentials(broker), transport=transport))
+    assert result.code == "INVALID_TOKEN_BOUND" and not rpc.calls and not calls and not broker.calls
+
+
+def test_scoped_ambiguous_claim_never_replays(request_data):
+    rpc = ScopedRPC(claim="unexpected")
+    transport, calls = mock_stream()
+    item, health = fresh_fixture(request_data)
+    result = asyncio.run(rehearse_text_completion(request_data, (item,), health,
+        scoped_rpc=rpc, credentials=VaultCredentials(Broker()), transport=transport))
+    assert result.code == "RESERVATION_OUTCOME_UNKNOWN"
+    assert result.metrics.reconciliation_required and not result.metrics.dispatch_attempted
+    assert not calls and rpc.names == ["reserve_ai_scoped_execution", "claim_ai_scoped_execution"]
+
+
+def test_scoped_failed_dispatch_records_redacted_failure(request_data):
+    rpc = ScopedRPC()
+    transport, calls = mock_stream(status=503)
+    item, health = fresh_fixture(request_data)
+    result = asyncio.run(rehearse_text_completion(request_data, (item,), health,
+        scoped_rpc=rpc, credentials=VaultCredentials(Broker()), transport=transport))
+    assert result.code == "PROVIDER_UNAVAILABLE" and result.metrics.phase == "stream"
+    assert result.metrics.dispatch_attempted and result.metrics.reconciliation_required
+    assert result.metrics.first_text_ms is None and result.metrics.observed_usage is None
+    assert len(calls) == 1 and rpc.calls[-1][0] == "cancel"
+
+
+def test_rehearsal_rejects_mixed_quota_paths(request_data):
+    rpc = ScopedRPC()
+    transport, calls = mock_stream()
+    item, health = fresh_fixture(request_data)
+    with pytest.raises(ValueError, match="Exactly one rehearsal quota path"):
+        asyncio.run(rehearse_text_completion(request_data, (item,), health,
+            quota=QuotaCoordinator(rpc), scoped_rpc=rpc, credentials=VaultCredentials(Broker()), transport=transport))
+    assert not rpc.calls and not calls

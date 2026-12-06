@@ -936,3 +936,12 @@ $$;
 revoke all on function public.reserve_ai_free_request(uuid,uuid,text,uuid,uuid) from public, anon, authenticated, service_role;
 grant execute on function public.reserve_ai_free_request(uuid,uuid,text,uuid,uuid) to service_role;
 
+
+
+-- Gemini health uses the same credential-bound revision and review latches.
+-- This does not enable provider probes or execution; Groq/DeepSeek remain
+-- outside the trusted inference health store until their policies exist.
+alter table public.ai_provider_account_health
+  drop constraint ai_provider_account_health_provider_id_check,
+  add constraint ai_provider_account_health_provider_id_check
+    check (provider_id in ('openrouter','gemini'));

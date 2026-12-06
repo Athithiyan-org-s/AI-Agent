@@ -259,3 +259,31 @@ Carry forward the Gemini authorization, scoped quota ledger and tests;
 remove the obsolete service-role summary from the unreleased migration.
 Preserve caller-auth integration tests and exact generated RPC types.
 No live dispatch is enabled. Exact-head integrated CI remains required.
+
+## Scoped runtime and redacted telemetry
+
+The synthetic runtime now accepts exactly one quota path. For the
+scoped path it selects the compatible target using existing health and
+eligibility checks, derives a conservative total token ceiling from the
+trusted candidate input bound plus the output cap, and constructs a
+fresh scoped coordinator for reserve and claim. It never falls back to
+the legacy quota RPC. Invalid bounds, missing quota, uncertain claims,
+cancellation and incompatible targets stop without further dispatch.
+Observed token counts over a reserved bound force unknown-cost
+settlement and withhold output. Gemini's unknown monetary cost likewise
+never produces a zero-cost settlement. Each result includes synthetic
+monotonic elapsed/first-text timing, processing phase, observed token
+counts, dispatch-attempt and reconciliation flags. These are redacted
+in-memory rehearsal measurements, not actual provider telemetry; no
+synthetic health or billing data is persisted to hosted infrastructure.
+Automatic routing remains a single compatible selection, not an
+automatic replay. Real credential loading, trusted token estimation,
+fallback orchestration, production transport and operational metrics
+persistence remain release gates.
+
+The existing credential-bound durable health store additionally accepts
+Gemini accounts using the same CAS, scope checks and review latches.
+This extends the unmerged gateway completion migration only; new
+regression assertions require disposable CI. No live probing or automatic
+recovery scheduler is activated. No provider keys, real calls, hosted
+migrations or deployments are part of this change.

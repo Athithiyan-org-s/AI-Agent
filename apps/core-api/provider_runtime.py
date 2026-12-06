@@ -4,15 +4,16 @@ import asyncio
 import re
 from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import aclosing
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
+from time import monotonic_ns
 from typing import Protocol
 from uuid import UUID
 
 import httpx
 from pydantic import SecretStr
 
-from execution_policy import QuotaCoordinator, evaluate_eligibility
+from execution_policy import QuotaCoordinator, ScopedQuotaCoordinator, TrustedQuotaRPC, evaluate_eligibility
 from provider_contracts import CredentialReference, ExecutionRequest, Finish, ProviderStreamError, StreamEvent, TextDelta, TokenUsage
 from provider_health import AccountHealth, HealthScope, plan_with_account_health
 from provider_routing import RouteCandidate
@@ -158,6 +159,18 @@ class SyntheticTextTransport:
 
 
 @dataclass(frozen=True, slots=True)
+class RehearsalMetrics:
+    """Redacted synthetic measurements, never actual billed usage or health."""
+    elapsed_ms: int
+    first_text_ms: int | None
+    phase: str
+    token_ceiling: int | None
+    observed_usage: TokenUsage | None
+    dispatch_attempted: bool
+    reconciliation_required: bool
+
+
+@dataclass(frozen=True, slots=True)
 class RehearsalResult:
     request_id: UUID
     provider: str
@@ -165,6 +178,7 @@ class RehearsalResult:
     usage: TokenUsage | None = None
     text: str | None = field(default=None, repr=False)
     simulated: bool = True
+    metrics: RehearsalMetrics | None = None
 
 
 def _complete_usage(usage: TokenUsage | None) -> bool:
@@ -175,20 +189,39 @@ def _complete_usage(usage: TokenUsage | None) -> bool:
 
 async def rehearse_text_completion(
     request: ExecutionRequest, candidates: tuple[RouteCandidate, ...], health: Mapping[HealthScope, AccountHealth],
-    *, quota: QuotaCoordinator, credentials: VaultCredentials, transport: SyntheticTextTransport,
+    *, quota: QuotaCoordinator | None = None, scoped_rpc: TrustedQuotaRPC | None = None,
+    credentials: VaultCredentials, transport: SyntheticTextTransport,
     automatic: bool = False, cancel: asyncio.Event | None = None,
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> RehearsalResult:
     """Exercise reserve/claim/stream/settle using synthetic fixtures only.
 
+    Provide exactly one quota path. The scoped path creates a new coordinator
+    from the selected candidate's trusted input bound plus the output cap.
     Never registered as a public route. No automatic retry after dispatch.
-    A fresh reserve/claim is required; even a successful rehearsal is not
-    authorization to execute real provider requests.
+    Measurements describe the simulated attempt up to its decision, excluding
+    best-effort cleanup; they must not populate real provider health or billing.
     """
     if type(transport) is not SyntheticTextTransport:
         raise RuntimeErrorCode("LIVE_EXECUTION_DISABLED")
+    if (quota is None) == (scoped_rpc is None):
+        raise ValueError("Exactly one rehearsal quota path is required")
+    started = monotonic_ns()
+    first_text = None
+    observed_usage = None
+    token_ceiling = None
+    phase = "plan"
+    dispatch_attempted = False
+    reconciliation_required = False
+
+    def elapsed():
+        return max(0, (monotonic_ns() - started) // 1_000_000)
+
     def result(code, usage=None, text=None):
-        return RehearsalResult(request.request_id, request.model.provider_id, code, usage, text)
+        metrics = RehearsalMetrics(elapsed(), first_text, phase, token_ceiling,
+                                   observed_usage, dispatch_attempted, reconciliation_required)
+        return RehearsalResult(request.request_id, request.model.provider_id, code, usage, text, metrics=metrics)
+
     if cancel is not None and cancel.is_set():
         return result("PROVIDER_STREAM_CANCELLED")
     plan = plan_with_account_health(request, candidates, health, now=clock(), automatic=automatic)
@@ -196,31 +229,57 @@ async def rehearse_text_completion(
         return result(plan.code)
     selected = next(item for item in candidates if item.target == plan.target)
     request = ExecutionRequest.model_validate({**request.model_dump(), "model": plan.target.model, "credential": plan.target.credential})
+    if scoped_rpc is not None:
+        bound = selected.input_tokens_upper_bound
+        if type(bound) is not int or not 1 <= bound <= 1_000_000 - request.max_output_tokens:
+            return result("INVALID_TOKEN_BOUND")
+        token_ceiling = bound + request.max_output_tokens
+        quota = ScopedQuotaCoordinator(scoped_rpc, token_ceiling=token_ceiling)
+    elif request.model.provider_id != "openrouter":
+        # The legacy rehearsal coordinator cannot reserve direct providers.
+        return result("FREE_PROVIDER_NOT_VERIFIED")
     reserved = False
     settlement_attempted = False
     try:
         async with asyncio.timeout(request.timeout_seconds):
+            if cancel is not None and cancel.is_set():
+                return result("PROVIDER_STREAM_CANCELLED")
+            phase = "reserve"
             reservation = await quota.reserve(request, selected.account, selected.evidence)
             if reservation.code != "RESERVED":
+                reconciliation_required = reservation.code == "RESERVATION_OUTCOME_UNKNOWN"
                 return result(reservation.code)
             reserved = True
+            phase = "credential"
+            if cancel is not None and cancel.is_set():
+                raise RuntimeErrorCode("PROVIDER_STREAM_CANCELLED")
             secret = await credentials.resolve(request.credential)
             if cancel is not None and cancel.is_set():
                 raise RuntimeErrorCode("PROVIDER_STREAM_CANCELLED")
+            phase = "revalidate"
             now = clock()
             if evaluate_eligibility(request, selected.account, selected.evidence, now=now).state != "verified_free_eligible" or plan_with_account_health(request, (selected,), health, now=now).target != plan.target:
                 raise RuntimeErrorCode("FREE_PROVIDER_NOT_VERIFIED")
+            phase = "claim"
             claim = await quota.transition(request, "claim")
             if claim.code != "CLAIMED":
-                # Claim may have succeeded before the response was lost. Do not replay.
+                # Another worker may own the claim; never cancel or replay it.
                 if claim.code in ("ALREADY_CLAIMED", "RESERVATION_OUTCOME_UNKNOWN"):
                     settlement_attempted = True
+                    reconciliation_required = True
                 raise RuntimeErrorCode(claim.code)
+            reconciliation_required = True
+            if cancel is not None and cancel.is_set():
+                raise RuntimeErrorCode("PROVIDER_STREAM_CANCELLED")
+            phase = "stream"
             pieces = []
             finish = None
+            dispatch_attempted = True
             async with aclosing(transport.stream(request, secret, cancel)) as events:
                 async for event in events:
                     if isinstance(event, TextDelta) and finish is None:
+                        if first_text is None and event.text:
+                            first_text = elapsed()
                         pieces.append(event.text)
                     elif isinstance(event, Finish) and finish is None:
                         finish = event
@@ -228,19 +287,38 @@ async def rehearse_text_completion(
                         raise RuntimeErrorCode("PROVIDER_STREAM_INVALID")
             if finish is None:
                 raise RuntimeErrorCode("PROVIDER_STREAM_TRUNCATED")
+            observed_usage = finish.usage
+            if cancel is not None and cancel.is_set():
+                raise RuntimeErrorCode("PROVIDER_STREAM_CANCELLED")
+            phase = "settle"
             settlement_attempted = True
-            settled = await quota.transition(request, "settle", usage=finish.usage)
-            if settled.code != "SETTLED" or not _complete_usage(finish.usage):
+            over_bound = (token_ceiling is not None and observed_usage is not None and (
+                (observed_usage.total_tokens is not None and observed_usage.total_tokens > token_ceiling)
+                or (observed_usage.input_tokens is not None and observed_usage.input_tokens > selected.input_tokens_upper_bound)
+                or (observed_usage.output_tokens is not None and observed_usage.output_tokens > request.max_output_tokens)
+            ))
+            # Retain observed counts but never turn an unsafe or absent cost
+            # report into a completed zero-cost reservation.
+            accounting = observed_usage
+            if accounting is not None and (over_bound or request.model.provider_id == "gemini"):
+                accounting = replace(accounting, cost_status="unknown")
+            settled = await quota.transition(request, "settle", usage=accounting)
+            if over_bound:
+                return result("TOKEN_CEILING_EXCEEDED")
+            if settled.code != "SETTLED" or not _complete_usage(accounting):
                 return result("ACCOUNTING_PENDING")
-            return result("SIMULATED_SETTLED", finish.usage, "".join(pieces))
+            reconciliation_required = False
+            return result("SIMULATED_SETTLED", accounting, "".join(pieces))
     except TimeoutError:
+        reconciliation_required = reconciliation_required or phase in ("reserve", "claim", "settle")
         return result("PROVIDER_STREAM_TIMEOUT")
     except RuntimeErrorCode as error:
         return result(error.code)
     except Exception:
+        reconciliation_required = reconciliation_required or phase in ("reserve", "claim", "settle")
         return result("PROVIDER_UNAVAILABLE")
     finally:
         if reserved and not settlement_attempted:
-            # Cancellation after claim conservatively leaves an ambiguous ledger row.
-            # A failed cleanup remains recoverable through the existing durable expiry.
+            # Cleanup may itself be uncertain; expiry remains authoritative.
+            # Never release output or retry a provider on a cleanup failure.
             await quota.transition(request, "cancel")
