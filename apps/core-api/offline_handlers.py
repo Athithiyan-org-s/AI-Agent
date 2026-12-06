@@ -2,7 +2,7 @@
 import asyncio
 import json
 from contextlib import aclosing, suppress
-from uuid import uuid4, uuid5, NAMESPACE_URL
+from uuid import UUID, uuid4, uuid5, NAMESPACE_URL
 
 from pydantic import BaseModel, ConfigDict, Field
 

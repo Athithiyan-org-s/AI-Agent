@@ -125,3 +125,8 @@ Worker candidate #80 at 207f142c781643afe6c464f461b7ce9a9f477fa2 contains the pe
 ### Chat and Compare candidate extension
 
 PR #76 preserves its original comparison implementation and now stacks on the combined worker/Hub candidate, plus the Hub provider accessible-name correction ccb0afa4c88276dd0a5f210e55b80a0a775011c9. Source includes owned conversations, idempotent submission, durable streaming deltas and results, context assembly, regeneration, individual comparison cancellation, private API, strict contracts, authenticated BFF/SSE, UI and real disposable journey tests. Offline fixture mode is deliberately restricted to GitHub-hosted loopback acceptance; no production execution. Staged migration, OpenAPI and formatting artifact recovery are branch-only until committed permanently. No integration claimed. Next: recover artifacts and verify all exact-head gates; reconcile accepted Hub/worker ancestors before accepting.
+
+### Chat/compare verification repair
+
+- Candidate `c601d2132de5d7f0d556d082df0b7051295b6662`: disposable database schema lint and all pgTAP passed; actual earlier integration checks passed. Offline Python integration stopped on missing `UUID` import; Python Ruff identified the same issue. Application formatting failed. Runner verification passed. No acceptance claimed.
+- Restored UUID import, recovered exact pinned formatter blobs, and preserved CLI-generated migration `20261206100316_offline_conversations.sql` (byte-identical to staging). Removed temporary migration/format recovery. OpenAPI generation and type parity still require exact artifacts and rerun.
