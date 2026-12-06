@@ -1,8 +1,12 @@
 # System Design
 
-Status: Accepted; owner approval 2026-11-28.
+Status: Accepted direction; Python-first revision in progress.
 
-Modular monolith for web/API/domain plus durable workers. Clients → Next BFF → Supabase Auth/Postgres RLS/Storage/Realtime → AI Gateway/adapters → worker runtime → approved providers/tools.
+Target: clients → Next BFF → private Python core API and durable workers.
+Supabase Auth/Postgres RLS/Storage/Realtime remain authoritative. Python
+provider adapters and agent runtime migrate behind existing contracts.
+The current TypeScript implementation remains active until each route passes
+parity checks; Go and Rust services are deferred to demonstrated needs.
 
 Modules: workspaces, providers/models, chat, compare, agents, tools/approvals, usage, later knowledge/workflows/integrations.
 

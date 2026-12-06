@@ -9,6 +9,8 @@
 **Parent specification:** Issue [#16 — Product Requirements Specification and Traceability Matrix](https://github.com/Athithiyan-org-s/AI-Agent/issues/16)  
 **Coordination register:** Issue [#11 — Capability Gap Register and Completion Roadmap](https://github.com/Athithiyan-org-s/AI-Agent/issues/11)
 
+> **Reconciliation note (2026-12-06):** Sections 2.1 and 2.3 describe the original historical repository/market review, not a fresh competitor audit. Section 11 now maps the existing requirement IDs and issue owners to the approved 00–21 roadmap and Python-first boundaries. No feature or requirement is approved or verified by this documentation update.
+
 ## 1. Executive decision
 
 Build a provider-agnostic AI workspace that does more than expose a catalogue of models. The product should help users select and coordinate models, delegate work to bounded specialist agents, ground outputs in evidence, execute approved tools and workflows, and evaluate the quality, cost, privacy and reliability of completed tasks.
@@ -43,23 +45,27 @@ The following are direct observations from the repository at the baseline commit
 | Product shell | `docs/PHASE05_IMPLEMENTATION.md` | Documents the shell and planned routes; records outstanding authenticated viewport/accessibility acceptance. |
 | Roadmap | `docs/ROADMAP.md` | Assigns backend capability ownership to existing phases 06–12 and UI/product UX to Phase 05.1. |
 
-**Evidence limitation:** This is a repository/document inspection, not a fresh local build, hosted database query, deployment test or live provider call. No AI provider integration, chat execution, agent run, model registry, research engine or workflow runtime is claimed as implemented by this addendum.
+**Evidence limitation:** The table above is the original baseline inspection, not a statement of the current application. No AI provider integration, chat execution, agent run, model registry, research engine or workflow runtime is claimed as verified by this addendum.
+
+### 2.1.1 Reconciled repository checkpoint — 2026-12-06
+
+Develop at `c02bed9c10448db0736b56351fc21b393563b70c` includes the consolidated Phase 04/05 candidate (#44/#45), CI repair (#48), fail-closed provider gateway foundation (#46) and opt-in Python/FastAPI foundation (#47). Exact-head Application, Database and Python Core CI runs 47601116970, 47601117027 and 47601117031 passed. This is automated disposable-CI evidence, not live production acceptance, proof of 200 verified free hosted models or evidence of agent execution. Hosted acceptance, full Python integration and provider eligibility gates remain outstanding. The independently developed Python migration branch is not modified or evaluated by this requirements reconciliation.
 
 ### 2.2 Existing issues and ownership map
 
-The open issue inventory was inspected before drafting. These issues already own the following work:
+The open issue inventory was inspected before drafting and issues #2–#17 were rechecked as open on 2026-12-06. Their original titles may use historical phase numbering. Keep the existing issue owners; Section 11 is the updated phase crosswalk.
 
 | Existing issue | Existing owner | This addendum's treatment |
 |---|---|---|
 | #2 | 200+ free models, providers, strict free-only routing | Extend with task-aware routing signals, multi-model orchestration contracts and model capability/evidence requirements; do not create another model integration issue. |
 | #3 | Phase 05 readiness, authenticated E2E, responsive and accessibility | Reuse its verification gates for new UX; no duplicate shell-readiness issue. |
 | #4 | Phase 04 live Auth/email/deployment acceptance | Preserve as separate external acceptance prerequisite. |
-| #5 | Phase 06 runtime and durable task execution | Extend with run-level plans, checkpoints, replay-safe event contracts and output artifacts; retain Phase 06 ownership. |
-| #6 | Phase 07 multi-agent orchestration | Extend with dynamic team composition, specialist contracts, supervisor/critic/verifier roles and aggregate budgets. |
-| #7 | Phase 08 knowledge, memory, ingestion and retrieval | Extend with evidence graph, provenance, freshness, hybrid retrieval and user-controlled memory lifecycle. |
-| #8 | Phase 09 secure tools, sandboxing and integrations | Extend with MCP compatibility, connector lifecycle, permission scopes and integration conformance. |
-| #9 | Phase 10 workflows, schedules, approvals and durable runs | Extend with natural-language workflow drafting, graph validation, simulation and recovery. |
-| #10 | Phase 12 observability, budgets and operations | Extend with task-quality, model-performance and cost-per-success metrics; operational telemetry remains in #10. |
+| #5 | Agent runtime and durable task execution (legacy Phase 06 title) | Extend with run-level plans, checkpoints, replay-safe event contracts and output artifacts; map to current Phase 10. |
+| #6 | Multi-agent orchestration (current Phase 13) | Extend with dynamic team composition, specialist contracts, supervisor/critic/verifier roles and aggregate budgets. |
+| #7 | Knowledge, memory, ingestion and retrieval (current Phase 12) | Extend with evidence graph, provenance, freshness, hybrid retrieval and user-controlled memory lifecycle. |
+| #8 | Secure tools, sandboxing and integrations (current Phases 11/18) | Extend with MCP compatibility, connector lifecycle, permission scopes and integration conformance. |
+| #9 | Workflows, schedules, approvals and durable runs (current Phase 14) | Extend with natural-language workflow drafting, graph validation, simulation and recovery. |
+| #10 | Observability, budgets and operations (current Phases 19/21) | Extend with task-quality, model-performance and cost-per-success metrics; operational telemetry remains in #10. |
 | #11 | Cross-platform capability gap register and roadmap | This document is a detailed addendum; update its links/status after review rather than create a second gap-register issue. |
 | #12 | AI evaluation and benchmark framework | Extend with task success, groundedness, cross-model comparison, evaluation provenance and release gates. |
 | #13 | Platform-wide threat model and red-team testing | Reuse for prompt injection, indirect injection, agent delegation, MCP, data exfiltration and sandbox abuse. |
@@ -272,7 +278,7 @@ Normative terms: **MUST** is mandatory; **SHOULD** is expected unless an approve
 
 ## 7. Target architecture and boundaries
 
-The target architecture extends, rather than replaces, the current proposed provider gateway and agent runtime documents.
+The target architecture extends, rather than replaces, the provider gateway and agent runtime documents. The diagram is a logical capability view, not a deployment diagram or a claim of implementation. Follow the approved [Python-first migration](../architecture/PYTHON_FIRST_MIGRATION.md): Next.js/TypeScript owns UI and the session-aware BFF, Python/FastAPI is the target domain API and durable agent/workflow execution language, and Supabase/Postgres remains the data, Auth, RLS and Storage foundation. Existing TypeScript paths remain until their migrated replacements are verified. Do not create a second runtime or bypass the existing strict-free provider eligibility gate.
 
 ```mermaid
 flowchart TD
@@ -384,39 +390,48 @@ Events SHOULD be versioned and include event ID, schema version, workspace/resou
 
 ## 11. Roadmap mapping and dependency order
 
-Do not create new implementation issues for work already owned by #2–#17. Apply these requirement extensions to existing owners:
+Use the current [00–21 roadmap](../ROADMAP.md), [provider foundation report](../PHASE06_PROVIDER_GATEWAY.md) and [Python migration](../architecture/PYTHON_FIRST_MIGRATION.md). The original issue titles and older architecture notes use a different phase sequence; this crosswalk changes phase references only, not the existing issue IDs, priorities, requirement IDs or implementation ownership. Do not create duplicate issues.
 
-| Existing roadmap phase | Primary requirement groups | Existing issue |
+| Current roadmap phase | Relevant requirement groups | Existing issue |
 |---|---|---|
-| Phase 05 / 05.1 UX | CG-FR-001–006, 020, 026, 044, 064, 085, 092 | #3, #17 |
-| Phase 06 runtime | CG-FR-001–005, 020, 045, 064; runtime invariants | #5 |
-| Model integration workstream coordinated with Phase 06 | CG-FR-010–016, 070; strict free-only invariants | #2 |
-| Phase 07 multi-agent | CG-FR-021–027 | #6 |
-| Phase 08 knowledge/memory | CG-FR-030–046 | #7 |
-| Phase 09 tools/integrations | CG-FR-050–056 | #8 |
-| Phase 10 workflows | CG-FR-060–065 | #9 |
-| Phase 12 observability/operations | CG-FR-080–087 and CG-NFR-008–012 | #10 |
-| Platform-wide evaluation | CG-FR-080–087 | #12 |
-| Platform-wide security | CG-NFR-003–007 and runtime invariants | #13 |
-| Developer ecosystem | CG-FR-093 | #14 |
-| Governance/privacy | CG-FR-090–092 and CG-NFR-004, 005, 010, 015 | #15 |
-| Product PRD and traceability | All CG requirement IDs | #16 |
+| Phase 04/05 acceptance and shell UX | Existing live Auth/email and authenticated responsive/accessibility gates; UI for supported capabilities only | #3, #4, #17 |
+| Phase 06 provider gateway | CG-FR-010–016, 070; strict free-only invariants | #2 |
+| Phase 07 model hub | CG-FR-001, 015, 070; registry and capability evidence | #2, #17 |
+| Phase 08 chat | CG-FR-001, 005–006, 045 | #2, #5, #17 |
+| Phase 09 comparison/routing | CG-FR-002–004, 010–016, 082 | #2, #5, #10, #12, #17 |
+| Phase 10 agent runtime | CG-FR-020, 045, 064, 085–087; runtime invariants | #5, #10, #12, #17 |
+| Phase 11 tools/approvals | CG-FR-050–055; execution authorization and approval invariants | #8, #9, #13, #15 |
+| Phase 12 knowledge/memory | CG-FR-031–034, 040–046 | #7, #12, #15 |
+| Phase 13 multi-agent | CG-FR-021–026, 004 | #6, #12, #17 |
+| Phase 14 workflows | CG-FR-035, 060–065 | #9, #10, #17 |
+| Phase 15 productivity studios | CG-FR-030–035, 064, 074 | #5, #6, #7, #8, #9, #12, #17 |
+| Phase 16 media | CG-FR-070–074 | #2, #13, #15, #17 |
+| Phase 17 local/hybrid | CG-FR-095; CG-NFR-016 | #2, #8, #15 |
+| Phase 18 integrations/marketplace | CG-FR-027, 051, 054, 056, 065, 093–094 | #8, #14, #15, #17 |
+| Phase 19 business/governance | CG-FR-083, 090–092; privacy, quotas and operational controls | #10, #15 |
+| Phase 20 desktop/mobile | CG-FR-096 | #17 |
+| Phase 21 security/production | CG-FR-080–087; CG-NFR-003–015; release gates | #3, #10, #12, #13, #15 |
+| Cross-phase product PRD and traceability | All CG requirement IDs; unowned gaps routed through #11 | #11, #16 |
+| Cross-phase public API and evaluation | CG-FR-093, 080–087; existing public API and quality contracts | #14, #12 |
+
+This is a proposed traceability crosswalk, not new issue scope. Where an implementation owner is ambiguous, record the gap in #11 for review rather than inventing ownership.
 
 Recommended dependency order:
-1. Preserve and finish outstanding Phase 04/05 acceptance prerequisites (#3, #4) as planned; do not mark them complete from this document.
-2. Agree the contracts and policy boundary for Issue #2 and Phase 06 (#2, #5).
-3. Implement the secure tool boundary and approval semantics (#8, #13, #15).
-4. Implement knowledge and evidence provenance (#7).
-5. Implement multi-agent orchestration using the verified runtime, tools and scoped context (#6).
-6. Implement durable workflows using runtime, tools and approvals (#9).
-7. Integrate evaluation and operational telemetry throughout; close the quality and operations gates (#10, #12).
-8. Complete the user experience and public API as their dependencies become real (#14, #17).
 
-This is a dependency recommendation, not a change to roadmap status or issue ownership.
+1. Preserve and finish outstanding Phase 04/05 acceptance prerequisites (#3, #4); do not mark them complete from this document.
+2. Complete Phase 06 provider eligibility and gateway contracts (#2), then model hub, chat and comparison through Phases 07–09. Do not enable inference until free-tier account/model evidence and runtime limits are verified.
+3. Build the Phase 10 durable Python agent runtime (#5), following the approved migration and preserving existing contracts.
+4. Implement the secure tool boundary and approval semantics in Phase 11 (#8, #9, #13, #15).
+5. Implement knowledge and evidence provenance in Phase 12 (#7), then multi-agent orchestration in Phase 13 (#6).
+6. Implement durable workflows in Phase 14 (#9) and subsequent capability-specific modules through Phase 20.
+7. Integrate evaluation, operational telemetry, governance and security throughout; complete applicable production gates in Phase 21 (#10, #12, #13, #15).
+8. Complete the user experience and public API as their owning dependencies become real (#14, #17).
+
+The Python migration is a cross-cutting track, not a new numbered phase. This is a dependency recommendation, not a change to roadmap status or approval to implement future features.
 
 ## 12. Traceability and ownership
 
-Every CG requirement ID maps to one or more existing issues in Sections 5–6 and the roadmap mapping in Section 11. The parent PRD (#16) remains responsible for the full product requirements matrix. Implementation issues SHOULD link back to the requirement IDs they deliver; when an issue is updated, add those IDs to its scope/acceptance criteria rather than creating a duplicate issue.
+Every CG requirement ID maps to one or more existing issues in Sections 5–6; Section 11 supplies the current phase crosswalk. The parent PRD (#16) remains responsible for the full product requirements matrix. Implementation issues SHOULD link back to the requirement IDs they deliver; when an issue is updated, add those IDs to its scope/acceptance criteria rather than creating a duplicate issue.
 
 **Unowned gap policy:** If implementation review finds a requirement with no existing issue owner, record it as an unowned gap in Issue #11 and obtain owner approval before creating a new implementation issue. This avoids duplicate work and preserves explicit ownership.
 

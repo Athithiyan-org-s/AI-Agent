@@ -123,3 +123,20 @@ The variable names are listed in `.env.example`; its values are placeholders, no
 ## Phase status
 
 **PARTIALLY COMPLETE.** The authentication/workspace implementation, hosted migrations and database hardening, hosted synthetic checks, Application CI (including Playwright browser smoke tests), and Database CI have passed. The phase remains open pending live hosted Auth/SMTP, Resend delivery, deployed-app and end-to-end account acceptance. Phase 05 remains blocked.
+
+## Existing membership acceptance remediation (#35)
+
+An authenticated matching-email recipient can accept a valid pending invitation
+only if no membership row already exists. An active, pending, suspended or
+revoked membership returns HTTP 409 with `WORKSPACE_MEMBERSHIP_EXISTS`, without
+changing its role or status or consuming the invitation. The administrator
+must resolve the membership explicitly; invitation acceptance must not
+reactivate or escalate access. The additive migration uses the existing unique
+membership constraint to avoid a check-then-insert race. Same-token acceptance
+remains serialized by the invitation row lock.
+
+The migration and pgTAP/API/UI regression sources are proposed on a development
+branch; database replay, race testing and final application CI must be verified
+before acceptance. The hosted database has not been modified. Live HTTPS,
+Auth/SMTP and Resend acceptance remain open under #4. Do not mark this phase
+complete from disposable CI evidence alone.

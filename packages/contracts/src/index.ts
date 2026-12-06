@@ -56,3 +56,5 @@ export type WorkspaceIdentity = z.infer<typeof workspaceIdentitySchema>;
 export type ProviderMetadata = z.infer<typeof providerMetadataSchema>;
 export type ModelCapability = z.infer<typeof modelCapabilitySchema>;
 export type ExecutionStatus = z.infer<typeof executionStatusSchema>;
+
+export * from './ai-provider';

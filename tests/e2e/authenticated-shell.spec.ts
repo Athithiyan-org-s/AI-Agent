@@ -7,10 +7,13 @@ async function login(page: Page) {
   if (!email || !password)
     throw new Error('Disposable E2E credentials are missing.');
   await page.goto('/login');
+  await expect(page.locator('[data-auth-hydrated="true"]')).toBeVisible();
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/app(?:$|\/)/);
+  await expect(page.locator('[data-app-shell-hydrated="true"]')).toBeVisible();
+  await expect(page.getByLabel('Active workspace')).toBeEnabled();
   await expect(
     page.getByRole('heading', { name: 'Dashboard', level: 1 }),
   ).toBeVisible();
@@ -56,15 +59,20 @@ test.describe('authenticated Phase 05 shell', () => {
   test('authorized workspace creation and switching', async ({ page }) => {
     await login(page);
     const workspaceName = `Phase05 E2E Workspace ${Date.now()}`;
-    const response = await page.request.post('/api/workspaces', {
-      data: {
-        name: 'Phase05 E2E Org',
-        slug: `phase05-${Date.now()}`,
-        workspaceName,
-      },
+    const creation = await page.evaluate(async (payload) => {
+      const response = await fetch('/api/workspaces', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      return { status: response.status, body: await response.json() };
+    }, {
+      name: 'Phase05 E2E Org',
+      slug: `phase05-${Date.now()}`,
+      workspaceName,
     });
-    expect(response.status()).toBe(201);
-    const workspaceId = (await response.json()).workspaceId;
+    expect(creation.status).toBe(201);
+    const workspaceId = creation.body.workspaceId;
     await page.goto('/app/workspaces');
     await expect(
       page.locator('.workspace-row').filter({ hasText: workspaceName }),
@@ -79,11 +87,26 @@ test.describe('authenticated Phase 05 shell', () => {
     expect((await switchResponse).status()).toBe(200);
     await expect
       .poll(
-        async () =>
-          (await (await page.request.get('/api/workspaces/active')).json())
-            .activeWorkspaceId,
+        () =>
+          page.evaluate(async () => {
+            const response = await fetch('/api/workspaces/active', {
+              cache: 'no-store',
+              credentials: 'same-origin',
+            });
+            if (!response.ok) throw new Error('Workspace lookup failed.');
+            return (await response.json()).activeWorkspaceId;
+          }),
       )
       .toBe(workspaceId);
+    await expect(page.getByLabel('Active workspace')).toHaveValue(workspaceId);
+    // Use browser cookies, not the separate HTTP client's secure-cookie rules.
+    const activeCookie = (await page.context().cookies()).find(
+      (cookie) => cookie.name === 'active-workspace',
+    );
+    expect(activeCookie?.value).toBe(workspaceId);
+    expect(activeCookie?.httpOnly).toBe(true);
+    if (process.env.CI) expect(activeCookie?.secure).toBe(true);
+    await page.reload();
     await expect(page.getByLabel('Active workspace')).toHaveValue(workspaceId);
   });
 
@@ -92,14 +115,19 @@ test.describe('authenticated Phase 05 shell', () => {
   }) => {
     await login(page);
     await expect(page.getByLabel('Theme')).toBeEnabled();
-    await page.getByRole('button', { name: 'Open command palette' }).click();
+    const trigger = page.locator('button.command-trigger');
+    await expect(
+      page.getByRole('button', { name: /Open command palette/ }),
+    ).toBeVisible();
+    await trigger.click();
     const dialog = page.locator(
       '[role="dialog"][aria-label="Search commands"]',
     );
     await expect(dialog).toBeVisible();
-    await expect(
-      page.locator('[aria-label="Open command palette"]'),
-    ).toHaveAttribute('aria-expanded', 'true');
+    // The background becomes inert while the modal is open. Query the
+    // DOM to assert the retained trigger state, not its accessibility role.
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('.app-main')).toHaveAttribute('inert', '');
     const input = page.getByRole('combobox', { name: 'Search commands' });
     await input.fill('Profile');
     await expect(
@@ -107,10 +135,13 @@ test.describe('authenticated Phase 05 shell', () => {
     ).toBeVisible();
     await dialog.getByRole('option', { name: /Go to Profile/ }).click();
     await expect(page).toHaveURL(/\/app\/profile$/);
-    await page.getByRole('button', { name: 'Open command palette' }).click();
+    await page.getByRole('button', { name: /Open command palette/ }).click();
     await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('.app-main')).not.toHaveAttribute('inert', '');
+    await expect(trigger).toBeFocused();
   });
 
   test('theme persists and notification empty state closes', async ({
@@ -148,7 +179,7 @@ test.describe('authenticated Phase 05 shell', () => {
 
   test('server sign-out denies protected route afterward', async ({ page }) => {
     await login(page);
-    await page.getByRole('button', { name: 'Open account menu' }).click();
+    await page.getByRole('button', { name: /Open account menu/ }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/login$/);
     await page.goto('/app');

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import axeCore from 'axe-core';
 
 const email = process.env.E2E_TEST_EMAIL;
 const password = process.env.E2E_TEST_PASSWORD;
@@ -14,10 +15,13 @@ const viewports = [
 async function login(page: Page) {
   if (!email || !password) throw new Error('Missing disposable E2E fixture credentials.');
   await page.goto('/login');
+  await expect(page.locator('[data-auth-hydrated="true"]')).toBeVisible();
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/app(?:$|\/)/);
+  await expect(page.locator('[data-app-shell-hydrated="true"]')).toBeVisible();
+  await expect(page.getByLabel('Active workspace')).toBeEnabled();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 }
 
@@ -40,13 +44,13 @@ test.describe('authenticated responsive shell', () => {
       await expect(page.getByLabel('Active workspace')).toBeVisible();
       await expect(page.getByLabel('Theme')).toBeVisible();
       await assertNoOverflow(page);
-      await page.screenshot({ path: `test-results/shell-${viewport.width}x${viewport.height}.png`, fullPage: true });
+      await page.screenshot({ path: `test-results/shell-${viewport.width}x${viewport.height}.png` });
 
       await page.goto('/app/profile');
       await expect(page.getByRole('heading', { name: 'Profile details' })).toBeVisible();
       await assertNoOverflow(page);
 
-      await page.getByRole('button', { name: 'Open command palette' }).click();
+      await page.getByRole('button', { name: /Open command palette/ }).click();
       const palette = page.getByRole('dialog', { name: 'Search commands' });
       await expect(palette).toBeVisible();
       const paletteBox = await palette.boundingBox();
@@ -84,18 +88,21 @@ test.describe('authenticated responsive shell', () => {
 test('axe-core checks dashboard/profile, themes, command palette, notifications and drawer', async ({ page }) => {
   if (!email || !password) throw new Error('Missing disposable E2E fixture credentials.');
   await page.goto('/login');
+  await expect(page.locator('[data-auth-hydrated="true"]')).toBeVisible();
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/app(?:$|\/)/);
+  await expect(page.locator('[data-app-shell-hydrated="true"]')).toBeVisible();
+  await expect(page.getByLabel('Active workspace')).toBeEnabled();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByLabel('Theme')).toBeEnabled();
 
   async function scan(state: string) {
-    await page.addScriptTag({ url: 'https://cdnjs.cloudflare.com/ajax/libs/axe-core/4.10.3/axe.min.js' });
+    await page.addScriptTag({ content: axeCore.source });
     const result = await page.evaluate(async () => {
       const axe = (window as any).axe;
-      if (!axe) throw new Error('Pinned axe-core CDN script did not load.');
+      if (!axe) throw new Error('Bundled axe-core did not load.');
       return axe.run(document, {
         runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'] },
       });
@@ -115,18 +122,47 @@ test('axe-core checks dashboard/profile, themes, command palette, notifications 
 
   await scan('dashboard-system');
   await page.getByLabel('Theme').selectOption('dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await scan('dashboard-dark');
+
+  // Navigation can return before the streamed authenticated layout and
+  // client-loaded profile are ready. Assert the intended screen, not a
+  // transient document, before auditing it.
   await page.goto('/app/profile');
+  await expect(page).toHaveURL(/\/app\/profile$/);
+  await expect(page.locator('[data-app-shell-hydrated="true"]')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Profile', level: 1, exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Profile details' }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save profile' })).toBeEnabled();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await scan('profile-dark');
+
   await page.getByLabel('Theme').selectOption('light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await scan('profile-light');
-  await page.getByRole('button', { name: 'Open command palette' }).click();
+
+  await page.getByRole('button', { name: /Open command palette/ }).click();
+  const palette = page.getByRole('dialog', { name: 'Search commands' });
+  await expect(palette).toBeVisible();
   await scan('command-palette');
   await page.keyboard.press('Escape');
+  await expect(palette).toBeHidden();
+
   await page.getByRole('button', { name: 'Notifications' }).click();
+  const notifications = page.getByRole('dialog', { name: 'Notifications' });
+  await expect(notifications).toBeVisible();
   await scan('notifications');
   await page.keyboard.press('Escape');
+  await expect(notifications).toBeHidden();
+
   await page.setViewportSize({ width: 375, height: 812 });
   await page.getByRole('button', { name: 'Open navigation' }).click();
+  await expect(
+    page.getByRole('dialog', { name: 'Application navigation' }),
+  ).toBeVisible();
   await scan('mobile-drawer');
 });

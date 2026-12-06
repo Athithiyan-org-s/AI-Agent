@@ -3,12 +3,15 @@
 Unified workspace for multi-model AI, agents, workflows, knowledge and tools.
 
 ## Vision
+
 A modular AI workspace that connects many AI providers and model families, chat, model comparison, autonomous agents, agent teams, workflows, research, coding, creative tools, knowledge and memory, integrations, and local AI.
 
 ## Status
+
 Planning and foundation documentation. No production application features are claimed yet.
 
 ## Principles
+
 - Provider/model agnostic: use adapters and capability metadata, not provider-specific assumptions.
 - Modular: features can be independently developed, tested, and extended.
 - Approval-controlled autonomy: sensitive or high-impact actions require human approval.
@@ -17,6 +20,7 @@ Planning and foundation documentation. No production application features are cl
 - Incremental delivery: each phase must be implemented, tested, and verified before being marked complete.
 
 ## Start Here
+
 - [Architecture](docs/architecture/overview.md)
 - [Technology Stack](docs/architecture/tech-stack.md)
 - [Roadmap](docs/roadmap.md)
@@ -26,9 +30,11 @@ Planning and foundation documentation. No production application features are cl
 - [Prompt Library](docs/prompts/README.md)
 
 ## Backend
+
 Supabase is the primary platform for PostgreSQL, Auth, Storage, Realtime, RLS, and pgvector. Long-running agent and workflow execution should use dedicated worker/runtime services where appropriate.
 
 ## Current State
+
 The repository contains initial documentation bootstrap and a GitHub Actions runner test workflow. Application stack selection and implementation remain pending.
 **Status:** Phase 03 hosted database foundation is complete. Phase 04 authentication and workspace management is **partially complete**: implementation, hosted database hardening, automated application checks, and database CI have passed. Live hosted Auth/SMTP and Resend email acceptance remain outstanding. The Vercel deployment step is intentionally deferred for a later deployment pass. Phase 05 production-readiness work is **in progress**; authenticated responsive viewport and automated accessibility/contrast verification, plus a passing acceptance CI run on the latest remediation, remain outstanding. The platform is not production-ready.
 
@@ -75,3 +81,12 @@ CI security refinement: local Supabase startup output is suppressed to avoid pri
 ## Authenticated E2E remediation update
 
 The first full CI browser execution exposed a real public-environment bundling defect: the client helper passed the complete `process.env` object to validation, preventing Next.js from statically replacing `NEXT_PUBLIC_*` variables in the client bundle. The authenticated browser therefore displayed a missing Supabase configuration alert and all login-dependent scenarios failed before authentication. Fixed in `env.ts` by referencing each public variable directly, with a regression unit test. Re-run CI on the fix commit is required before acceptance. Responsive and axe tests did not reach their intended authenticated states in the failed run; no responsive/accessibility pass is claimed.
+
+## Python-first architecture transition
+
+Python/FastAPI is the target backend and agent runtime; the existing
+Next.js/TypeScript application remains active. An opt-in private core API
+starts the incremental migration without replacing Supabase or changing
+hosted data. See the [core API](apps/core-api/README.md) and
+[architecture migration](docs/architecture/PYTHON_FIRST_MIGRATION.md).
+Existing phase acceptance and deployment restrictions remain in force.

@@ -252,6 +252,10 @@ export type Database = {
         };
         Returns: string;
       };
+      read_ai_catalog_snapshot: {
+        Args: Record<PropertyKey, never>;
+        Returns: Json;
+      };
       reject_workspace_invitation: {
         Args: { invitation_token: string };
         Returns: string;
@@ -263,6 +267,10 @@ export type Database = {
           p_token_hash: string;
         };
         Returns: boolean;
+      };
+      store_ai_catalog_snapshot: {
+        Args: { p_catalog: Json };
+        Returns: string;
       };
       update_workspace_settings: {
         Args: {

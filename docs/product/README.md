@@ -6,6 +6,9 @@
 
 ## Related specifications
 
+- [Current roadmap](../ROADMAP.md) — approved 00–21 phase numbering; see the addendum's phase crosswalk for legacy issue titles.
+- [Python-first migration](../architecture/PYTHON_FIRST_MIGRATION.md) — cross-cutting migration and acceptance boundaries.
+
 - [200+ Free AI Models Integration Requirements](../requirements/ai-model-integration/README.md) — provider, model registry, strict free-only policy, API, data and integration acceptance requirements.
 - [Product requirements parent issue #16](https://github.com/Athithiyan-org-s/AI-Agent/issues/16) — authoritative PRD and end-to-end traceability coordination.
 - [Capability gap register issue #11](https://github.com/Athithiyan-org-s/AI-Agent/issues/11) — cross-phase implementation ownership and completion roadmap.
