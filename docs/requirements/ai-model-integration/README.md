@@ -1,17 +1,10 @@
-# 200+ Free AI Models Integration — Requirements
+# Gemini-only BYOK — Phase 06 requirements
 
-**Status:** Draft baseline for engineering review  
-**Related issue:** [#2 — Integrate 200+ Free AI Models](https://github.com/Athithiyan-org-s/AI-Agent/issues/2)  
-**Target branch:** `Develop` (reviewed implementation branches)  
-**Project alignment:** Phase 06 provider gateway, Phase 07 model hub and Phases 08–09 chat/comparison; coordinate with Phase 10 agent runtime and the approved Python-first migration. This requirements package does not declare any phase verified.
+**Historical requirements — superseded 2026-12-06:** Earlier multi-provider and 200+ model requirements are not active Phase 06 scope. [ADR-008](../../architecture/adr/ADR-008-mandatory-polyglot-stack.md) and the [Gemini-only BYOK implementation roadmap](10-implementation-roadmap.md) override conflicting requirements. Preserve compatible security, quota and test evidence; do not enable other hosted providers or implement a model-count target.
 
-## Related product-wide requirements
+The original Issue #2 package is retained for historical traceability. Its prior provider/count and acceptance targets are superseded. Strict-free, security, isolation, quota and provenance constraints remain binding. The active implementation plan is [10-implementation-roadmap.md](10-implementation-roadmap.md). No phase completion is implied.
 
-The broader multi-model workspace, agent collaboration, research, knowledge, MCP/tools, workflows, evaluation, privacy and developer ecosystem requirements are maintained in the [Competitor-Gap Requirements Addendum](../../product/COMPETITOR_GAP_REQUIREMENTS.md). This addendum extends existing issue ownership; it does not duplicate the provider/model requirements in this package.
-
-## Purpose
-
-Define testable product, functional, security, data, provider, API, operational and acceptance requirements for a multi-provider AI integration supporting unified gateways and direct provider APIs, with a strict zero-paid-API-usage policy.
+## Historical requirements
 
 ## Documents
 
@@ -25,27 +18,3 @@ Define testable product, functional, security, data, provider, API, operational 
 8. [Database and data requirements](08-database-requirements.md)
 9. [Testing and acceptance criteria](09-testing-and-acceptance.md)
 10. [Implementation roadmap](10-implementation-roadmap.md)
-
-## Normative language
-
-- **MUST / MUST NOT:** mandatory acceptance requirement.
-- **SHOULD / SHOULD NOT:** expected unless an approved, documented exception exists.
-- **MAY:** optional capability.
-
-## Key scope boundaries
-
-- The target is **200+ registered model records** and, separately, a goal of **200+ individually verified hosted models callable under a free tier**. Do not report the latter until evidence supports it.
-- A provider catalogue entry, open model weights, trial credit, local model, or paid endpoint does not count as a verified free hosted API model.
-- Free access may have quotas, eligibility restrictions, payment-method requirements, regional restrictions or commercial-use limitations. Record these per provider/model and revalidate them.
-- Unlimited, permanently free hosted inference is not assumed or promised.
-- Video understanding and video generation are separate capabilities.
-- Local inference is an optional distinct execution class, not a hosted free API.
-- When no eligible free capacity exists, fail closed with a stable error. Never silently invoke a paid route.
-
-## Source of truth
-
-These requirements govern Issue #2 implementation. If repository architecture differs from an example in these documents, preserve established repository conventions and document the mapping rather than introducing duplicate infrastructure.
-
-## Change control
-
-Changes to free eligibility rules, provider scope, data handling, security boundaries or acceptance criteria require review and an update to this requirements package and linked issue.

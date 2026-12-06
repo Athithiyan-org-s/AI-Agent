@@ -1,27 +1,33 @@
-# Approved Technology Stack
+# ThinkFrame — Mandatory technology stack
 
-Status: Python-first target accepted by the owner; implementation is
-incremental. The 2026-11-28 TypeScript-first decision is superseded for
-new backend and AI execution work.
+Status: Accepted by owner, 2026-12-06. Binding final target; implementation is staged, not complete. This supersedes earlier technology alternatives and TypeScript-first decisions. See [ADR-008](adr/ADR-008-mandatory-polyglot-stack.md).
 
-- Web: Next.js App Router, React, TypeScript, Tailwind, Zod and accessible UI.
-- Browser BFF: existing Next.js session and streaming boundary.
-- Core API: Python 3.13, FastAPI, Pydantic, HTTPX.
-- Database/auth/storage/realtime: retain Supabase Postgres, RLS and SQL;
-  pgvector for knowledge when required.
-- Provider gateway and bounded agent runtime: Python, platform-owned policy
-  and contracts. Preserve TypeScript implementations until parity.
-- Durable background execution: Python workers, durable queue/workflow
-  interfaces; evaluate Redis and managed workers before selection.
-- AI/ML: Python, optional PyTorch and Transformers; C++/CUDA inference engines
-  for local GPU workloads behind isolated adapters.
-- Scale and sandboxing: Go gateway and Rust execution services when measured
-  requirements justify the operational cost.
-- Clients: Tauri desktop; SwiftUI on Apple; Kotlin/Jetpack Compose on Android.
-- Tooling: retain pnpm/Turborepo, add pinned Python dependencies and pytest.
-- Infra: Bash/YAML for automation; Docker/Terraform when deployment is approved.
+## Required technology by layer
 
-The migration starts with a private Python API and opt-in profile read.
-TypeScript remains the currently active web and legacy backend language.
-No native, GPU, Go, Rust, training or production deployment is claimed.
-See [migration plan and release gates](PYTHON_FIRST_MIGRATION.md).
+- Web frontend: TypeScript, JavaScript, React, Next.js.
+- Desktop application: TypeScript, Rust, Tauri.
+- Apple native applications: Swift, SwiftUI.
+- Android native application: Kotlin, Jetpack Compose.
+- Primary backend: Python, FastAPI, Pydantic.
+- High-concurrency services and API gateway: Go, gRPC, API routing.
+- Performance-critical services: Rust, secure execution and sandboxing.
+- AI agent runtime: Python, custom agent engine, agent SDKs.
+- Multi-agent orchestration: Python, LangGraph, custom orchestration.
+- Model training: Python, PyTorch, Transformers.
+- Local inference: C++, Python, llama.cpp, PyTorch.
+- GPU computing: C++, NVIDIA CUDA.
+- Database and memory: SQL, Supabase, PostgreSQL, pgvector.
+- Caching and task queues: Python, Go, Redis, durable background workers.
+- Infrastructure: Bash, HCL, YAML, Docker, Terraform, GitHub Actions.
+
+Existing compatible supporting tools (pnpm, Turborepo, Tailwind, Zod, HTTPX, pytest, Vitest, Playwright) are retained. Supporting libraries are not alternative core runtimes. Any substitution of a mandatory technology requires explicit owner approval and an ADR.
+
+## Boundaries
+
+Next.js owns rendering, browser sessions and a thin transitional BFF. Go owns ingress and high-concurrency routing; public clients use HTTPS and internal services use gRPC. Python owns domain policy, provider adapters, AI intelligence and durable execution; Go must not duplicate business policy. Rust owns isolated execution. PostgreSQL remains authoritative for identity, RLS, audit, durable jobs, usage and results; Redis coordinates cache and dispatch, never sole job or permission authority. Use outbox, idempotency and fencing. Training and GPU inference run separately with data permissions and resource limits.
+
+Phase 06 supports Gemini only, with the user's own API key, encrypted server-side credential references and independently verified strict-free eligibility. No 200+ model requirement, other hosted providers, aggregators or arbitrary endpoints in active scope. Preserve disabled legacy adapters and evidence.
+
+## Delivery
+
+All listed target technologies are required in their assigned [roadmap phases](../ROADMAP.md), not necessarily the MVP. Preserve legacy functionality until parity, security, rollback and acceptance checks pass. Keep external Phase 04/05 acceptance and release gates. No live credentials, paid usage, hosted changes, merge or deployment is authorized by this decision alone.
