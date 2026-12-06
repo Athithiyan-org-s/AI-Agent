@@ -1,11 +1,13 @@
 """Read-only workspace contract backed by the caller's Supabase RLS session."""
 
-from typing import Literal
+import re
+from datetime import datetime
+from typing import Annotated, Literal
 from uuid import UUID
 
 import httpx
 from fastapi import HTTPException
-from pydantic import BaseModel, TypeAdapter
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 
 class Workspace(BaseModel):
@@ -148,7 +150,7 @@ async def read_workspace_detail(upstream: httpx.AsyncClient, headers: dict[str, 
     return WorkspaceDetailResponse(workspace=workspace, organization=organization)
 
 
-async def read_workspace_members(upstream: httpx.AsyncClient, headers: dict[str, str], workspace_id: UUID, user_id: UUID) -> MembersResponse:
+async def require_workspace_admin(upstream: httpx.AsyncClient, headers: dict[str, str], workspace_id: UUID, user_id: UUID):
     # Match the existing owner/admin-only read contract, in addition to RLS.
     membership = await upstream.get("/rest/v1/workspace_members", headers=headers, params={
         "select": "workspace_id,user_id,role,status", "workspace_id": f"eq.{workspace_id}",
@@ -159,6 +161,10 @@ async def read_workspace_members(upstream: httpx.AsyncClient, headers: dict[str,
             or actor.get("user_id") != str(user_id) or actor.get("status") != "active"
             or actor.get("role") not in ("owner", "admin")):
         raise HTTPException(403, "Forbidden")
+
+
+async def read_workspace_members(upstream: httpx.AsyncClient, headers: dict[str, str], workspace_id: UUID, user_id: UUID) -> MembersResponse:
+    await require_workspace_admin(upstream, headers, workspace_id, user_id)
     result = await upstream.get("/rest/v1/workspace_members", headers={**headers, "Prefer": "count=exact"}, params={
         "select": "id,workspace_id,user_id,role,status,joined_at", "workspace_id": f"eq.{workspace_id}",
         "limit": "1000", "order": "id.asc",
@@ -184,3 +190,75 @@ async def read_workspace_members(upstream: httpx.AsyncClient, headers: dict[str,
     if not still_authorized:
         raise HTTPException(403, "Forbidden")
     return MembersResponse(members=members)
+
+
+# Audit metadata can contain invitee addresses and other private details.
+# The activity contract intentionally selects and returns only event identity,
+# actor identity, scope, type and time. It never reads or mutates metadata.
+class ActivityCursor(BaseModel):
+    created_at: str
+    id: UUID
+
+
+class ActivityEvent(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: UUID
+    actor_user_id: UUID | None
+    workspace_id: UUID
+    event_type: Annotated[str, Field(pattern=r"^[a-zA-Z0-9_.:-]{1,128}$")]
+    created_at: str
+
+
+class ActivityPage(BaseModel):
+    events: list[ActivityEvent]
+    next_cursor: ActivityCursor | None
+
+
+def activity_time(value: str) -> datetime:
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})", value):
+        raise ValueError("Invalid activity timestamp")
+    return datetime.fromisoformat(value)
+
+
+async def read_workspace_activity(upstream: httpx.AsyncClient, headers: dict[str, str],
+                                  workspace_id: UUID, user_id: UUID, limit: int,
+                                  before_created_at: str | None, before_id: str | None) -> ActivityPage:
+    if not 1 <= limit <= 100 or (before_created_at is None) != (before_id is None):
+        raise HTTPException(400, "Invalid activity pagination")
+    cursor = None
+    if before_created_at is not None and before_id is not None:
+        try:
+            cursor = (activity_time(before_created_at), workspace_uuid(before_id, 400, "Invalid activity pagination"))
+        except ValueError:
+            raise HTTPException(400, "Invalid activity pagination") from None
+    await require_workspace_admin(upstream, headers, workspace_id, user_id)
+    params = {
+        "select": "id,actor_user_id,workspace_id,event_type,created_at",
+        "workspace_id": f"eq.{workspace_id}",
+        "order": "created_at.desc,id.desc",
+        "limit": str(limit + 1),
+    }
+    if cursor is not None:
+        time = cursor[0].isoformat()
+        identifier = cursor[1]
+        params["or"] = f"(created_at.lt.{time},and(created_at.eq.{time},id.lt.{identifier}))"
+    result = await upstream.get("/rest/v1/audit_events", headers=headers, params=params)
+    result.raise_for_status()
+    rows = TypeAdapter(list[ActivityEvent]).validate_python(result.json())
+    if len(rows) > limit + 1:
+        raise ValueError("Unexpected activity page size")
+    seen = set()
+    previous = cursor
+    for row in rows:
+        key = (activity_time(row.created_at), row.id)
+        if row.workspace_id != workspace_id or row.id in seen or (previous is not None and key >= previous):
+            raise ValueError("Invalid activity scope or ordering")
+        seen.add(row.id)
+        previous = key
+    # RLS authorizes the actual select. Rechecking avoids treating a newly
+    # revoked membership as a legitimate empty page.
+    await require_workspace_admin(upstream, headers, workspace_id, user_id)
+    page = rows[:limit]
+    next_cursor = ActivityCursor(created_at=page[-1].created_at, id=page[-1].id) if len(rows) > limit else None
+    return ActivityPage(events=page, next_cursor=next_cursor)

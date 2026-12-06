@@ -132,6 +132,29 @@ test('two-account invitation, token rotation and membership lifecycle', async ({
   expect(settings.body.workspace.name).toBe('Phase 04 renamed workspace');
   expect(settings.body.organization.slug).toBe('phase04-renamed-' + suffix);
 
+  const activityEnabled = process.env.PYTHON_ACTIVITY_READS_ENABLED === 'true';
+  const activityPath = workspacePath + '/activity';
+  const activity = await browserRequest(page, activityPath + '?limit=1');
+  if (activityEnabled) {
+    expect(activity.status).toBe(200);
+    expect(activity.body.events).toHaveLength(1);
+    expect(activity.body.events[0].workspace_id).toBe(workspaceId);
+    expect(activity.body.events[0]).not.toHaveProperty('metadata');
+    expect(activity.body.next_cursor).not.toBeNull();
+    const cursor = activity.body.next_cursor;
+    const nextQuery = new URLSearchParams({
+      limit: '1',
+      before_id: cursor.id,
+      before_created_at: cursor.created_at,
+    });
+    const next = await browserRequest(page, activityPath + '?' + nextQuery);
+    expect(next.status).toBe(200);
+    expect(next.body.events).toHaveLength(1);
+    expect(next.body.events[0].id).not.toBe(activity.body.events[0].id);
+  } else {
+    expect(activity.status).toBe(404);
+  }
+
   async function seedInvitation() {
     const token = randomBytes(32).toString('base64url');
     const response = await dataRequest('invitations?select=id', 'POST', {
@@ -154,6 +177,9 @@ test('two-account invitation, token rotation and membership lifecycle', async ({
     const recipient = await recipientContext.newPage();
     await login(recipient, config.recipientEmail, config.recipientPassword);
     expect((await browserRequest(recipient, workspacePath)).status).toBe(404);
+
+    if (activityEnabled)
+      expect((await browserRequest(recipient, activityPath)).status).toBe(403);
 
     const invitation = await seedInvitation();
     const rotatedToken = randomBytes(32).toString('base64url');
@@ -191,6 +217,9 @@ test('two-account invitation, token rotation and membership lifecycle', async ({
     expect(
       (await browserRequest(recipient, workspacePath + '/members')).status,
     ).toBe(403);
+
+    if (activityEnabled)
+      expect((await browserRequest(recipient, activityPath)).status).toBe(403);
 
     const duplicate = await seedInvitation();
     const conflict = await browserRequest(

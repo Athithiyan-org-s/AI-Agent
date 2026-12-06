@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
 import httpx
-from fastapi import FastAPI, HTTPException, Request, Security
+from fastapi import FastAPI, HTTPException, Query, Request, Security
 from fastapi.security import APIKeyHeader
 from pydantic import BaseModel, JsonValue, ValidationError
 
@@ -20,7 +20,7 @@ from mutations import (MemberRemovalBody, MemberRemovedResponse, MemberRoleBody,
     WorkspaceCreated, WorkspaceSettingsBody, change_member_role, create_organization, mutation_body_schema,
     read_object, remove_workspace_member, update_profile, update_workspace_settings)
 from provider_catalog import catalog_router
-from workspaces import (MembersResponse, WorkspaceDetailResponse, WorkspaceResponse, read_workspace_detail, read_workspace_members, read_workspaces, workspace_uuid)
+from workspaces import (ActivityPage, MembersResponse, read_workspace_activity, WorkspaceDetailResponse, WorkspaceResponse, read_workspace_detail, read_workspace_members, read_workspaces, workspace_uuid)
 
 
 BearerHeader = Annotated[str | None, Security(APIKeyHeader(
@@ -270,6 +270,27 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                 return await remove_workspace_member(upstream, headers, identifier, await read_object(request))
         except (httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
             raise HTTPException(503, OUTCOME_UNKNOWN) from None
+
+
+    @app.get("/v1/workspaces/{workspace_id}/activity", response_model=ActivityPage)
+    async def workspace_activity(workspace_id: str, authorization: BearerHeader, request: Request,
+                                 limit: Annotated[int, Query(ge=1, le=100)] = 25,
+                                 before_created_at: Annotated[str | None, Query(max_length=40)] = None,
+                                 before_id: Annotated[str | None, Query(max_length=36)] = None):
+        if os.getenv("PYTHON_ACTIVITY_READS_ENABLED") != "true":
+            raise HTTPException(404, "NOT_FOUND")
+        origin, headers = credentials(authorization)
+        try:
+            async with client(origin) as upstream:
+                user_id = await authenticated_user(upstream, headers)
+                identifier = workspace_uuid(workspace_id, 403, "Forbidden")
+                pairs = list(request.query_params.multi_items())
+                keys = [key for key, _ in pairs]
+                if len(set(keys)) != len(keys) or any(key not in {"limit", "before_created_at", "before_id"} for key in keys):
+                    raise HTTPException(400, "Invalid activity pagination")
+                return await read_workspace_activity(upstream, headers, identifier, user_id, limit, before_created_at, before_id)
+        except (httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(502, "Activity unavailable") from None
 
     return app
 

@@ -126,6 +126,10 @@ def main():
             require(core.get(f"/v1/workspaces/{created_id}/members", headers=other_headers).status_code == 403,
                     "Cross-tenant organization members disclosed")
 
+            os.environ["PYTHON_ACTIVITY_READS_ENABLED"] = "true"
+            activity_path = f"/v1/workspaces/{created_id}/activity"
+            require(core.get(activity_path, headers=other_headers).status_code == 403, "Foreign audit events disclosed")
+
             # New workspace mutations reuse the same caller JWT, RPC and RLS.
             path = f"/v1/workspaces/{created_id}"
             members_path = path + "/members"
@@ -170,6 +174,7 @@ def main():
             require(accepted.is_success and accepted.json() == created_id, "Synthetic membership acceptance failed")
             require(core.patch(path, headers=other_headers, json=settings).status_code == 403,
                     "Ordinary member settings update accepted")
+            require(core.get(activity_path, headers=other_headers).status_code == 403, "Member activity disclosed")
             require(core.patch(members_path, headers=actor_headers, json={"userId": actor_id, "role": "viewer"}).status_code == 403,
                     "Protected owner role changed")
             require(core.request("DELETE", members_path, headers=actor_headers, json={"userId": actor_id}).status_code == 403,
@@ -179,6 +184,7 @@ def main():
                     "Owner could not grant admin")
             require(core.patch(path, headers=other_headers, json={**settings, "workspaceName": "CI Admin Renamed"}).status_code == 200,
                     "Admin settings update denied")
+            require(core.get(activity_path, headers=other_headers).status_code == 200, "Admin activity denied")
             require(core.request("DELETE", members_path, headers=other_headers, json={"userId": actor_id}).status_code == 403,
                     "Admin removed owner")
             require(core.patch(members_path, headers=actor_headers, json={"userId": other_id, "role": "viewer"}).status_code == 200,
@@ -187,6 +193,7 @@ def main():
                     "Stale admin token retained write permission")
             require(core.get(members_path, headers=other_headers).status_code == 403,
                     "Stale admin token retained member-list permission")
+            require(core.get(activity_path, headers=other_headers).status_code == 403, "Stale admin activity disclosed")
 
             # Two independent callers race the same removal. Only a returned
             # affected row is success; the second request must fail closed.
@@ -212,6 +219,24 @@ def main():
             require(audit.is_success and {"workspace.settings.updated", "organization.settings.updated",
                     "workspace.member.updated", "workspace.member.removed"}.issubset(
                         {row["event_type"] for row in audit.json()}), "Mutation audit events missing")
+            first_page = core.get(activity_path, headers=actor_headers, params={"limit": 2})
+            require(first_page.status_code == 200, "Activity page unavailable")
+            first = first_page.json()
+            require(len(first["events"]) == 2 and first["next_cursor"] is not None, "Activity pagination missing")
+            cursor = first["next_cursor"]
+            second_page = core.get(activity_path, headers=actor_headers, params={
+                "limit": 2, "before_id": cursor["id"], "before_created_at": cursor["created_at"],
+            })
+            require(second_page.status_code == 200, "Activity cursor failed")
+            second_events = second_page.json()["events"]
+            require(bool(second_events) and {row["id"] for row in first["events"]}.isdisjoint(
+                {row["id"] for row in second_events}), "Activity page repeated events")
+            require(all(row["workspace_id"] == created_id and "metadata" not in row
+                        for row in first["events"] + second_events), "Activity scope or private metadata leaked")
+            require(core.get(activity_path, headers=other_headers).status_code == 403, "Removed member audit disclosed")
+            os.environ["PYTHON_ACTIVITY_READS_ENABLED"] = "false"
+            require(core.get(activity_path, headers=actor_headers).status_code == 404, "Disabled activity route accepted")
+            print("Disposable audit activity authorization, pagination and metadata minimization passed.")
             os.environ["PYTHON_WORKSPACE_MUTATIONS_ENABLED"] = "false"
             print("Disposable settings atomicity, role guards, stale authorization, concurrent removal and audit checks passed.")
             os.environ["PYTHON_WORKSPACE_READS_ENABLED"] = "false"
