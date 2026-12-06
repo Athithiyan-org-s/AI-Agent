@@ -6,22 +6,22 @@ frontend rendering or SQL invariants merely to change the language mix.
 
 ## Ownership matrix (2026-12-06)
 
-| Operation                                            | Owner and migration status                                                                                 |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Profile / preferences                                | Python bridge implemented and verified; Next.js owns Auth/session/forms                                    |
-| Workspace list / organization create                 | Python bridge verified; existing PostgreSQL creation RPC                                                   |
-| Workspace and organization detail                    | Python read bridge integrated (#56), opt-in; RLS authoritative                                             |
-| Membership list and role evaluation                  | Python read bridge integrated (#56), opt-in; RLS authoritative                                             |
-| Workspace settings and member mutations              | Python orchestration integrated (#59), default-off; SQL RPC/RLS/guards                                     |
-| Workspace / organization-workspace activity          | Python candidate (#61), default-off; no raw metadata; pending acceptance                                   |
-| Dashboard summary | Python domain candidate with scoped counts/recent activity; API, BFF and acceptance pending |
-| Organization-wide activity, usage summary | Pending; existing Next.js dashboard and PostgreSQL durable accounting retained |
-| Provider catalog and streaming                       | Python discovery, stream and policy foundations integrated; actual execution disabled                      |
-| Model Hub                                            | Read-only Python domain integrated (#57); trusted registry transport, HTTP/BFF/UI pending                  |
-| Usage accounting                                     | PostgreSQL quota lifecycle and Python coordination integrated (#55); receipt verification/recovery pending |
-| Invitations and avatar lifecycle                     | Intentionally retained in Next.js, Auth, Storage and SQL; preserve #53                                     |
-| Browser sessions, cookies, active workspace          | Intentionally retained in Next.js                                                                          |
-| AI chat, agent runtime, tools and memory             | Pending; historical #27 reviewed but excluded from integration                                             |
+| Operation                                   | Owner and migration status                                                                                 |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Profile / preferences                       | Python bridge implemented and verified; Next.js owns Auth/session/forms                                    |
+| Workspace list / organization create        | Python bridge verified; existing PostgreSQL creation RPC                                                   |
+| Workspace and organization detail           | Python read bridge integrated (#56), opt-in; RLS authoritative                                             |
+| Membership list and role evaluation         | Python read bridge integrated (#56), opt-in; RLS authoritative                                             |
+| Workspace settings and member mutations     | Python orchestration integrated (#59), default-off; SQL RPC/RLS/guards                                     |
+| Workspace / organization-workspace activity | Python integrated (#61), default-off; no raw metadata                                                      |
+| Dashboard summary                           | Python API/BFF/UI candidate (#63); scoped counts/activity; acceptance pending                              |
+| Organization-wide activity, usage summary   | Pending; existing Next.js dashboard and PostgreSQL durable accounting retained                             |
+| Provider catalog and streaming              | Python discovery, stream and policy foundations integrated; actual execution disabled                      |
+| Model Hub                                   | Read-only Python domain integrated (#57); trusted registry transport, HTTP/BFF/UI pending                  |
+| Usage accounting                            | PostgreSQL quota lifecycle and Python coordination integrated (#55); receipt verification/recovery pending |
+| Invitations and avatar lifecycle            | Intentionally retained in Next.js, Auth, Storage and SQL; preserve #53                                     |
+| Browser sessions, cookies, active workspace | Intentionally retained in Next.js                                                                          |
+| AI chat, agent runtime, tools and memory    | Pending; historical #27 reviewed but excluded from integration                                             |
 
 ## First implementation slice
 

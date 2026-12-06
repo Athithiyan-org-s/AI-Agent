@@ -108,6 +108,17 @@ test.describe('authenticated Phase 05 shell', () => {
     if (process.env.CI) expect(activeCookie?.secure).toBe(true);
     await page.reload();
     await expect(page.getByLabel('Active workspace')).toHaveValue(workspaceId);
+    if (process.env.PYTHON_DASHBOARD_READS_ENABLED === 'true') {
+      const summary = page.getByRole('region', { name: 'Workspace summary' });
+      await expect(summary).toContainText(workspaceName);
+      await expect(summary).toContainText('Phase05 E2E Org');
+      await expect(
+        summary.getByRole('heading', { name: 'Active members' }),
+      ).toBeVisible();
+      await expect(
+        summary.getByRole('heading', { name: 'Recent activity' }),
+      ).toBeVisible();
+    }
   });
 
   test('command palette opens, filters, executes and closes', async ({

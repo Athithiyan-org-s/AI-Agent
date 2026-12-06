@@ -114,3 +114,5 @@ export async function readPythonWorkspaceActivity(
     return activityError('Activity unavailable', 503);
   }
 }
+
+export { pageSchema as activityPageSchema };

@@ -1,12 +1,16 @@
 """Dashboard domain tests exercise real query helpers through injected HTTP."""
 
 import asyncio
+import json
+from pathlib import Path
 from uuid import UUID
 
 import httpx
 import pytest
 from fastapi import HTTPException
+from fastapi.testclient import TestClient
 
+from main import create_app
 from dashboard import read_dashboard_summary
 
 USER = UUID("11111111-1111-4111-8111-111111111111")
@@ -23,7 +27,7 @@ ORG_ROW = {"id": str(ORG), "name": "Test organization", "slug": "test-org"}
 
 
 def execute(*, selected=WORKSPACE, roles=("owner", "owner"), count="0-0/2",
-            event_rows=None, count_rows=None, absent=False, null_relation=False):
+            event_rows=None, count_rows=None, absent=False, null_relation=False, api=False, query=None):
     calls = []
     membership_roles = iter(roles)
 
@@ -33,6 +37,8 @@ def execute(*, selected=WORKSPACE, roles=("owner", "owner"), count="0-0/2",
         p = request.url.params
         path = request.url.path
         calls.append(path)
+        if path == "/auth/v1/user":
+            return httpx.Response(200, json={"id": str(USER)})
         if path == "/rest/v1/workspace_members" and p.get("order") == "workspace_id.asc":
             assert p["user_id"] == f"eq.{USER}"
             assert p["status"] == "eq.active"
@@ -73,6 +79,10 @@ def execute(*, selected=WORKSPACE, roles=("owner", "owner"), count="0-0/2",
         async with httpx.AsyncClient(base_url="https://example.test", transport=httpx.MockTransport(upstream)) as client:
             return await read_dashboard_summary(client, HEADERS, USER, selected)
 
+    if api:
+        with TestClient(create_app(httpx.MockTransport(upstream)), headers={"Authorization": HEADERS["Authorization"]}) as client:
+            params = query if query is not None else ({"workspace_id": str(selected)} if selected else {})
+            return client.get("/v1/dashboard/summary", params=params), calls
     return asyncio.run(run()).model_dump(mode="json"), calls
 
 
@@ -147,3 +157,50 @@ def test_foreign_activity_is_rejected():
             "id": str(ORG), "actor_user_id": str(USER), "workspace_id": str(FOREIGN),
             "event_type": "workspace.settings.updated", "created_at": STAMP,
         }])
+
+FIXTURE = json.loads((Path(__file__).resolve().parents[3] / "packages/contracts/fixtures/dashboard-summary.json").read_text())
+
+
+@pytest.fixture
+def enable_dashboard(monkeypatch):
+    monkeypatch.setenv("SUPABASE_URL", "https://example.test")
+    monkeypatch.setenv("SUPABASE_PUBLIC_KEY", HEADERS["apikey"])
+    monkeypatch.setenv("PYTHON_DASHBOARD_READS_ENABLED", "true")
+
+
+@pytest.mark.parametrize("case,options", [
+    ("owner", {}),
+    ("member", {"roles": ("member", "member")}),
+    ("empty", {"selected": None, "absent": True}),
+])
+def test_private_dashboard_shared_contract(enable_dashboard, case, options):
+    response, calls = execute(api=True, **options)
+    assert response.status_code == 200
+    assert response.json() == FIXTURE[case]
+    assert response.headers["cache-control"] == "no-store"
+    assert calls[0] == "/auth/v1/user"
+
+
+@pytest.mark.parametrize("options,status", [
+    ({"selected": FOREIGN}, 404),
+    ({"roles": ("owner", "viewer")}, 403),
+    ({"count": "0-0/*"}, 502),
+    ({"query": {"workspace_id": "invalid"}}, 400),
+    ({"query": {"user_id": str(FOREIGN)}}, 400),
+    ({"query": [("workspace_id", str(WORKSPACE)), ("workspace_id", str(FOREIGN))]}, 400),
+])
+def test_private_dashboard_rejects_invalid_scope(enable_dashboard, options, status):
+    response, _ = execute(api=True, **options)
+    assert response.status_code == status
+
+
+def test_dashboard_disabled_and_missing_or_invalid_auth(enable_dashboard, monkeypatch):
+    def upstream(request):
+        assert request.url.path == "/auth/v1/user"
+        return httpx.Response(401)
+
+    with TestClient(create_app(httpx.MockTransport(upstream))) as client:
+        assert client.get("/v1/dashboard/summary").status_code == 401
+        assert client.get("/v1/dashboard/summary", headers={"Authorization": "Bearer invalid"}).status_code == 401
+        monkeypatch.setenv("PYTHON_DASHBOARD_READS_ENABLED", "false")
+        assert client.get("/v1/dashboard/summary", headers={"Authorization": HEADERS["Authorization"]}).status_code == 404

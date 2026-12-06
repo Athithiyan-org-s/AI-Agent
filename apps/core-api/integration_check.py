@@ -185,14 +185,25 @@ def main():
             require(core.patch(path, headers=other_headers, json=settings).status_code == 403,
                     "Ordinary member settings update accepted")
             require(core.get(activity_path, headers=other_headers).status_code == 403, "Member activity disclosed")
+            require(core.get("/v1/dashboard/summary", headers=actor_headers).status_code == 404, "Disabled dashboard route accepted")
+            os.environ["PYTHON_DASHBOARD_READS_ENABLED"] = "true"
+            dashboard_params = {"workspace_id": created_id}
+            require(core.get("/v1/dashboard/summary", headers=other_headers, params={"workspace_id": workspace_ids[0]}).status_code == 404,
+                    "Foreign personal workspace dashboard disclosed")
             owner_summary = asyncio.run(dashboard_for(origin, public_key, actor_headers, created_id))
             require(owner_summary.workspace is not None and owner_summary.workspace.id == UUID(created_id)
                     and owner_summary.active_member_count == 2 and owner_summary.recent_activity is not None
                     and owner_summary.organization is not None, "Owner dashboard summary failed")
+            owner_api = core.get("/v1/dashboard/summary", headers=actor_headers, params=dashboard_params)
+            require(owner_api.status_code == 200 and owner_api.json() == owner_summary.model_dump(mode="json"),
+                    "Dashboard private API owner parity failed")
             member_summary = asyncio.run(dashboard_for(origin, public_key, other_headers, created_id))
             require(member_summary.workspace is not None and member_summary.workspace.role == "member"
                     and member_summary.active_member_count is None and member_summary.recent_activity is None,
                     "Member dashboard disclosed restricted data")
+            member_api = core.get("/v1/dashboard/summary", headers=other_headers, params=dashboard_params)
+            require(member_api.status_code == 200 and member_api.json() == member_summary.model_dump(mode="json"),
+                    "Dashboard private API member parity failed")
             require(core.patch(members_path, headers=actor_headers, json={"userId": actor_id, "role": "viewer"}).status_code == 403,
                     "Protected owner role changed")
             require(core.request("DELETE", members_path, headers=actor_headers, json={"userId": actor_id}).status_code == 403,
@@ -240,7 +251,10 @@ def main():
                 require(error.status_code == 404, "Unexpected dashboard authorization error")
             else:
                 raise RuntimeError("Removed member retained dashboard access")
-            print("Disposable dashboard summary counts, member restriction and removal authorization passed.")
+            require(core.get("/v1/dashboard/summary", headers=other_headers, params=dashboard_params).status_code == 404,
+                    "Removed member retained private dashboard access")
+            os.environ["PYTHON_DASHBOARD_READS_ENABLED"] = "false"
+            print("Disposable dashboard summary counts, member restriction, API parity and removal authorization passed.")
             audit = supabase.get("/rest/v1/audit_events", headers={"apikey": public_key, **actor_headers},
                                  params={"select": "event_type", "workspace_id": f"eq.{created_id}"})
             require(audit.is_success and {"workspace.settings.updated", "organization.settings.updated",

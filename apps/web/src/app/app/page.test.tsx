@@ -1,4 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import fixture from '../../../../../packages/contracts/fixtures/dashboard-summary.json';
+import { loadPythonDashboard } from '@/server/workspaces/python-dashboard';
 import { render, screen } from '@testing-library/react';
 import Dashboard from './page';
 import { createSupabaseServerClient } from '@/server/supabase/server';
@@ -8,9 +10,17 @@ vi.mock('@/server/supabase/server', () => ({
   createSupabaseServerClient: vi.fn(),
 }));
 vi.mock('next/headers', () => ({ cookies: vi.fn() }));
+vi.mock('@/server/workspaces/python-dashboard', () => ({
+  loadPythonDashboard: vi.fn(),
+}));
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe('dashboard read resilience', () => {
   it('shows a partial-data alert when profile or workspace reads fail', async () => {
+    vi.stubEnv('PYTHON_DASHBOARD_READS_ENABLED', 'false');
     const profileQuery = {
       select: vi.fn(),
       eq: vi.fn(),
@@ -76,5 +86,55 @@ describe('dashboard read resilience', () => {
     expect(
       screen.getByRole('heading', { name: 'Welcome back, person' }),
     ).toBeTruthy();
+  });
+});
+
+describe('enabled Python dashboard rendering', () => {
+  function setup() {
+    vi.stubEnv('PYTHON_DASHBOARD_READS_ENABLED', 'true');
+    const profile = {
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: { display_name: 'Tester' }, error: null }),
+    };
+    const from = vi.fn().mockReturnValue(profile);
+    const client = {
+      auth: { getUser: vi.fn().mockResolvedValue({
+        data: { user: { id: fixture.user_id, email: 'tester@example.test' } },
+      }) },
+      from,
+    };
+    vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
+    vi.mocked(cookies).mockResolvedValue({
+      get: vi.fn(() => ({ value: fixture.workspace_id })),
+    } as never);
+    return from;
+  }
+
+  it('renders real counts and known empty activity', async () => {
+    const from = setup();
+    vi.mocked(loadPythonDashboard).mockResolvedValue(fixture.owner as never);
+    render(await Dashboard());
+    expect(screen.getByRole('heading', { name: 'Workspace summary' })).toBeVisible();
+    expect(screen.getByText('Test organization')).toBeVisible();
+    expect(screen.getByText('No recent activity.')).toBeVisible();
+    expect(from.mock.calls).toEqual([['profiles']]);
+  });
+
+  it('shows restricted statistics rather than zero', async () => {
+    setup();
+    vi.mocked(loadPythonDashboard).mockResolvedValue(fixture.member as never);
+    render(await Dashboard());
+    expect(screen.getByText('Member counts require an owner or administrator.')).toBeVisible();
+    expect(screen.getByText('Activity requires an owner or administrator.')).toBeVisible();
+  });
+
+  it('does not load legacy membership data after an enabled bridge failure', async () => {
+    const from = setup();
+    vi.mocked(loadPythonDashboard).mockRejectedValue(new Error('Dashboard unavailable'));
+    render(await Dashboard());
+    expect(screen.getByRole('alert')).toHaveTextContent('Some dashboard details could not be loaded.');
+    expect(screen.queryByRole('heading', { name: 'Workspace summary' })).toBeNull();
+    expect(from.mock.calls).toEqual([['profiles']]);
   });
 });
