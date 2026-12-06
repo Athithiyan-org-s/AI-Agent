@@ -167,6 +167,14 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Formatting and whitespace
         run: pnpm format && git diff --check
+      - name: Show provider HTTP test formatting diff
+        if: >-
+          failure() &&
+          github.event_name == 'push' &&
+          github.ref == 'refs/heads/feat/polyglot-checkpoint02-validation'
+        run: |
+          pnpm exec prettier --write apps/web/src/server/ai/catalog-http.test.ts .github/workflows/application-ci.yml
+          git diff -- apps/web/src/server/ai/catalog-http.test.ts .github/workflows/application-ci.yml
       - name: Show Phase 06 formatting diff
         if: >-
           failure() &&

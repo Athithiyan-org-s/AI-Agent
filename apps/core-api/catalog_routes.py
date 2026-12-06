@@ -36,8 +36,10 @@ async def run_catalog_operation(request: Request, operation: Callable[[], Awaita
         return await operation()
 
     async def disconnected() -> None:
-        while not await request.is_disconnected():
-            await asyncio.sleep(0.025)
+        while True:
+            message = await request.receive()
+            if message["type"] == "http.disconnect":
+                return
 
     work = asyncio.create_task(execute())
     watch = asyncio.create_task(disconnected())
