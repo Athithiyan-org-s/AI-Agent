@@ -59,3 +59,22 @@ Provider protocol references reviewed on 2026-12-06:
 
 No real provider calls, hosted database changes or deployment. The
 rollback is documented in the private core README.
+
+## Provider HTTP acceptance follow-up
+
+The reviewed validation head 2d4997c passed all four hosted workflows.
+The remaining boundary test invokes the actual Next.js route handlers and
+a running private FastAPI service over loopback HTTP. The fixture injects
+only synthetic provider responses through HTTPX MockTransport. Web fetches
+are restricted to the loopback core except for mocked rollback responses.
+Auth and RLS are separately covered by the disposable Supabase and browser
+suites; the HTTP test injects verified and unverified identity fixtures.
+
+The new checks exercise all three providers, shared metadata, duplicate
+handling, unknown pricing, disabled switches, explicit rollback, missing
+keys, operator and workspace denial, malformed responses, timeout mapping,
+rate limits, Gemini pagination loops and direct caller cancellation.
+The private discovery routes cancel and join upstream work on disconnect.
+Groq now shares strict JSON decoding with the other adapters. No provider
+execution or hosted database changes are included. Exact-head hosted CI
+and the new boundary test must pass before integration.

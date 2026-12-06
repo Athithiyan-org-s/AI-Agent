@@ -1,17 +1,17 @@
 """Read-only provider catalog transport and strict-free metadata."""
 
 import asyncio
-import json
 import os
 import re
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 import httpx
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
-from catalog_routes import additional_catalog_router, require_catalog_operator
+from catalog_routes import additional_catalog_router, require_catalog_operator, run_catalog_operation
+from catalog_support import decode_catalog_json
 
 GROQ_MODELS = "https://api.groq.com/openai/v1/models"
 BODY_LIMIT = 8 * 1024 * 1024
@@ -83,36 +83,40 @@ def catalog_router(transport: httpx.AsyncBaseTransport | None) -> APIRouter:
     router = APIRouter()
 
     @router.get("/v1/internal/catalog/groq", response_model=Catalog)
-    async def discover(authorization: str | None = Header(default=None)):
+    async def discover(request: Request, authorization: str | None = Header(default=None)):
         if os.getenv("PYTHON_GROQ_DISCOVERY_ENABLED") != "true" or os.getenv("AI_DIRECT_DISCOVERY_ENABLED") != "true":
             raise HTTPException(404, "NOT_FOUND")
         require_catalog_operator(authorization)
         key = os.getenv("GROQ_API_KEY", "")
         if not key.strip() or not re.fullmatch(r"[!-~]+", key):
             raise HTTPException(503, "CREDENTIAL_MISSING")
-        try:
-            async with asyncio.timeout(8), httpx.AsyncClient(
-                transport=transport, follow_redirects=False, trust_env=False
-            ) as client:
-                async with client.stream("GET", GROQ_MODELS, headers={
-                    "Authorization": "Bearer " + key, "Accept": "application/json", "Accept-Encoding": "identity",
-                }) as response:
-                    if response.status_code in (401, 403):
-                        raise HTTPException(503, "PROVIDER_AUTH_FAILED")
-                    if response.status_code == 429:
-                        raise HTTPException(429, "PROVIDER_RATE_LIMITED")
-                    response.raise_for_status()
-                    if response.headers.get("Content-Encoding", "identity").lower() != "identity":
-                        raise ValueError("Unsupported encoding")
-                    body = bytearray()
-                    async for chunk in response.aiter_bytes():
-                        if len(body) + len(chunk) > BODY_LIMIT:
-                            raise ValueError("Catalog too large")
-                        body.extend(chunk)
-            timestamp = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-            return normalize_catalog(json.loads(body), timestamp)
-        except (TimeoutError, ValueError, RecursionError, httpx.HTTPError):
-            raise HTTPException(503, "PROVIDER_UNAVAILABLE") from None
+
+        async def operation() -> Catalog:
+            try:
+                async with asyncio.timeout(8), httpx.AsyncClient(
+                    transport=transport, follow_redirects=False, trust_env=False
+                ) as client:
+                    async with client.stream("GET", GROQ_MODELS, headers={
+                        "Authorization": "Bearer " + key, "Accept": "application/json", "Accept-Encoding": "identity",
+                    }) as response:
+                        if response.status_code in (401, 403):
+                            raise HTTPException(503, "PROVIDER_AUTH_FAILED")
+                        if response.status_code == 429:
+                            raise HTTPException(429, "PROVIDER_RATE_LIMITED")
+                        response.raise_for_status()
+                        if response.headers.get("Content-Encoding", "identity").lower() != "identity":
+                            raise ValueError("Unsupported encoding")
+                        body = bytearray()
+                        async for chunk in response.aiter_bytes():
+                            if len(body) + len(chunk) > BODY_LIMIT:
+                                raise ValueError("Catalog too large")
+                            body.extend(chunk)
+                timestamp = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+                return normalize_catalog(decode_catalog_json(body), timestamp)
+            except (TimeoutError, ValueError, RecursionError, httpx.HTTPError):
+                raise HTTPException(503, "PROVIDER_UNAVAILABLE") from None
+
+        return await run_catalog_operation(request, operation)
 
     router.include_router(additional_catalog_router(transport))
     return router

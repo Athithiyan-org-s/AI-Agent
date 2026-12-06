@@ -119,6 +119,17 @@ jobs:
           pnpm exec playwright test tests/e2e/authenticated-shell.spec.ts --grep 'authorized workspace creation and switching' --output=test-results-core
           # Require evidence at the core boundary to detect accidental BFF fallback.
           grep -Fq '"route": "/v1/workspaces", "status": 201' "$log"
+      - name: Verify actual web-to-Python provider discovery
+        env:
+          CATALOG_HTTP_TEST: 'true'
+          PYTHONPATH: apps/core-api
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          python apps/core-api/tests/catalog_http_fixture.py >"$RUNNER_TEMP/catalog-http.log" 2>&1 &
+          fixture_pid=$!
+          trap 'kill "$fixture_pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 10 --retry-delay 1 --retry-connrefused --max-time 5 http://127.0.0.1:8001/health >/dev/null
+          pnpm --filter @ai-platform/web exec vitest run --config vitest.config.ts src/server/ai/catalog-http.test.ts
       - name: Upload Python bridge browser evidence
         if: always()
         uses: actions/upload-artifact@v4
