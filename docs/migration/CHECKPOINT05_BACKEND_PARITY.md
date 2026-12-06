@@ -13,8 +13,8 @@ frontend rendering or SQL invariants merely to change the language mix.
 | Workspace and organization detail                    | Python read bridge integrated (#56), opt-in; RLS authoritative                                             |
 | Membership list and role evaluation                  | Python read bridge integrated (#56), opt-in; RLS authoritative                                             |
 | Workspace settings and member mutations              | Python orchestration integrated (#59), default-off; SQL RPC/RLS/guards                                     |
-| Workspace / organization-workspace activity          | Python candidate (#61), default-off; no raw metadata; pending acceptance                                   |
-| Organization-wide activity, dashboard, usage summary | Pending; existing Next.js dashboard and PostgreSQL durable accounting retained                             |
+| Workspace / organization-workspace activity          | Python integrated (#61), default-off; no raw metadata                                                      |
+| Organization-wide activity, dashboard, usage summary | Organization activity private API candidate; dashboard and usage application integration pending           |
 | Provider catalog and streaming                       | Python discovery, stream and policy foundations integrated; actual execution disabled                      |
 | Model Hub                                            | Read-only Python domain integrated (#57); trusted registry transport, HTTP/BFF/UI pending                  |
 | Usage accounting                                     | PostgreSQL quota lifecycle and Python coordination integrated (#55); receipt verification/recovery pending |

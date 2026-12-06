@@ -2,7 +2,7 @@ FROM python:3.13-slim
 WORKDIR /app
 COPY requirements.txt .
 RUN python -m pip install --no-cache-dir -r requirements.txt && python -m pip check
-COPY main.py mutations.py workspaces.py provider_catalog.py catalog_support.py catalog_routes.py openrouter_catalog.py gemini_catalog.py provider_contracts.py provider_gateway.py provider_stream.py execution_policy.py model_hub.py ./
+COPY main.py mutations.py workspaces.py provider_catalog.py catalog_support.py catalog_routes.py openrouter_catalog.py gemini_catalog.py provider_contracts.py provider_gateway.py provider_stream.py execution_policy.py model_hub.py organization_activity.py ./
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 USER 65532:65532
 EXPOSE 8000
