@@ -1,3 +1,14 @@
 # ADR-006: Desktop and Mobile
 
-Status: Accepted; implementation deferred. Owner approval: 2026-11-28.Decision: Tauri 2 desktop with allowlisted bridge; Electron fallback. React Native + Expo mobile with shared contracts/services, native UI. Secure narrow commands/permissions, no generic shell or unrestricted FS/network. Signing/store costs; defer until Phase 20.
+Status: Accepted direction; implementation deferred until Phase 20.
+
+Target: Tauri desktop with TypeScript UI and narrow Rust bridge; native
+Apple clients using Swift and SwiftUI; native Android clients using Kotlin
+and Jetpack Compose. Preserve shared API contracts and accessibility
+requirements across clients. The earlier React Native/Expo option is not
+the target for new native work. Desktop and Apple native client scope must
+be coordinated to avoid duplicate product effort.
+
+Secure narrow commands and permissions; no generic shell or unrestricted
+filesystem/network. Signing, store costs, native clients and release
+verification remain deferred until the core API is stable.

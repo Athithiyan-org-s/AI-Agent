@@ -1,0 +1,76 @@
+# Python-first architecture migration
+
+Status: In Progress. Owner requested implementation of the polyglot target.
+This is a stacked draft on PR #46, preserving all earlier Phase 04–06
+changes. The separate agent runtime draft #27 and other open PRs are not
+merged, overwritten or closed. Phase 04/05 and strict-free provider release
+gates remain unchanged.
+
+## Target boundaries
+
+- Next.js/TypeScript: web UI and cookie-aware BFF, not the long-term domain
+  execution engine.
+- Python/FastAPI: core API and domain logic; Python workers own durable
+  agent and workflow execution after their acceptance gates.
+- Supabase/Postgres: authentication, authorization via RLS, persistent data
+  and storage. Preserve SQL migrations, existing data and policies.
+- Go: measured high-concurrency routing needs, not an immediate dependency.
+- Rust: narrow native bridge and isolated secure execution where justified.
+- C++/CUDA/PyTorch: optional local inference/training; no requirement for
+  external API orchestration.
+- Tauri, SwiftUI and Kotlin: later client development.
+
+## First migration slice
+
+The private core API exposes health, dependency readiness and a read-only
+versioned profile endpoint. It verifies the end-user access token through
+Supabase Auth before reading the authenticated user's profile using the
+same token and public key. It does not use a service-role credential,
+accept a caller-selected user ID, follow redirects or cache private data.
+The existing profile response shape is preserved; mismatched user IDs and
+malformed upstream data fail closed. The web route only forwards tokens to
+a server-configured HTTPS origin (loopback HTTP is permitted for development).
+
+Enable the bridge only after the Python service is running and tested.
+Unset PYTHON_CORE_URL to restore the existing TypeScript GET route.
+Profile writes, avatar operations, auth callbacks, workspaces, invitations
+and all AI discovery/policy paths remain on their existing implementations.
+No provider calls, inference authorization, live database migrations,
+paid services, deployments or production settings changes are included.
+
+## Migration order and acceptance
+
+1. Core service foundation and profile-read canary: implemented in draft;
+   require passing Python and web CI and integrated disposable Auth/RLS tests.
+2. Phase 04/05: reconcile existing acceptance PRs, verify live email and
+   authenticated browser gates; port profile/workspace reads, then mutations
+   and invitations with contract, concurrency, RLS and audit parity.
+3. Phase 06–09: port provider catalog, registry, policy, strict-free quota,
+   chat streaming and compare only after prerequisite verification. Never
+   weaken existing fail-closed provider or entitlement checks.
+4. Phase 10–14: bounded agents, tools/approval, memory, multi-agent execution
+   and workflows with durable persistence and restart, cancellation, budget
+   and authorization tests.
+5. Phase 15–19: specialized workloads, optional local AI, integrations and
+   governance; evaluate Go/Rust/Redis based on measurable requirements.
+6. Phase 20–21: native clients, release hardening, recovery and operations.
+   Deploy only after explicit approval and all applicable acceptance gates.
+
+## Evidence and limitations
+
+The local Python 3.13 test suite passed 18 tests using synthetic HTTP
+responses. GitHub Actions adds clean dependency installation, dependency
+consistency, compile and pytest checks. Three inherited Prettier-only
+failures identified on PR #46 are corrected on this migration branch.
+Full web, database, integrated end-to-end and live hosted acceptance must
+still be checked on the exact new commit. A mock test is not proof of live
+Supabase behavior.
+
+Dependencies are pinned to the locally tested Linux Python 3.13 dependency
+closure; clean index resolution remains a CI acceptance gate. No new
+Supabase client dependency or service-role access is required. Hosting,
+network isolation, gateway limits and durable worker selection remain
+pending; do not expose the core API publicly before security review.
+
+Supabase Auth token verification reference:
+[JWT verification](https://supabase.com/docs/guides/auth/jwts).

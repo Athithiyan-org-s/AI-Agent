@@ -81,3 +81,12 @@ CI security refinement: local Supabase startup output is suppressed to avoid pri
 ## Authenticated E2E remediation update
 
 The first full CI browser execution exposed a real public-environment bundling defect: the client helper passed the complete `process.env` object to validation, preventing Next.js from statically replacing `NEXT_PUBLIC_*` variables in the client bundle. The authenticated browser therefore displayed a missing Supabase configuration alert and all login-dependent scenarios failed before authentication. Fixed in `env.ts` by referencing each public variable directly, with a regression unit test. Re-run CI on the fix commit is required before acceptance. Responsive and axe tests did not reach their intended authenticated states in the failed run; no responsive/accessibility pass is claimed.
+
+## Python-first architecture transition
+
+Python/FastAPI is the target backend and agent runtime; the existing
+Next.js/TypeScript application remains active. An opt-in private core API
+starts the incremental migration without replacing Supabase or changing
+hosted data. See the [core API](apps/core-api/README.md) and
+[architecture migration](docs/architecture/PYTHON_FIRST_MIGRATION.md).
+Existing phase acceptance and deployment restrictions remain in force.

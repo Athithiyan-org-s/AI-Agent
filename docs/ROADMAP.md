@@ -69,3 +69,16 @@ CI security refinement: local Supabase startup output is suppressed to avoid pri
 The first full CI browser execution exposed a real public-environment bundling defect: the client helper passed the complete `process.env` object to validation, preventing Next.js from statically replacing `NEXT_PUBLIC_*` variables in the client bundle. The authenticated browser therefore displayed a missing Supabase configuration alert and all login-dependent scenarios failed before authentication. Fixed in `env.ts` by referencing each public variable directly, with a regression unit test. Re-run CI on the fix commit is required before acceptance. Responsive and axe tests did not reach their intended authenticated states in the failed run; no responsive/accessibility pass is claimed.
 
 Latest Application CI was blocked during Supabase CLI setup by a GitHub API rate limit. The workflows have been updated to use `supabase/setup-cli@v3` with `v2.stable` (fixed CLI major) to avoid the `latest` GitHub-release lookup. Re-run CI on the workflow-fix SHA remains pending.
+
+## Python-first architecture transition
+
+The owner has approved Python/FastAPI as the target backend and Python as
+the agent/runtime language. TypeScript remains the web UI/BFF and legacy
+backend until migrated. Supabase, SQL migrations and security policies are
+retained. The migration is a cross-cutting implementation track, not a
+claim that existing phases passed.
+
+See [migration stages and gates](architecture/PYTHON_FIRST_MIGRATION.md).
+The first slice adds a private core API and opt-in read-only profile route.
+Go, Rust, C++/CUDA, native clients and infrastructure choices are staged
+according to need and the existing Phase 00–21 acceptance order.

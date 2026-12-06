@@ -138,8 +138,8 @@ describe('provider adapter and cache', () => {
   });
 
   it('rejects upstream errors without returning their contents', async () => {
-    const transport = vi.fn(async () =>
-      new Response('private upstream content', { status: 429 }),
+    const transport = vi.fn(
+      async () => new Response('private upstream content', { status: 429 }),
     );
     const adapter = createOpenRouterCatalogAdapter(transport);
     const result = adapter.discover();
@@ -147,8 +147,8 @@ describe('provider adapter and cache', () => {
   });
 
   it('rejects oversized response bodies', async () => {
-    const transport = vi.fn(async () =>
-      new Response('x'.repeat(8 * 1024 * 1024 + 1)),
+    const transport = vi.fn(
+      async () => new Response('x'.repeat(8 * 1024 * 1024 + 1)),
     );
     const adapter = createOpenRouterCatalogAdapter(transport);
     const result = adapter.discover();
