@@ -29,7 +29,8 @@ vi.mock('@/server/ai/registry', () => ({
 vi.mock('@/server/env.server', () => ({
   getServerEnv: () => ({
     AI_PERSISTENT_CATALOG_ENABLED: false,
-    AI_DIRECT_DISCOVERY_ENABLED: process.env.AI_DIRECT_DISCOVERY_ENABLED === 'true',
+    AI_DIRECT_DISCOVERY_ENABLED:
+      process.env.AI_DIRECT_DISCOVERY_ENABLED === 'true',
     AI_CATALOG_REFRESH_SECRET: process.env.AI_CATALOG_REFRESH_SECRET,
     GOOGLE_GENERATIVE_AI_API_KEY: 'synthetic-gemini',
     GROQ_API_KEY: 'synthetic-groq',
@@ -41,7 +42,9 @@ const origin = 'http://127.0.0.1:8001';
 const originalFetch = globalThis.fetch;
 const providers = ['openrouter', 'gemini', 'groq'] as const;
 type Provider = (typeof providers)[number];
-const cases = fixture.cases.filter((entry) => entry.expected.totalDiscovered > 0);
+const cases = fixture.cases.filter(
+  (entry) => entry.expected.totalDiscovered > 0,
+);
 const destinations: Record<string, Provider> = {
   'https://openrouter.ai': 'openrouter',
   'https://generativelanguage.googleapis.com': 'gemini',
@@ -64,11 +67,19 @@ async function counts() {
 
 let rollback = false;
 let legacyRequests = 0;
+let blockedRequests = 0;
+let coreRequests = 0;
 const guardedFetch: typeof fetch = async (input, init) => {
   const url = new URL(input instanceof Request ? input.url : String(input));
-  if (url.origin === origin) return originalFetch(input, init);
+  if (url.origin === origin) {
+    coreRequests += 1;
+    return originalFetch(input, init);
+  }
   const provider = destinations[url.origin];
-  if (!rollback || !provider) throw new Error('External fetch blocked in test');
+  if (!rollback || !provider) {
+    blockedRequests += 1;
+    throw new Error('External fetch blocked in test');
+  }
   const entry = cases.find((item) => item.provider === provider)!;
   legacyRequests += 1;
   const page = url.searchParams.has('pageToken') ? 1 : 0;
@@ -99,15 +110,22 @@ describe.skipIf(process.env.CATALOG_HTTP_TEST !== 'true')(
       vi.resetModules();
       rollback = false;
       legacyRequests = 0;
+      blockedRequests = 0;
+      coreRequests = 0;
       vi.stubGlobal('fetch', guardedFetch);
       vi.stubEnv('PYTHON_CORE_URL', origin);
       vi.stubEnv('AI_CATALOG_REFRESH_SECRET', secret);
       vi.stubEnv('AI_DIRECT_DISCOVERY_ENABLED', 'true');
       for (const provider of providers) {
-        vi.stubEnv('PYTHON_' + provider.toUpperCase() + '_DISCOVERY_ENABLED', 'true');
+        vi.stubEnv(
+          'PYTHON_' + provider.toUpperCase() + '_DISCOVERY_ENABLED',
+          'true',
+        );
       }
       user.mockResolvedValue({
-        data: { user: { id: 'synthetic-user', email_confirmed_at: '2026-12-05' } },
+        data: {
+          user: { id: 'synthetic-user', email_confirmed_at: '2026-12-05' },
+        },
       });
       membership.mockResolvedValue({
         data: { workspace_id: 'synthetic-workspace' },
@@ -120,56 +138,80 @@ describe.skipIf(process.env.CATALOG_HTTP_TEST !== 'true')(
       vi.unstubAllGlobals();
       vi.unstubAllEnvs();
       vi.resetAllMocks();
+      expect(blockedRequests).toBe(0);
     });
 
-    it.each(providers)('routes %s through Python, not the legacy adapter', async (provider) => {
-      const entry = cases.find((item) => item.provider === provider)!;
-      const response = await discover(provider);
-      expect(response.status).toBe(200);
-      expect(response.headers.get('cache-control')).toBe('no-store');
-      const body = (await response.json()).data;
-      const expected = entry.expected;
-      expect(body).toMatchObject({
-        totalDiscovered: expected.totalDiscovered,
-        zeroPriceCandidates: expected.zeroPriceCandidates,
-        verifiedHostedFree: 0,
-        inferenceEnabled: false,
-      });
-      expect(body.models.map((model: { discoveredAt: string }) => ({
-        ...model,
-        discoveredAt: fixture.timestamp,
-      }))).toEqual(expected.models);
-      expect(JSON.stringify(body)).not.toContain(secret);
-      expect(JSON.stringify(body)).not.toContain('synthetic-gemini');
-      expect(JSON.stringify(body)).not.toContain('synthetic-groq');
-      expect((await counts()).calls[provider]).toBe(entry.pages.length);
-      expect(legacyRequests).toBe(0);
-    });
-
-    it.each(providers)('fails closed on disabled Python %s', async (provider) => {
-      await scenario('disabled');
-      expect((await discover(provider)).status).toBe(503);
-      expect((await counts()).calls[provider]).toBe(0);
-    });
-
-    it.each(providers)('supports explicit rollback for %s without external calls', async (provider) => {
-      rollback = true;
-      vi.stubEnv('PYTHON_' + provider.toUpperCase() + '_DISCOVERY_ENABLED', 'false');
-      expect((await discover(provider)).status).toBe(200);
-      expect(legacyRequests).toBe(cases.find((item) => item.provider === provider)!.pages.length);
-      expect((await counts()).calls[provider]).toBe(0);
-    });
-
-    it.each(providers)('sanitizes malformed, timed-out and rate-limited %s', async (provider) => {
-      for (const mode of ['malformed', 'timeout', 'rate-limited']) {
-        await scenario(mode);
-        const result = await discover(provider);
-        expect(result.status).toBe(mode === 'rate-limited' && provider !== 'openrouter' ? 429 : 503);
-        expect(await result.text()).not.toContain('synthetic private');
-        expect((await counts()).calls[provider]).toBe(1);
+    it.each(providers)(
+      'routes %s through Python, not the legacy adapter',
+      async (provider) => {
+        const entry = cases.find((item) => item.provider === provider)!;
+        const response = await discover(provider);
+        expect(response.status).toBe(200);
+        expect(response.headers.get('cache-control')).toBe('no-store');
+        const body = (await response.json()).data;
+        const expected = entry.expected;
+        expect(body).toMatchObject({
+          totalDiscovered: expected.totalDiscovered,
+          zeroPriceCandidates: expected.zeroPriceCandidates,
+          verifiedHostedFree: 0,
+          inferenceEnabled: false,
+        });
+        expect(
+          body.models.map((model: { discoveredAt: string }) => ({
+            ...model,
+            discoveredAt: fixture.timestamp,
+          })),
+        ).toEqual(expected.models);
+        expect(JSON.stringify(body)).not.toContain(secret);
+        expect(JSON.stringify(body)).not.toContain('synthetic-gemini');
+        expect(JSON.stringify(body)).not.toContain('synthetic-groq');
+        expect((await counts()).calls[provider]).toBe(entry.pages.length);
         expect(legacyRequests).toBe(0);
-      }
-    });
+        expect(coreRequests).toBe(1);
+      },
+    );
+
+    it.each(providers)(
+      'fails closed on disabled Python %s',
+      async (provider) => {
+        await scenario('disabled');
+        expect((await discover(provider)).status).toBe(503);
+        expect((await counts()).calls[provider]).toBe(0);
+      },
+    );
+
+    it.each(providers)(
+      'supports explicit rollback for %s without external calls',
+      async (provider) => {
+        rollback = true;
+        vi.stubEnv(
+          'PYTHON_' + provider.toUpperCase() + '_DISCOVERY_ENABLED',
+          'false',
+        );
+        expect((await discover(provider)).status).toBe(200);
+        expect(legacyRequests).toBe(
+          cases.find((item) => item.provider === provider)!.pages.length,
+        );
+        expect((await counts()).calls[provider]).toBe(0);
+        expect(coreRequests).toBe(0);
+      },
+    );
+
+    it.each(providers)(
+      'sanitizes malformed, timed-out and rate-limited %s',
+      async (provider) => {
+        for (const mode of ['malformed', 'timeout', 'rate-limited']) {
+          await scenario(mode);
+          const result = await discover(provider);
+          expect(result.status).toBe(
+            mode === 'rate-limited' && provider !== 'openrouter' ? 429 : 503,
+          );
+          expect(await result.text()).not.toContain('synthetic private');
+          expect((await counts()).calls[provider]).toBe(1);
+          expect(legacyRequests).toBe(0);
+        }
+      },
+    );
 
     it('denies missing direct credentials and pagination loops', async () => {
       await scenario('missing-keys');
@@ -189,29 +231,50 @@ describe.skipIf(process.env.CATALOG_HTTP_TEST !== 'true')(
       expect((await discover('openrouter')).status).toBe(401);
       membership.mockResolvedValueOnce({ data: null, error: null });
       expect((await discover('openrouter')).status).toBe(403);
-      const { POST } = await import('@/app/api/internal/ai/catalog/direct/route');
+      const { POST } = await import(
+        '@/app/api/internal/ai/catalog/direct/route'
+      );
       for (const provider of ['gemini', 'groq']) {
-        const request = new Request('https://app.example.test/api/internal/ai/catalog/direct?provider=' + provider, { method: 'POST' });
+        const request = new Request(
+          'https://app.example.test/api/internal/ai/catalog/direct?provider=' +
+            provider,
+          { method: 'POST' },
+        );
         expect((await POST(request)).status).toBe(401);
       }
-      expect((await counts()).calls).toEqual({ openrouter: 0, gemini: 0, groq: 0 });
+      expect((await counts()).calls).toEqual({
+        openrouter: 0,
+        gemini: 0,
+        groq: 0,
+      });
+      expect(coreRequests).toBe(0);
     });
 
-    it.each(['gemini', 'groq'] as const)('cancels a pending %s upstream on caller disconnect', async (provider) => {
-      await scenario('slow');
-      const controller = new AbortController();
-      const pending = discover(provider, controller.signal);
-      try {
-        await vi.waitFor(async () => {
-          expect((await counts()).calls[provider]).toBe(1);
-        }, { timeout: 3000 });
-      } finally {
-        controller.abort();
-      }
-      expect((await pending).status).toBe(503);
-      await vi.waitFor(async () => {
-        expect((await counts()).cancelled).toBe(1);
-      }, { timeout: 3000 });
-    }, 10000);
+    it.each(['gemini', 'groq'] as const)(
+      'cancels a pending %s upstream on caller disconnect',
+      async (provider) => {
+        await scenario('slow');
+        const controller = new AbortController();
+        const pending = discover(provider, controller.signal);
+        try {
+          await vi.waitFor(
+            async () => {
+              expect((await counts()).calls[provider]).toBe(1);
+            },
+            { timeout: 3000 },
+          );
+        } finally {
+          controller.abort();
+        }
+        expect((await pending).status).toBe(503);
+        await vi.waitFor(
+          async () => {
+            expect((await counts()).cancelled).toBe(1);
+          },
+          { timeout: 3000 },
+        );
+      },
+      10000,
+    );
   },
 );
