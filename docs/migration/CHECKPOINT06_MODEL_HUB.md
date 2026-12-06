@@ -27,8 +27,13 @@ favorites storage, live discovery, paid inference or schema change.
 
 ## Remaining acceptance gates
 
-Run exact-head Python, application, database and hosted-runner CI.
-Integrate only after acceptance and reconciliation with Checkpoint 05.
+The reconciled domain candidate #57 passed all four exact-head workflows
+at `69b4e6f26e56e012d1e779d16b1e83a6a7406e52` and was integrated only
+into the migration branch, with Checkpoint 05 and Develop #53 preserved.
+[Python](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47615598275),
+[Application](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47615598302),
+[Database](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47615598323),
+[Runner](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47615598293).
 The production trusted registry boundary and caller authorization,
 private HTTP contract, bridge, shared TS parity, live UI integration and
 browser tests remain separate. Preserve PR #50's read-only preview.

@@ -211,14 +211,6 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Formatting and whitespace
         run: pnpm format && git diff --check
-      - name: Show activity bridge formatting diff
-        if: >-
-          failure() &&
-          github.event_name == 'push' &&
-          github.ref == 'refs/heads/feat/polyglot-audit-dashboard'
-        run: |
-          pnpm exec prettier --write apps/web/src/server/workspaces/python-activity.ts apps/web/src/server/workspaces/python-activity.test.ts
-          git diff -- apps/web/src/server/workspaces/python-activity.ts apps/web/src/server/workspaces/python-activity.test.ts
       - name: Show Phase 06 formatting diff
         if: >-
           failure() &&

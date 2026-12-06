@@ -121,3 +121,18 @@ Checkpoint 03 adds provider-neutral contracts, a common discovery registry,
 bounded text stream decoding and synthetic-only offline inference tests.
 This is not a live execution grant or Phase 06 acceptance. Phase 04 hosted
 Auth/email acceptance and Phase 05 release requirements remain open.
+
+## Current accepted integration checkpoint — 2026-12-06
+
+Develop `e6ee5b00f978eda1bfe4f2651cdb51d82e7048cd` is preserved, including
+foundation PR #53. Reconciled PR #56, #57 and #59 were verified and then
+fast-forwarded into the migration branch. The accepted migration head is
+`54d6404a136b05b8dec1fa2cf094d951a7e44c27`, tree
+`04e463172ccc80c79e531a4e88348ba922a1753a` (358 tracked paths).
+See the updated [ownership matrix](CHECKPOINT05_BACKEND_PARITY.md) and
+[verification report](VERIFICATION_REPORT.md). No new SQL migration was
+needed for the workspace mutations, activity candidate or type repair.
+The generated database type repair #60 and activity candidate #61 require
+combined exact-head acceptance. Production, Phase 04 hosted inbox/Auth,
+Phase 05 release, Model Hub application integration and later AI runtime
+gates remain outstanding. PR #49 stays open and draft.

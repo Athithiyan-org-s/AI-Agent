@@ -18,7 +18,10 @@ const origin = 'https://core.example';
 const context = { params: Promise.resolve({ workspaceId }) };
 const request = (query = '') =>
   new Request(
-    'https://app.example.test/api/workspaces/' + workspaceId + '/activity' + query,
+    'https://app.example.test/api/workspaces/' +
+      workspaceId +
+      '/activity' +
+      query,
   );
 const page = {
   events: fixture.events.slice(0, 2),

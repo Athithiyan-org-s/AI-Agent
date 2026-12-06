@@ -4,22 +4,23 @@ Candidate slice, 2026-12-06. Reuse the existing FastAPI service and
 PostgreSQL authorization. Do not migrate browser sessions, cookies,
 frontend rendering or SQL invariants merely to change the language mix.
 
-## Ownership matrix
+## Ownership matrix (2026-12-06)
 
-| Backend operation                       | Current owner                               | Target owner                                | Reason / dependency                                                    | Verification gate                            |
-| --------------------------------------- | ------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------- |
-| Profile / account preferences           | Python bridge + TS session                  | Python domain; Next.js forms/Auth           | Existing read/write contract; PR #53 avatar and account UI independent | Existing Auth/RLS and account acceptance     |
-| Workspace list / create                 | Python bridge + SQL                         | Python domain + existing RPC                | Already migrated; retain rollback                                      | Existing browser and mutation parity         |
-| Workspace detail / organization read    | TypeScript + RLS                            | Python read service                         | Shared detail contract; RLS remains authoritative                      | New contract, HTTP/browser and tenant tests  |
-| Membership list / role evaluation       | TypeScript + RLS                            | Python owner/admin read service             | Shared role checks; no policy duplication                              | New role/tenant and count-completeness tests |
-| Workspace settings mutation             | TypeScript + SQL RPC                        | Python orchestration + existing RPC         | Preserve atomic name/slug and owner/admin rules                        | Mutation idempotency and real RLS tests      |
-| Membership role/removal                 | TypeScript + RLS triggers                   | Python orchestration + existing SQL         | Preserve protected owners and admin restrictions                       | Negative policy and mutation tests           |
-| Organization services                   | Mixed Python/TypeScript + SQL               | Python domain + SQL                         | Create migrated; detail candidate; remaining settings pending          | Contract and two-tenant acceptance           |
-| Audit / activity retrieval              | TypeScript + SQL                            | Python query service                        | Retain immutable audit and tenant predicates                           | Scope, pagination and event fixtures         |
-| Dashboard data services                 | TypeScript server pages                     | Python domain; Next.js rendering            | Keep UI changes in PR #53 independent                                  | Dashboard contract and browser regression    |
-| Provider registry / Model Hub           | TypeScript registry + SQL; Python discovery | Python orchestration + trusted RPC boundary | PR #50 preview independent; registry privilege must remain scoped      | Freshness, filters, pagination, no inference |
-| Usage accounting                        | PostgreSQL + Python quota candidate         | PostgreSQL authority; Python coordination   | PR #55 lifecycle; production receipt verification pending              | Concurrent reservation and durable recovery  |
-| Invitations / avatar / active workspace | Next.js + Auth/Storage/SQL                  | Keep BFF/SQL; migrate domain selectively    | PR #53 lifecycle; cookies and Storage remain web-owned                 | Live email and rollback gates                |
+| Operation                                            | Owner and migration status                                                                                 |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Profile / preferences                                | Python bridge implemented and verified; Next.js owns Auth/session/forms                                    |
+| Workspace list / organization create                 | Python bridge verified; existing PostgreSQL creation RPC                                                   |
+| Workspace and organization detail                    | Python read bridge integrated (#56), opt-in; RLS authoritative                                             |
+| Membership list and role evaluation                  | Python read bridge integrated (#56), opt-in; RLS authoritative                                             |
+| Workspace settings and member mutations              | Python orchestration integrated (#59), default-off; SQL RPC/RLS/guards                                     |
+| Workspace / organization-workspace activity          | Python candidate (#61), default-off; no raw metadata; pending acceptance                                   |
+| Organization-wide activity, dashboard, usage summary | Pending; existing Next.js dashboard and PostgreSQL durable accounting retained                             |
+| Provider catalog and streaming                       | Python discovery, stream and policy foundations integrated; actual execution disabled                      |
+| Model Hub                                            | Read-only Python domain integrated (#57); trusted registry transport, HTTP/BFF/UI pending                  |
+| Usage accounting                                     | PostgreSQL quota lifecycle and Python coordination integrated (#55); receipt verification/recovery pending |
+| Invitations and avatar lifecycle                     | Intentionally retained in Next.js, Auth, Storage and SQL; preserve #53                                     |
+| Browser sessions, cookies, active workspace          | Intentionally retained in Next.js                                                                          |
+| AI chat, agent runtime, tools and memory             | Pending; historical #27 reviewed but excluded from integration                                             |
 
 ## First implementation slice
 
@@ -54,13 +55,12 @@ misconfigured enabled bridge never retries through legacy TypeScript.
 To roll back, disable the flag on the web, then on the core, and restart
 the services. Existing profile/list/write switches are unchanged.
 
-Parallel PR #53 foundation and PR #50 model preview are not merged here.
-Checkpoints 03 and 04 are integrated into the migration branch. The
-accepted execution-policy head is `0027955941129a743cfcde12c9b734268aee6707`;
-its live-execution gates remain closed. Workspace settings writes, invitations, member
-mutations, audit, dashboard, registry, chat, agent runtime and durable
-workers require subsequent implementation slices. Phase 04 hosted
-email/auth and Phase 05 release gates remain open.
+Develop's merged #53 foundation is preserved in the reconciled migration.
+PR #50 remains independent. Checkpoints 03–06 and the workspace mutation
+slice are integrated; live-execution gates remain closed. Activity, dashboard,
+registry application integration, chat, agent runtime and durable workers
+require further acceptance. Phase 04 hosted email/Auth and Phase 05 release
+gates remain open.
 
 ## Reconciliation candidate: Develop foundation
 
@@ -73,18 +73,21 @@ Auth/RLS and browser bridge evidence:
 - [Database](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47614349861)
 - [Runner](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47614349899)
 
-Merge Develop `e6ee5b00f978eda1bfe4f2651cdb51d82e7048cd` into this candidate
-without rewriting either history. PR #53's avatar lifecycle, help, shell,
+Develop `e6ee5b00f978eda1bfe4f2651cdb51d82e7048cd` was merged into the
+candidate without rewriting either history. PR #53's avatar lifecycle, help, shell,
 workspace forms, generated types and acceptance tests are preserved. The
 three overlapping files are resolved by retaining both environment flag
 sets, both CI test paths and the deterministic avatar race barrier with
 the durable reservation/cleanup tests. Avatar migration 20261206050149
 precedes quota lifecycle 20261206051900 during disposable replay.
-The combined head requires all four exact-head checks again. No hosted
-migration, deployment or Python cutover is approved.
+The combined head passed all four exact-head checks and was integrated.
+No hosted migration, deployment or Python cutover is approved.
 
 ## Subsequent workspace mutation slice
 
 See [workspace mutation parity](WORKSPACE_MUTATIONS.md) for the next
-candidate, using the existing RPC, RLS and protected-owner guards. It is
-independent of Model Hub execution and remains default-off pending CI.
+slice, using the existing RPC, RLS and protected-owner guards. PR #59
+passed all four exact-head checks at `54d6404a136b05b8dec1fa2cf094d951a7e44c27`
+and was integrated only into the migration branch. Its production switch
+remains default-off. See [activity reads](WORKSPACE_ACTIVITY.md) for the
+next candidate.

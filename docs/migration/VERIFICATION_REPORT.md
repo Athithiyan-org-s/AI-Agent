@@ -81,3 +81,29 @@ adds a fail-closed Python policy boundary. See the
 [checkpoint 04 report](CHECKPOINT04_EXECUTION_POLICY.md) for implementation and verification status.
 No live inference is authorized; durable recovery scheduling and verified
 credential provenance remain separate acceptance gates.
+
+## Accepted backend parity and Model Hub domain — 2026-12-06
+
+- Reconciled #56: `e34501ecb4332ed594e2ebc45804db07d15dd0d6`, all four
+  hosted workflows passed. Foundation #53 preserved.
+- Reconciled #57: `69b4e6f26e56e012d1e779d16b1e83a6a7406e52`, all four
+  hosted workflows passed, 340 Python tests. The read-only Model Hub domain
+  is integrated, not the complete application feature.
+- Workspace mutations #59: `54d6404a136b05b8dec1fa2cf094d951a7e44c27`,
+  tree `04e463172ccc80c79e531a4e88348ba922a1753a`, all four workflows passed.
+  [Python](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47616529859),
+  [Application](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47616529874),
+  [Database](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47616529837),
+  [Runner](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47616529904).
+  368 Python tests, 245 ordinary JS/TS tests, 16 additional provider HTTP tests,
+  26 browser tests, 3 Python bridge browser tests and 153 pgTAP assertions passed.
+  Disposable Auth/RLS, settings atomicity, owner protection, stale authorization,
+  concurrent removal and concurrent quota lifecycle checks passed. Pinned Python
+  and locked web dependency audits reported no known vulnerabilities at their
+  configured thresholds. No full local toolchain run occurred for these slices.
+- #60 synchronizes generated types to the verified database CI artifact, with a
+  drift gate. #61 adds a default-off owner/admin activity API. Neither candidate
+  is accepted on the combined migration head at the time of this report.
+
+These results are offline/disposable evidence, not production or hosted inbox
+acceptance. Preserve the legacy fallback switches for approved rollback.

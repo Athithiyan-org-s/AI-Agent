@@ -97,7 +97,9 @@ export async function readPythonWorkspaceActivity(
     if (
       events.length > limit ||
       new Set(events.map((event) => event.id)).size !== events.length ||
-      events.some((event) => event.workspace_id !== workspaceId.toLowerCase()) ||
+      events.some(
+        (event) => event.workspace_id !== workspaceId.toLowerCase(),
+      ) ||
       (next_cursor !== null &&
         (events.length !== limit ||
           !last ||
