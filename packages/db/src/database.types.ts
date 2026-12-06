@@ -587,8 +587,22 @@ export type Database = {
         Args: { invitation_token: string };
         Returns: string;
       };
+      append_offline_delta: {
+        Args: {
+          p_fence: number;
+          p_id: string;
+          p_sequence: number;
+          p_text: string;
+          p_worker: string;
+        };
+        Returns: string;
+      };
       cancel_durable_job: {
         Args: { p_id: string; p_workspace: string };
+        Returns: string;
+      };
+      cancel_offline_lane: {
+        Args: { p_id: string; p_model: string; p_workspace: string };
         Returns: string;
       };
       claim_ai_scoped_execution: {
@@ -618,6 +632,10 @@ export type Database = {
           p_snapshot: Json;
         };
         Returns: string;
+      };
+      create_offline_thread: {
+        Args: { p_id: string; p_title: string; p_workspace: string };
+        Returns: Json;
       };
       create_organization_workspace: {
         Args: {
@@ -671,6 +689,14 @@ export type Database = {
         };
         Returns: string;
       };
+      list_offline_runs: {
+        Args: { p_limit: number; p_thread: string; p_workspace: string };
+        Returns: Json;
+      };
+      list_offline_threads: {
+        Args: { p_limit: number; p_workspace: string };
+        Returns: Json;
+      };
       mark_durable_job_effect: {
         Args: { p_fence: number; p_id: string; p_worker: string };
         Returns: string;
@@ -702,6 +728,14 @@ export type Database = {
       read_durable_job: { Args: { p_id: string }; Returns: Json };
       read_model_hub_snapshot: {
         Args: { p_provider_id: string };
+        Returns: Json;
+      };
+      read_offline_job_context: {
+        Args: { p_fence: number; p_id: string; p_worker: string };
+        Returns: Json;
+      };
+      read_offline_run: {
+        Args: { p_id: string; p_workspace: string };
         Returns: Json;
       };
       reap_durable_jobs: { Args: { p_limit: number }; Returns: number };
@@ -756,6 +790,17 @@ export type Database = {
       store_ai_direct_catalog_snapshot: {
         Args: { p_catalog: Json };
         Returns: string;
+      };
+      submit_offline_run: {
+        Args: {
+          p_id: string;
+          p_models: string[];
+          p_prompt: string;
+          p_regenerate: string;
+          p_thread: string;
+          p_workspace: string;
+        };
+        Returns: Json;
       };
       transition_ai_free_execution: {
         Args: {

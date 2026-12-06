@@ -16,6 +16,7 @@ from fastapi.security import APIKeyHeader
 from pydantic import BaseModel, JsonValue, ValidationError
 
 from dashboard import DashboardSummary, read_dashboard_summary
+from offline_api import install_offline_routes
 from gemini_byok import GeminiConnectionStatus, manage as manage_gemini_connection, read_mutation as read_gemini_mutation, request_schema as gemini_request_schema, require_enabled as require_gemini_byok
 from model_hub import ModelHubError, ModelQuery
 from model_hub_api import HubDetail, HubPage, catalog_detail, catalog_page, hub_http_error
@@ -441,6 +442,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
             raise HTTPException(503, "Catalog unavailable") from None
 
+    install_offline_routes(app, credentials, authenticated_user, client)
     return app
 
 

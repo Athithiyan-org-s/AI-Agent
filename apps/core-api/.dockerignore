@@ -29,3 +29,7 @@
 !durable_worker.py
 !gemini_runtime.py
 !gemini_byok.py
+!offline_api.py
+!offline_contracts.py
+!offline_handlers.py
+!model_comparison.py

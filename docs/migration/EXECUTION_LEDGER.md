@@ -122,7 +122,19 @@ First candidate 95a6e35baf3c7f4fa036baa2b84cc728a382773a: Python 717 passed with
 
 Worker candidate #80 at 207f142c781643afe6c464f461b7ce9a9f477fa2 contains the permanent CLI-generated durable worker migration and exact generated types. Database 47635344207 passed all 307 pgTAP assertions and real competing workers, concurrent idempotency, lease expiry, restart fencing, cancellation, bounded retry and effect reconciliation. Its only failure was generated parity, now corrected. This tree preserves #77 ff99c442c4d3de141922086970594e8f04f0d073 ancestry, both migrations, both disposable integration checks, and unioned generated signatures provisionally; combined generated parity and all four CI gates must verify. Domain integration remains pending.
 
-### Combined Model Hub / worker repair
+### Chat and Compare candidate extension
 
-- `46dbbb13d94260213405de4d5fb292d91fe99f07`: Python, database (including real competing workers and generated-type parity), and hosted-runner checks passed. Application CI failed the Model Hub exact Provider label browser check; the other 10 private Python browser journeys passed.
-- Incorporated the exact Model Hub accessible label repair from `ccb0afa4c88276dd0a5f210e55b80a0a775011c9` without weakening the test. New combined candidate requires all four checks before acceptance.
+PR #76 preserves its original comparison implementation and now stacks on the combined worker/Hub candidate, plus the Hub provider accessible-name correction ccb0afa4c88276dd0a5f210e55b80a0a775011c9. Source includes owned conversations, idempotent submission, durable streaming deltas and results, context assembly, regeneration, individual comparison cancellation, private API, strict contracts, authenticated BFF/SSE, UI and real disposable journey tests. Offline fixture mode is deliberately restricted to GitHub-hosted loopback acceptance; no production execution. Staged migration, OpenAPI and formatting artifact recovery are branch-only until committed permanently. No integration claimed. Next: recover artifacts and verify all exact-head gates; reconcile accepted Hub/worker ancestors before accepting.
+
+### Chat/compare verification repair
+
+- Candidate `c601d2132de5d7f0d556d082df0b7051295b6662`: disposable database schema lint and all pgTAP passed; actual earlier integration checks passed. Offline Python integration stopped on missing `UUID` import; Python Ruff identified the same issue. Application formatting failed. Runner verification passed. No acceptance claimed.
+- Restored UUID import, recovered exact pinned formatter blobs, and preserved CLI-generated migration `20261206100316_offline_conversations.sql` (byte-identical to staging). Removed temporary migration/format recovery. OpenAPI generation and type parity still require exact artifacts and rerun.
+
+- `c4d7987e6eb49aa87b3d60a69642ecee9fa984c7`: Ruff and 739 Python tests passed; checked-in OpenAPI parity was the remaining Python failure. Application ARM64 reached unit tests and found the placeholder test missing mocks for its new server-only dependencies. Recovered the generated OpenAPI schemas/routes and retained all placeholder assertions with explicit disabled-flag mocks. Exact-head CI still required.
+
+- Database CI `47636733693`: schema lint and 340 pgTAP assertions passed; private Python integration including offline Chat/Compare completed; checked-in generated database type parity was the remaining failure. Restored the byte-exact generated blob `dd7d48f92c48f0ec420016accf8d42419f9dfd6e` from its CI diff. Rerun all four gates.
+
+### Accepted worker ancestry
+
+Central fast-forwarded to worker head `8b05d9da7fd63f26e2ad74634386a1bed828bd59` after all four gates (Python 47636759254, database 47636759289, application 47636759207, runner 47636759273) passed: 728 Python, 321 web, 321 pgTAP, 38 browser, 16 provider HTTP. Actual competing workers/restart/reconciliation passed. The Chat/Compare candidate already contains the accepted Model Hub repair; reconcile the accepted worker parent, preserving all source and re-run all exact-head checks.
