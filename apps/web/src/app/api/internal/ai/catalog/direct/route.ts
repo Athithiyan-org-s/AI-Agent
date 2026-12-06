@@ -11,6 +11,7 @@ import {
 } from '@/server/ai/direct-catalog';
 
 import { privateCoreOrigin } from '@/server/python-core';
+import { publishDirectRegistry } from '@/server/ai/registry';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -63,8 +64,20 @@ export async function POST(request: Request) {
             ? env.GOOGLE_GENERATIVE_AI_API_KEY
             : env.GROQ_API_KEY,
         ).discover(request.signal);
+    if (env.AI_PERSISTENT_CATALOG_ENABLED) {
+      const publication = await publishDirectRegistry(catalog, provider.data);
+      if (publication.status === 'cooldown') {
+        return error('PROVIDER_RATE_LIMITED', 'Catalog refresh cooldown.', 429);
+      }
+    }
     const response = jsonSuccess(
-      { ...catalog, inferenceEnabled: false, catalogSource: 'direct-list' },
+      {
+        ...catalog,
+        inferenceEnabled: false,
+        catalogSource: env.AI_PERSISTENT_CATALOG_ENABLED
+          ? 'registry'
+          : 'direct-list',
+      },
       { requestId },
     );
     response.headers.set('Cache-Control', 'no-store');

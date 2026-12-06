@@ -78,3 +78,10 @@ Use disposable database tests and full application/Python/database CI.
 Supabase CLI and Docker are unavailable in this isolated local environment;
 no migration is authored or applied by this candidate. No deployment,
 merge, hosted configuration change or provider request.
+
+## Durable storage verification
+
+Database CI 47626453256 passed 177 pgTAP assertions and disposable health
+CAS/reconnect verification. The exact CLI-generated migration is included
+in the [consolidated candidate](PHASE06_CONSOLIDATED_IMPLEMENTATION.md).
+Trusted recovery and actual production event provenance remain open.

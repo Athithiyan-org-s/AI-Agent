@@ -11,6 +11,7 @@ export type Database = {
     Tables: {
       ai_catalog_snapshots: {
         Row: {
+          direct_catalog: Json;
           discovered_at: string;
           id: string;
           provider_id: string;
@@ -18,12 +19,14 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          direct_catalog?: Json;
           discovered_at: string;
           id?: string;
           provider_id: string;
           stored_at?: string;
         };
         Update: {
+          direct_catalog?: Json;
           discovered_at?: string;
           id?: string;
           provider_id?: string;
@@ -297,6 +300,57 @@ export type Database = {
           },
         ];
       };
+      ai_provider_account_health: {
+        Row: {
+          account_id: string;
+          circuit_until: string | null;
+          credential_id: string;
+          failures: number;
+          last_successful: boolean;
+          observed_at: string;
+          provider_id: string;
+          rate_limit_unknown: boolean;
+          rate_limit_until: string | null;
+          review_reason: string | null;
+          revision: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          account_id: string;
+          circuit_until?: string | null;
+          credential_id: string;
+          failures: number;
+          last_successful: boolean;
+          observed_at: string;
+          provider_id: string;
+          rate_limit_unknown: boolean;
+          rate_limit_until?: string | null;
+          review_reason?: string | null;
+          revision: number;
+        };
+        Update: {
+          account_id?: string;
+          circuit_until?: string | null;
+          credential_id?: string;
+          failures?: number;
+          last_successful?: boolean;
+          observed_at?: string;
+          provider_id?: string;
+          rate_limit_unknown?: boolean;
+          rate_limit_until?: string | null;
+          review_reason?: string | null;
+          revision?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'ai_provider_account_health_account_id_fkey';
+            columns: ['account_id'];
+            isOneToOne: true;
+            referencedRelation: 'ai_free_accounts';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       audit_events: {
         Row: {
           actor_user_id: string | null;
@@ -537,6 +591,14 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: string[];
       };
+      compare_and_swap_ai_account_health: {
+        Args: {
+          p_account_id: string;
+          p_expected_revision: number;
+          p_snapshot: Json;
+        };
+        Returns: string;
+      };
       create_organization_workspace: {
         Args: {
           p_organization_name: string;
@@ -553,8 +615,25 @@ export type Database = {
         Args: { p_path: string };
         Returns: boolean;
       };
+      read_ai_account_health: {
+        Args: { p_account_id: string; p_provider_id: string };
+        Returns: Json;
+      };
       read_ai_catalog_snapshot: {
         Args: Record<PropertyKey, never>;
+        Returns: Json;
+      };
+      read_ai_direct_catalog_snapshot: {
+        Args: { p_provider_id: string };
+        Returns: Json;
+      };
+      read_ai_workspace_usage: {
+        Args: {
+          p_from: string;
+          p_to: string;
+          p_user_id: string;
+          p_workspace_id: string;
+        };
         Returns: Json;
       };
       reject_workspace_invitation: {
@@ -593,6 +672,10 @@ export type Database = {
       reserve_profile_avatar: { Args: { p_path: string }; Returns: boolean };
       retire_profile_avatar: { Args: { p_path: string }; Returns: boolean };
       store_ai_catalog_snapshot: { Args: { p_catalog: Json }; Returns: string };
+      store_ai_direct_catalog_snapshot: {
+        Args: { p_catalog: Json };
+        Returns: string;
+      };
       transition_ai_free_execution: {
         Args: {
           p_account_id: string;

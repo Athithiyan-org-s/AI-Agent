@@ -4,11 +4,12 @@ import { requestIdFor } from '@/server/http';
 import { createSupabaseServerClient } from '@/server/supabase/server';
 import { providerCatalog } from '@/server/ai/catalog';
 import { getServerEnv } from '@/server/env.server';
-import { readRegistry } from '@/server/ai/registry';
+import { readDirectRegistry, readRegistry } from '@/server/ai/registry';
 
 export const dynamic = 'force-dynamic';
 
 const querySchema = z.object({
+  provider: z.enum(['openrouter', 'gemini', 'groq']).default('openrouter'),
   offset: z.coerce.number().int().min(0).max(2000).default(0),
   limit: z.coerce.number().int().min(1).max(100).default(25),
   candidatesOnly: z.enum(['true', 'false']).default('true'),
@@ -49,10 +50,21 @@ export async function GET(request: Request) {
     if (!query.success) {
       return error('INVALID_QUERY', 'Invalid catalog pagination.', 400);
     }
-    const persistent = getServerEnv().AI_PERSISTENT_CATALOG_ENABLED;
-    const catalog = persistent
-      ? await readRegistry()
-      : await providerCatalog.discover();
+    const env = getServerEnv();
+    const persistent = env.AI_PERSISTENT_CATALOG_ENABLED;
+    const provider = query.data.provider;
+    if (
+      provider !== 'openrouter' &&
+      (!persistent || !env.AI_DIRECT_DISCOVERY_ENABLED)
+    ) {
+      return error('NOT_FOUND', 'Direct catalog unavailable.', 404);
+    }
+    const catalog =
+      provider === 'openrouter'
+        ? persistent
+          ? await readRegistry()
+          : await providerCatalog.discover()
+        : await readDirectRegistry(provider);
     const { offset, limit, candidatesOnly } = query.data;
     const filtered =
       candidatesOnly === 'true'

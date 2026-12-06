@@ -19,6 +19,11 @@ vi.mock('@/server/ai/direct-catalog', () => ({
   DirectCatalogError: class extends Error {},
 }));
 
+const { publishDirectRegistry } = vi.hoisted(() => ({
+  publishDirectRegistry: vi.fn(),
+}));
+vi.mock('@/server/ai/registry', () => ({ publishDirectRegistry }));
+
 import { POST } from './route';
 
 const secret = 'synthetic-direct-discovery-secret-only';
@@ -102,6 +107,27 @@ describe('operator direct discovery endpoint', () => {
     const repeated = request('groq&provider=gemini');
     expect((await POST(repeated)).status).toBe(400);
     expect(createAdapter).not.toHaveBeenCalled();
+  });
+
+  it('publishes only authorized direct metadata when persistence is enabled', async () => {
+    env.mockReturnValue({
+      AI_DIRECT_DISCOVERY_ENABLED: true,
+      AI_PERSISTENT_CATALOG_ENABLED: true,
+      AI_CATALOG_REFRESH_SECRET: secret,
+      GROQ_API_KEY: 'synthetic-groq',
+    });
+    expect((await POST(request('groq', false))).status).toBe(401);
+    expect(publishDirectRegistry).not.toHaveBeenCalled();
+    publishDirectRegistry.mockResolvedValueOnce({ status: 'published' });
+    const response = await POST(request('groq'));
+    expect(response.status).toBe(200);
+    expect((await response.json()).data.catalogSource).toBe('registry');
+    expect(publishDirectRegistry).toHaveBeenCalledWith(
+      expect.objectContaining({ verifiedHostedFree: 0 }),
+      'groq',
+    );
+    publishDirectRegistry.mockResolvedValueOnce({ status: 'cooldown' });
+    expect((await POST(request('groq'))).status).toBe(429);
   });
 
   it('selects only server-configured credentials and disables inference', async () => {

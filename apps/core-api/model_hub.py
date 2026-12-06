@@ -39,11 +39,16 @@ class TrustedRegistryRPC(Protocol):
 
 
 class RegistrySnapshotReader:
-    def __init__(self, rpc: TrustedRegistryRPC):
+    def __init__(self, rpc: TrustedRegistryRPC, provider: HostedProvider = "openrouter"):
+        if provider not in PROVIDERS:
+            raise ValueError("Invalid registry provider")
         self._rpc = rpc
+        self._provider = provider
 
     async def __call__(self) -> bytes:
-        return await self._rpc.call("read_ai_catalog_snapshot", {})
+        if self._provider == "openrouter":
+            return await self._rpc.call("read_ai_catalog_snapshot", {})
+        return await self._rpc.call("read_ai_direct_catalog_snapshot", {"p_provider_id": self._provider})
 
 
 class ModelQuery(BaseModel):
