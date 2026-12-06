@@ -7,8 +7,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-HostedProvider = Literal["openrouter", "gemini", "groq"]
-ProviderId = Literal["openrouter", "gemini", "groq", "synthetic"]
+HostedProvider = Literal["openrouter", "gemini", "groq", "deepseek"]
+ProviderId = Literal["openrouter", "gemini", "groq", "deepseek", "synthetic"]
 FinishReason = Literal["stop", "length", "content_filter"]
 StreamErrorCode = Literal[
     "PROVIDER_STREAM_INVALID", "PROVIDER_STREAM_TRUNCATED", "PROVIDER_STREAM_FAILED",
@@ -30,6 +30,18 @@ class ModelCapabilities(BaseModel):
     text_output: bool
     streaming: bool
     output_token_limit: SafeTokenCount | None = None
+
+
+def supports_text_request(capabilities: ModelCapabilities, context_window: int | None,
+                          input_tokens_upper_bound: int | None, max_output_tokens: int) -> bool:
+    return (
+        capabilities.text_input is True and capabilities.text_output is True and capabilities.streaming is True
+        and capabilities.output_token_limit is not None
+        and capabilities.output_token_limit >= max_output_tokens
+        and context_window is not None and input_tokens_upper_bound is not None
+        and input_tokens_upper_bound > 0
+        and input_tokens_upper_bound + max_output_tokens <= context_window
+    )
 
 
 class CredentialReference(BaseModel):

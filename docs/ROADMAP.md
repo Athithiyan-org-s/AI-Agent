@@ -41,7 +41,7 @@ Real implementation, tests, relevant build/lint checks, verified functionality, 
 03 Supabase DB/security — **Complete.** Hosted project ACTIVE_HEALTHY/Postgres 17.12; migrations 001–008 recorded/applied; six public tables RLS enabled and forced; grants/policies/constraints/indexes, private Storage and audit foundation verified. Remote synthetic tenant tests passed and rolled back; hosted types generated. See [Phase 03 hosted report](PHASE03_HOSTED_IMPLEMENTATION.md).
 04 Authentication/workspaces — **Partially complete.** Hosted migrations 004 and 009–014 applied. Signup/sign-in/callback, verification resend, recovery/reset, profile/avatar, workspaces, settings, membership roles, invitation lifecycle, audit, digest-only tokens, rotation, durable expiry and DB resend cooldown implemented. Public privileged RPCs are SECURITY INVOKER wrappers; private SECURITY DEFINER implementations have empty search paths and constrained grants. Hosted RLS/RPC checks passed; security and health advisors have zero findings. Application CI and Database CI passed on source snapshot 6f28473 (runs 46139799192 and 46139799244). Application CI includes 38 unit tests and 5 Playwright browser smoke tests; Database CI includes migration replay, DB lint, pgTAP and generated-type/application type-check. Live hosted Auth/SMTP, real Resend delivery and account-to-account browser journeys remain unverified. Vercel deployment is deferred by owner for the final hosting pass.
 05 App shell/design system — **Partially complete under owner-approved sequencing exception.** Shell implementation and 61 unit tests exist; on remediation commit `5cdbe84` format/lint/typecheck, 61 unit tests, build, and all 6 Playwright smoke tests passed; database CI also passed on that SHA (a parallel DB run had an environment port collision). Authenticated responsive checks at six widths and rendered accessibility/contrast verification remain outstanding. Authenticated responsive checks at six widths and rendered accessibility/contrast verification remain outstanding. See `docs/PHASE05_IMPLEMENTATION.md`.
-06 Provider gateway — Not Started.
+06 Provider gateway — In Progress (see [consolidated report](PHASE06_CONSOLIDATED_IMPLEMENTATION.md)).
 07 Model Hub — Not Started.
 08 Chat — Not Started.
 09 Compare/routing — Not Started.
@@ -103,3 +103,15 @@ CI must pass before merge consideration. Live acceptance remains open.
 ## Product requirements addendum
 
 See the [competitor-gap requirements and existing issue crosswalk](product/COMPETITOR_GAP_REQUIREMENTS.md). Proposed requirements remain subject to owner review; phase statuses and implementation ownership are not changed by this link.
+
+## Consolidated Phase 06 candidate
+
+Phase 06 is in progress. See [6.1–6.12 crosswalk](PHASE06_CONSOLIDATED_IMPLEMENTATION.md)
+for consolidated implementation and evidence. Phase 04/05 final acceptance
+remains deferred until after Phase 21 implementation. Live strict-free
+execution, complete CI and production release gates remain open.
+
+Phase 06 scoped quota and bounded recovery follow-up: implementation
+candidate on PR #72, with exact-head CI pending. No live execution,
+hosted migration or scheduler activation is authorized. The provider
+scope is not a claim of verified free model availability.

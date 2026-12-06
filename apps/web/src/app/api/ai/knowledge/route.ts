@@ -1,0 +1,27 @@
+import { knowledgeCommandSchema, knowledgeResponseSchema } from '@ai-platform/contracts';
+import { boundedText, offlineError, offlineUiEnabled, sessionToken } from '@/server/ai/python-offline';
+import { privateCoreOrigin } from '@/server/python-core';
+
+export async function POST(request: Request) {
+  if (!offlineUiEnabled()) return offlineError(404);
+  try {
+    const token = await sessionToken();
+    if (!token) return offlineError(401);
+    const parsed = knowledgeCommandSchema.safeParse(JSON.parse(await boundedText(request, 240000)));
+    if (!parsed.success) return offlineError(400);
+    const command = parsed.data;
+    if (command.operation === 'ingest' && new TextEncoder().encode(command.content).byteLength > 32768) return offlineError(413);
+    const response = await fetch(new URL('/v1/knowledge',privateCoreOrigin(process.env.PYTHON_CORE_URL ?? '')),{
+      method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+      body:JSON.stringify(command),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)
+    });
+    if (!response.ok) return offlineError(response.status);
+    const result=knowledgeResponseSchema.safeParse(JSON.parse(await boundedText(response,2*1024*1024)));
+    if (!result.success || result.data.operation!==command.operation ||
+        (command.operation==='ingest' && result.data.operation==='ingest' && result.data.data.id!==command.id))
+      return offlineError(502);
+    return Response.json(result.data,{headers:{'Cache-Control':'no-store'}});
+  } catch {
+    return offlineError(503);
+  }
+}

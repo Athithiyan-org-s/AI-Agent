@@ -94,7 +94,7 @@ def test_model_detail_is_provider_scoped():
 
 
 @pytest.mark.parametrize("kwargs", [
-    {"limit": 0}, {"limit": 101}, {"offset": -1}, {"offset": 6001},
+    {"limit": 0}, {"limit": 101}, {"offset": -1}, {"offset": 8001},
     {"search": "x" * 161}, {"provider": "synthetic"}, {"provider": "unapproved"},
     {"input_modality": "invalid"}, {"candidates_only": 1}, {"limit": "25"},
 ])
@@ -204,3 +204,15 @@ def test_empty_snapshot_is_distinct_from_unavailable():
     empty = next(case["expected"] for case in FIXTURE["cases"] if case["name"] == "openrouter-empty")
     service = ModelHub({"openrouter": reader(json.dumps(empty).encode())}, clock=lambda: NOW.astimezone(UTC))
     assert asyncio.run(service.query(ModelQuery())).models == ()
+
+@pytest.mark.parametrize("provider", ["groq", "gemini"])
+def test_direct_registry_reader_is_provider_scoped(provider):
+    class Rpc:
+        async def call(self, name, params):
+            assert name == "read_ai_direct_catalog_snapshot"
+            assert params == {"p_provider_id": provider}
+            return body(provider)
+    service = ModelHub({provider: RegistrySnapshotReader(Rpc(), provider)}, clock=lambda: NOW)
+    result = asyncio.run(service.query(ModelQuery(provider=provider)))
+    assert result.total_discovered == len(SNAPSHOTS[provider]["models"])
+    assert result.verified_hosted_free == 0 and not result.inference_enabled

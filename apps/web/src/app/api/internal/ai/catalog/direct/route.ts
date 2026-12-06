@@ -6,11 +6,13 @@ import { isCatalogRefreshAuthorized } from '@/server/ai/refresh-auth';
 import {
   createDirectCatalogAdapter,
   DirectCatalogError,
+  readPythonDeepSeekCatalog,
   readPythonGeminiCatalog,
   readPythonGroqCatalog,
 } from '@/server/ai/direct-catalog';
 
 import { privateCoreOrigin } from '@/server/python-core';
+import { publishDirectRegistry } from '@/server/ai/registry';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -43,14 +45,25 @@ export async function POST(request: Request) {
     }
     // Provider keys and endpoints are server-controlled, never supplied by a
     // workspace user. This endpoint does not accept model or prompt input.
-    const usePython =
-      provider.data === 'groq'
-        ? process.env.PYTHON_GROQ_DISCOVERY_ENABLED === 'true'
-        : process.env.PYTHON_GEMINI_DISCOVERY_ENABLED === 'true';
-    const readPythonCatalog =
-      provider.data === 'groq'
-        ? readPythonGroqCatalog
-        : readPythonGeminiCatalog;
+    const pythonEnabled = {
+      groq: process.env.PYTHON_GROQ_DISCOVERY_ENABLED === 'true',
+      gemini: process.env.PYTHON_GEMINI_DISCOVERY_ENABLED === 'true',
+      deepseek: process.env.PYTHON_DEEPSEEK_DISCOVERY_ENABLED === 'true',
+    };
+    const usePython = pythonEnabled[provider.data];
+    if (
+      !usePython &&
+      (provider.data === 'deepseek' ||
+        (provider.data === 'gemini' &&
+          process.env.PYTHON_VAULT_CATALOG_ENABLED === 'true'))
+    ) {
+      return error('NOT_FOUND', 'Private catalog unavailable.', 404);
+    }
+    const readPythonCatalog = {
+      groq: readPythonGroqCatalog,
+      gemini: readPythonGeminiCatalog,
+      deepseek: readPythonDeepSeekCatalog,
+    }[provider.data];
     const catalog = usePython
       ? await readPythonCatalog(
           privateCoreOrigin(process.env.PYTHON_CORE_URL ?? ''),
@@ -63,8 +76,20 @@ export async function POST(request: Request) {
             ? env.GOOGLE_GENERATIVE_AI_API_KEY
             : env.GROQ_API_KEY,
         ).discover(request.signal);
+    if (env.AI_PERSISTENT_CATALOG_ENABLED) {
+      const publication = await publishDirectRegistry(catalog, provider.data);
+      if (publication.status === 'cooldown') {
+        return error('PROVIDER_RATE_LIMITED', 'Catalog refresh cooldown.', 429);
+      }
+    }
     const response = jsonSuccess(
-      { ...catalog, inferenceEnabled: false, catalogSource: 'direct-list' },
+      {
+        ...catalog,
+        inferenceEnabled: false,
+        catalogSource: env.AI_PERSISTENT_CATALOG_ENABLED
+          ? 'registry'
+          : 'direct-list',
+      },
       { requestId },
     );
     response.headers.set('Cache-Control', 'no-store');

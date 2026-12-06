@@ -11,6 +11,7 @@ export type Database = {
     Tables: {
       ai_catalog_snapshots: {
         Row: {
+          direct_catalog: Json | null;
           discovered_at: string;
           id: string;
           provider_id: string;
@@ -18,12 +19,14 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          direct_catalog?: Json | null;
           discovered_at: string;
           id?: string;
           provider_id: string;
           stored_at?: string;
         };
         Update: {
+          direct_catalog?: Json | null;
           discovered_at?: string;
           id?: string;
           provider_id?: string;
@@ -297,6 +300,57 @@ export type Database = {
           },
         ];
       };
+      ai_provider_account_health: {
+        Row: {
+          account_id: string;
+          circuit_until: string | null;
+          credential_id: string;
+          failures: number;
+          last_successful: boolean;
+          observed_at: string;
+          provider_id: string;
+          rate_limit_unknown: boolean;
+          rate_limit_until: string | null;
+          review_reason: string | null;
+          revision: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          account_id: string;
+          circuit_until?: string | null;
+          credential_id: string;
+          failures: number;
+          last_successful: boolean;
+          observed_at: string;
+          provider_id: string;
+          rate_limit_unknown: boolean;
+          rate_limit_until?: string | null;
+          review_reason?: string | null;
+          revision: number;
+        };
+        Update: {
+          account_id?: string;
+          circuit_until?: string | null;
+          credential_id?: string;
+          failures?: number;
+          last_successful?: boolean;
+          observed_at?: string;
+          provider_id?: string;
+          rate_limit_unknown?: boolean;
+          rate_limit_until?: string | null;
+          review_reason?: string | null;
+          revision?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'ai_provider_account_health_account_id_fkey';
+            columns: ['account_id'];
+            isOneToOne: true;
+            referencedRelation: 'ai_free_accounts';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       audit_events: {
         Row: {
           actor_user_id: string | null;
@@ -533,15 +587,88 @@ export type Database = {
         Args: { invitation_token: string };
         Returns: string;
       };
+      append_offline_delta: {
+        Args: {
+          p_fence: number;
+          p_id: string;
+          p_sequence: number;
+          p_text: string;
+          p_worker: string;
+        };
+        Returns: string;
+      };
+      cancel_durable_job: {
+        Args: { p_id: string; p_workspace: string };
+        Returns: string;
+      };
+      cancel_offline_lane: {
+        Args: { p_id: string; p_model: string; p_workspace: string };
+        Returns: string;
+      };
+      claim_ai_scoped_execution: {
+        Args: {
+          p_account_id: string;
+          p_credential_id: string;
+          p_model_id: string;
+          p_request_id: string;
+          p_token_ceiling: number;
+          p_user_id: string;
+          p_workspace_id: string;
+        };
+        Returns: string;
+      };
+      claim_durable_job: {
+        Args: { p_kinds: string[]; p_lease_seconds: number; p_worker: string };
+        Returns: Json;
+      };
       claim_profile_avatar_cleanup: {
         Args: Record<PropertyKey, never>;
         Returns: string[];
+      };
+      compare_and_swap_ai_account_health: {
+        Args: {
+          p_account_id: string;
+          p_expected_revision: number;
+          p_snapshot: Json;
+        };
+        Returns: string;
+      };
+      create_offline_thread: {
+        Args: { p_id: string; p_title: string; p_workspace: string };
+        Returns: Json;
       };
       create_organization_workspace: {
         Args: {
           p_organization_name: string;
           p_slug: string;
           p_workspace_name: string;
+        };
+        Returns: string;
+      };
+      enqueue_durable_job: {
+        Args: {
+          p_actor: string;
+          p_deadline: string;
+          p_id: string;
+          p_kind: string;
+          p_max_attempts: number;
+          p_resource: string;
+          p_workspace: string;
+        };
+        Returns: Json;
+      };
+      expire_due_ai_free_executions: {
+        Args: { p_limit: number };
+        Returns: Json;
+      };
+      finish_durable_job: {
+        Args: {
+          p_error: string;
+          p_fence: number;
+          p_id: string;
+          p_outcome: string;
+          p_result: Json;
+          p_worker: string;
         };
         Returns: string;
       };
@@ -553,77 +680,67 @@ export type Database = {
         Args: { p_path: string };
         Returns: boolean;
       };
-      forget_knowledge_document: {
-        Args: { p_document: string; p_workspace: string };
-        Returns: boolean;
-      };
-      forget_preference: {
-        Args: { p_memory: string; p_workspace: string };
-        Returns: boolean;
-      };
-      list_knowledge_documents: {
-        Args: { p_workspace: string };
-        Returns: {
-          created_at: string;
-          expires_at: string;
-          id: string;
-          revision: string;
-          title: string;
-          visibility: string;
-        }[];
-      };
-      list_knowledge_memories: {
-        Args: { p_workspace: string };
-        Returns: {
-          author_id: string;
-          content: string;
-          created_at: string;
-          expires_at: string;
-          id: string;
-          visibility: string;
-        }[];
-      };
-      match_knowledge_chunks: {
+      heartbeat_durable_job: {
         Args: {
-          p_embedding: number[];
-          p_limit: number;
-          p_version: string;
-          p_workspace: string;
+          p_fence: number;
+          p_id: string;
+          p_lease_seconds: number;
+          p_worker: string;
         };
-        Returns: {
-          content: string;
-          distance: number;
-          document_id: string;
-          ordinal: number;
-          revision: string;
-          start_character: number;
-        }[];
+        Returns: string;
+      };
+      list_offline_runs: {
+        Args: { p_limit: number; p_thread: string; p_workspace: string };
+        Returns: Json;
+      };
+      list_offline_threads: {
+        Args: { p_limit: number; p_workspace: string };
+        Returns: Json;
+      };
+      mark_durable_job_effect: {
+        Args: { p_fence: number; p_id: string; p_worker: string };
+        Returns: string;
+      };
+      read_ai_account_health: {
+        Args: { p_account_id: string; p_provider_id: string };
+        Returns: Json;
       };
       read_ai_catalog_snapshot: {
         Args: Record<PropertyKey, never>;
         Returns: Json;
       };
-      register_knowledge_document: {
-        Args: {
-          p_chunks: string[];
-          p_media_type: string;
-          p_title: string;
-          p_visibility: string;
-          p_workspace: string;
-        };
-        Returns: string;
+      read_ai_direct_catalog_snapshot: {
+        Args: { p_provider_id: string };
+        Returns: Json;
       };
+      read_ai_workspace_usage: {
+        Args: {
+          p_before_id: string;
+          p_before_reserved_at: string;
+          p_from: string;
+          p_limit: number;
+          p_organization_id: string;
+          p_to: string;
+          p_workspace_id: string;
+        };
+        Returns: Json;
+      };
+      read_durable_job: { Args: { p_id: string }; Returns: Json };
+      read_model_hub_snapshot: {
+        Args: { p_provider_id: string };
+        Returns: Json;
+      };
+      read_offline_job_context: {
+        Args: { p_fence: number; p_id: string; p_worker: string };
+        Returns: Json;
+      };
+      read_offline_run: {
+        Args: { p_id: string; p_workspace: string };
+        Returns: Json;
+      };
+      reap_durable_jobs: { Args: { p_limit: number }; Returns: number };
       reject_workspace_invitation: {
         Args: { invitation_token: string };
-        Returns: string;
-      };
-      remember_preference: {
-        Args: {
-          p_content: string;
-          p_retention_days: number;
-          p_visibility: string;
-          p_workspace: string;
-        };
         Returns: string;
       };
       resend_workspace_invitation: {
@@ -655,19 +772,36 @@ export type Database = {
         };
         Returns: string;
       };
+      reserve_ai_scoped_execution: {
+        Args: {
+          p_account_id: string;
+          p_credential_id: string;
+          p_model_id: string;
+          p_request_id: string;
+          p_token_ceiling: number;
+          p_user_id: string;
+          p_workspace_id: string;
+        };
+        Returns: string;
+      };
       reserve_profile_avatar: { Args: { p_path: string }; Returns: boolean };
       retire_profile_avatar: { Args: { p_path: string }; Returns: boolean };
-      search_knowledge_documents: {
-        Args: { p_limit: number; p_query: string; p_workspace: string };
-        Returns: {
-          content: string;
-          document_id: string;
-          ordinal: number;
-          revision: string;
-          start_character: number;
-        }[];
-      };
       store_ai_catalog_snapshot: { Args: { p_catalog: Json }; Returns: string };
+      store_ai_direct_catalog_snapshot: {
+        Args: { p_catalog: Json };
+        Returns: string;
+      };
+      submit_offline_run: {
+        Args: {
+          p_id: string;
+          p_models: string[];
+          p_prompt: string;
+          p_regenerate: string;
+          p_thread: string;
+          p_workspace: string;
+        };
+        Returns: Json;
+      };
       transition_ai_free_execution: {
         Args: {
           p_account_id: string;
