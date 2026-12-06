@@ -82,3 +82,9 @@ See [migration stages and gates](architecture/PYTHON_FIRST_MIGRATION.md).
 The first slice adds a private core API and opt-in read-only profile route.
 Go, Rust, C++/CUDA, native clients and infrastructure choices are staged
 according to need and the existing Phase 00–21 acceptance order.
+
+Python migration slice two: opt-in authenticated workspace reads, shared
+identity verification and disposable two-account Auth/RLS integration CI
+are implemented in the draft. Verification remains in progress; Phase
+04/05 release gates are unchanged and no AI execution or hosted schema
+changes are included.

@@ -73,6 +73,32 @@ jobs:
         run: supabase db lint --local --schema public,private
       - name: Run pgTAP security tests
         run: supabase test db
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: apps/core-api/requirements.txt
+      - name: Install pinned Python core dependencies
+        run: python -m pip install -r apps/core-api/requirements.txt
+      - name: Verify Python API against disposable Supabase Auth and RLS
+        shell: bash
+        run: |
+          if [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
+            echo "::error::Refusing to provision test users on a persistent runner."
+            exit 1
+          fi
+          umask 077
+          local_env="$(mktemp)"
+          trap 'rm -f "$local_env"' EXIT
+          supabase status -o env > "$local_env"
+          source "$local_env"
+          export SUPABASE_URL="${API_URL:-}"
+          export SUPABASE_PUBLIC_KEY="${ANON_KEY:-}"
+          export CORE_TEST_SERVICE_KEY="${SERVICE_ROLE_KEY:-}"
+          test -n "$SUPABASE_URL" && test -n "$SUPABASE_PUBLIC_KEY" && test -n "$CORE_TEST_SERVICE_KEY"
+          echo "::add-mask::$SUPABASE_PUBLIC_KEY"
+          echo "::add-mask::$CORE_TEST_SERVICE_KEY"
+          python apps/core-api/integration_check.py
       - name: Generate TypeScript database types
         run: pnpm db:types
       - name: Type-check generated types and app

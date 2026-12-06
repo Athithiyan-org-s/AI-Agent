@@ -11,6 +11,8 @@ import httpx
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, JsonValue, ValidationError
 
+from workspaces import WorkspaceResponse, read_workspaces
+
 
 class Profile(BaseModel):
     user_id: UUID
@@ -54,6 +56,28 @@ def settings() -> tuple[str, str]:
     return origin, key
 
 
+def credentials(authorization: str | None) -> tuple[str, dict[str, str]]:
+    parts = (authorization or "").split()
+    if len(parts) != 2 or parts[0].lower() != "bearer" or len(parts[1]) > 16384:
+        raise HTTPException(401, "Unauthorized")
+    origin, key = settings()
+    return origin, {"apikey": key, "Authorization": f"Bearer {parts[1]}"}
+
+
+async def authenticated_user(upstream: httpx.AsyncClient, headers: dict[str, str]) -> UUID:
+    user = await upstream.get("/auth/v1/user", headers=headers)
+    if user.status_code in (400, 401, 403):
+        raise HTTPException(401, "Unauthorized")
+    if not user.is_success:
+        raise HTTPException(503, "Authentication unavailable")
+    identity = user.json()
+    if not isinstance(identity, dict) or identity.get("is_anonymous") is True:
+        raise HTTPException(401, "Unauthorized")
+    if not isinstance(identity.get("id"), str):
+        raise ValueError("Invalid upstream identity")
+    return UUID(identity["id"])
+
+
 def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     app = FastAPI(title="AI Agent Core API", docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -84,22 +108,10 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
 
     @app.get("/v1/profile", response_model=ProfileResponse)
     async def profile(authorization: str | None = Header(default=None)):
-        parts = (authorization or "").split()
-        if len(parts) != 2 or parts[0].lower() != "bearer" or len(parts[1]) > 16384:
-            raise HTTPException(401, "Unauthorized")
-        origin, key = settings()
-        headers = {"apikey": key, "Authorization": f"Bearer {parts[1]}"}
+        origin, headers = credentials(authorization)
         try:
             async with client(origin) as upstream:
-                user = await upstream.get("/auth/v1/user", headers=headers)
-                if user.status_code in (400, 401, 403):
-                    raise HTTPException(401, "Unauthorized")
-                if not user.is_success:
-                    raise HTTPException(503, "Authentication unavailable")
-                identity = user.json()
-                if not isinstance(identity, dict) or identity.get("is_anonymous") is True:
-                    raise HTTPException(401, "Unauthorized")
-                user_id = UUID(identity["id"])
+                user_id = await authenticated_user(upstream, headers)
                 result = await upstream.get(
                     "/rest/v1/profiles",
                     headers=headers,
@@ -118,6 +130,16 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                 return ProfileResponse(profile=record)
         except (httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
             raise HTTPException(502, "Profile fetch failed") from None
+
+    @app.get("/v1/workspaces", response_model=WorkspaceResponse)
+    async def workspaces(authorization: str | None = Header(default=None)):
+        origin, headers = credentials(authorization)
+        try:
+            async with client(origin) as upstream:
+                user_id = await authenticated_user(upstream, headers)
+                return await read_workspaces(upstream, headers, user_id)
+        except (httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(502, "Could not load workspaces") from None
 
     return app
 

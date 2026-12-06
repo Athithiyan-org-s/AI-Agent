@@ -36,3 +36,16 @@ continue using the TypeScript implementation.
 There are no public provider or agent execution endpoints yet. No hosted
 database modifications are required. See the
 [architecture migration plan](../../docs/architecture/PYTHON_FIRST_MIGRATION.md).
+
+## Workspace read migration
+
+GET /v1/workspaces returns the same active membership list as the existing
+web API. PYTHON_CORE_URL enables both profile and workspace reads; writes,
+invitations, avatar operations and session callbacks remain in TypeScript.
+The service uses the verified caller's JWT and RLS, validates the embedded
+workspace relation, strips upstream user IDs and rejects partial lists
+rather than silently truncating above 1,000 memberships.
+
+The database CI workflow runs integration_check.py against disposable
+Supabase with two synthetic accounts. This script must never run against
+hosted data; it checks the GitHub-hosted runner and loopback API origin.

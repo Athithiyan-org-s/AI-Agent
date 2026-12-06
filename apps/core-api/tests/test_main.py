@@ -87,3 +87,36 @@ def test_timeout():
     assert response.status_code == 502
     assert "sensitive detail" not in response.text
     assert api(handler).get("/ready").status_code == 503
+
+@pytest.mark.parametrize("path", ["/v1/profile", "/v1/workspaces"])
+def test_invalid_identity_shape(path):
+    def handler(request):
+        assert request.url.path == "/auth/v1/user"
+        return httpx.Response(200, json={"id": 123})
+    assert api(handler).get(path, headers=AUTH).status_code == 502
+
+
+def test_workspace_endpoint_authenticates_before_reading():
+    calls = []
+    def handler(request):
+        calls.append(request.url.path)
+        if request.url.path == "/auth/v1/user":
+            return httpx.Response(200, json={"id": USER})
+        assert request.url.params["user_id"] == f"eq.{USER}"
+        return httpx.Response(200, json=[], headers={"Content-Range": "*/0"})
+    client = api(handler)
+    assert client.get("/v1/workspaces").status_code == 401
+    assert not calls
+    response = client.get("/v1/workspaces", headers=AUTH, params={"user_id": OTHER})
+    assert response.status_code == 200
+    assert response.json() == {"workspaces": []}
+    assert calls == ["/auth/v1/user", "/rest/v1/workspace_members"]
+
+
+def test_workspace_endpoint_rejects_bad_token_without_data_access():
+    def handler(request):
+        assert request.url.path == "/auth/v1/user"
+        return httpx.Response(401)
+    response = api(handler).get("/v1/workspaces", headers=AUTH)
+    assert response.status_code == 401
+    assert response.headers["cache-control"] == "no-store"

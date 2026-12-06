@@ -33,8 +33,9 @@ a server-configured HTTPS origin (loopback HTTP is permitted for development).
 
 Enable the bridge only after the Python service is running and tested.
 Unset PYTHON_CORE_URL to restore the existing TypeScript GET route.
-Profile writes, avatar operations, auth callbacks, workspaces, invitations
-and all AI discovery/policy paths remain on their existing implementations.
+Profile writes, avatar operations, auth callbacks, workspace mutations,
+invitations and all AI discovery/policy paths remain on their existing
+implementations. Workspace reads now also have an opt-in Python path.
 No provider calls, inference authorization, live database migrations,
 paid services, deployments or production settings changes are included.
 
@@ -74,3 +75,25 @@ pending; do not expose the core API publicly before security review.
 
 Supabase Auth token verification reference:
 [JWT verification](https://supabase.com/docs/guides/auth/jwts).
+
+## Second migration slice — workspace reads and database integration
+
+The authenticated workspace listing now uses Python when PYTHON_CORE_URL is
+set. It uses the same verified identity helper as the profile route, filters
+active memberships for that identity, checks the embedded workspace ID,
+rejects invalid/duplicate rows or incomplete exact counts, and preserves
+the browser response contract. Lists above 1,000 rows fail explicitly;
+pagination beyond this bound remains a follow-up. Unset the configuration
+to restore both existing TypeScript read paths.
+
+Thirteen workspace-domain tests passed in local Python 3.13. The additional
+API and bridge tests and disposable two-user Supabase integration check
+must pass on the exact new commit before declaring the read migration
+verified. Database CI creates synthetic accounts only on its local
+disposable runner and checks actual Auth, profile and membership RLS.
+No service-role key is accepted by the application. The fixture-only key
+is never used to query tenant data.
+
+The preceding PR #47 head passed Python CI and ARM64 application checks.
+Full X64 browser and database acceptance, live email and hosted browser
+acceptance are still release gates. Do not merge or deploy.

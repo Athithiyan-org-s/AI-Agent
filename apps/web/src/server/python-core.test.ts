@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readPythonProfile } from './python-core';
+import { readPythonProfile, readPythonWorkspaces } from './python-core';
 
 const id = '11111111-1111-4111-8111-111111111111';
 const profile = {
@@ -65,5 +65,55 @@ describe('Python core profile bridge', () => {
     const result = await readPythonProfile('https://core.example', id, 'token');
     expect(result.status).toBe(503);
     expect(await result.json()).toEqual({ error: 'Profile fetch failed' });
+  });
+});
+
+describe('Python core workspace bridge', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const membership = {
+    workspace_id: id,
+    role: 'owner',
+    status: 'active',
+    workspaces: {
+      id,
+      name: 'Personal',
+      kind: 'personal',
+      organization_id: null,
+      created_at: '2026-01-01T00:00:00Z',
+    },
+  };
+
+  it('preserves the workspace contract and forwards the session token', async () => {
+    const body = { workspaces: [membership] };
+    const transport = vi.fn(async () => Response.json(body));
+    vi.stubGlobal('fetch', transport);
+    const result = await readPythonWorkspaces('https://core.example', 'token');
+    expect(await result.json()).toEqual(body);
+    expect(transport).toHaveBeenCalledWith(
+      new URL('https://core.example/v1/workspaces'),
+      expect.objectContaining({
+        headers: { Authorization: 'Bearer token' },
+        redirect: 'error',
+      }),
+    );
+  });
+
+  it('rejects suspended, duplicated or inconsistent membership data', async () => {
+    for (const rows of [
+      [{ ...membership, status: 'suspended' }],
+      [membership, membership],
+      [{ ...membership, workspaces: { ...membership.workspaces, id: 'bad' } }],
+    ]) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(Response.json({ workspaces: rows })),
+      );
+      const response = await readPythonWorkspaces(
+        'https://core.example',
+        'token',
+      );
+      expect(response.status).toBe(502);
+    }
   });
 });
