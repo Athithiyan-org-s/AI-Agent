@@ -1,8 +1,9 @@
 # Phase 06 — Provider gateway
 
 Status: In Progress. The owner requested starting the next phases on a
-separate development branch. Phase 04 and 05 remain release and merge gates;
-this is not an acceptance or deployment exception.
+separate development branch. The owner has deferred remaining Phase 04/05
+final acceptance until after Phase 21 implementation. These remain production
+release gates, not blockers to developing Phase 06–21.
 
 ## First implementation slice (issue #2)
 
@@ -225,3 +226,17 @@ adds a fail-closed Python policy boundary. See the
 [checkpoint 04 report](migration/CHECKPOINT04_EXECUTION_POLICY.md) for implementation and verification status.
 No live inference is authorized; durable recovery scheduling and verified
 credential provenance remain separate acceptance gates.
+
+## Compatible routing and fallback candidate
+
+See [Phase 06 routing plan](PHASE06_ROUTING_PLAN.md) for the offline planner,
+its trust boundaries, retry rules, local verification and outstanding gates.
+This candidate reuses the existing Python execution policy and PR #65 retry
+module. No production route or execution authorization is introduced.
+
+## Account health and circuit-breaker candidate
+
+See [Phase 06 provider health](PHASE06_PROVIDER_HEALTH.md). The offline
+state machine and route wrapper implement account-wide cooldowns, review
+latches, monotonic revisions and fail-closed health projection. The
+persistence adapter, trusted recovery and exact-head CI remain pending.
