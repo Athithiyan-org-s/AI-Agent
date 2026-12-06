@@ -234,25 +234,6 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Formatting and whitespace
         run: pnpm format && git diff --check
-      - name: Recover pinned formatting for knowledge candidate
-        if: >-
-          failure() && (github.head_ref == 'feat/polyglot-knowledge-memory' ||
-          github.ref == 'refs/heads/feat/polyglot-knowledge-memory')
-        run: |
-          pnpm exec prettier --write apps/core-api/openapi.json docs/migration/EXECUTION_LEDGER.md docs/migration/ACCEPTANCE_MATRIX.md
-          git diff -- apps/core-api/openapi.json docs/migration/EXECUTION_LEDGER.md docs/migration/ACCEPTANCE_MATRIX.md
-      - name: Preserve exact knowledge formatting
-        if: >-
-          failure() && (github.head_ref == 'feat/polyglot-knowledge-memory' ||
-          github.ref == 'refs/heads/feat/polyglot-knowledge-memory')
-        uses: actions/upload-artifact@v4
-        with:
-          name: knowledge-formatted
-          path: |
-            apps/core-api/openapi.json
-            docs/migration/EXECUTION_LEDGER.md
-            docs/migration/ACCEPTANCE_MATRIX.md
-          if-no-files-found: error
       - name: Show Phase 06 formatting diff
         if: >-
           failure() &&
