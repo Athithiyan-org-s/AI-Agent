@@ -107,3 +107,7 @@ strict-free routing and account health/cooldown logic are implemented in
 stacked offline candidates. See [routing](PHASE06_ROUTING_PLAN.md) and
 [health](PHASE06_PROVIDER_HEALTH.md). Production persistence, trusted
 observations, live inference and release verification remain pending.
+
+## Durable provider health storage
+
+The migration includes service-only revision-checked persistence, disposable concurrency tests and restart verification. See [durable provider health](PHASE06_DURABLE_PROVIDER_HEALTH.md) for migration provenance and production gates.

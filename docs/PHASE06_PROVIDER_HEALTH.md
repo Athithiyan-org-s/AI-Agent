@@ -78,3 +78,7 @@ Use disposable database tests and full application/Python/database CI.
 Supabase CLI and Docker are unavailable in this isolated local environment;
 no migration is authored or applied by this candidate. No deployment,
 merge, hosted configuration change or provider request.
+
+## Durable provider health storage
+
+The migration includes service-only revision-checked persistence, disposable concurrency tests and restart verification. See [durable provider health](PHASE06_DURABLE_PROVIDER_HEALTH.md) for migration provenance and production gates.
