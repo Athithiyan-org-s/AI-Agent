@@ -44,3 +44,38 @@ paid API call, provider inference or merge is authorized.
 See [Phase 04](PHASE04_HOSTED_IMPLEMENTATION.md) and
 [Phase 05](PHASE05_IMPLEMENTATION.md). Existing issues #3, #4, #17 and #37
 retain their scope. Do not mark either phase complete from authored tests.
+
+## Durable avatar recovery follow-up
+
+Application CI on `5a91d64` passed 24 of 25 browser scenarios, including
+the two-account invitation journey and actual avatar lifecycle. Both X64
+runs stopped at the exact Appearance theme label lookup in the expanded
+axe test. The account form now uses a separate associated label and the
+account browser test requires its exact accessible name.
+
+The additive avatar lifecycle migration was named by the Supabase CLI on
+disposable runner run 47611025073. It reserves immutable user-owned object
+paths before upload; publication and retirement of the previous path occur
+atomically with the profile update. Storage insert/delete policies deny
+unreserved uploads and active-object deletion. Expired reservations and
+retired objects remain in a private durable ledger. The service-only
+bounded claim advances retry deadlines, and acknowledgement requires
+confirmed Storage metadata absence; tombstones prohibit reuse.
+Deletion always uses the Storage API, never SQL.
+
+The dedicated server-only AVATAR_CLEANUP_SECRET enables
+POST /api/internal/avatar-cleanup. An approved scheduler must invoke
+this endpoint with the dedicated bearer secret after coordinated migration
+and application rollout. No scheduler, secret or hosted migration is
+configured here. Keep the endpoint disabled until that rollout. The
+worker accepts no caller-provided paths, scopes or bucket. The existing
+immediate cleanup attempts remain bounded, and the job can recover
+abandoned staged or retired objects after restart. Untracked historical
+orphan objects are not swept automatically. Tombstones remain for the
+account lifetime; account deletion/storage retention is separately scoped.
+
+New pgTAP and unit tests cover reservation, denied cross-user access,
+missing-upload rejection, immutable retirement, expiry recovery, bounded
+retry and service-only cleanup. Full disposable Database CI, generated
+types, Application CI and real Storage browser regression are required.
+No production action is authorized by this code.

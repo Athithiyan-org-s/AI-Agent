@@ -244,6 +244,10 @@ export type Database = {
         Args: { invitation_token: string };
         Returns: string;
       };
+      claim_profile_avatar_cleanup: {
+        Args: Record<PropertyKey, never>;
+        Returns: string[];
+      };
       create_organization_workspace: {
         Args: {
           p_organization_name: string;
@@ -251,6 +255,14 @@ export type Database = {
           p_workspace_name: string;
         };
         Returns: string;
+      };
+      finish_own_profile_avatar_cleanup: {
+        Args: { p_path: string };
+        Returns: boolean;
+      };
+      finish_profile_avatar_cleanup_job: {
+        Args: { p_path: string };
+        Returns: boolean;
       };
       read_ai_catalog_snapshot: {
         Args: Record<PropertyKey, never>;
@@ -266,6 +278,14 @@ export type Database = {
           p_invitation_id: string;
           p_token_hash: string;
         };
+        Returns: boolean;
+      };
+      reserve_profile_avatar: {
+        Args: { p_path: string };
+        Returns: boolean;
+      };
+      retire_profile_avatar: {
+        Args: { p_path: string };
         Returns: boolean;
       };
       store_ai_catalog_snapshot: {

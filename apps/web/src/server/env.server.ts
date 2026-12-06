@@ -11,6 +11,7 @@ const schema = z.object({
     .default('false')
     .transform((value) => value === 'true'),
   WORKER_SECRET: z.string().optional(),
+  AVATAR_CLEANUP_SECRET: z.string().optional(),
   AI_PERSISTENT_CATALOG_ENABLED: z
     .enum(['true', 'false'])
     .default('false')
