@@ -113,3 +113,7 @@ PR #79 contains the three-parent reconciliation. Database run 47633204283 passed
 ### Worker foundation resume
 
 PR #79 accepted. PR #77 is now at 31b95757d3356fad369c1d4ab4ed60af0839e040 for complete Model Hub acceptance. Worker candidate independently stacks on accepted #79 to avoid shared-file races. Reconcile with #77 once accepted, regenerating combined types. Then implement atomic Chat and comparison resource creation and worker handlers, agent run/version persistence and approvals, and knowledge ingestion/workflow orchestration. Do not treat worker foundation as completed application integration.
+
+### Permanent durable worker migration
+
+At 8264e0e57a1e6a8e5c0bf5080e2cee4b76404e06, database run 47635344207 passed all 307 pgTAP assertions, actual competing worker claims, concurrent idempotency, lease expiry, restart fencing, cancellation, bounded retry and effect reconciliation. The only failure was expected generated database type parity. CLI migration artifact 15981765946 produced 20261206095212_durable_workers.sql, exact blob 96248f0d3ea9882c24132b362620c1a230588628. Type artifact 15981013684 exact blob b7958e486d275f8195d88ef27704192af8fb3471 recovered. Temporary migration generation retired. Fresh exact-head gates required. Domain handlers and user journeys remain unaccepted.

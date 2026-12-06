@@ -587,6 +587,10 @@ export type Database = {
         Args: { invitation_token: string };
         Returns: string;
       };
+      cancel_durable_job: {
+        Args: { p_id: string; p_workspace: string };
+        Returns: string;
+      };
       claim_ai_scoped_execution: {
         Args: {
           p_account_id: string;
@@ -598,6 +602,10 @@ export type Database = {
           p_workspace_id: string;
         };
         Returns: string;
+      };
+      claim_durable_job: {
+        Args: { p_kinds: string[]; p_lease_seconds: number; p_worker: string };
+        Returns: Json;
       };
       claim_profile_avatar_cleanup: {
         Args: Record<PropertyKey, never>;
@@ -619,9 +627,32 @@ export type Database = {
         };
         Returns: string;
       };
+      enqueue_durable_job: {
+        Args: {
+          p_actor: string;
+          p_deadline: string;
+          p_id: string;
+          p_kind: string;
+          p_max_attempts: number;
+          p_resource: string;
+          p_workspace: string;
+        };
+        Returns: Json;
+      };
       expire_due_ai_free_executions: {
         Args: { p_limit: number };
         Returns: Json;
+      };
+      finish_durable_job: {
+        Args: {
+          p_error: string;
+          p_fence: number;
+          p_id: string;
+          p_outcome: string;
+          p_result: Json;
+          p_worker: string;
+        };
+        Returns: string;
       };
       finish_own_profile_avatar_cleanup: {
         Args: { p_path: string };
@@ -630,6 +661,19 @@ export type Database = {
       finish_profile_avatar_cleanup_job: {
         Args: { p_path: string };
         Returns: boolean;
+      };
+      heartbeat_durable_job: {
+        Args: {
+          p_fence: number;
+          p_id: string;
+          p_lease_seconds: number;
+          p_worker: string;
+        };
+        Returns: string;
+      };
+      mark_durable_job_effect: {
+        Args: { p_fence: number; p_id: string; p_worker: string };
+        Returns: string;
       };
       read_ai_account_health: {
         Args: { p_account_id: string; p_provider_id: string };
@@ -655,6 +699,8 @@ export type Database = {
         };
         Returns: Json;
       };
+      read_durable_job: { Args: { p_id: string }; Returns: Json };
+      reap_durable_jobs: { Args: { p_limit: number }; Returns: number };
       reject_workspace_invitation: {
         Args: { invitation_token: string };
         Returns: string;
