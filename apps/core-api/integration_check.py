@@ -1,23 +1,33 @@
 """Integration check against disposable CI Supabase only; never hosted data."""
 
+import asyncio
 import hashlib
 import os
 import secrets
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from threading import Barrier
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from main import create_app
+from dashboard import read_dashboard_summary
+from main import authenticated_user, create_app
 from quota_integration_check import require_disposable_origin
 
 
 def require(condition: bool, message: str):
     if not condition:
         raise RuntimeError(message)
+
+
+async def dashboard_for(origin, public_key, headers, workspace_id):
+    caller_headers = {"apikey": public_key, **headers}
+    async with httpx.AsyncClient(base_url=origin, timeout=5, follow_redirects=False, trust_env=False) as upstream:
+        user_id = await authenticated_user(upstream, caller_headers)
+        return await read_dashboard_summary(upstream, caller_headers, user_id, UUID(workspace_id))
 
 
 def main():
@@ -189,6 +199,25 @@ def main():
             require(core.get(org_activity_path, headers=actor_headers, params={
                 **org_filters, "workspace_id": second.json()["workspaceId"],
             }).status_code == 403, "Different organization workspace accepted")
+            require(core.get("/v1/dashboard/summary", headers=actor_headers).status_code == 404, "Disabled dashboard route accepted")
+            os.environ["PYTHON_DASHBOARD_READS_ENABLED"] = "true"
+            dashboard_params = {"workspace_id": created_id}
+            require(core.get("/v1/dashboard/summary", headers=other_headers, params={"workspace_id": workspace_ids[0]}).status_code == 404,
+                    "Foreign personal workspace dashboard disclosed")
+            owner_summary = asyncio.run(dashboard_for(origin, public_key, actor_headers, created_id))
+            require(owner_summary.workspace is not None and owner_summary.workspace.id == UUID(created_id)
+                    and owner_summary.active_member_count == 2 and owner_summary.recent_activity is not None
+                    and owner_summary.organization is not None, "Owner dashboard summary failed")
+            owner_api = core.get("/v1/dashboard/summary", headers=actor_headers, params=dashboard_params)
+            require(owner_api.status_code == 200 and owner_api.json() == owner_summary.model_dump(mode="json"),
+                    "Dashboard private API owner parity failed")
+            member_summary = asyncio.run(dashboard_for(origin, public_key, other_headers, created_id))
+            require(member_summary.workspace is not None and member_summary.workspace.role == "member"
+                    and member_summary.active_member_count is None and member_summary.recent_activity is None,
+                    "Member dashboard disclosed restricted data")
+            member_api = core.get("/v1/dashboard/summary", headers=other_headers, params=dashboard_params)
+            require(member_api.status_code == 200 and member_api.json() == member_summary.model_dump(mode="json"),
+                    "Dashboard private API member parity failed")
             require(core.patch(members_path, headers=actor_headers, json={"userId": actor_id, "role": "viewer"}).status_code == 403,
                     "Protected owner role changed")
             require(core.request("DELETE", members_path, headers=actor_headers, json={"userId": actor_id}).status_code == 403,
@@ -232,6 +261,18 @@ def main():
                     and remaining.json()["members"][0]["user_id"] == actor_id
                     and remaining.json()["members"][0]["role"] == "owner", "Owner or membership consistency lost")
             require(core.get(path, headers=other_headers).status_code == 404, "Removed member retained access")
+            after_removal = asyncio.run(dashboard_for(origin, public_key, actor_headers, created_id))
+            require(after_removal.active_member_count == 1, "Dashboard member count did not reflect removal")
+            try:
+                asyncio.run(dashboard_for(origin, public_key, other_headers, created_id))
+            except HTTPException as error:
+                require(error.status_code == 404, "Unexpected dashboard authorization error")
+            else:
+                raise RuntimeError("Removed member retained dashboard access")
+            require(core.get("/v1/dashboard/summary", headers=other_headers, params=dashboard_params).status_code == 404,
+                    "Removed member retained private dashboard access")
+            os.environ["PYTHON_DASHBOARD_READS_ENABLED"] = "false"
+            print("Disposable dashboard summary counts, member restriction, API parity and removal authorization passed.")
             audit = supabase.get("/rest/v1/audit_events", headers={"apikey": public_key, **actor_headers},
                                  params={"select": "event_type", "workspace_id": f"eq.{created_id}"})
             require(audit.is_success and {"workspace.settings.updated", "organization.settings.updated",

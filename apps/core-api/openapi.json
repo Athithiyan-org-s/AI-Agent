@@ -700,6 +700,58 @@
         }
       }
     },
+    "/v1/dashboard/summary": {
+      "get": {
+        "summary": "Dashboard Summary",
+        "operationId": "dashboard_summary_v1_dashboard_summary_get",
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 36
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/organizations/{organization_id}/activity": {
       "get": {
         "summary": "Organization Activity",
@@ -1090,6 +1142,92 @@
           "outputTokenLimit"
         ],
         "title": "CatalogModel"
+      },
+      "DashboardSummary": {
+        "properties": {
+          "visible_workspace_count": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Visible Workspace Count"
+          },
+          "workspace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DashboardWorkspace"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "organization": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrganizationSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active_member_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Member Count"
+          },
+          "recent_activity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityPage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "visible_workspace_count",
+          "workspace",
+          "organization",
+          "active_member_count",
+          "recent_activity"
+        ],
+        "title": "DashboardSummary"
+      },
+      "DashboardWorkspace": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["personal", "organization"],
+            "title": "Kind"
+          },
+          "role": {
+            "type": "string",
+            "enum": ["owner", "admin", "manager", "member", "viewer"],
+            "title": "Role"
+          }
+        },
+        "type": "object",
+        "required": ["id", "name", "kind", "role"],
+        "title": "DashboardWorkspace"
       },
       "GeminiCatalog": {
         "properties": {

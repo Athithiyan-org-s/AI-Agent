@@ -142,3 +142,14 @@ adds a fail-closed Python policy boundary. See the
 [checkpoint 04 report](../../docs/migration/CHECKPOINT04_EXECUTION_POLICY.md) for implementation and verification status.
 No live inference is authorized; durable recovery scheduling and verified
 credential provenance remain separate acceptance gates.
+
+## Dashboard summary candidate
+
+Set `PYTHON_DASHBOARD_READS_ENABLED=true` on both services only after
+exact-head acceptance. The private GET /v1/dashboard/summary takes an
+optional workspace_id. The caller's token and existing RLS protect the
+selected workspace, counts and recent audit activity. Non-administrators
+receive null for restricted counts and events. The Next.js server component
+retains session and active-workspace selection. An enabled bridge failure
+is shown as unavailable; it never triggers a legacy dashboard query.
+Disable the web switch first, then the core switch, to roll back.

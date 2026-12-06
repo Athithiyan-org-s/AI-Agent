@@ -15,6 +15,7 @@ from fastapi import FastAPI, HTTPException, Query, Request, Security
 from fastapi.security import APIKeyHeader
 from pydantic import BaseModel, JsonValue, ValidationError
 
+from dashboard import DashboardSummary, read_dashboard_summary
 from mutations import (MemberRemovalBody, MemberRemovedResponse, MemberRoleBody, MemberUpdatedResponse,
     OrganizationBody, OUTCOME_UNKNOWN, ProfilePatchBody, REMOVAL_DENIED, ROLE_DENIED, UpdatedProfileResponse,
     WorkspaceCreated, WorkspaceSettingsBody, change_member_role, create_organization, mutation_body_schema,
@@ -292,6 +293,23 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                 return await read_workspace_activity(upstream, headers, identifier, user_id, limit, before_created_at, before_id)
         except (httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
             raise HTTPException(502, "Activity unavailable") from None
+
+    @app.get("/v1/dashboard/summary", response_model=DashboardSummary)
+    async def dashboard_summary(authorization: BearerHeader, request: Request,
+                                workspace_id: Annotated[str | None, Query(max_length=36)] = None):
+        if os.getenv("PYTHON_DASHBOARD_READS_ENABLED") != "true":
+            raise HTTPException(404, "NOT_FOUND")
+        origin, headers = credentials(authorization)
+        keys = [key for key, _ in request.query_params.multi_items()]
+        if keys not in ([], ["workspace_id"]):
+            raise HTTPException(400, "Invalid dashboard selection")
+        try:
+            async with asyncio.timeout(10), client(origin) as upstream:
+                user_id = await authenticated_user(upstream, headers)
+                identifier = workspace_uuid(workspace_id, 400, "Invalid dashboard selection") if workspace_id is not None else None
+                return await read_dashboard_summary(upstream, headers, user_id, identifier)
+        except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(502, "Dashboard unavailable") from None
 
     @app.get("/v1/organizations/{organization_id}/activity", response_model=ActivityPage)
     async def organization_activity(organization_id: str, authorization: BearerHeader, request: Request,

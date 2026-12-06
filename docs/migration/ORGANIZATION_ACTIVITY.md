@@ -26,9 +26,22 @@ owner/admin/member and removed-member boundaries, category and pagination.
 Do not describe synthetic multi-workspace fixtures as actual database
 support for multiple workspaces in one organization.
 
-This candidate includes domain, private API, schema projection, shared
-fixture and negative tests. Fresh pinned OpenAPI equality, Python,
-application, database and runner CI are required. Next.js organization
-activity application wiring is a subsequent slice. No new migration,
-grant, service-role credential or hosted modification. Rollback: leave
-the feature switch off; no data changes are necessary.
+The combined candidate preserves the accepted dashboard API and UI (#63)
+and adds a caller-bound Next.js activity route and dashboard control.
+The browser must provide the selected workspace UUID, so the bridge can
+independently reject mismatched events. The private API retains optional
+workspace selection for its bounded aggregation contract. The existing
+single-organization-workspace invariant is unchanged. The UI supports UTC
+date filtering, category filtering, next-page cursors and accessible loading,
+empty and restricted states. It never uses an admin client or retries with
+another backend after failure. The bridge checks timestamp microseconds,
+cursor ordering, event scope, category and metadata minimization.
+
+The previous #66 X64 startup failed because port 55432 was in use;
+Python and database tests passed independently. A failed-job retry was
+requested. The combined candidate also requires fresh Python, application,
+database and runner CI, including real browser-to-core route evidence.
+No new migration, grant, service-role credential or hosted modification.
+Rollback: disable PYTHON_ORG_ACTIVITY_READS_ENABLED on web and core; the
+browser route returns 404, the new control is hidden, and accepted dashboard
+and workspace activity paths remain available.

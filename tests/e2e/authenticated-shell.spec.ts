@@ -108,6 +108,31 @@ test.describe('authenticated Phase 05 shell', () => {
     if (process.env.CI) expect(activeCookie?.secure).toBe(true);
     await page.reload();
     await expect(page.getByLabel('Active workspace')).toHaveValue(workspaceId);
+    if (process.env.PYTHON_DASHBOARD_READS_ENABLED === 'true') {
+      const summary = page.getByRole('region', { name: 'Workspace summary' });
+      await expect(summary).toContainText(workspaceName);
+      await expect(summary).toContainText('Phase05 E2E Org');
+      await expect(
+        summary.getByRole('heading', { name: 'Active members' }),
+      ).toBeVisible();
+      await expect(
+        summary.getByRole('heading', { name: 'Recent activity' }),
+      ).toBeVisible();
+      if (process.env.PYTHON_ORG_ACTIVITY_READS_ENABLED === 'true') {
+        const activity = summary.getByRole('article', { name: 'Organization activity' });
+        await expect(activity).toBeVisible();
+        await activity.getByLabel('Event category').selectOption('workspace');
+        const request = page.waitForResponse(
+          (response) => response.url().includes('/api/organizations/') &&
+            response.url().includes('/activity?'),
+        );
+        await activity.getByRole('button', { name: 'Load organization activity' }).click();
+        expect((await request).status()).toBe(200);
+        await expect(activity.getByText('Organization activity loaded.')).toBeVisible();
+        await page.setViewportSize({ width: 375, height: 812 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      }
+    }
   });
 
   test('command palette opens, filters, executes and closes', async ({
