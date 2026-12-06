@@ -25,3 +25,5 @@
 !organization_activity.py
 !usage.py
 !runtime_vault.py
+!model_hub_api.py
+!durable_worker.py

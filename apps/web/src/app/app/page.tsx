@@ -176,6 +176,7 @@ export default async function Dashboard() {
             </article>
             <article className="dashboard-card">
               <h3>Model availability and usage</h3>
+              <Link href="/app/models">Browse models</Link>
               <p>
                 {process.env.PYTHON_USAGE_READS_ENABLED === 'true'
                   ? 'Usage is reported separately below. Model availability remains unverified.'

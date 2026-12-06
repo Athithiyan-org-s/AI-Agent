@@ -176,6 +176,8 @@ class ModelHub:
         try:
             async with asyncio.timeout(5):
                 payloads = [(item, await self._readers[item]()) for item in selected]
+        except ModelHubError:
+            raise
         except Exception:
             raise ModelHubError("MODEL_HUB_UNAVAILABLE") from None
         now = self._clock()

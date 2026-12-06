@@ -51,6 +51,52 @@
         }
       }
     },
+    "/v1/internal/catalog/deepseek": {
+      "get": {
+        "summary": "Discover Deepseek",
+        "operationId": "discover_deepseek_v1_internal_catalog_deepseek_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeepSeekCatalog"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/internal/catalog/openrouter": {
       "get": {
         "summary": "Discover Openrouter",
@@ -1023,25 +1069,126 @@
         }
       }
     },
-    "/v1/internal/catalog/deepseek": {
+    "/v1/models": {
       "get": {
-        "summary": "Discover Deepseek",
-        "operationId": "discover_deepseek_v1_internal_catalog_deepseek_get",
+        "summary": "Model Catalog",
+        "operationId": "model_catalog_v1_models_get",
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ],
         "parameters": [
           {
-            "name": "authorization",
-            "in": "header",
+            "name": "provider",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": ["openrouter", "gemini", "groq", "deepseek"],
+              "type": "string",
+              "default": "openrouter",
+              "title": "Provider"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 160,
+              "default": "",
+              "title": "Search"
+            }
+          },
+          {
+            "name": "input_modality",
+            "in": "query",
             "required": false,
             "schema": {
               "anyOf": [
                 {
+                  "enum": [
+                    "text",
+                    "image",
+                    "audio",
+                    "video",
+                    "file",
+                    "embeddings",
+                    "rerank",
+                    "speech",
+                    "transcription",
+                    "decisions"
+                  ],
                   "type": "string"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "title": "Authorization"
+              "title": "Input Modality"
+            }
+          },
+          {
+            "name": "output_modality",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "text",
+                    "image",
+                    "audio",
+                    "video",
+                    "file",
+                    "embeddings",
+                    "rerank",
+                    "speech",
+                    "transcription",
+                    "decisions"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Output Modality"
+            }
+          },
+          {
+            "name": "candidates_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Candidates Only"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Limit"
             }
           }
         ],
@@ -1051,7 +1198,63 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DeepSeekCatalog"
+                  "$ref": "#/components/schemas/HubPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models/detail": {
+      "get": {
+        "summary": "Model Detail",
+        "operationId": "model_detail_v1_models_detail_get",
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": ["openrouter", "gemini", "groq", "deepseek"],
+              "type": "string",
+              "title": "Provider"
+            }
+          },
+          {
+            "name": "model_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "title": "Model Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubDetail"
                 }
               }
             }
@@ -1756,6 +1959,151 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "HubDetail": {
+        "properties": {
+          "metadata": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpenRouterModel"
+              },
+              {
+                "$ref": "#/components/schemas/GeminiModel"
+              },
+              {
+                "$ref": "#/components/schemas/CatalogModel"
+              },
+              {
+                "$ref": "#/components/schemas/DeepSeekModel"
+              }
+            ],
+            "title": "Metadata"
+          },
+          "availability": {
+            "type": "string",
+            "const": "unknown",
+            "title": "Availability",
+            "default": "unknown"
+          },
+          "executable": {
+            "type": "boolean",
+            "const": false,
+            "title": "Executable",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["metadata"],
+        "title": "HubDetail"
+      },
+      "HubPage": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": ["openrouter", "gemini", "groq", "deepseek"],
+            "title": "Provider"
+          },
+          "discoveredAt": {
+            "type": "string",
+            "title": "Discoveredat"
+          },
+          "totalDiscovered": {
+            "type": "integer",
+            "title": "Totaldiscovered"
+          },
+          "zeroPriceCandidates": {
+            "type": "integer",
+            "title": "Zeropricecandidates"
+          },
+          "matching": {
+            "type": "integer",
+            "title": "Matching"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "verifiedHostedFree": {
+            "type": "integer",
+            "const": 0,
+            "title": "Verifiedhostedfree",
+            "default": 0
+          },
+          "inferenceEnabled": {
+            "type": "boolean",
+            "const": false,
+            "title": "Inferenceenabled",
+            "default": false
+          },
+          "catalogSource": {
+            "type": "string",
+            "const": "registry",
+            "title": "Catalogsource",
+            "default": "registry"
+          },
+          "availability": {
+            "type": "string",
+            "const": "unknown",
+            "title": "Availability",
+            "default": "unknown"
+          },
+          "modelHub": {
+            "type": "boolean",
+            "const": true,
+            "title": "Modelhub",
+            "default": true
+          },
+          "models": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/OpenRouterModel"
+                },
+                {
+                  "$ref": "#/components/schemas/GeminiModel"
+                },
+                {
+                  "$ref": "#/components/schemas/CatalogModel"
+                },
+                {
+                  "$ref": "#/components/schemas/DeepSeekModel"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Models"
+          },
+          "nextOffset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextoffset"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provider",
+          "discoveredAt",
+          "totalDiscovered",
+          "zeroPriceCandidates",
+          "matching",
+          "offset",
+          "limit",
+          "models",
+          "nextOffset"
+        ],
+        "title": "HubPage"
       },
       "JsonValue": {},
       "MemberRemovedResponse": {

@@ -16,6 +16,10 @@ from fastapi.security import APIKeyHeader
 from pydantic import BaseModel, JsonValue, ValidationError
 
 from dashboard import DashboardSummary, read_dashboard_summary
+from model_hub import ModelHubError, ModelQuery
+from model_hub_api import HubDetail, HubPage, catalog_detail, catalog_page, hub_http_error
+from openrouter_catalog import Modality
+from provider_contracts import HostedProvider
 from usage import UsageSummary, read_workspace_usage
 from mutations import (MemberRemovalBody, MemberRemovedResponse, MemberRoleBody, MemberUpdatedResponse,
     OrganizationBody, OUTCOME_UNKNOWN, ProfilePatchBody, REMOVAL_DENIED, ROLE_DENIED, UpdatedProfileResponse,
@@ -362,6 +366,48 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                                                   from_reserved_at, to_reserved_at, limit, before_reserved_at, before_id)
         except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
             raise HTTPException(502, "Usage unavailable") from None
+
+    @app.get("/v1/models", response_model=HubPage)
+    async def model_catalog(authorization: BearerHeader, request: Request,
+                            provider: HostedProvider = "openrouter",
+                            search: Annotated[str, Query(max_length=160)] = "",
+                            input_modality: Modality | None = None, output_modality: Modality | None = None,
+                            candidates_only: bool = True,
+                            offset: Annotated[int, Query(ge=0, le=2000)] = 0,
+                            limit: Annotated[int, Query(ge=1, le=100)] = 25):
+        if os.getenv("PYTHON_MODEL_HUB_ENABLED") != "true":
+            raise HTTPException(404, "NOT_FOUND")
+        keys = [key for key, _ in request.query_params.multi_items()]
+        allowed = {"provider", "search", "input_modality", "output_modality", "candidates_only", "offset", "limit"}
+        if len(keys) != len(set(keys)) or not set(keys) <= allowed:
+            raise HTTPException(400, "Invalid model query")
+        origin, headers = credentials(authorization)
+        try:
+            async with asyncio.timeout(10), client(origin) as upstream:
+                return await catalog_page(upstream, headers, ModelQuery(provider=provider, search=search,
+                    input_modality=input_modality, output_modality=output_modality, candidates_only=candidates_only,
+                    offset=offset, limit=limit))
+        except ModelHubError as error:
+            raise hub_http_error(error) from None
+        except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(503, "Catalog unavailable") from None
+
+    @app.get("/v1/models/detail", response_model=HubDetail)
+    async def model_detail(authorization: BearerHeader, request: Request, provider: HostedProvider,
+                           model_id: Annotated[str, Query(min_length=1, max_length=200)]):
+        if os.getenv("PYTHON_MODEL_HUB_ENABLED") != "true":
+            raise HTTPException(404, "NOT_FOUND")
+        keys = [key for key, _ in request.query_params.multi_items()]
+        if len(keys) != 2 or set(keys) != {"provider", "model_id"}:
+            raise HTTPException(400, "Invalid model query")
+        origin, headers = credentials(authorization)
+        try:
+            async with asyncio.timeout(10), client(origin) as upstream:
+                return await catalog_detail(upstream, headers, provider, model_id)
+        except ModelHubError as error:
+            raise hub_http_error(error) from None
+        except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(503, "Catalog unavailable") from None
 
     return app
 

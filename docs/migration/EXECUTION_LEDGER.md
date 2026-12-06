@@ -1,6 +1,6 @@
 # Python-first migration execution ledger
 
-Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop remains e6ee5b00f978eda1bfe4f2651cdb51d82e7048cd. Accepted migration head: 64b517b175b626b03c1826a73f8141f9618048fe, tree 01d046485362ff76b47629cc2af59025a352ab5d. No production cutover, hosted database changes, live provider inference, external actions or production workers authorized.
+Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop remains e6ee5b00f978eda1bfe4f2651cdb51d82e7048cd. Accepted migration head: 41589498d9108c9db9e6b03cf1831e3dbe6e8f28, tree 3ad82aa83d6507e4b762cd5372dee998ce1d5972. No production cutover, hosted database changes, live provider inference, external actions or production workers authorized.
 
 ## Workstreams
 
@@ -23,16 +23,16 @@ Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop remains
 ### M03 Durable provider health
 
 - Dependencies: #69; M01/M02 integration.
-- Status: Standalone #73 passed all four gates; combined candidate requires fresh verification.
+- Status: Integrated via #79; all four exact-head gates passed. Python 714, web 309 + 16 provider HTTP, browser 36, pgTAP 279. Runs 47633704759, 47633704738, 47633704725, 47633704739. Independent #72 newer Gemini work at 8420781c2319d8e505a26d5b534a86d639807c7f preserved for review; not part of accepted exact head.
 - Candidate: Reuse #73 feat/polyglot-durable-provider-health, d834a365cda70f89be7b1abf35a7cd9fb33eacc4; original #70 preserved; related #72.
 - Next action: Existing #73 includes permanent migration and packaging. Verify Application CI, exact blob reuse, routing and conflicts; reconcile with #66 and #71. Do not duplicate.
 
 ### M04 Model Hub
 
 - Dependencies: M01-M03.
-- Status: Published; acceptance audit required.
+- Status: Implemented full vertical Model Hub candidate on #77; verification pending. Caller JWT bridge and private Python list/detail, scoped metadata RPC, shared fixtures/contracts, search, provider/capability filters, pagination, details UI, Auth/RLS tests, actual loopback and browser tests added. Temporary generation only on candidate; retire it and commit generated migration/types/OpenAPI/format before acceptance.
 - Candidate: Existing #77, 987a71713356e6fa36e19e0dbb7a1ee0a6bc7002; reuse #50.
-- Next action: All four workflows report success for current candidate. Inspect actual route, data boundary, shared fixtures and browser coverage before integration.
+- Next action: Permanent CLI-generated migration and combined generated types committed; pinned OpenAPI generated data and formatting recovered. Fresh CI required. Removed temporary formatting recovery and normalized acceptance matrix table after formatting-only failure in 47635235209. Never enable execution.
 
 ### M05 Chat and comparison
 
@@ -58,9 +58,9 @@ Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop remains
 ### M08 Workers/recovery
 
 - Dependencies: M05-M07.
-- Status: Pending.
-- Candidate: Reuse quota and health.
-- Next action: Atomic claims, leases/fencing, cancellation, conservative recovery, disposable concurrency tests.
+- Status: Published worker foundation candidate #80; not integrated or connected to feature handlers.
+- Candidate: 8264e0e57a1e6a8e5c0bf5080e2cee4b76404e06, private queue and Python durable worker. Python 47635344299 and runner 47635344211 passed; Database 47635344207 and Application 47635344245 pending at this checkpoint.
+- Next action: Inspect competing-worker/restart/effect tests; recover permanent migration and generated types; reconcile with #77 and reverify before integrating.
 
 ### M09 Knowledge/memory
 
@@ -109,3 +109,20 @@ The next candidate joins #71 at 64b517b175b626b03c1826a73f8141f9618048fe, #72 at
 ### Reconciled gateway verification checkpoint
 
 PR #79 contains the three-parent reconciliation. Database run 47633204283 passed 279 pgTAP assertions, migration replay, lint, Auth/RLS, concurrent quota, health CAS/restart, and generated app typecheck; its checked-in parity comparison failed as expected on the provisional blob. Exact CI-generated artifact 15980482449 was recovered; SHA-256 3c4db597a4c2f4b5ff6a351b1ae470fa830765bd0e4e8fbd54e12817f835b22a, Git blob 0c3ef55ee594f27cbe90cb67cd8f448938d40da8. Formatting artifact 15980841007 (run 47633419775) yielded exact OpenAPI blob d0027fe11668d25d5ff4afc54f9ffe5eb9c81020 and recovery route blob c7046a8e40bdbe04d053b53a62e7a4e45d73257e. Temporary formatter recovery steps removed; mandatory gates unchanged. The intervening #72 head bf3337366de5b5425bf4873391352e05ee1ad0fc incorporates #66; its organization activity files were already preserved, with overlapping env, Docker, OpenAPI, dashboard, tests and ledger reconciled through #71. Preserve its ancestry. Verify the newest #79 exact head, all four workflow conclusions and mandatory test steps. If green and central still at 64b517b175b626b03c1826a73f8141f9618048fe, fast-forward non-forced, then implement #77 actual caller-authorized snapshot query routes and BFF/UI using the established model_hub domain. Do not claim live or production acceptance.
+
+### Model Hub resume
+
+The accepted gateway is 41589498d9108c9db9e6b03cf1831e3dbe6e8f28. PR #77 now stacks on it while retaining the preview history. Complete permanent artifacts and fresh CI before fast-forward. The new registry reader is metadata-only. Independent #72 additional Gemini changes remain preserved but unaccepted. Durable worker foundation is the next dependency for Chat, Agent Studio, approvals and workflows.
+
+### Model Hub generated artifacts
+
+First candidate 95a6e35baf3c7f4fa036baa2b84cc728a382773a: Python 717 passed with only checked-in OpenAPI mismatch (47634664646); DB 293 pgTAP, actual loopback list/detail/authorization/capability checks passed (47634664578), but app typecheck failed on a relative fixture import. Corrected import; exact CLI-generated migration 20261206094423_model_hub_reader.sql (blob bc256f824d9f65e6b3a06e7e57cdc6a83778b78e) and generated DB types blob 12f8614d8d60ce09694e076c8adae8d13b997a5e committed. Retired temporary migration and schema generation steps. The OpenAPI reconstruction matches all generated path and schema digests; final formatting and exact-head contract test required. Recovered pinned Prettier blobs from ARM64 output, preserving assertions. No real provider calls. Next: inspect new exact-head CI and repair only actual failures.
+
+### Combined Model Hub and worker foundation
+
+Worker candidate #80 at 207f142c781643afe6c464f461b7ce9a9f477fa2 contains the permanent CLI-generated durable worker migration and exact generated types. Database 47635344207 passed all 307 pgTAP assertions and real competing workers, concurrent idempotency, lease expiry, restart fencing, cancellation, bounded retry and effect reconciliation. Its only failure was generated parity, now corrected. This tree preserves #77 ff99c442c4d3de141922086970594e8f04f0d073 ancestry, both migrations, both disposable integration checks, and unioned generated signatures provisionally; combined generated parity and all four CI gates must verify. Domain integration remains pending.
+
+### Combined Model Hub / worker repair
+
+- `46dbbb13d94260213405de4d5fb292d91fe99f07`: Python, database (including real competing workers and generated-type parity), and hosted-runner checks passed. Application CI failed the Model Hub exact Provider label browser check; the other 10 private Python browser journeys passed.
+- Incorporated the exact Model Hub accessible label repair from `ccb0afa4c88276dd0a5f210e55b80a0a775011c9` without weakening the test. New combined candidate requires all four checks before acceptance.
