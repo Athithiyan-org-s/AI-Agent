@@ -40,7 +40,12 @@ test.describe('authenticated responsive shell', () => {
     test(`${viewport.width}x${viewport.height}`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await login(page);
-      await expect(page.locator('#main-content')).toBeVisible();
+      const mainContent = page.locator('#main-content');
+      await expect(mainContent).toBeVisible();
+      const rootFontSize = await page.locator('html').evaluate((element) =>
+        Number.parseFloat(getComputedStyle(element).fontSize),
+      );
+      await expect(mainContent).toHaveCSS('max-width', `${90 * rootFontSize}px`);
       await expect(page.getByLabel('Active workspace')).toBeVisible();
       await expect(page.getByLabel('Theme')).toBeVisible();
       await assertNoOverflow(page);
