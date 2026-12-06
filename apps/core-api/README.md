@@ -49,3 +49,20 @@ rather than silently truncating above 1,000 memberships.
 The database CI workflow runs integration_check.py against disposable
 Supabase with two synthetic accounts. This script must never run against
 hosted data; it checks the GitHub-hosted runner and loopback API origin.
+
+## Opt-in mutations
+
+PATCH /v1/profile and POST /v1/workspaces use the authenticated caller's
+token and existing RLS / organization provisioning RPC. The latter creates
+an organization, workspace and owner membership atomically through the
+existing database function. The core never receives a privileged key.
+
+Set PYTHON_CORE_WRITES_ENABLED=true on both the web server and the private
+Python service to enable this candidate after acceptance. Otherwise the
+web continues using TypeScript for mutations. The Python endpoints reject
+writes when disabled. Enabled writes never retry or fall back to another
+backend after a failure, because an upstream commit may already have occurred.
+
+Only display name and preferences may be updated. Body size is capped at
+64 KiB in Python; invalid JSON and non-finite numbers fail closed. Workspace
+settings, invitation and avatar mutations remain on their legacy paths.

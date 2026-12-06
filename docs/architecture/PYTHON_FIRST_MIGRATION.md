@@ -97,3 +97,23 @@ is never used to query tenant data.
 The preceding PR #47 head passed Python CI and ARM64 application checks.
 Full X64 browser and database acceptance, live email and hosted browser
 acceptance are still release gates. Do not merge or deploy.
+
+## Third migration slice — bounded profile and organization writes
+
+Draft PR #47 now includes Python profile updates and organization creation,
+separately disabled by default through PYTHON_CORE_WRITES_ENABLED on both
+services. Keep the server-side TypeScript BFF session checks and existing
+database RLS, public RPC, private implementation, ownership and audit
+triggers unchanged. Only allowlisted profile fields are sent upstream;
+the authenticated identity is authoritative. Organization creation uses
+the existing atomic RPC and preserves duplicate-slug handling. Writes
+never retry or fall back after an ambiguous response.
+
+The prior head 40bc5ee passed Python CI with 35 tests. Its ARM64 web job
+failed formatting in the workspace route test; this slice simplifies the
+test formatting. New Python and bridge tests, and expanded two-account
+disposable database integration checks, require verification on this head.
+The Python body limit is 64 KiB; request-size parity and full browser
+acceptance remain follow-ups. Workspace settings, invitations, avatars,
+provider migration and agent execution are not included in this slice.
+No hosted schema change, deployment or merge is authorized.

@@ -1,6 +1,9 @@
 import type { Json } from '@ai-platform/db/types';
 import { NextResponse } from 'next/server';
-import { readPythonProfile } from '@/server/python-core';
+import {
+  readPythonProfile,
+  updatePythonProfile,
+} from '@/server/python-core';
 import { createSupabaseServerClient } from '@/server/supabase/server';
 export async function GET() {
   const s = await createSupabaseServerClient();
@@ -67,6 +70,15 @@ export async function PATCH(request: Request) {
   }
   if (!Object.keys(patch).length)
     return NextResponse.json({ error: 'No editable fields.' }, { status: 400 });
+  const coreUrl = process.env.PYTHON_CORE_URL;
+  if (coreUrl && process.env.PYTHON_CORE_WRITES_ENABLED === 'true') {
+    const {
+      data: { session },
+    } = await s.auth.getSession();
+    if (!session || session.user.id !== user.id)
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return updatePythonProfile(coreUrl, user.id, session.access_token, patch);
+  }
   const { data, error } = await s
     .from('profiles')
     .update(patch)

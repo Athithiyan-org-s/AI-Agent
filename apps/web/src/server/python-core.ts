@@ -35,13 +35,14 @@ const workspaceSchema = z.object({
     .max(1000),
 });
 
-async function readPython<T>(
+async function requestPython<T>(
   origin: string,
   token: string,
   path: '/v1/profile' | '/v1/workspaces',
   schema: z.ZodType<T>,
   valid: (data: T) => boolean,
   error: string,
+  write?: { method: 'PATCH' | 'POST'; body: object },
 ) {
   const fail = (status: number) =>
     NextResponse.json(
@@ -64,16 +65,43 @@ async function readPython<T>(
     )
       return fail(503);
 
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${token}`,
+    };
+    if (write) headers['Content-Type'] = 'application/json';
     const response = await fetch(new URL(path, url), {
-      headers: { Authorization: `Bearer ${token}` },
+      headers,
+      ...(write
+        ? { method: write.method, body: JSON.stringify(write.body) }
+        : {}),
       cache: 'no-store',
       redirect: 'error',
       signal: AbortSignal.timeout(12000),
     });
-    if (!response.ok) return fail(response.status === 401 ? 401 : 503);
+    if (!response.ok) {
+      if (write && response.status === 400) {
+        const upstream: unknown = await response.json();
+        const duplicate = z
+          .object({ detail: z.literal('Slug already exists.') })
+          .safeParse(upstream);
+        const message =
+          write.method === 'POST' && duplicate.success
+            ? 'Slug already exists.'
+            : error;
+        return NextResponse.json(
+          { error: message },
+          { status: 400, headers: { 'Cache-Control': 'no-store' } },
+        );
+      }
+      if (write && response.status === 413) return fail(413);
+      return fail(response.status === 401 ? 401 : 503);
+    }
+    if (write && response.status !== (write.method === 'POST' ? 201 : 200))
+      return fail(502);
     const data = schema.safeParse(await response.json());
     if (!data.success || !valid(data.data)) return fail(502);
     return NextResponse.json(data.data, {
+      status: write?.method === 'POST' ? 201 : 200,
       headers: { 'Cache-Control': 'no-store' },
     });
   } catch {
@@ -86,7 +114,7 @@ export function readPythonProfile(
   userId: string,
   token: string,
 ) {
-  return readPython(
+  return requestPython(
     origin,
     token,
     '/v1/profile',
@@ -97,7 +125,7 @@ export function readPythonProfile(
 }
 
 export function readPythonWorkspaces(origin: string, token: string) {
-  return readPython(
+  return requestPython(
     origin,
     token,
     '/v1/workspaces',
@@ -115,5 +143,44 @@ export function readPythonWorkspaces(origin: string, token: string) {
       return true;
     },
     'Could not load workspaces',
+  );
+}
+
+const updatedProfileSchema = z.object({
+  profile: profileSchema.shape.profile.unwrap().extend({
+    created_at: z.string(),
+  }),
+});
+
+export function updatePythonProfile(
+  origin: string,
+  userId: string,
+  token: string,
+  body: object,
+) {
+  return requestPython(
+    origin,
+    token,
+    '/v1/profile',
+    updatedProfileSchema,
+    (data) => data.profile.user_id === userId,
+    'Profile update failed',
+    { method: 'PATCH', body },
+  );
+}
+
+export function createPythonOrganization(
+  origin: string,
+  token: string,
+  body: { name: string; slug: string; workspaceName: string },
+) {
+  return requestPython(
+    origin,
+    token,
+    '/v1/workspaces',
+    z.object({ workspaceId: z.string().uuid() }),
+    () => true,
+    'Organization creation failed.',
+    { method: 'POST', body },
   );
 }

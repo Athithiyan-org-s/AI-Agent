@@ -88,3 +88,9 @@ identity verification and disposable two-account Auth/RLS integration CI
 are implemented in the draft. Verification remains in progress; Phase
 04/05 release gates are unchanged and no AI execution or hosted schema
 changes are included.
+
+Python migration slice three: optional profile updates and atomic
+organization/workspace provisioning using the existing RLS and RPC
+contracts, with separate default-off write activation and disposable
+two-user mutation acceptance tests. Implemented in draft; verification
+pending. Phase 04/05 hosted and integrated release gates are unchanged.

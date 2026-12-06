@@ -8,9 +8,10 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 import httpx
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel, JsonValue, ValidationError
 
+from mutations import UpdatedProfileResponse, WorkspaceCreated, create_organization, read_object, update_profile
 from workspaces import WorkspaceResponse, read_workspaces
 
 
@@ -140,6 +141,32 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                 return await read_workspaces(upstream, headers, user_id)
         except (httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
             raise HTTPException(502, "Could not load workspaces") from None
+
+    def require_writes():
+        if os.getenv("PYTHON_CORE_WRITES_ENABLED") != "true":
+            raise HTTPException(503, "Python writes disabled")
+
+    @app.patch("/v1/profile", response_model=UpdatedProfileResponse)
+    async def patch_profile(request: Request, authorization: str | None = Header(default=None)):
+        require_writes()
+        origin, headers = credentials(authorization)
+        try:
+            async with client(origin) as upstream:
+                user_id = await authenticated_user(upstream, headers)
+                return await update_profile(upstream, headers, user_id, await read_object(request))
+        except (httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(502, "Profile update failed") from None
+
+    @app.post("/v1/workspaces", response_model=WorkspaceCreated, status_code=201)
+    async def post_workspace(request: Request, authorization: str | None = Header(default=None)):
+        require_writes()
+        origin, headers = credentials(authorization)
+        try:
+            async with client(origin) as upstream:
+                await authenticated_user(upstream, headers)
+                return await create_organization(upstream, headers, await read_object(request))
+        except (httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(502, "Organization creation failed.") from None
 
     return app
 

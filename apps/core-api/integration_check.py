@@ -72,7 +72,35 @@ def main():
                 )
                 require(other.is_success and other.json() == [], "Cross-user membership RLS failure")
             require(workspace_ids[0] != workspace_ids[1], "Cross-user workspace disclosure")
-    print("Disposable Supabase Auth, profile, workspace and two-user RLS integration passed.")
+            # This process is restricted to disposable CI above. Opt in only here.
+            os.environ["PYTHON_CORE_WRITES_ENABLED"] = "true"
+            actor_id, actor_token = users[0]
+            other_id, other_token = users[1]
+            actor_headers = {"Authorization": f"Bearer {actor_token}"}
+            other_headers = {"Authorization": f"Bearer {other_token}"}
+            previous = core.get("/v1/profile", headers=other_headers)
+            require(previous.status_code == 200, "Other profile unavailable")
+            updated = core.patch("/v1/profile", headers=actor_headers, json={"display_name": "CI Updated", "preferences": {"fixture": True}, "user_id": other_id})
+            require(updated.status_code == 200, "Profile mutation failed")
+            require(updated.json()["profile"]["user_id"] == actor_id, "Mutation identity mismatch")
+            require(updated.json()["profile"]["display_name"] == "CI Updated", "Profile mutation not reflected")
+            persisted = core.get("/v1/profile", headers=actor_headers)
+            require(persisted.status_code == 200 and persisted.json()["profile"]["preferences"] == {"fixture": True}, "Profile persistence failed")
+            unchanged = core.get("/v1/profile", headers=other_headers)
+            require(unchanged.status_code == 200 and unchanged.json() == previous.json(), "Other profile changed")
+            organization = {"name": "CI Organization", "slug": f"ci-{uuid4()}", "workspaceName": "CI Workspace"}
+            created = core.post("/v1/workspaces", headers=actor_headers, json=organization)
+            require(created.status_code == 201, "Organization creation failed")
+            created_id = created.json()["workspaceId"]
+            duplicate = core.post("/v1/workspaces", headers=actor_headers, json=organization)
+            require(duplicate.status_code == 400 and duplicate.json()["detail"] == "Slug already exists.", "Duplicate slug handling failed")
+            actor_list = core.get("/v1/workspaces", headers=actor_headers)
+            require(actor_list.status_code == 200, "Owner listing failed")
+            require(any(row["workspace_id"] == created_id and row["role"] == "owner" for row in actor_list.json()["workspaces"]), "Owner membership missing")
+            other_list = core.get("/v1/workspaces", headers=other_headers)
+            require(other_list.status_code == 200, "Other listing failed")
+            require(all(row["workspace_id"] != created_id for row in other_list.json()["workspaces"]), "Organization visible to another user")
+    print("Disposable Supabase Auth, profile/workspace reads and writes, and two-user RLS integration passed.")
 
 
 if __name__ == "__main__":

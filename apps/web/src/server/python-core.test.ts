@@ -1,6 +1,11 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readPythonProfile, readPythonWorkspaces } from './python-core';
+import {
+  createPythonOrganization,
+  readPythonProfile,
+  readPythonWorkspaces,
+  updatePythonProfile,
+} from './python-core';
 
 const id = '11111111-1111-4111-8111-111111111111';
 const profile = {
@@ -115,5 +120,61 @@ describe('Python core workspace bridge', () => {
       );
       expect(response.status).toBe(502);
     }
+  });
+});
+
+describe('Python core write bridge', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const origin = 'https://core.example';
+  const input = { name: 'Org', slug: 'org', workspaceName: 'Workspace' };
+
+  it('forwards a single profile mutation and preserves the response', async () => {
+    const body = { display_name: 'Test' };
+    const result = { profile: { ...profile, created_at: '2026-01-01' } };
+    const transport = vi.fn().mockResolvedValue(Response.json(result));
+    vi.stubGlobal('fetch', transport);
+    const response = await updatePythonProfile(origin, id, 'token', body);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(result);
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(transport).toHaveBeenCalledWith(
+      new URL('/v1/profile', origin),
+      expect.objectContaining({
+        method: 'PATCH',
+        body: JSON.stringify(body),
+        headers: {
+          Authorization: 'Bearer token',
+          'Content-Type': 'application/json',
+        },
+      }),
+    );
+  });
+
+  it('preserves organization creation status', async () => {
+    const response = Response.json({ workspaceId: id }, { status: 201 });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+    const result = await createPythonOrganization(origin, 'token', input);
+    expect(result.status).toBe(201);
+    expect(await result.json()).toEqual({ workspaceId: id });
+  });
+
+  it('maps only the allowlisted duplicate slug error', async () => {
+    const response = Response.json(
+      { detail: 'Slug already exists.', private: 'never return this' },
+      { status: 400 },
+    );
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+    const result = await createPythonOrganization(origin, 'token', input);
+    expect(result.status).toBe(400);
+    expect(await result.json()).toEqual({ error: 'Slug already exists.' });
+  });
+
+  it('never retries a mutation after a transport failure', async () => {
+    const transport = vi.fn().mockRejectedValue(new Error('private'));
+    vi.stubGlobal('fetch', transport);
+    const result = await createPythonOrganization(origin, 'token', input);
+    expect(result.status).toBe(503);
+    expect(transport).toHaveBeenCalledTimes(1);
   });
 });

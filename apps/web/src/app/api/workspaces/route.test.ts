@@ -34,6 +34,7 @@ vi.mock('@/server/supabase/server', () => ({ createSupabaseServerClient }));
 
 vi.mock('@/server/python-core', () => ({
   readPythonWorkspaces: vi.fn(),
+  createPythonOrganization: vi.fn(),
 }));
 
 import { readPythonWorkspaces } from '@/server/python-core';
@@ -75,11 +76,9 @@ describe('workspace listing', () => {
     auth.getSession.mockResolvedValue({
       data: { session: { user: { id: 'user-id' }, access_token: 'token' } },
     });
-    vi.mocked(readPythonWorkspaces).mockResolvedValue(
-      Response.json({ workspaces: [] }) as Awaited<
-        ReturnType<typeof readPythonWorkspaces>
-      >,
-    );
+    const result = Response.json({ workspaces: [] });
+    const bridge = vi.mocked(readPythonWorkspaces);
+    bridge.mockResolvedValue(result as Awaited<ReturnType<typeof bridge>>);
     expect((await GET()).status).toBe(200);
     expect(readPythonWorkspaces).toHaveBeenCalledWith(
       'https://core.example',
@@ -91,7 +90,9 @@ describe('workspace listing', () => {
   it('does not forward a mismatched session', async () => {
     vi.stubEnv('PYTHON_CORE_URL', 'https://core.example');
     auth.getSession.mockResolvedValue({
-      data: { session: { user: { id: 'different-user' }, access_token: 'token' } },
+      data: {
+        session: { user: { id: 'different-user' }, access_token: 'token' },
+      },
     });
     expect((await GET()).status).toBe(401);
     expect(readPythonWorkspaces).not.toHaveBeenCalled();
