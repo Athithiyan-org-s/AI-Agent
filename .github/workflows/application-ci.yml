@@ -96,6 +96,35 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
           retention-days: 14
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: apps/core-api/requirements.txt
+      - name: Exercise authenticated browser through private Python service
+        env:
+          PYTHON_CORE_URL: http://127.0.0.1:8000
+          PYTHON_CORE_WRITES_ENABLED: 'true'
+        run: |
+          python -m pip install -r apps/core-api/requirements.txt
+          export SUPABASE_URL="$NEXT_PUBLIC_SUPABASE_URL"
+          export SUPABASE_PUBLIC_KEY="$NEXT_PUBLIC_SUPABASE_ANON_KEY"
+          log="$RUNNER_TEMP/core-browser.log"
+          python -m uvicorn main:app --app-dir apps/core-api --host 127.0.0.1 --port 8000 --no-access-log >"$log" 2>&1 &
+          core_pid=$!
+          trap 'kill "$core_pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 10 --retry-delay 1 --retry-connrefused --max-time 5 "$PYTHON_CORE_URL/ready" >/dev/null
+          pnpm exec playwright test tests/e2e/authenticated-shell.spec.ts --grep 'authorized workspace creation and switching' --output=test-results-core
+          # Require evidence at the core boundary to detect accidental BFF fallback.
+          grep -Fq '"route": "/v1/workspaces", "status": 201' "$log"
+      - name: Upload Python bridge browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-bridge-browser-evidence
+          path: test-results-core/
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Stop disposable Supabase
         if: >-
           always() &&

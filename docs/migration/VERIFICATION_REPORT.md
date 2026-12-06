@@ -42,3 +42,13 @@ Auth/RLS and container verification before accepting the dependency update.
 The checkpoint web lockfile matches Develop. pnpm audit reported 7 critical,
 23 high, 26 moderate and 3 low findings. These are dependency advisories.
 Application-specific reachability and upgrade verification are separate gates.
+
+## Auth and API contract parity
+
+All four migrated operations now exercise shared wire fixtures in the Python
+API and TypeScript bridge tests. Application CI additionally reruns the
+authenticated workspace creation and switching journey with the private
+Python backend running and its write switch enabled. The workflow requires a
+201 in the core service request log. This detects a successful legacy
+fallback that a browser-only assertion could miss. The original browser and
+two-user database suites still run. This check uses disposable fixtures.
