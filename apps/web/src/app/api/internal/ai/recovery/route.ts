@@ -43,16 +43,15 @@ export async function POST(request: Request) {
       return error('NOT_FOUND', 'Not found.', 404);
     }
     if (
-      !isCatalogRefreshAuthorized(
-        request.headers.get('authorization'),
-        secret,
-      )
+      !isCatalogRefreshAuthorized(request.headers.get('authorization'), secret)
     ) {
       return error('UNAUTHORIZED', 'Unauthorized.', 401);
     }
     const { data, error: rpcError } = await createSupabaseAdminClient()
       .rpc('expire_due_ai_free_executions', { p_limit: BATCH_LIMIT })
-      .abortSignal(AbortSignal.any([request.signal, AbortSignal.timeout(8000)]));
+      .abortSignal(
+        AbortSignal.any([request.signal, AbortSignal.timeout(8000)]),
+      );
     if (rpcError) {
       return error('UNAVAILABLE', 'Recovery unavailable.', 503);
     }

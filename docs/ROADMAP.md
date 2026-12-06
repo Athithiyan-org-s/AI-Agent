@@ -120,3 +120,7 @@ Phase 06 Gemini-specific authorization and scoped ledger candidate:
 independent, expiring billing evidence, metadata-only catalog identities,
 shared quota bookkeeping, and conservative unknown-cost handling. CI
 verification and hosted/live acceptance remain outstanding.
+
+The Gemini-specific suite passed disposable database CI (276 assertions
+in the prior candidate) and Python Core CI. The reconciliation retains
+canonical caller-scoped usage and requires fresh integrated CI.

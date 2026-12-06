@@ -247,3 +247,10 @@ See [consolidated implementation](PHASE06_CONSOLIDATED_IMPLEMENTATION.md)
 for the 6.1–6.12 crosswalk, verified health migration, credential lifecycle,
 direct metadata registry, usage report, synthetic runtime and remaining
 production gates. No live execution is authorized.
+
+## Durable provider health storage
+
+See [durable provider health](PHASE06_DURABLE_PROVIDER_HEALTH.md) for the
+revision-checked store, concurrency and restart evidence. The combined
+candidate preserves the #73 single-read reconciliation of ambiguous writes;
+no replay or live probing is enabled.

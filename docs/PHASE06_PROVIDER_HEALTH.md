@@ -85,3 +85,10 @@ Database CI 47626453256 passed 177 pgTAP assertions and disposable health
 CAS/reconnect verification. The exact CLI-generated migration is included
 in the [consolidated candidate](PHASE06_CONSOLIDATED_IMPLEMENTATION.md).
 Trusted recovery and actual production event provenance remain open.
+
+## Durable provider health storage
+
+See [durable provider health](PHASE06_DURABLE_PROVIDER_HEALTH.md) for the
+revision-checked store, concurrency and restart evidence. The combined
+candidate preserves the #73 single-read reconciliation of ambiguous writes;
+no replay or live probing is enabled.

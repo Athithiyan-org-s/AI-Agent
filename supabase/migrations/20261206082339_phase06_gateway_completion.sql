@@ -370,43 +370,8 @@ $$;
 revoke all on function public.read_ai_direct_catalog_snapshot(text) from public,anon,authenticated,service_role;
 grant execute on function public.read_ai_direct_catalog_snapshot(text) to service_role;
 
--- Aggregate the existing durable reservation ledger. No duplicate usage store.
--- Only a trusted backend acting for an active workspace owner/admin may read.
--- Decimal sums are returned as strings; unknown cost is never zero.
-create function public.read_ai_workspace_usage(
-  p_workspace_id uuid,p_user_id uuid,p_from timestamptz,p_to timestamptz
-) returns jsonb
-language plpgsql stable security invoker set search_path = '' as $$
-declare
-  v_report jsonb;
-begin
-  if p_workspace_id is null or p_user_id is null or p_from is null or p_to is null
-    or not isfinite(p_from) or not isfinite(p_to) or p_to<=p_from
-    or p_to-p_from>interval '31 days' or p_to>statement_timestamp()+interval '1 minute' then
-    raise exception 'invalid usage range' using errcode='22023';
-  end if;
-  if not exists(select 1 from public.workspace_members where workspace_id=p_workspace_id
-    and user_id=p_user_id and status='active' and role in ('owner','admin')) then
-    raise exception 'usage access denied' using errcode='42501';
-  end if;
-  select jsonb_build_object(
-    'workspaceId',p_workspace_id,'from',p_from,'to',p_to,
-    'attempts',count(*),
-    'settledAttempts',count(*) filter(where execution_state='settled'),
-    'ambiguousAttempts',count(*) filter(where execution_state='ambiguous'),
-    'unknownCostAttempts',count(*) filter(where cost_status<>'zero_reported'),
-    'settledInputTokens',coalesce(sum(input_tokens) filter(where execution_state='settled'),0)::text,
-    'settledOutputTokens',coalesce(sum(output_tokens) filter(where execution_state='settled'),0)::text,
-    'settledTotalTokens',coalesce(sum(total_tokens) filter(where execution_state='settled'),0)::text,
-    'inferenceEnabled',false
-  ) into v_report
-  from public.ai_free_quota_reservations
-  where workspace_id=p_workspace_id and reserved_at>=p_from and reserved_at<p_to;
-  return v_report;
-end;
-$$;
-revoke all on function public.read_ai_workspace_usage(uuid,uuid,timestamptz,timestamptz) from public,anon,authenticated,service_role;
-grant execute on function public.read_ai_workspace_usage(uuid,uuid,timestamptz,timestamptz) to service_role;
+-- Scoped read reporting is owned by the later caller-authorized usage migration.
+-- The unaccepted service-role aggregate is not installed on this branch.
 
 -- Narrow database role for the private core's metadata-only credential reader.
 -- A separate operator-provisioned login can inherit this role; no login,

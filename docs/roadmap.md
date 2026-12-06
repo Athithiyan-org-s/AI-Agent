@@ -114,3 +114,10 @@ Phase 06 is in progress. See [6.1–6.12 crosswalk](PHASE06_CONSOLIDATED_IMPLEME
 for consolidated implementation and evidence. Phase 04/05 final acceptance
 remains deferred until after Phase 21 implementation. Live strict-free
 execution, complete CI and production release gates remain open.
+
+## Durable provider health storage
+
+See [durable provider health](PHASE06_DURABLE_PROVIDER_HEALTH.md) for the
+revision-checked store, concurrency and restart evidence. The combined
+candidate preserves the #73 single-read reconciliation of ambiguous writes;
+no replay or live probing is enabled.

@@ -133,6 +133,18 @@ test.describe('authenticated Phase 05 shell', () => {
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       }
     }
+    if (process.env.PYTHON_USAGE_READS_ENABLED === 'true') {
+      const usage = page.getByRole('article', { name: 'Workspace usage' });
+      await expect(usage).toBeVisible();
+      const response = page.waitForResponse((result) =>
+        result.url().includes('/api/ai/usage?'),
+      );
+      await usage.getByRole('button', { name: 'Load workspace usage' }).click();
+      expect((await response).status()).toBe(200);
+      await expect(usage.getByText('Workspace usage loaded.')).toBeVisible();
+      await expect(usage.getByText('No reservations in this range.')).toBeVisible();
+      await expect(usage.getByText('Workspace quota limit: unavailable.')).toBeVisible();
+    }
   });
 
   test('command palette opens, filters, executes and closes', async ({

@@ -16,10 +16,6 @@ const schema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((value) => value === 'true'),
-  AI_GATEWAY_USAGE_ENABLED: z
-    .enum(['true', 'false'])
-    .default('false')
-    .transform((value) => value === 'true'),
   AI_GATEWAY_RECOVERY_ENABLED: z
     .enum(['true', 'false'])
     .default('false')

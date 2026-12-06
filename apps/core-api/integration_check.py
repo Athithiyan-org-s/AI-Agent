@@ -310,6 +310,28 @@ def main():
                         {row["id"] for row in next_org.json()["events"]}), "Organization activity cursor failed")
             require(core.get(org_activity_path, headers=other_headers, params=org_filters).status_code == 403,
                     "Removed member organization activity disclosed")
+            usage_path = f"/v1/workspaces/{created_id}/usage"
+            usage_filters = {
+                "from_reserved_at": (datetime.now(UTC) - timedelta(days=1)).isoformat(),
+                "to_reserved_at": (datetime.now(UTC) + timedelta(minutes=1)).isoformat(),
+                "organization_id": str(owner_summary.organization.id),
+            }
+            require(core.get(usage_path, headers=actor_headers, params=usage_filters).status_code == 404,
+                    "Disabled usage route accepted")
+            os.environ["PYTHON_USAGE_READS_ENABLED"] = "true"
+            usage = core.get(usage_path, headers=actor_headers, params=usage_filters)
+            require(usage.status_code == 200, "Authorized usage HTTP route failed")
+            report = usage.json()
+            require(report["workspace_id"] == created_id and report["counts"]["total"] == 0
+                    and report["settled_usage"] is None and report["quota_limit"] is None
+                    and report["history"] == [], "Empty usage scope or settlement invalid")
+            require(core.get(usage_path, headers=other_headers, params=usage_filters).status_code == 403,
+                    "Removed member usage disclosed")
+            require(core.get(usage_path, headers=actor_headers, params={
+                **usage_filters, "organization_id": str(uuid4()),
+            }).status_code == 403, "Mismatched organization usage disclosed")
+            os.environ["PYTHON_USAGE_READS_ENABLED"] = "false"
+            print("Disposable caller-scoped usage API, empty accounting and authorization passed.")
             os.environ["PYTHON_ORG_ACTIVITY_READS_ENABLED"] = "false"
             print("Disposable organization activity filters, pagination and two-account authorization passed.")
             os.environ["PYTHON_ACTIVITY_READS_ENABLED"] = "false"

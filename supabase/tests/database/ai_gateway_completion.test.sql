@@ -10,7 +10,7 @@ select ok(not has_function_privilege('service_role','private.read_ai_vault_crede
 select ok(not has_function_privilege('authenticated','private.bind_ai_vault_credential(uuid,uuid)','execute'),'user cannot bind credentials');
 select ok(not has_function_privilege('anon','public.store_ai_direct_catalog_snapshot(jsonb)','execute'),'anonymous cannot publish');
 select ok(not has_function_privilege('authenticated','public.read_ai_direct_catalog_snapshot(text)','execute'),'user cannot read private direct catalog');
-select ok(not has_function_privilege('authenticated','public.read_ai_workspace_usage(uuid,uuid,timestamptz,timestamptz)','execute'),'user cannot select arbitrary usage actor');
+select ok(to_regprocedure('public.read_ai_workspace_usage(uuid,uuid,timestamptz,timestamptz)') is null,'no arbitrary actor overload exists');
 
 insert into public.ai_free_accounts(id,provider_id,enabled,free_only_confirmed,no_payment_required,paid_overage_disabled,auto_topup_disabled,verified_at,expires_at)
 values('a1a1a1a1-a1a1-41a1-81a1-a1a1a1a1a1a1','openrouter',true,true,true,true,true,now(),now()+interval '1 hour');
@@ -55,9 +55,17 @@ select lives_ok($q$select public.store_ai_direct_catalog_snapshot(pg_temp.direct
 select is(public.read_ai_direct_catalog_snapshot('groq'),pg_temp.direct_fixture('groq','fixture-model'),'direct snapshot round trip');
 select throws_ok($q$select public.store_ai_direct_catalog_snapshot(pg_temp.direct_fixture('groq','fixture-model'))$q$,'PT429',null,'per-provider refresh cooldown');
 select is(public.read_ai_catalog_snapshot(),null::jsonb,'direct metadata does not pollute OpenRouter registry');
-select is((public.read_ai_workspace_usage((select id from public.workspaces where created_by='a2a2a2a2-a2a2-42a2-82a2-a2a2a2a2a2a2' and kind='personal'),'a2a2a2a2-a2a2-42a2-82a2-a2a2a2a2a2a2',now()-interval '1 hour',now())->>'attempts')::bigint,0::bigint,'owner reads empty usage summary');
-select throws_ok($q$select public.read_ai_workspace_usage((select id from public.workspaces where created_by='a2a2a2a2-a2a2-42a2-82a2-a2a2a2a2a2a2' and kind='personal'),'a3a3a3a3-a3a3-43a3-83a3-a3a3a3a3a3a3',now()-interval '1 hour',now())$q$,'42501','usage access denied','other tenant cannot read usage');
-select throws_ok($q$select public.read_ai_workspace_usage((select id from public.workspaces where created_by='a2a2a2a2-a2a2-42a2-82a2-a2a2a2a2a2a2' and kind='personal'),'a2a2a2a2-a2a2-42a2-82a2-a2a2a2a2a2a2',now()-interval '32 days',now())$q$,'22023','invalid usage range','unbounded usage scan refused');
+reset role;
+select set_config('gateway.workspace_id',(select id::text from public.workspaces
+  where created_by='a2a2a2a2-a2a2-42a2-82a2-a2a2a2a2a2a2' and kind='personal'),true);
+set local role authenticated;
+select set_config('request.jwt.claim.sub','a2a2a2a2-a2a2-42a2-82a2-a2a2a2a2a2a2',true);
+select is((public.read_ai_workspace_usage(current_setting('gateway.workspace_id')::uuid,null,
+  now()-interval '1 hour',now(),10,null,null)->'counts'->>'total')::bigint,0::bigint,'owner reads empty usage summary');
+select set_config('request.jwt.claim.sub','a3a3a3a3-a3a3-43a3-83a3-a3a3a3a3a3a3',true);
+select throws_ok($q$select public.read_ai_workspace_usage(current_setting('gateway.workspace_id')::uuid,null,now()-interval '1 hour',now(),10,null,null)$q$,'42501','Forbidden','other tenant cannot read usage');
+select set_config('request.jwt.claim.sub','a2a2a2a2-a2a2-42a2-82a2-a2a2a2a2a2a2',true);
+select throws_ok($q$select public.read_ai_workspace_usage(current_setting('gateway.workspace_id')::uuid,null,now()-interval '32 days',now(),10,null,null)$q$,'22023','Invalid usage filters','unbounded usage scan refused');
 reset role;
 
 -- Real stored secret values are never used; only rollback-scoped fixtures.

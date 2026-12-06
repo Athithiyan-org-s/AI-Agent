@@ -186,6 +186,26 @@ test('two-account invitation, token rotation and membership lifecycle', async ({
     expect(orgPage.status).toBe(404);
   }
 
+  const usageEnabled = process.env.PYTHON_USAGE_READS_ENABLED === 'true';
+  const usageQuery = new URLSearchParams({
+    workspaceId,
+    organizationId: settings.body.organization.id,
+    from: new Date(Date.now() - 86400000).toISOString(),
+    to: new Date(Date.now() + 86400000).toISOString(),
+  });
+  const usageRequest = '/api/ai/usage?' + usageQuery;
+  const usageResponse = await browserRequest(page, usageRequest);
+  if (usageEnabled) {
+    expect(usageResponse.status).toBe(200);
+    expect(usageResponse.body.data.workspace_id).toBe(workspaceId);
+    expect(usageResponse.body.data.counts.total).toBe(0);
+    expect(usageResponse.body.data.settled_usage).toBeNull();
+    expect(usageResponse.body.data.quota_limit).toBeNull();
+    expect(usageResponse.body.data.history).toEqual([]);
+  } else {
+    expect(usageResponse.status).toBe(404);
+  }
+
   async function seedInvitation() {
     const token = randomBytes(32).toString('base64url');
     const response = await dataRequest('invitations?select=id', 'POST', {
@@ -213,6 +233,8 @@ test('two-account invitation, token rotation and membership lifecycle', async ({
       expect((await browserRequest(recipient, activityPath)).status).toBe(403);
     if (orgActivityEnabled)
       expect((await browserRequest(recipient, orgRequest)).status).toBe(403);
+    if (usageEnabled)
+      expect((await browserRequest(recipient, usageRequest)).status).toBe(403);
 
     const invitation = await seedInvitation();
     const rotatedToken = randomBytes(32).toString('base64url');
@@ -255,6 +277,8 @@ test('two-account invitation, token rotation and membership lifecycle', async ({
       expect((await browserRequest(recipient, activityPath)).status).toBe(403);
     if (orgActivityEnabled)
       expect((await browserRequest(recipient, orgRequest)).status).toBe(403);
+    if (usageEnabled)
+      expect((await browserRequest(recipient, usageRequest)).status).toBe(403);
 
     const duplicate = await seedInvitation();
     const conflict = await browserRequest(
@@ -300,6 +324,8 @@ test('two-account invitation, token rotation and membership lifecycle', async ({
     expect((await browserRequest(recipient, workspacePath)).status).toBe(404);
     if (orgActivityEnabled)
       expect((await browserRequest(recipient, orgRequest)).status).toBe(403);
+    if (usageEnabled)
+      expect((await browserRequest(recipient, usageRequest)).status).toBe(403);
 
     const decline = await seedInvitation();
     await recipient.goto('/invite/accept?token=' + decline.token);

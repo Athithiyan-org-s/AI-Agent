@@ -163,6 +163,36 @@ describe('enabled Python dashboard rendering', () => {
     ).toBeNull();
   });
 
+  it('shows the opt-in usage card for an owner', async () => {
+    setup();
+    vi.stubEnv('PYTHON_USAGE_READS_ENABLED', 'true');
+    vi.mocked(loadPythonDashboard).mockResolvedValue(fixture.owner as never);
+    render(await Dashboard());
+    expect(
+      screen.getByRole('heading', { name: 'Workspace usage' }),
+    ).toBeVisible();
+  });
+
+  it('restricts usage for a member and hides it when rolled back', async () => {
+    setup();
+    vi.stubEnv('PYTHON_USAGE_READS_ENABLED', 'true');
+    vi.mocked(loadPythonDashboard).mockResolvedValue(fixture.member as never);
+    const { unmount } = render(await Dashboard());
+    expect(
+      screen.getByText('Usage requires an owner or administrator.'),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('heading', { name: 'Workspace usage' }),
+    ).toBeNull();
+    unmount();
+    vi.stubEnv('PYTHON_USAGE_READS_ENABLED', 'false');
+    vi.mocked(loadPythonDashboard).mockResolvedValue(fixture.owner as never);
+    render(await Dashboard());
+    expect(
+      screen.queryByRole('heading', { name: 'Workspace usage' }),
+    ).toBeNull();
+  });
+
   it('does not load legacy membership data after an enabled bridge failure', async () => {
     const from = setup();
     vi.mocked(loadPythonDashboard).mockRejectedValue(

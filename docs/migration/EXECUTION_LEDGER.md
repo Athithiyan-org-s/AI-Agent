@@ -1,85 +1,87 @@
 # Python-first migration execution ledger
 
-Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop remains e6ee5b00f978eda1bfe4f2651cdb51d82e7048cd. Accepted migration baseline: bf0b83545083340b83a2ab034de5d299767ee3b8, tree c3a12d51a38e1e91eaefb184c1eb232195451103. No production cutover, hosted database changes, live provider inference, external actions or production workers authorized.
+Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop remains e6ee5b00f978eda1bfe4f2651cdb51d82e7048cd. Accepted migration head: 64b517b175b626b03c1826a73f8141f9618048fe, tree 01d046485362ff76b47629cc2af59025a352ab5d. No production cutover, hosted database changes, live provider inference, external actions or production workers authorized.
 
 ## Workstreams
 
 ### M01 Organization activity
 
-- Dependencies: #63, #69.
-- Status: Repair required.
-- Candidate: Combined head 61cac881dafba509ae46509276e6eb01dc84ea63, tree 46bf2a4c3f3d93fff3e935013b9bc229e0e05f44; #66.
-- Next action: Fix ledger formatting; fresh all-four exact-head verification. Python and hosted runner passed; Application format check failed, database pending at this checkpoint..
+- Status: Integrated, PR #66 merged by non-forced fast-forward.
+- Accepted head: 4c460ba2ccb78d557733c30e8758f32e849ce19e.
+- Tree: 919b6d97371f7771ff4aae59341b86d76f54e340.
+- Verified Python [47630717626](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47630717626), Application [47630717702](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47630717702), Database [47630717628](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47630717628), Runner [47630717646](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47630717646).
+- Actual results: 573 Python, 284 ordinary web, 16 dedicated provider HTTP, 26 ordinary browser, 10 bridge browser, 153 pgTAP. All mandatory steps passed. Keep production switch default-off.
 
 ### M02 Scoped usage
 
-- Dependencies: M01, quota lifecycle.
-- Status: Published; application incomplete.
-- Candidate: feat/polyglot-scoped-usage, #71, 27764d5c7c062612c41ffbb60a42264b5e14406b; tree 00c5ff291891f5aee1b16cdc255cbf4e2660907e.
-- Next action: Permanent exact generated SQL committed, staging retired and type blob matched. Prior 183 pgTAP assertions passed. New CI underway; BFF/UI, usage HTTP journey and reconciliation outstanding..
+- Status: Integrated, PR #71 merged by verified non-forced fast-forward.
+- Current candidate: 64b517b175b626b03c1826a73f8141f9618048fe. Prior combined database run 47632334342 passed all 183 pgTAP assertions, Auth/RLS, quota lifecycle and generated parity. Formatting recovered from pinned CI; corrected separately rendered settlement/cost labels after ARM64 unit failure. Fresh runs: Python 47632973266, Application 47632973283, Database 47632973274, Runner 47632973256.
+- Branch: feat/polyglot-scoped-usage, PR #71. Parent 27764d5c7c062612c41ffbb60a42264b5e14406b passed four workflows; 183 pgTAP assertions verified in 47629187156.
+- Preserve both accepted #66 and #71 histories. Reuse exact migration and generated database-type blobs; add caller-token BFF, strict shared contract, dashboard card, mock-route and browser assertions, disposable usage API checks.
+- Accepted evidence: all four workflows 47632973266, 47632973283, 47632973274, 47632973256 passed. 600 Python tests, 296 web unit tests plus 16 dedicated provider HTTP, 26 ordinary and 10 bridge browser tests, 183 pgTAP. Default-off flags retained.
 
 ### M03 Durable provider health
 
 - Dependencies: #69; M01/M02 integration.
-- Status: Testing.
+- Status: Standalone #73 passed all four gates; combined candidate requires fresh verification.
 - Candidate: Reuse #73 feat/polyglot-durable-provider-health, d834a365cda70f89be7b1abf35a7cd9fb33eacc4; original #70 preserved; related #72.
-- Next action: Existing #73 includes permanent migration and packaging. Verify Application CI, exact blob reuse, routing and conflicts; reconcile with #66 and #71. Do not duplicate..
+- Next action: Existing #73 includes permanent migration and packaging. Verify Application CI, exact blob reuse, routing and conflicts; reconcile with #66 and #71. Do not duplicate.
 
 ### M04 Model Hub
 
 - Dependencies: M01-M03.
 - Status: Published; acceptance audit required.
 - Candidate: Existing #77, 987a71713356e6fa36e19e0dbb7a1ee0a6bc7002; reuse #50.
-- Next action: All four workflows report success for current candidate. Inspect actual route, data boundary, shared fixtures and browser coverage before integration..
+- Next action: All four workflows report success for current candidate. Inspect actual route, data boundary, shared fixtures and browser coverage before integration.
 
 ### M05 Chat and comparison
 
 - Dependencies: M02-M04.
 - Status: Published partial.
 - Candidate: Existing #76 bda5aaa750b66099d813a5587110c72d2d4cdc3b comparison domain slice, #27 chat history.
-- Next action: Four workflows report success for comparison domain. Durable chat, persistence, actual API/UI and browser journey remain..
+- Next action: Four workflows report success for comparison domain. Durable chat, persistence, actual API/UI and browser journey remain.
 
 ### M06 Agent runtime
 
 - Dependencies: M05.
 - Status: Published partial.
 - Candidate: Existing #74 981bfbf70c5d947cdf98b52ad50119072f8f6bec plan validation, #27.
-- Next action: Four workflows report success for plan validation. Runtime persistence, bounded execution, cancellation and Studio remain..
+- Next action: Four workflows report success for plan validation. Runtime persistence, bounded execution, cancellation and Studio remain.
 
 ### M07 Tools and approvals
 
 - Dependencies: M06.
 - Status: Pending.
 - Candidate: Reuse runtime.
-- Next action: Versioned schemas, exact-action approval binding, atomic consumption, controlled test tools..
+- Next action: Versioned schemas, exact-action approval binding, atomic consumption, controlled test tools.
 
 ### M08 Workers/recovery
 
 - Dependencies: M05-M07.
 - Status: Pending.
 - Candidate: Reuse quota and health.
-- Next action: Atomic claims, leases/fencing, cancellation, conservative recovery, disposable concurrency tests..
+- Next action: Atomic claims, leases/fencing, cancellation, conservative recovery, disposable concurrency tests.
 
 ### M09 Knowledge/memory
 
-- Dependencies: M05-M08.
-- Status: Repair required.
-- Candidate: Existing #75 a975a9010c405296117724c0e5cd9f08dfd82061; ingestion, knowledge SQL and tests.
-- Next action: Database CI fails on ambiguous terms column in knowledge test path; diagnose and repair, retain all assertions. Chat/agent integration outstanding..
+- Status: SQL repair and exact generated-type recovery published; fresh verification required.
+- Current candidate: 999e50df3bf76eb7e1dd4fb2b855f374901a5869; database 47632531229 and Python 47632531196 passed. Earlier 47631938846 passed 176 pgTAP before failing generated parity; exact generated blob d01e3a984216b0826a7a4bdebbe7a265e9b5ea04 committed. Application 47632531401 passed; exact hosted runner verification and full integration still outstanding.
+- PR #75 head 63730464d699b6f84f06651e10ae5a4d8797c805 renames the ambiguous terms variable and adds two assertions (23 planned). Preserve all original checks.
+- Remaining: generated type parity, API, UI, worker ingestion and chat/agent integration.
 
 ### M10 Multi-agent/workflows
 
 - Dependencies: M06-M09.
 - Status: Pending.
 - Candidate: Reuse agent and worker runtime.
-- Next action: Bounded delegation, shared budgets, validated DAGs, approval/recovery, application integration..
+- Next action: Bounded delegation, shared budgets, validated DAGs, approval/recovery, application integration.
 
 ### M11 Final acceptance
 
 - Dependencies: M01-M10.
 - Status: Pending.
 - Candidate: PR #49; existing migration docs.
-- Next action: Full security, performance, regression, exact-head verification, rollback, owner review..
+- Next action: Full security, performance, regression, exact-head verification, rollback, owner review.
 
 ## Evidence
 
@@ -87,6 +89,23 @@ Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop remains
 - M02 prior head: Python [47628132912](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47628132912), Application [47628132831](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47628132831), Database [47628132855](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47628132855), Runner [47628132851](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47628132851) report success. Database generated scoped usage artifact ID 15978706994 and generated types artifact ID 15978826303; staged migration is not permanent and UI remains outstanding.
 - M03 Python [47626472731](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47626472731) failed Docker COPY because provider_health.py was excluded from build context. The current allowlist also omits provider_retry.py, provider_routing.py and provider_health_store.py. Python unit, Ruff, compile and audit steps passed; Runner [47626472836](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47626472836) passed.
 
+## Reconciliation ownership
+
+- Usage: #71 caller-authorized reporting projection and Python API are canonical. Preserve #72 public web path and verified-user pattern, not its competing service-role summary. Consolidate the older four-argument service-role SQL reporting signature and tests before the combined gateway is accepted.
+- Durable health: #72 and #73 use identical permanent health migration blob 3ee2c2378958b98e64fea16d06e437c1176a5a8d and adapter blob f56dfc9db8a273167fb798cf826b5c39ff75e928. Retain the additional conflict/read-back behavior from #73 after source review; one migration only.
+- Gateway, Vault, metadata persistence: reuse #72 at 4aa5da3ac98e3feb1c5972fa1f9027cb6b3eb3f8, including scoped quota and bounded recovery. Preserve original branch history. Do not activate credentials or workers.
+- Catalog: #72 model hub domain and registry snapshot contracts; #77/#50 frontend/navigation. Add real private query routes, caller authorization and narrowly scoped trusted metadata-only access, not broad service-role credentials.
+- Shared generated database types: retain the #72 candidate blob temporarily for its new RPC clients. It is not combined generated parity. Recover the exact full-schema artifact from disposable CI and commit before acceptance.
+- Docker and CI: union explicit module allowlists and mandatory verification, preserving runner isolation and no-force branch updates.
+
 ## Resume
 
-Read PR #66 current head and exact workflow runs; inspect individual mandatory job steps. The reconciliation candidate is not integrated until all four fresh exact-head workflows pass. Verify its tree against both parent histories and only advance the integration branch by a reviewed non-forced fast-forward. In parallel, finish M02 application integration, inspect existing M03 and M04 candidates, and repair the M09 SQL ambiguity. Preserve all independently published branches. Do not claim local tests ran in this checkpoint. Do not count historical workflow success as acceptance of a new commit. No production readiness claims.
+Read PR #71 current head and fresh workflow runs. Verify combined ancestry, all mandatory jobs and exact tree before advancing the migration branch from 4c460ba2ccb78d557733c30e8758f32e849ce19e. In parallel, inspect PR #75 repair results and the current #72/#73/#77 source and CI. Do not duplicate existing modules, migrations or test suites. No local tests or production activity are claimed for these newly published candidates.
+
+### Combined gateway preparation
+
+The next candidate joins #71 at 64b517b175b626b03c1826a73f8141f9618048fe, #72 at 4aa5da3ac98e3feb1c5972fa1f9027cb6b3eb3f8 and #73 at d834a365cda70f89be7b1abf35a7cd9fb33eacc4. One health migration and one scoped usage projection are retained. The old four-argument service-role usage routine is excluded from the unreleased gateway migration; its authorization tests are ported to the canonical caller JWT RPC. Preserve the existing scoped quota and recovery tests. Full schema replay, type artifact recovery, browser and all four exact-head checks remain mandatory. Do not advance PR #49 ahead of the usage acceptance gate. Recheck intervening #72 changes before accepting the reconciled candidate.
+
+### Reconciled gateway verification checkpoint
+
+PR #79 contains the three-parent reconciliation. Database run 47633204283 passed 279 pgTAP assertions, migration replay, lint, Auth/RLS, concurrent quota, health CAS/restart, and generated app typecheck; its checked-in parity comparison failed as expected on the provisional blob. Exact CI-generated artifact 15980482449 was recovered; SHA-256 3c4db597a4c2f4b5ff6a351b1ae470fa830765bd0e4e8fbd54e12817f835b22a, Git blob 0c3ef55ee594f27cbe90cb67cd8f448938d40da8. Formatting artifact 15980841007 (run 47633419775) yielded exact OpenAPI blob d0027fe11668d25d5ff4afc54f9ffe5eb9c81020 and recovery route blob c7046a8e40bdbe04d053b53a62e7a4e45d73257e. Temporary formatter recovery steps removed; mandatory gates unchanged. The intervening #72 head bf3337366de5b5425bf4873391352e05ee1ad0fc incorporates #66; its organization activity files were already preserved, with overlapping env, Docker, OpenAPI, dashboard, tests and ledger reconciled through #71. Preserve its ancestry. Verify the newest #79 exact head, all four workflow conclusions and mandatory test steps. If green and central still at 64b517b175b626b03c1826a73f8141f9618048fe, fast-forward non-forced, then implement #77 actual caller-authorized snapshot query routes and BFF/UI using the established model_hub domain. Do not claim live or production acceptance.

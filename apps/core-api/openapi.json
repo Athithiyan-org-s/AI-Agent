@@ -896,6 +896,133 @@
         }
       }
     },
+    "/v1/workspaces/{workspace_id}/usage": {
+      "get": {
+        "summary": "Workspace Usage",
+        "operationId": "workspace_usage_v1_workspaces__workspace_id__usage_get",
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace Id"
+            }
+          },
+          {
+            "name": "from_reserved_at",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "title": "From Reserved At"
+            }
+          },
+          {
+            "name": "to_reserved_at",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "title": "To Reserved At"
+            }
+          },
+          {
+            "name": "organization_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 36
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Organization Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "before_reserved_at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before Reserved At"
+            }
+          },
+          {
+            "name": "before_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 36
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/internal/catalog/deepseek": {
       "get": {
         "summary": "Discover Deepseek",
@@ -1986,6 +2113,39 @@
         "required": ["profile"],
         "title": "ProfileResponse"
       },
+      "SettledUsage": {
+        "properties": {
+          "input_tokens": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,19})$",
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,19})$",
+            "title": "Output Tokens"
+          },
+          "total_tokens": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,19})$",
+            "title": "Total Tokens"
+          },
+          "cost_status": {
+            "type": "string",
+            "const": "zero_reported",
+            "title": "Cost Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "input_tokens",
+          "output_tokens",
+          "total_tokens",
+          "cost_status"
+        ],
+        "title": "SettledUsage"
+      },
       "UpdatedProfile": {
         "properties": {
           "user_id": {
@@ -2107,6 +2267,257 @@
           "updated_at"
         ],
         "title": "UpdatedWorkspaceMember"
+      },
+      "UsageCounts": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "maximum": 10000,
+            "minimum": 0,
+            "title": "Total"
+          },
+          "legacy_reserved": {
+            "type": "integer",
+            "maximum": 10000,
+            "minimum": 0,
+            "title": "Legacy Reserved"
+          },
+          "reserved": {
+            "type": "integer",
+            "maximum": 10000,
+            "minimum": 0,
+            "title": "Reserved"
+          },
+          "claimed": {
+            "type": "integer",
+            "maximum": 10000,
+            "minimum": 0,
+            "title": "Claimed"
+          },
+          "cancelled": {
+            "type": "integer",
+            "maximum": 10000,
+            "minimum": 0,
+            "title": "Cancelled"
+          },
+          "expired": {
+            "type": "integer",
+            "maximum": 10000,
+            "minimum": 0,
+            "title": "Expired"
+          },
+          "ambiguous": {
+            "type": "integer",
+            "maximum": 10000,
+            "minimum": 0,
+            "title": "Ambiguous"
+          },
+          "settled": {
+            "type": "integer",
+            "maximum": 10000,
+            "minimum": 0,
+            "title": "Settled"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "total",
+          "legacy_reserved",
+          "reserved",
+          "claimed",
+          "cancelled",
+          "expired",
+          "ambiguous",
+          "settled"
+        ],
+        "title": "UsageCounts"
+      },
+      "UsageCursor": {
+        "properties": {
+          "reserved_at": {
+            "type": "string",
+            "title": "Reserved At"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["reserved_at", "id"],
+        "title": "UsageCursor"
+      },
+      "UsageHistoryRecord": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Request Id"
+          },
+          "reserved_at": {
+            "type": "string",
+            "title": "Reserved At"
+          },
+          "lifecycle_updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lifecycle Updated At"
+          },
+          "execution_state": {
+            "type": "string",
+            "enum": [
+              "legacy_reserved",
+              "reserved",
+              "claimed",
+              "cancelled",
+              "expired",
+              "ambiguous",
+              "settled"
+            ],
+            "title": "Execution State"
+          },
+          "input_tokens": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,19})$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,19})$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Tokens"
+          },
+          "total_tokens": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,19})$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Tokens"
+          },
+          "cost_status": {
+            "type": "string",
+            "enum": ["unknown", "zero_reported"],
+            "title": "Cost Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "request_id",
+          "reserved_at",
+          "lifecycle_updated_at",
+          "execution_state",
+          "input_tokens",
+          "output_tokens",
+          "total_tokens",
+          "cost_status"
+        ],
+        "title": "UsageHistoryRecord"
+      },
+      "UsageSummary": {
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "organization_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Id"
+          },
+          "from_reserved_at": {
+            "type": "string",
+            "title": "From Reserved At"
+          },
+          "to_reserved_at": {
+            "type": "string",
+            "title": "To Reserved At"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/UsageCounts"
+          },
+          "settled_usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SettledUsage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quota_limit": {
+            "type": "null",
+            "title": "Quota Limit"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/UsageHistoryRecord"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "History"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UsageCursor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "workspace_id",
+          "organization_id",
+          "from_reserved_at",
+          "to_reserved_at",
+          "counts",
+          "settled_usage",
+          "quota_limit",
+          "history",
+          "next_cursor"
+        ],
+        "title": "UsageSummary"
       },
       "ValidationError": {
         "properties": {

@@ -16,6 +16,7 @@ from fastapi.security import APIKeyHeader
 from pydantic import BaseModel, JsonValue, ValidationError
 
 from dashboard import DashboardSummary, read_dashboard_summary
+from usage import UsageSummary, read_workspace_usage
 from mutations import (MemberRemovalBody, MemberRemovedResponse, MemberRoleBody, MemberUpdatedResponse,
     OrganizationBody, OUTCOME_UNKNOWN, ProfilePatchBody, REMOVAL_DENIED, ROLE_DENIED, UpdatedProfileResponse,
     WorkspaceCreated, WorkspaceSettingsBody, change_member_role, create_organization, mutation_body_schema,
@@ -336,6 +337,31 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                     from_created_at, to_created_at, limit, selected, category, before_created_at, before_id)
         except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
             raise HTTPException(502, "Activity unavailable") from None
+
+    @app.get("/v1/workspaces/{workspace_id}/usage", response_model=UsageSummary)
+    async def workspace_usage(workspace_id: str, authorization: BearerHeader, request: Request,
+                              from_reserved_at: Annotated[str, Query(max_length=40)],
+                              to_reserved_at: Annotated[str, Query(max_length=40)],
+                              organization_id: Annotated[str | None, Query(max_length=36)] = None,
+                              limit: Annotated[int, Query(ge=1, le=100)] = 25,
+                              before_reserved_at: Annotated[str | None, Query(max_length=40)] = None,
+                              before_id: Annotated[str | None, Query(max_length=36)] = None):
+        if os.getenv("PYTHON_USAGE_READS_ENABLED") != "true":
+            raise HTTPException(404, "NOT_FOUND")
+        origin, headers = credentials(authorization)
+        keys = [key for key, _ in request.query_params.multi_items()]
+        allowed = {"from_reserved_at", "to_reserved_at", "organization_id", "limit", "before_reserved_at", "before_id"}
+        if len(set(keys)) != len(keys) or any(key not in allowed for key in keys):
+            raise HTTPException(400, "Invalid usage filters")
+        try:
+            async with asyncio.timeout(10), client(origin) as upstream:
+                user_id = await authenticated_user(upstream, headers)
+                identifier = workspace_uuid(workspace_id, 403, "Forbidden")
+                organization = workspace_uuid(organization_id, 400, "Invalid usage filters") if organization_id is not None else None
+                return await read_workspace_usage(upstream, headers, user_id, identifier, organization,
+                                                  from_reserved_at, to_reserved_at, limit, before_reserved_at, before_id)
+        except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(502, "Usage unavailable") from None
 
     return app
 

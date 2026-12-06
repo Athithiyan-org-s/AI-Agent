@@ -53,10 +53,11 @@ are enabled, it publishes direct metadata via the service-only RPC. The
 authenticated models route may select provider=gemini or provider=groq
 and candidatesOnly=false. Direct records always have unknown eligibility;
 no direct inference is enabled. No stale or paid fallback.
-AI_GATEWAY_USAGE_ENABLED is default false and enables only an owner/admin
-usage summary through the trusted backend. Usage is aggregated from the
-existing ledger; token sums are strings to avoid loss of precision and
-unknown cost is counted separately.
+PYTHON_USAGE_READS_ENABLED remains default false on web and core. The
+caller-authorized usage RPC and Python read API from PR #71 are canonical.
+Token totals are exact strings; unsettled execution and unknown cost are
+not reported as confirmed settlement. No service-role usage overload is
+installed in the unreleased combined migration.
 
 The Python runtime is explicitly a rehearsal: it accepts only
 httpx.MockTransport, uses the actual provider stream decoders, and
@@ -67,6 +68,13 @@ and a complete reported-zero settlement is required before returning
 synthetic output. Cancellation after claim is conservative, not a
 refund. Never treat fixture evidence or a reservation as a live grant.
 No real prompt, API key, provider call or payment occurred.
+
+## Reconciled candidate
+
+The migration-owned branch preserves the #71 reporting boundary, the
+identical #72/#73 health migration, and #73 conflict/read-back behavior.
+The #72 scoped quota and recovery additions remain intact. Generated types
+must be regenerated for the combined schema before acceptance.
 
 ## Verification
 
@@ -237,3 +245,17 @@ Google billing verification. Production authorization requires trusted
 billing-status provenance and enforcement, credential broker wiring and
 real upstream transport with safe settlement; no actual account or model
 is enabled, no scheduler is activated and no paid inference is attempted.
+
+## Reconciled verification
+
+Gemini candidate head `8420781c2319d8e505a26d5b534a86d639807c7f` passed Python Core CI
+47633758585 and Database CI 47633758574 (276 assertions, including
+all Gemini tests). Application CI 47633758711 stopped on formatting
+of the recovery route. The newer migration base `41589498d9108c9db9e6b03cf1831e3dbe6e8f28`
+already incorporates the earlier gateway foundation, formatting fix,
+caller-scoped usage API, dashboard and additional health regression tests.
+Use that base tree as the canonical reporting and packaging implementation.
+Carry forward the Gemini authorization, scoped quota ledger and tests;
+remove the obsolete service-role summary from the unreleased migration.
+Preserve caller-auth integration tests and exact generated RPC types.
+No live dispatch is enabled. Exact-head integrated CI remains required.
