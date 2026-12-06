@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { BrandLink } from '@/components/brand/brand-link';
 import { Badge, Button, Card } from '@ai-platform/ui';
 const features = [
   ['Model freedom', 'Connect the providers and models you choose.'],
@@ -14,9 +14,7 @@ export default function Home() {
       <div className="glow" />
       <div className="relative mx-auto flex min-h-screen max-w-7xl flex-col px-6 py-8 sm:px-10">
         <header className="flex items-center justify-between">
-          <Link href="/" className="brand">
-            <span className="logo-mark">✦</span>AI Agent Platform
-          </Link>
+          <BrandLink />
           <div className="flex gap-3">
             <Button href="/login" variant="secondary">
               Sign in

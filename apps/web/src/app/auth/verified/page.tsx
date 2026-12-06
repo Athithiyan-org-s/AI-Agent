@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { BrandLink } from '@/components/brand/brand-link';
 import { redirect } from 'next/navigation';
 import { safeNextPath } from '@/server/auth-redirect';
 import { createSupabaseServerClient } from '@/server/supabase/server';
@@ -18,6 +19,7 @@ export default async function Verified({
   return (
     <main className="auth-shell">
       <section className="auth-card">
+        <BrandLink />
         <p className="eyebrow">Email verification</p>
         <h1>Email verified</h1>
         <p className="muted">

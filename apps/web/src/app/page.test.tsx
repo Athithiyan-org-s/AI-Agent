@@ -4,6 +4,12 @@ import HomePage from './page';
 describe('home page', () => {
   it('renders product identity and development status', () => {
     render(<HomePage />);
+    const brand = screen.getByRole('link', { name: 'ThinkFrame home' });
+    expect(brand).toHaveAttribute('href', '/');
+    expect(brand.querySelector('.logo-mark')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
     expect(
       screen.getByRole('heading', { name: /your ai stack/i }),
     ).toBeTruthy();

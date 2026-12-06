@@ -103,3 +103,10 @@ CI must pass before merge consideration. Live acceptance remains open.
 ## Product requirements addendum
 
 See the [competitor-gap requirements and existing issue crosswalk](product/COMPETITOR_GAP_REQUIREMENTS.md). Proposed requirements remain subject to owner review; phase statuses and implementation ownership are not changed by this link.
+
+## ThinkFrame visual identity
+
+The web branding integration is implemented in a dedicated review branch. See
+[ThinkFrame brand assets and acceptance criteria](product/THINKFRAME_BRAND.md).
+Application CI and rendered visual acceptance are required before release. No
+phase completion statuses or backend migration gates change.

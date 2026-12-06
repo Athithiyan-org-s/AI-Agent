@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { BrandLink } from '@/components/brand/brand-link';
 
 export default async function AuthError({
   searchParams,
@@ -16,6 +17,7 @@ export default async function AuthError({
   return (
     <main className="auth-shell">
       <section className="auth-card">
+        <BrandLink />
         <h1>Authentication link unavailable</h1>
         <p className="muted">{message}</p>
         <Link href="/login">Return to sign in</Link>

@@ -98,20 +98,24 @@ select:disabled {
 .muted {
   color: hsl(var(--muted));
 }
-.logo-mark {
-  display: inline-grid;
+.logo-mark,
+.brand-mark {
+  display: inline-block;
   width: 2.2rem;
   height: 2.2rem;
-  place-items: center;
-  border-radius: 0.8rem;
-  color: white;
-  background: linear-gradient(135deg, #7c3aed, #0891b2);
+  flex-shrink: 0;
+  background: url('/brand/thinkframe.svg') center / contain no-repeat;
 }
 .brand {
   display: flex;
   align-items: center;
   gap: 0.7rem;
   font-weight: 650;
+}
+
+.auth-card > .brand {
+  width: fit-content;
+  margin-bottom: 1rem;
 }
 .auth-shell {
   min-height: 100vh;
@@ -370,12 +374,6 @@ select:disabled {
 .brand-mark {
   width: 2.15rem;
   height: 2.15rem;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  border-radius: 0.75rem;
-  color: white;
-  background: linear-gradient(135deg, #7c3aed, #0891b2);
 }
 .sidebar-collapsed .app-sidebar .brand-name,
 .sidebar-collapsed .app-sidebar .navigation-group-label,

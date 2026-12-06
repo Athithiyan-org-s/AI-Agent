@@ -1,0 +1,39 @@
+# ThinkFrame visual identity
+
+Status: Implemented in review branch; verification pending.
+
+The owner selected ThinkFrame and supplied a reference mark consisting of four
+open frame corners and a central four-point sparkle, with midnight navy and
+electric blue. The web app uses a vector recreation of the reference's dark
+app icon, not the full raster presentation board.
+
+## Assets and usage
+
+- `apps/web/public/brand/thinkframe.svg`: scalable, dependency-free icon.
+- Navy: `#0A1D45`; blue: `#0875FF`; white: `#FFFFFF`.
+- `BrandLink`: accessible product wordmark and decorative icon, with distinct
+  destinations for public pages and the authenticated workspace.
+- Browser metadata: ThinkFrame application name, page-title template and SVG
+  favicon.
+
+Keep the logo proportions and use the existing responsive and light/dark
+design system. The tagline is “Think beyond boundaries.” The product
+name is rendered as real text, rather than a raster image.
+
+## Acceptance
+
+- The same frame-and-sparkle mark appears on landing, account and authenticated
+  navigation screens, including the mobile drawer and collapsed desktop sidebar.
+- Brand links retain their home/dashboard destinations and accessible names.
+- Browser tabs show ThinkFrame and the matching favicon.
+- Existing authentication, navigation, theming and workspace behavior is preserved.
+- Application CI must pass formatting, lint, type checking, unit tests, build and
+  browser checks. Visual acceptance on light/dark and mobile/desktop remains
+  required before release.
+
+## Boundaries
+
+No package, database, repository, environment-variable or API identifier is
+renamed. No global theme redesign, native app release, hosted changes or
+deployment is included. The owner must confirm trademark and domain clearance
+before public launch.
