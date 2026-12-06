@@ -171,7 +171,7 @@ jobs:
           core_pid=$!
           trap 'kill "$core_pid" "$offline_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 10 --retry-delay 1 --retry-connrefused --max-time 5 "$PYTHON_CORE_URL/ready" >/dev/null
-          pnpm exec playwright test tests/e2e/authenticated-shell.spec.ts tests/e2e/workspace-read-parity.spec.ts tests/e2e/phase04-acceptance.spec.ts tests/e2e/responsive-accessibility.spec.ts tests/e2e/offline-workspace.spec.ts tests/e2e/knowledge-workspace.spec.ts --grep 'authenticated durable knowledge and memory|authenticated durable offline chat and comparison through Python|authenticated Model Hub through private Python registry|authorized workspace creation and switching|workspace read parity|two-account invitation, token rotation and membership lifecycle|authenticated responsive shell|axe-core checks dashboard/profile' --output=test-results-core
+          pnpm exec playwright test tests/e2e/authenticated-shell.spec.ts tests/e2e/workspace-read-parity.spec.ts tests/e2e/phase04-acceptance.spec.ts tests/e2e/responsive-accessibility.spec.ts tests/e2e/offline-workspace.spec.ts tests/e2e/knowledge-workspace.spec.ts tests/e2e/offline-agents.spec.ts --grep 'authenticated durable offline Agent Studio through Python|authenticated durable knowledge and memory|authenticated durable offline chat and comparison through Python|authenticated Model Hub through private Python registry|authorized workspace creation and switching|workspace read parity|two-account invitation, token rotation and membership lifecycle|authenticated responsive shell|axe-core checks dashboard/profile' --output=test-results-core
           # Require evidence at the core boundary to detect accidental BFF fallback.
           grep -Fq '"route": "/v1/workspaces", "status": 201' "$log"
           grep -Fq '"route": "/v1/workspaces/{workspace_id}", "status": 200' "$log"
@@ -184,6 +184,7 @@ jobs:
           grep -Fq '"route": "/v1/organizations/{organization_id}/activity", "status": 200, "method": "GET"' "$log"
           grep -Fq '"route": "/v1/models", "status": 200, "method": "GET"' "$log"
           grep -Fq '"route": "/v1/models/detail", "status": 200, "method": "GET"' "$log"
+          grep -Fq '"route": "/v1/agents", "status": 200, "method": "POST"' "$log"
           grep -Fq '"route": "/v1/offline/runs", "status": 200, "method": "POST"' "$log"
           grep -Fq '"route": "/v1/offline/runs/{run_id}/events", "status": 200, "method": "GET"' "$log"
       - name: Verify actual web-to-Python provider discovery

@@ -1,6 +1,6 @@
 # Python-first migration execution ledger
 
-Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop observed at c7127375db1b47d723c8cad25d9390b2d46ccc2b; branding reconciliation is outstanding. Accepted migration head: 12fac75240c29add98c5bfe7d617c00b6a00da1a (PR #76). No production cutover, hosted database changes, live inference, external actions or production workers authorized.
+Checkpoint: 2026-12-06. Central PR #49 remains open and draft. Develop is c7127375db1b47d723c8cad25d9390b2d46ccc2b; its branding is preserved. Accepted migration head eaba01c51f1160af0790e2350b6b4c30e750b73f (PR #75). No production cutover, hosted database changes, live inference, external actions or production workers authorized.
 
 ## Workstreams
 
@@ -43,10 +43,10 @@ Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop observe
 
 ### M06 Agent runtime
 
-- Dependencies: M05.
-- Status: Published partial.
-- Candidate: Existing #74 981bfbf70c5d947cdf98b52ad50119072f8f6bec plan validation, #27.
-- Next action: Four workflows report success for plan validation. Runtime persistence, bounded execution, cancellation and Studio remain.
+- Status: Published synthetic vertical candidate on #74, built on accepted #75 with original plan history.
+- First head 09fe2aaca9d844b0d2214f910a3d5ea69a83da91: immutable versioned definitions, caller authorization, durable runs, validated sequential DAG, shared fenced worker, synthetic byte budgets, deadline, cancellation, private API, strict contracts, BFF and Agent Studio history. No real provider calls or tools.
+- Python 47651881550 passed 756 tests plus 34 subtests; only strict generated OpenAPI equality failed. DB 47651881585 passed 382 pgTAP, all actual mixed worker and tenant isolation tests including new versioned agent execution, then failed only generated type parity. App 47651881670 failed format gates; runner 47651881611 passed.
+- Recover actual migration and generated contracts, verify all four exact-head gates; then integrate only a non-divergent accepted candidate. Tools/approval and retrieval context, general model-selected task orchestration and production requirements remain incomplete.
 
 ### M07 Tools and approvals
 
@@ -63,11 +63,10 @@ Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop observe
 
 ### M09 Knowledge/memory
 
-- Status: Repair candidate on #75, base 555457541936b72aef6f7faf91a0ea4397f623cb. Prior 368 pgTAP passed, Python strict OpenAPI failed, actual Chat durability failed, both app formatting gates failed.
-- Source cause of likely mixed-queue regression: worker_integration_check leaves a queued retryable resource-less knowledge_ingest fixture; the shared worker now registers knowledge_ingest alongside Chat/Compare. Cancel fixture through authorized RPC, verify terminal state, retain durability assertion with sanitized job diagnostics. Add real competing mixed work and stale-fence/restart ingestion test.
-- Exact generated migration from artifact 15982233103: 20261206102111_knowledge_worker_integration.sql, blob 149b1f35011ac35e519441ba63cff1f2c2669cf2. Retire staging and migration generation in both workflows. Exact generated OpenAPI artifact 15982896251 verified with full canonical JSON blob 51aaeb28df946c6a5200f3135c2169555c682998. Strict equality retained; pinned format still required.
-- Prior ARM64 pinned formatting recovered by applying exact CI diff to all affected TypeScript and browser-test files. Fresh combined schema replay/type generation, actual feature integration and all four gates required.
-- Remaining: expanded document formats/collections, hybrid retrieval, permission-aware Chat and agent context, retention purge and approved memory scopes. No external embedding or production worker activation.
+- Status: Integrated verified offline knowledge slice, #75 at eaba01c51f1160af0790e2350b6b4c30e750b73f. Preserves accepted branding and Chat/Compare ancestry.
+- Exact-head Python 47650594678, database 47650594907, application 47650594674 and runner 47650594682 passed, including mandatory steps. Unchanged browser job rerun passed after a navigation timeout; no assertions changed.
+- Actual results: 747 Python, 321 main web, 16 provider HTTP, 28 ordinary and 13 bridge browser tests, 368 pgTAP. Actual authenticated knowledge queue, fenced embeddings and provenance, private memory, isolation, mixed-workload execution and stale-fence recovery passed. Permanent generated migration, OpenAPI and types verified.
+- Remaining: expanded formats/collections, hybrid retrieval, authorized Chat and agent context, retention purge and approved memory scopes. No live embedding calls or production worker activation.
 
 ### M10 Multi-agent/workflows
 
@@ -151,3 +150,17 @@ Candidate `267f2023077dc9fcfd6a9cdab4954770154a3bb3`: Python CI 47649617111 pass
 ### Accepted branding ancestry and next Phase 07 candidate
 
 PR #81 accepted at `beebbf3d06cafff51a83005443bf490efa78030f` after exact Python 47649770161, database 47649770218, application 47649770100 and runner 47649770212 passed all mandatory steps. Preserved Develop `c7127375db1b47d723c8cad25d9390b2d46ccc2b` and prior migration ancestry without changing Develop. All 23 branding paths are disjoint from the 33 knowledge candidate paths. This merge preserves the original knowledge candidate `a7b314358bd6a23dd8865fedd77648cab15b6392` and exact branding blobs, then requires fresh four-gate verification. PR #82, `579f3d2d2634cb8981a634ce5ec85ad39e27d2c3`, adds account-scoped favorites/recent views, private SQL/API/BFF and UI with two-account and browser tests. Recover its actual generated artifacts and pinned formatting, retire temporary recovery, verify and reconcile with accepted ancestry; no provider execution or custom endpoint activation. Remaining Phase 07–21 gaps are still open.
+
+### Accepted knowledge and Agent Studio checkpoint
+
+Accepted central is `eaba01c51f1160af0790e2350b6b4c30e750b73f`, tree `1dbecc267e8cf067f5ce3442d2d60e6ee4c95b5e`. #75 closed/merged by non-forced fast-forward. Develop remains `c7127375db1b47d723c8cad25d9390b2d46ccc2b`. #49 remains draft. Exact acceptance runs: Python 47650594678, database 47650594907, application 47650594674, runner 47650594682. 747 Python, 321 main web, 16 provider HTTP, 41 browser, 368 pgTAP.
+
+#82 Phase 07 preferences candidate `01ab38134aac1ba5050c5ba48d5ff2d99904c9ae` has permanent CLI-generated migration and exact pinned OpenAPI and database type artifacts, no temporary recovery. Python 47651622396, database 47651622341, runner 47651622383 passed; application 47651622334 still running at checkpoint. Reconcile its actual changed files with accepted #75 and any accepted #74, preserving both histories. Rebuild exact combined generated contracts and rerun all four gates before integration. Custom configurations/endpoints, SSRF and pricing provenance remain open.
+
+#74 first vertical candidate `09fe2aaca9d844b0d2214f910a3d5ea69a83da91` passed actual versioned agent execution, budgets, fencing, cancellation and tenant isolation with all 382 pgTAP assertions. Recovered exact generated migration artifact 15988273399 (SHA-256 `3b4e4990f56fc43579b163c40ba917ed78b7d8f9f177a0e2585025fa9732ffe0`), permanent `20261206125456_offline_agent_runtime.sql` blob `4accaf942fec3399c2b4944907ced90de6e78a7a`. Recovered generated DB types artifact 15988184912 (SHA-256 `44d5cdc5b572e470c8e6d3c9ea1963bfc0be0a83701a3f171424fa96822b8644`) exact blob `5f36ac403a6188507fb1d685433c822125c73972`. OpenAPI artifact 15987829235 (SHA-256 `9d662df95f068a81389e467e5fcc930e0f0ee2bc05a05097e9596af914893380`) entire canonical JSON digest matched Git blob `b6da8edd583a3f61b4d6bca37fef635626504b81`. Pinned ARM64 formatter output recovered for all five changed TS paths. Retire temporary migration/schema generation and staged SQL; next formatting gate recovers pinned OpenAPI output, retire final temporary formatter, re-run all exact gates. Do not claim acceptance before passing Application CI.
+
+Resume next with candidate acceptance and reconciliation, then controlled tool registry and durable exact-action approvals, bounded multi-agent/workflows, and remaining Phase 07–21 scope. No production release gates satisfied.
+
+### Final candidate verification checkpoint
+
+Accepted central remains `eaba01c51f1160af0790e2350b6b4c30e750b73f`. Agent candidate `fadf07797034d58b8babf816ac41db9828876027` passed exact Python 47652354804, database 47652354761 and runner 47652354732. Application 47652354743 stopped at OpenAPI formatting only. Recovered its exact pinned Prettier blob `6b8a880bfc9760f8e988db1fbd958da9d79faff3` from the verified runner diff and retired temporary recovery. Reused configured-public-origin guard and negative tests from preferences to protect Agent Studio writes against internal Next URL normalization; JSON-only requests remain required. These changes need fresh exact-head verification, including browser execution. #82's prior browser gate failed recording a recent view. Published fail-closed configured-origin repair at `915c85280d204111118a6c10ad0e23d7fcc499b7`; hypothesis not yet verified. #82 still needs ancestry reconciliation: retain both parent histories and combine its API routes, application workflow, OpenAPI schemas and database type entries with the accepted central, preserving all other paths and strict generated parity. No integration until green combined checks. Full Phase 07–21 scope remains unfinished.

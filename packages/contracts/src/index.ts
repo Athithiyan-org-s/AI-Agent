@@ -62,3 +62,4 @@ export * from './usage';
 export * from './model-hub';
 export * from './offline';
 export * from './knowledge';
+export * from './agents';
