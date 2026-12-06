@@ -70,6 +70,31 @@ The first full CI browser execution exposed a real public-environment bundling d
 
 Latest Application CI was blocked during Supabase CLI setup by a GitHub API rate limit. The workflows have been updated to use `supabase/setup-cli@v3` with `v2.stable` (fixed CLI major) to avoid the `latest` GitHub-release lookup. Re-run CI on the workflow-fix SHA remains pending.
 
+## Python-first architecture transition
+
+The owner has approved Python/FastAPI as the target backend and Python as
+the agent/runtime language. TypeScript remains the web UI/BFF and legacy
+backend until migrated. Supabase, SQL migrations and security policies are
+retained. The migration is a cross-cutting implementation track, not a
+claim that existing phases passed.
+
+See [migration stages and gates](architecture/PYTHON_FIRST_MIGRATION.md).
+The first slice adds a private core API and opt-in read-only profile route.
+Go, Rust, C++/CUDA, native clients and infrastructure choices are staged
+according to need and the existing Phase 00–21 acceptance order.
+
+Python migration slice two: opt-in authenticated workspace reads, shared
+identity verification and disposable two-account Auth/RLS integration CI
+are implemented in the draft. Verification remains in progress; Phase
+04/05 release gates are unchanged and no AI execution or hosted schema
+changes are included.
+
+Python migration slice three: optional profile updates and atomic
+organization/workspace provisioning using the existing RLS and RPC
+contracts, with separate default-off write activation and disposable
+two-user mutation acceptance tests. Implemented in draft; verification
+pending. Phase 04/05 hosted and integrated release gates are unchanged.
+
 Phase 05 consolidation remediation: PR #45 previously passed 19 of 21
 browser tests; candidate fixes address the inert command trigger test
 and accessible visible-label spacing. Exact-head application and database

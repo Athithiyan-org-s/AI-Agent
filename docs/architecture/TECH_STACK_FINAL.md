@@ -1,24 +1,27 @@
 # Approved Technology Stack
 
-Status: Accepted; owner approval recorded 2026-11-28.
+Status: Python-first target accepted by the owner; implementation is
+incremental. The 2026-11-28 TypeScript-first decision is superseded for
+new backend and AI execution work.
 
-| Area             | Decision                                                  |
-| ---------------- | --------------------------------------------------------- |
-| Web              | Next.js App Router + React + TypeScript                   |
-| API              | Next Route Handlers/BFF                                   |
-| UI               | Tailwind + accessible Radix/shadcn-style owned primitives |
-| Validation/forms | Zod + React Hook Form                                     |
-| Server state     | TanStack Query                                            |
-| Backend          | Supabase Postgres/Auth/Storage/Realtime/RLS               |
-| Vector           | pgvector later                                            |
-| AI transport     | Vercel AI SDK/native SDK selectively                      |
-| AI gateway       | Platform-owned adapters/capabilities/policy/usage         |
-| Agent            | Custom bounded TypeScript runtime                         |
-| Worker           | Trigger.dev behind app interface                          |
-| Monorepo         | pnpm workspaces + Turborepo                               |
-| Desktop          | Tauri 2 future                                            |
-| Mobile           | React Native + Expo future                                |
-| Tests            | Vitest, Testing Library, Playwright, Supabase CLI/pgTAP   |
-| Deployment       | Vercel candidate + separate worker; portable option       |
+- Web: Next.js App Router, React, TypeScript, Tailwind, Zod and accessible UI.
+- Browser BFF: existing Next.js session and streaming boundary.
+- Core API: Python 3.13, FastAPI, Pydantic, HTTPX.
+- Database/auth/storage/realtime: retain Supabase Postgres, RLS and SQL;
+  pgvector for knowledge when required.
+- Provider gateway and bounded agent runtime: Python, platform-owned policy
+  and contracts. Preserve TypeScript implementations until parity.
+- Durable background execution: Python workers, durable queue/workflow
+  interfaces; evaluate Redis and managed workers before selection.
+- AI/ML: Python, optional PyTorch and Transformers; C++/CUDA inference engines
+  for local GPU workloads behind isolated adapters.
+- Scale and sandboxing: Go gateway and Rust execution services when measured
+  requirements justify the operational cost.
+- Clients: Tauri desktop; SwiftUI on Apple; Kotlin/Jetpack Compose on Android.
+- Tooling: retain pnpm/Turborepo, add pinned Python dependencies and pytest.
+- Infra: Bash/YAML for automation; Docker/Terraform when deployment is approved.
 
-MVP uses Next Route Handlers; domain code stays portable. Edge Functions are short tasks only. AI SDK is transport, not policy. LiteLLM optional; custom bounded runtime selected, LangGraph reconsider later. Trigger.dev behind an execution port; Temporal future option. Approved 2026-11-28. Phase 02 scaffold reflects the web/workspace/contracts/UI and Supabase client boundaries.
+The migration starts with a private Python API and opt-in profile read.
+TypeScript remains the currently active web and legacy backend language.
+No native, GPU, Go, Rust, training or production deployment is claimed.
+See [migration plan and release gates](PYTHON_FIRST_MIGRATION.md).
