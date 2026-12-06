@@ -1,14 +1,18 @@
 """Integration check against disposable CI Supabase only; never hosted data."""
 
+import hashlib
 import os
 import secrets
-from urllib.parse import urlsplit
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from threading import Barrier
 from uuid import uuid4
 
 import httpx
 from fastapi.testclient import TestClient
 
 from main import create_app
+from quota_integration_check import require_disposable_origin
 
 
 def require(condition: bool, message: str):
@@ -20,14 +24,9 @@ def main():
     origin = os.environ["SUPABASE_URL"]
     public_key = os.environ["SUPABASE_PUBLIC_KEY"]
     service_key = os.environ["CORE_TEST_SERVICE_KEY"]
-    url = urlsplit(origin)
-    require(
-        os.getenv("RUNNER_ENVIRONMENT") == "github-hosted"
-        and url.scheme == "http" and url.hostname == "127.0.0.1"
-        and not (url.username or url.password or url.path or url.query or url.fragment),
-        "Refusing to create fixtures outside disposable loopback CI",
-    )
+    require_disposable_origin(origin)
     users = []
+    emails = []
     with httpx.Client(base_url=origin, timeout=10, trust_env=False, follow_redirects=False) as supabase:
         for _ in range(2):
             email = f"python-core-{uuid4()}@example.test"
@@ -47,6 +46,7 @@ def main():
             )
             require(signed_in.is_success, "Synthetic sign-in failed")
             users.append((user_id, signed_in.json()["access_token"]))
+            emails.append(email)
         with TestClient(create_app()) as core:
             require(core.get("/ready").status_code == 200, "Core readiness failed")
             require(core.get("/v1/workspaces").status_code == 401, "Missing token accepted")
@@ -125,6 +125,95 @@ def main():
                     "Cross-tenant organization detail disclosed")
             require(core.get(f"/v1/workspaces/{created_id}/members", headers=other_headers).status_code == 403,
                     "Cross-tenant organization members disclosed")
+
+            # New workspace mutations reuse the same caller JWT, RPC and RLS.
+            path = f"/v1/workspaces/{created_id}"
+            members_path = path + "/members"
+            settings = {"workspaceName": "CI Renamed Workspace", "organizationName": "CI Renamed Organization",
+                        "organizationSlug": f"ci-{uuid4()}"}
+            require(core.patch(path, headers=actor_headers, json=settings).status_code == 503,
+                    "Workspace mutation enabled without its separate switch")
+            os.environ["PYTHON_WORKSPACE_MUTATIONS_ENABLED"] = "true"
+            require(core.patch(path, headers=other_headers, json=settings).status_code == 404,
+                    "Cross-tenant settings mutation accepted")
+            require(core.patch(members_path, headers=other_headers, json={"userId": actor_id, "role": "viewer"}).status_code == 403,
+                    "Cross-tenant membership mutation accepted")
+            personal = core.patch(f"/v1/workspaces/{workspace_ids[0]}", headers=actor_headers,
+                                  json={"workspaceName": "CI Personal Renamed"})
+            require(personal.status_code == 200 and personal.json()["workspaceId"] == workspace_ids[0],
+                    "Personal settings mutation failed")
+            updated_settings = core.patch(path, headers=actor_headers, json=settings)
+            require(updated_settings.status_code == 200 and updated_settings.json()["workspaceId"] == created_id,
+                    "Organization settings mutation failed")
+            detail = core.get(path, headers=actor_headers).json()
+            require(detail["workspace"]["name"] == settings["workspaceName"]
+                    and detail["organization"]["name"] == settings["organizationName"]
+                    and detail["organization"]["slug"] == settings["organizationSlug"], "Settings not persisted")
+            # A duplicate organization slug must roll back the workspace name too.
+            second = core.post("/v1/workspaces", headers=actor_headers, json=organization)
+            require(second.status_code == 201, "Second organization fixture failed")
+            duplicate = core.patch(path, headers=actor_headers,
+                                   json={**settings, "workspaceName": "Must not persist", "organizationSlug": organization["slug"]})
+            require(duplicate.status_code == 403 and duplicate.json()["detail"] == "Organization slug already exists.",
+                    "Duplicate slug error contract failed")
+            require(core.get(path, headers=actor_headers).json() == detail, "Atomic settings rollback failed")
+
+            # Seed membership by the real authenticated invitation flow, not a service bypass.
+            token = secrets.token_urlsafe(32)
+            invited = supabase.post("/rest/v1/invitations", headers={"apikey": public_key, **actor_headers},
+                json={"workspace_id": created_id, "invited_by": actor_id, "invited_email": emails[1],
+                      "role": "member", "token_hash": hashlib.sha256(token.encode()).hexdigest(),
+                      "expires_at": (datetime.now(UTC) + timedelta(hours=1)).isoformat()})
+            require(invited.is_success, "Synthetic invitation failed")
+            accepted = supabase.post("/rest/v1/rpc/accept_workspace_invitation",
+                headers={"apikey": public_key, **other_headers}, json={"invitation_token": token})
+            require(accepted.is_success and accepted.json() == created_id, "Synthetic membership acceptance failed")
+            require(core.patch(path, headers=other_headers, json=settings).status_code == 403,
+                    "Ordinary member settings update accepted")
+            require(core.patch(members_path, headers=actor_headers, json={"userId": actor_id, "role": "viewer"}).status_code == 403,
+                    "Protected owner role changed")
+            require(core.request("DELETE", members_path, headers=actor_headers, json={"userId": actor_id}).status_code == 403,
+                    "Protected owner removed")
+            promoted = core.patch(members_path, headers=actor_headers, json={"userId": other_id, "role": "admin"})
+            require(promoted.status_code == 200 and promoted.json()["member"]["role"] == "admin",
+                    "Owner could not grant admin")
+            require(core.patch(path, headers=other_headers, json={**settings, "workspaceName": "CI Admin Renamed"}).status_code == 200,
+                    "Admin settings update denied")
+            require(core.request("DELETE", members_path, headers=other_headers, json={"userId": actor_id}).status_code == 403,
+                    "Admin removed owner")
+            require(core.patch(members_path, headers=actor_headers, json={"userId": other_id, "role": "viewer"}).status_code == 200,
+                    "Owner could not demote admin")
+            require(core.patch(path, headers=other_headers, json=settings).status_code == 403,
+                    "Stale admin token retained write permission")
+            require(core.get(members_path, headers=other_headers).status_code == 403,
+                    "Stale admin token retained member-list permission")
+
+            # Two independent callers race the same removal. Only a returned
+            # affected row is success; the second request must fail closed.
+            barrier = Barrier(2)
+
+            def remove_once():
+                with TestClient(create_app()) as concurrent_core:
+                    barrier.wait(timeout=10)
+                    return concurrent_core.request("DELETE", members_path, headers=actor_headers,
+                                                   json={"userId": other_id}).status_code
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = [pool.submit(remove_once) for _ in range(2)]
+                require(sorted(future.result(timeout=30) for future in results) == [200, 403],
+                        "Concurrent removal did not produce exactly one success")
+            remaining = core.get(members_path, headers=actor_headers)
+            require(remaining.status_code == 200 and len(remaining.json()["members"]) == 1
+                    and remaining.json()["members"][0]["user_id"] == actor_id
+                    and remaining.json()["members"][0]["role"] == "owner", "Owner or membership consistency lost")
+            require(core.get(path, headers=other_headers).status_code == 404, "Removed member retained access")
+            audit = supabase.get("/rest/v1/audit_events", headers={"apikey": public_key, **actor_headers},
+                                 params={"select": "event_type", "workspace_id": f"eq.{created_id}"})
+            require(audit.is_success and {"workspace.settings.updated", "organization.settings.updated",
+                    "workspace.member.updated", "workspace.member.removed"}.issubset(
+                        {row["event_type"] for row in audit.json()}), "Mutation audit events missing")
+            os.environ["PYTHON_WORKSPACE_MUTATIONS_ENABLED"] = "false"
+            print("Disposable settings atomicity, role guards, stale authorization, concurrent removal and audit checks passed.")
             os.environ["PYTHON_WORKSPACE_READS_ENABLED"] = "false"
             require(core.get(f"/v1/workspaces/{created_id}", headers=actor_headers).status_code == 404,
                     "Disabled Python detail route accepted")

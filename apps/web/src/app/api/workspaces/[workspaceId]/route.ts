@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { updatePythonWorkspaceSettings } from '@/server/workspaces/python-mutations';
 import { readPythonWorkspaceDetail } from '@/server/workspaces/python-reads';
 import { createSupabaseServerClient } from '@/server/supabase/server';
 type Context = { params: Promise<{ workspaceId: string }> };
@@ -73,6 +74,23 @@ export async function PATCH(request: Request, context: Context) {
       { error: 'Workspace name required' },
       { status: 400 },
     );
+  if (process.env.PYTHON_WORKSPACE_MUTATIONS_ENABLED === 'true') {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (!session || session.user.id !== user.id)
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return updatePythonWorkspaceSettings(
+      process.env.PYTHON_CORE_URL ?? '',
+      session.access_token,
+      workspaceId,
+      {
+        workspaceName: body.workspaceName,
+        organizationName: body.organizationName,
+        organizationSlug: body.organizationSlug,
+      },
+    );
+  }
   const { data: workspace, error: lookupError } = await supabase
     .from('workspaces')
     .select('kind')

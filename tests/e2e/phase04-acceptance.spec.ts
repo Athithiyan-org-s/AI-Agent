@@ -121,6 +121,17 @@ test('two-account invitation, token rotation and membership lifecycle', async ({
   const workspacePath = '/api/workspaces/' + workspaceId;
   const teamPath = '/app/workspaces/' + workspaceId + '/team';
 
+  const renamed = await browserRequest(page, workspacePath, 'PATCH', {
+    workspaceName: 'Phase 04 renamed workspace',
+    organizationName: 'Phase 04 renamed organization',
+    organizationSlug: 'phase04-renamed-' + suffix,
+  });
+  expect(renamed.status).toBe(200);
+  expect(renamed.body.workspaceId).toBe(workspaceId);
+  const settings = await browserRequest(page, workspacePath);
+  expect(settings.body.workspace.name).toBe('Phase 04 renamed workspace');
+  expect(settings.body.organization.slug).toBe('phase04-renamed-' + suffix);
+
   async function seedInvitation() {
     const token = randomBytes(32).toString('base64url');
     const response = await dataRequest('invitations?select=id', 'POST', {

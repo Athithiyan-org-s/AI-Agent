@@ -371,6 +371,74 @@
             }
           }
         }
+      },
+      "patch": {
+        "summary": "Patch Workspace Settings",
+        "operationId": "patch_workspace_settings_v1_workspaces__workspace_id__patch",
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "workspaceName": {
+                    "type": "string",
+                    "title": "Workspacename"
+                  },
+                  "organizationName": {
+                    "type": "string",
+                    "title": "Organizationname"
+                  },
+                  "organizationSlug": {
+                    "type": "string",
+                    "title": "Organizationslug"
+                  }
+                },
+                "type": "object",
+                "required": ["workspaceName"],
+                "title": "WorkspaceSettingsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/workspaces/{workspace_id}/members": {
@@ -400,6 +468,131 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MembersResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Patch Workspace Member",
+        "operationId": "patch_workspace_member_v1_workspaces__workspace_id__members_patch",
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "userId": {
+                    "type": "string",
+                    "title": "Userid"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": ["admin", "manager", "member", "viewer"],
+                    "title": "Role"
+                  }
+                },
+                "type": "object",
+                "required": ["userId", "role"],
+                "title": "MemberRoleBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberUpdatedResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete Workspace Member",
+        "operationId": "delete_workspace_member_v1_workspaces__workspace_id__members_delete",
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "userId": {
+                    "type": "string",
+                    "title": "Userid"
+                  }
+                },
+                "type": "object",
+                "required": ["userId"],
+                "title": "MemberRemovalBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberRemovedResponse"
                 }
               }
             }
@@ -764,6 +957,18 @@
         "title": "HTTPValidationError"
       },
       "JsonValue": {},
+      "MemberRemovedResponse": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true,
+            "title": "Ok"
+          }
+        },
+        "type": "object",
+        "required": ["ok"],
+        "title": "MemberRemovedResponse"
+      },
       "MemberSummary": {
         "properties": {
           "id": {
@@ -801,6 +1006,16 @@
         "type": "object",
         "required": ["id", "user_id", "role", "status", "joined_at"],
         "title": "MemberSummary"
+      },
+      "MemberUpdatedResponse": {
+        "properties": {
+          "member": {
+            "$ref": "#/components/schemas/UpdatedWorkspaceMember"
+          }
+        },
+        "type": "object",
+        "required": ["member"],
+        "title": "MemberUpdatedResponse"
       },
       "MembersResponse": {
         "properties": {
@@ -1158,6 +1373,66 @@
         "type": "object",
         "required": ["profile"],
         "title": "UpdatedProfileResponse"
+      },
+      "UpdatedWorkspaceMember": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "role": {
+            "type": "string",
+            "enum": ["owner", "admin", "manager", "member", "viewer"],
+            "title": "Role"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["active", "pending", "suspended", "revoked"],
+            "title": "Status"
+          },
+          "joined_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Joined At"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "role",
+          "status",
+          "joined_at",
+          "workspace_id",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "UpdatedWorkspaceMember"
       },
       "ValidationError": {
         "properties": {
