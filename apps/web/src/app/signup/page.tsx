@@ -33,7 +33,6 @@ export default function Signup() {
 
   useEffect(() => setHydrated(true), []);
 
-
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setError('');
