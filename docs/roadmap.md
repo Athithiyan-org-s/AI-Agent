@@ -126,3 +126,7 @@ The reconciled scoped runtime candidate passed all seven exact-head CI
 workflows. The next draft adds a private, default-off claim-bound Gemini
 Vault broker; see the [consolidated report](PHASE06_CONSOLIDATED_IMPLEMENTATION.md).
 No live inference or hosted credential provisioning is authorized.
+
+The claim-bound runtime broker passed Python and disposable database
+CI. See the [streaming integration follow-up](PHASE06_CONSOLIDATED_IMPLEMENTATION.md)
+for the new mock-only Gemini wire pipeline and remaining live gates.

@@ -134,3 +134,8 @@ Phase 06 runtime credential broker candidate: private Gemini-only atomic
 claim and Vault release, short leases, redacted audit, separate default-off
 SQL connector. Prior integrated CI is green; new database tests and full
 CI remain required. Live inference remains disabled.
+
+Phase 06 claim-bound Gemini streaming candidate: scoped reserve,
+atomic credential claim, bounded HTTP/SSE lifecycle with lease and
+cancellation, conservative unknown-cost accounting. Mock transport
+only; production dispatch remains disabled pending separate acceptance.

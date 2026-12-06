@@ -324,3 +324,52 @@ fresh disposable CI. Real dedicated-login/TLS connectivity, operator
 grant, trusted billing provenance, provider-side restrictions, final
 transport orchestration and external cost reconciliation remain release
 gates. No hosted migration or secret retrieval has occurred.
+
+## Claim-bound Gemini streaming pipeline
+
+The preceding broker candidate `b08dcc526d336282eb76f977b72f6ee038e58abb`
+passed Python Core CI and Database CI (334 pgTAP assertions).
+Application push CI passed; the PR application run failed one browser
+test in Help & Support navigation (25 passed, 1 failed). The
+`8b05d9da7fd63f26e2ad74634386a1bed828bd59` migration base advanced with
+Model Hub and durable workers, and all seven base workflows passed.
+Reconciled the overlapping environment and Docker packaging files,
+preserved both implementations, and did not weaken the browser test.
+
+The next isolated pipeline in gemini_runtime.py exercises the entire
+Gemini-specific sequence against trusted fixtures: validate pinned
+model and tenant, select the healthy eligible route, derive the
+conservative token ceiling, reserve scoped quotas, recheck evidence,
+invoke the atomic claim-bound broker once, parse bounded HTTP SSE,
+and record unknown-cost settlement. The wire request is fixed to the
+Gemini HTTPS endpoint and API-key header, with redirects and environment
+proxies disabled. Cancellation and monotonic deadline span header wait
+and response body; the remaining credential lease caps the deadline,
+and stream events recheck lease expiry. No HTTP retry, legacy claim,
+catalog-key fallback or automatic quota refund is used. Denied or
+uncertain claims are left for durable expiry; a known claim can be
+cancelled conservatively on interrupted execution. No response text is
+released while monetary cost remains unknown, even if a test backend
+incorrectly reports settled. Redacted timing, token and reconciliation
+metrics reuse the existing rehearsal result type.
+
+The public entry requires exactly HTTPX MockTransport and an injected
+fixture query. It does not use the real database connector, a production
+HTTP transport, a browser API or worker startup hook. The actual live
+dispatch gate remains closed. Gemini billing attestations are not
+automated provider billing verification. Remaining release work:
+independent billing provenance and provider-side controls, trusted
+token estimation and live health, audited deployment configuration,
+production dispatch authorization and external cost reconciliation.
+The one-shot broker does not revoke a key already held in process.
+
+Both source and test files passed local syntax compilation and were
+verified by exact Git blob hashes. Four isolated checks of the actual
+cancellation helper passed: success, timeout cleanup, cancellation
+cleanup and pre-cancellation denial. The 22 authored integration
+cases exercise the real repository contracts and decoders in CI; full
+local integration could not be run because the authenticated repository
+is available through the GitHub connector rather than a local clone.
+All new exact-head checks must pass before acceptance.
+No hosted database changes, real credentials, network inference,
+deployment or merge into the integration branch were performed.
