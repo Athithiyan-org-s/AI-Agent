@@ -123,6 +123,14 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Formatting and whitespace
         run: pnpm format && git diff --check
+      - name: Show Phase 06 formatting diff
+        if: >-
+          failure() &&
+          github.event_name == 'push' &&
+          github.ref == 'refs/heads/feat/phase06-provider-gateway'
+        run: |
+          pnpm exec prettier --write apps/web/src/server/ai/catalog.test.ts apps/web/src/server/ai/direct-catalog.ts apps/web/src/server/ai/stream.ts apps/web/src/server/ai/stream.test.ts
+          git diff -- apps/web/src/server/ai/catalog.test.ts apps/web/src/server/ai/direct-catalog.ts apps/web/src/server/ai/stream.ts apps/web/src/server/ai/stream.test.ts
       - name: Lint
         run: pnpm lint
       - name: Type-check

@@ -170,3 +170,38 @@ binding and quota schema changes are reviewed. All direct entries remain
 unknown, freeEligible=false, and verifiedHostedFree=0. No live provider
 calls, credential setup, paid inference, new dependency or hosted migration
 occurred. Mocked adapter/route tests must pass exact-head CI.
+
+## Fifth implementation slice — bounded text stream decoding
+
+Direct Gemini/Groq discovery already existed on commit `3da4203` when this
+operation started; it was preserved rather than duplicated. The earlier
+registry head passed migration replay, lint, 99 pgTAP assertions and
+generated database typechecking. Direct-adapter Application CI flagged two
+formatting files; correct the source and use a branch-scoped formatter
+diagnostic to obtain the actual diff if it remains blocked. This diagnostic
+does not weaken the original format gate, expose secrets, or commit changes
+from a workflow. Retire it after the formatting failures are resolved.
+
+The new `apps/web/src/server/ai/stream.ts` is a text-only decoder for a
+supplied OpenAI-compatible SSE response. It handles fragmented UTF-8,
+LF/CRLF/CR, keepalive comments, text deltas, normalized optional token
+usage, bounded response/frame/event counts, a 30-second local deadline
+and caller cancellation. It emits a finish only with both a supported
+finish reason and a [DONE] terminator. Malformed, truncated, tool-call and
+mid-stream error chunks fail with stable codes; no raw upstream error
+details are returned. Reported nonzero/malformed cost fails the stream,
+but this cannot undo a charge and missing cost never proves free access.
+
+Reference: [OpenRouter streaming](https://learn.openrouter.ai/courses/first-request/stream-it)
+and [Groq text generation](https://console.groq.com/docs/text-chat),
+reviewed 2026-12-06. Gemini's distinct streaming format is not covered.
+
+A standalone strict TypeScript compile and 14 synthetic stream scenarios
+passed locally. Equivalent Vitest cases are committed. Exact-head full
+CI remains required. The decoder accepts no URL, key, provider transport
+or request payload. It is not connected to a user-facing inference route.
+Provider cancellation support, credential/account binding, live free-only
+evidence, durable usage reconciliation and direct-provider registry
+persistence remain outstanding; no execution authorization is enabled.
+Phase 04/05 browser acceptance also remains open. No provider request,
+paid call, hosted data change, merge or deployment was performed.

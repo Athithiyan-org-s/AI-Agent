@@ -44,9 +44,9 @@ describe('provider catalog policy', () => {
     expect(catalog.totalDiscovered).toBe(3);
     expect(catalog.zeroPriceCandidates).toBe(1);
     expect(catalog.verifiedHostedFree).toBe(0);
-    const candidate = catalog.models.find((entry) => {
-      return entry.catalogZeroPriceCandidate;
-    })!;
+    const candidate = catalog.models.find(
+      (entry) => entry.catalogZeroPriceCandidate,
+    )!;
     expect(candidate.accessClass).toBe('unknown');
     expect(candidate.freeEligible).toBe(false);
     expect(authorizeCatalogInference(candidate)).toEqual({
@@ -142,9 +142,8 @@ describe('provider adapter and cache', () => {
       new Response('private upstream content', { status: 429 }),
     );
     const adapter = createOpenRouterCatalogAdapter(transport);
-    await expect(adapter.discover()).rejects.toThrow(
-      'Provider catalog unavailable',
-    );
+    const result = adapter.discover();
+    await expect(result).rejects.toThrow('Provider catalog unavailable');
   });
 
   it('rejects oversized response bodies', async () => {
@@ -174,9 +173,8 @@ describe('provider adapter and cache', () => {
     vi.advanceTimersByTime(60_001);
     discover.mockRejectedValueOnce(new Error('offline'));
     await expect(service.discover()).rejects.toThrow('offline');
-    await expect(service.discover()).resolves.toMatchObject({
-      totalDiscovered: 1,
-    });
+    const refreshed = await service.discover();
+    expect(refreshed.totalDiscovered).toBe(1);
     expect(discover).toHaveBeenCalledTimes(3);
   });
 });

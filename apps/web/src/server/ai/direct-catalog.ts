@@ -14,7 +14,10 @@ const MAX_PAGES = 10;
 
 const tokenLimit = z.number().int().positive().nullish();
 const geminiModel = z.object({
-  name: z.string().max(200).regex(/^models\/[a-zA-Z0-9._-]+$/),
+  name: z
+    .string()
+    .max(200)
+    .regex(/^models\/[a-zA-Z0-9._-]+$/),
   displayName: z.string().trim().min(1).max(200).optional(),
   inputTokenLimit: tokenLimit,
   outputTokenLimit: tokenLimit,
@@ -24,7 +27,11 @@ const geminiModel = z.object({
     .optional(),
 });
 const groqModel = z.object({
-  id: z.string().min(1).max(200).regex(/^[a-zA-Z0-9._:/-]+$/),
+  id: z
+    .string()
+    .min(1)
+    .max(200)
+    .regex(/^[a-zA-Z0-9._:/-]+$/),
   active: z.boolean().optional(),
   context_window: tokenLimit,
   max_completion_tokens: tokenLimit,
@@ -156,9 +163,8 @@ async function discoverGemini(
         discoveredAt,
       );
       // Methods are reported, not translated into unverified modalities.
-      entry.reportedMethods = [
-        ...new Set(value.supportedGenerationMethods ?? []),
-      ];
+      const methods = value.supportedGenerationMethods ?? [];
+      entry.reportedMethods = [...new Set(methods)];
       entry.inputTokenLimit = value.inputTokenLimit ?? null;
       entry.outputTokenLimit = value.outputTokenLimit ?? null;
       models.push(entry);
