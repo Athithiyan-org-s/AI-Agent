@@ -1,4 +1,8 @@
 import Link from 'next/link';
+import { cookies } from 'next/headers';
+import { createSupabaseServerClient } from '@/server/supabase/server';
+import { offlineUiEnabled } from '@/server/ai/python-offline';
+import OfflineWorkspace from '@/components/app-shell/offline-workspace';
 import { navigationItems } from '@/components/app-shell/routes';
 
 export default async function ModulePlaceholder({
@@ -7,6 +11,18 @@ export default async function ModulePlaceholder({
   params: Promise<{ module: string }>;
 }) {
   const { module } = await params;
+  if ((module === 'chat' || module === 'compare') && offlineUiEnabled()) {
+    const supabase = await createSupabaseServerClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user?.email_confirmed_at) return null;
+    const { data: memberships, error } = await supabase.from('workspace_members').select('workspace_id,role')
+      .eq('user_id',user.id).eq('status','active').order('workspace_id');
+    const store=await cookies();
+    const active=store.get('active-workspace')?.value;
+    const member=memberships?.find((m)=>m.workspace_id===active)??memberships?.[0];
+    if(error||!member||member.role==='viewer')return <p role="alert">An active writable workspace is required.</p>;
+    return <OfflineWorkspace key={member.workspace_id+module} workspaceId={member.workspace_id} compare={module==='compare'}/>;
+  }
   const route = '/app/' + module;
   const item = navigationItems.find((entry) => entry.href === route);
   const title =

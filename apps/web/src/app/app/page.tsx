@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
+import { OrganizationActivity } from '@/components/app-shell/organization-activity';
+import { WorkspaceUsage } from '@/components/app-shell/workspace-usage';
 import { createSupabaseServerClient } from '@/server/supabase/server';
 import {
   loadPythonDashboard,
@@ -174,9 +176,30 @@ export default async function Dashboard() {
             </article>
             <article className="dashboard-card">
               <h3>Model availability and usage</h3>
-              <p>Verified catalog and usage summaries are not available yet.</p>
+              <Link href="/app/models">Browse models</Link>
+              <p>
+                {process.env.PYTHON_USAGE_READS_ENABLED === 'true'
+                  ? 'Usage is reported separately below. Model availability remains unverified.'
+                  : 'Verified catalog and usage summaries are not available yet.'}
+              </p>
             </article>
           </div>
+          {process.env.PYTHON_ORG_ACTIVITY_READS_ENABLED === 'true' &&
+            summary.organization &&
+            summary.workspace &&
+            summary.recent_activity !== null && (
+              <OrganizationActivity
+                key={summary.workspace.id}
+                organizationId={summary.organization.id}
+                workspaceId={summary.workspace.id}
+                initialFrom={new Date(Date.now() - 7 * 86400000)
+                  .toISOString()
+                  .slice(0, 10)}
+                initialTo={new Date(Date.now() + 86400000)
+                  .toISOString()
+                  .slice(0, 10)}
+              />
+            )}
           <article className="dashboard-card">
             <h3>Recent activity</h3>
             {summary.recent_activity === null ? (
@@ -196,6 +219,26 @@ export default async function Dashboard() {
               </ul>
             )}
           </article>
+        </section>
+      )}
+
+      {process.env.PYTHON_USAGE_READS_ENABLED === 'true' && workspace && (
+        <section className="dashboard-section" aria-label="Usage reporting">
+          {role === 'owner' || role === 'admin' ? (
+            <WorkspaceUsage
+              key={workspace.id}
+              workspaceId={workspace.id}
+              organizationId={summary?.organization?.id}
+              initialFrom={new Date(Date.now() - 7 * 86400000)
+                .toISOString()
+                .slice(0, 10)}
+              initialTo={new Date(Date.now() + 86400000)
+                .toISOString()
+                .slice(0, 10)}
+            />
+          ) : (
+            <p>Usage requires an owner or administrator.</p>
+          )}
         </section>
       )}
 

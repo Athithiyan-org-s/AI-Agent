@@ -9,7 +9,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from execution_policy import AccountEvidence, ModelEvidence, evaluate_eligibility
-from provider_contracts import CredentialReference, ExecutionRequest, ModelCapabilities, ModelReference, SafeTokenCount, supports_text_request
+from provider_contracts import CredentialReference, ExecutionRequest, ModelCapabilities, ModelReference, SafeTokenCount
 from provider_retry import FailureAdvice
 
 MAX_CANDIDATES = 128
@@ -74,9 +74,15 @@ def _aware(value: datetime) -> bool:
 
 
 def _compatible(candidate: RouteCandidate, request: ExecutionRequest) -> bool:
-    return supports_text_request(
-        candidate.capabilities, candidate.context_window, candidate.input_tokens_upper_bound,
-        request.max_output_tokens,
+    caps = candidate.capabilities
+    return (
+        caps.text_input is True and caps.text_output is True and caps.streaming is True
+        and caps.output_token_limit is not None
+        and caps.output_token_limit >= request.max_output_tokens
+        and candidate.context_window is not None
+        and candidate.input_tokens_upper_bound is not None
+        and candidate.input_tokens_upper_bound > 0
+        and candidate.input_tokens_upper_bound + request.max_output_tokens <= candidate.context_window
     )
 
 

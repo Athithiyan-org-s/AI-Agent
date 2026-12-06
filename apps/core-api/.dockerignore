@@ -11,7 +11,6 @@
 !gemini_catalog.py
 !provider_contracts.py
 !provider_gateway.py
-!model_comparison.py
 !provider_stream.py
 !execution_policy.py
 !model_hub.py
@@ -19,3 +18,15 @@
 !provider_retry.py
 !provider_routing.py
 !provider_health.py
+!provider_health_store.py
+!provider_runtime.py
+!deepseek_catalog.py
+!catalog_vault.py
+!organization_activity.py
+!usage.py
+!model_hub_api.py
+!durable_worker.py
+!offline_api.py
+!offline_contracts.py
+!offline_handlers.py
+!model_comparison.py
