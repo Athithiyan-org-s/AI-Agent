@@ -27,3 +27,18 @@ open. Reconcile with Develop and run hosted checks before requesting merge.
 The new public branch push was blocked by automatic approval review. The
 existing #47 remains the source draft; the requested migration draft into
 Develop awaits publication approval.
+
+## Publication and dependency follow-up
+
+Draft [PR #49](https://github.com/Athithiyan-org-s/AI-Agent/pull/49) published
+checkpoint 5ec5b03, whose tree equals local a9c17c6. The pinned Python audit
+found 16 advisories across anyio, certifi, pytest and Starlette. The updated
+pins also move FastAPI to a release compatible with the fixed Starlette.
+A fresh Python 3.13 environment passed all 62 tests, including OpenAPI
+drift detection. pip-audit reported zero known findings in the new 22-package
+closure. The TestClient emits an httpx deprecation warning. Re-run hosted
+Auth/RLS and container verification before accepting the dependency update.
+
+The checkpoint web lockfile matches Develop. pnpm audit reported 7 critical,
+23 high, 26 moderate and 3 low findings. These are dependency advisories.
+Application-specific reachability and upgrade verification are separate gates.
