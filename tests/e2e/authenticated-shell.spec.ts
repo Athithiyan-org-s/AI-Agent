@@ -128,6 +128,16 @@ test.describe('authenticated Phase 05 shell', () => {
     const details = page.getByRole('region', { name: 'Model details' });
     await expect(details.getByText('fixture/hub-alpha:free')).toBeVisible();
     await expect(details.getByText('Execution is disabled.')).toBeVisible();
+    if (process.env.PYTHON_MODEL_HUB_PREFERENCES_ENABLED === 'true') {
+      await expect(page.getByRole('button', { name: 'Open recent openrouter / fixture/hub-alpha:free' })).toBeVisible();
+      await page.getByRole('button', { name: 'Save current model as favorite' }).click();
+      await expect(page.getByRole('button', { name: 'Open favorite openrouter / fixture/hub-alpha:free' })).toBeVisible();
+      await page.reload();
+      await page.getByRole('button', { name: 'Open favorite openrouter / fixture/hub-alpha:free' }).click();
+      await expect(details.getByText('fixture/hub-alpha:free')).toBeVisible();
+      await page.getByRole('button', { name: 'Remove current favorite' }).click();
+      await expect(page.getByRole('button', { name: 'Open favorite openrouter / fixture/hub-alpha:free' })).toHaveCount(0);
+    }
     await page.getByRole('button', { name: 'Close details' }).click();
     await page.getByLabel('Catalog filter').selectOption('all');
     await page.getByLabel('Search models').fill('beta');

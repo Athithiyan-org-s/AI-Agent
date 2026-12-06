@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic';
 
 export default function ModelsPage() {
   return process.env.PYTHON_MODEL_HUB_ENABLED === 'true' ? (
-    <ModelHubClient />
+    <ModelHubClient preferencesEnabled={process.env.PYTHON_MODEL_HUB_PREFERENCES_ENABLED === 'true'} />
   ) : (
     <ModelsPreview />
   );

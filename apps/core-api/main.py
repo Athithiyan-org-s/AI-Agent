@@ -18,7 +18,8 @@ from pydantic import BaseModel, JsonValue, ValidationError
 from dashboard import DashboardSummary, read_dashboard_summary
 from offline_api import install_offline_routes
 from model_hub import ModelHubError, ModelQuery
-from model_hub_api import HubDetail, HubPage, catalog_detail, catalog_page, hub_http_error
+from model_hub_api import (HubDetail, HubPage, HubPreferences, PreferenceBody, PreferenceCommand,
+    catalog_detail, catalog_page, hub_http_error, model_preferences)
 from openrouter_catalog import Modality
 from provider_contracts import HostedProvider
 from usage import UsageSummary, read_workspace_usage
@@ -409,6 +410,40 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
             raise hub_http_error(error) from None
         except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
             raise HTTPException(503, "Catalog unavailable") from None
+
+    def require_hub_preferences():
+        if (os.getenv("PYTHON_MODEL_HUB_ENABLED") != "true"
+                or os.getenv("PYTHON_MODEL_HUB_PREFERENCES_ENABLED") != "true"):
+            raise HTTPException(404, "NOT_FOUND")
+
+    @app.get("/v1/models/preferences", response_model=HubPreferences)
+    async def read_hub_preferences(authorization: BearerHeader, request: Request):
+        require_hub_preferences()
+        if request.query_params:
+            raise HTTPException(400, "Invalid query")
+        origin, headers = credentials(authorization)
+        try:
+            async with asyncio.timeout(10), client(origin) as upstream:
+                return await model_preferences(upstream, headers)
+        except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(503, "Preferences unavailable") from None
+
+    @app.post("/v1/models/preferences", response_model=HubPreferences,
+              openapi_extra=mutation_body_schema(PreferenceBody))
+    async def update_hub_preferences(authorization: BearerHeader, request: Request):
+        require_hub_preferences()
+        if request.query_params:
+            raise HTTPException(400, "Invalid query")
+        origin, headers = credentials(authorization)
+        try:
+            command = PreferenceCommand.model_validate(await read_object(request))
+        except ValidationError:
+            raise HTTPException(400, "Invalid preference") from None
+        try:
+            async with asyncio.timeout(10), client(origin) as upstream:
+                return await model_preferences(upstream, headers, command)
+        except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(503, "Preferences unavailable; reload before retrying") from None
 
     install_offline_routes(app, credentials, authenticated_user, client)
     return app

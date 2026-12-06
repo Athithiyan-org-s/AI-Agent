@@ -61,7 +61,7 @@ def main():
             require(logged.is_success, "Disposable user login failed")
             token_headers.append({"Authorization": "Bearer " + logged.json()["access_token"]})
         # No provider keys, service key, or production transport in the core process.
-        env = {**os.environ, "PYTHON_MODEL_HUB_ENABLED": "true"}
+        env = {**os.environ, "PYTHON_MODEL_HUB_ENABLED": "true", "PYTHON_MODEL_HUB_PREFERENCES_ENABLED": "true"}
         env.pop("CORE_TEST_SERVICE_KEY", None)
         with subprocess.Popen([sys.executable, "-m", "uvicorn", "main:app", "--host", "127.0.0.1",
                                "--port", "8002", "--no-access-log"],
@@ -79,6 +79,31 @@ def main():
                         time.sleep(0.25)
                     require(api.get("/ready").status_code == 200, "Hub core not ready")
                     require(api.get("/v1/models").status_code == 401, "Anonymous Hub access")
+                    prefs = "/v1/models/preferences"
+                    command = {"providerId": "groq", "modelId": "fixture/hub-direct"}
+                    require(api.get(prefs).status_code == 401, "Anonymous preferences access")
+                    require(api.get(prefs, headers=token_headers[0]).json() == {"favorites": [], "recent": []},
+                            "Initial preferences not empty")
+                    save = api.post(prefs, headers=token_headers[0],
+                                    json={**command, "action": "favorite", "favorite": True})
+                    require(save.status_code == 200 and save.json()["favorites"] == [command], "Favorite save failed")
+                    view = api.post(prefs, headers=token_headers[0], json={**command, "action": "view"})
+                    require(view.status_code == 200 and view.json()["recent"][0]["modelId"] == command["modelId"],
+                            "Recent view failed")
+                    require(api.get(prefs, headers=token_headers[1]).json() == {"favorites": [], "recent": []},
+                            "Cross-account preference leak")
+                    require(api.post(prefs, headers=token_headers[1],
+                                     json={**command, "action": "favorite", "favorite": True, "actor_id": "forged"}).status_code == 400,
+                            "Forged actor accepted")
+                    require(api.post(prefs, headers=token_headers[0],
+                                     json={**command, "modelId": "missing", "action": "view"}).status_code == 400,
+                            "Unknown model accepted")
+                    saved = api.get(prefs, headers=token_headers[0]).json()
+                    require(saved["favorites"] == [command] and len(saved["recent"]) == 1, "Preferences not persisted")
+                    removed = api.post(prefs, headers=token_headers[0],
+                                       json={**command, "action": "favorite", "favorite": False})
+                    require(removed.status_code == 200 and removed.json()["favorites"] == []
+                            and len(removed.json()["recent"]) == 1, "Favorite removal lost history")
                     filters = {"provider": "groq", "candidates_only": "false", "search": "direct"}
                     for headers in token_headers:
                         result = api.get("/v1/models", headers=headers, params=filters)
