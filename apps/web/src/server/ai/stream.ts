@@ -42,11 +42,7 @@ function record(value: unknown): Record<string, unknown> {
 
 function tokenCount(value: unknown): number | null {
   if (value === null || value === undefined) return null;
-  if (
-    typeof value !== 'number' ||
-    !Number.isSafeInteger(value) ||
-    value < 0
-  ) {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
     throw new ProviderStreamError('PROVIDER_STREAM_INVALID');
   }
   return value;

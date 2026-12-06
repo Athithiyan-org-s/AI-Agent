@@ -68,7 +68,10 @@ describe('text-only provider stream decoder', () => {
     const cases = [
       [text + done, 'PROVIDER_STREAM_TRUNCATED'],
       [text + finish, 'PROVIDER_STREAM_TRUNCATED'],
-      [text + frame({ error: { message: 'private' } }), 'PROVIDER_STREAM_FAILED'],
+      [
+        text + frame({ error: { message: 'private' } }),
+        'PROVIDER_STREAM_FAILED',
+      ],
       ['data: nonsense\n\n', 'PROVIDER_STREAM_INVALID'],
       [
         frame({ choices: [{ delta: { tool_calls: [{}] } }] }),
