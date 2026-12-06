@@ -167,3 +167,21 @@ The subsequent run 47593159976 stopped on formatting in the shell. The
 space separators are now part of the corresponding text nodes, rather
 than standalone JSX whitespace. The visible words, ARIA names, inert
 behavior and regression assertions are unchanged; CI must verify them.
+
+## Downstream accessibility scan readiness
+
+PR #45 passed its synchronized push and pull-request Application and Database
+CI. In subsequent runs 47593853936 (PR #46) and 47593877062 (PR #47), 20 of 21
+browser tests passed; both failed the axe page-has-heading-one rule on
+profile-dark. The shell supplies an unconditional route-level h1, and the
+same source trees previously passed all 21 browser tests. This is consistent
+with an audit starting before the streamed layout and profile have loaded,
+not yet proof of a deterministic accessibility defect. The candidate waits
+for the profile URL, hydrated shell, visible page heading, loaded form,
+correct theme and visible dialogs before auditing each intended state. No
+axe rules, tags, assertions or test cases are disabled; no arbitrary sleeps
+or retries are added. Fresh full CI must confirm the remediation.
+
+PR #45 remains unchanged with its passing checks. Hosted Phase 04/05
+acceptance and approval requirements remain outstanding. No merge or
+deployment is authorized.
