@@ -41,21 +41,6 @@ jobs:
         uses: supabase/setup-cli@v3
         with:
           version: v2.stable
-      - name: Generate disposable agent runtime migration
-        if: github.head_ref == 'feat/polyglot-agent-runtime' || github.ref == 'refs/heads/feat/polyglot-agent-runtime'
-        run: |
-          test "${RUNNER_ENVIRONMENT:-}" = github-hosted
-          supabase migration new offline_agent_runtime
-          generated="$(find supabase/migrations -name '*_offline_agent_runtime.sql' -print)"
-          test -n "$generated"
-          cp supabase/staging/offline_agent_runtime.sql "$generated"
-      - name: Preserve generated agent runtime migration
-        if: github.head_ref == 'feat/polyglot-agent-runtime' || github.ref == 'refs/heads/feat/polyglot-agent-runtime'
-        uses: actions/upload-artifact@v4
-        with:
-          name: offline-agent-runtime-migration
-          path: supabase/migrations/*_offline_agent_runtime.sql
-          if-no-files-found: error
       - name: Test disposable Supabase cleanup policy
         run: bash .github/scripts/test-stop-ci-supabase.sh
       - name: Start required local Supabase services
