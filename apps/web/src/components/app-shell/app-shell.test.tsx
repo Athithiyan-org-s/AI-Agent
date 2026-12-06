@@ -7,6 +7,7 @@ import {
   within,
 } from '@testing-library/react';
 import { AppShell } from './app-shell';
+import AccountSettings from '@/app/app/account-settings/page';
 
 const { push, pathname } = vi.hoisted(() => ({
   push: vi.fn(),
@@ -457,6 +458,47 @@ describe('authenticated application shell', () => {
     );
     fireEvent.keyDown(input, { key: 'ArrowDown' });
     expect(options[0].getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('renders real account controls and synchronizes appearance with the shell', () => {
+    pathname.current = '/app/account-settings';
+    render(
+      <AppShell userEmail="demo@example.test">
+        <AccountSettings />
+      </AppShell>,
+    );
+    const main = within(screen.getByRole('main'));
+    expect(
+      main.getByRole('heading', { name: 'Manage your account' }),
+    ).toBeVisible();
+    expect(main.getByText('demo@example.test')).toBeVisible();
+    expect(main.getByText('Verified email')).toBeVisible();
+    expect(main.getByRole('link', { name: 'Edit profile' })).toHaveAttribute(
+      'href',
+      '/app/profile',
+    );
+    expect(
+      main.getByRole('link', { name: 'Request a password reset' }),
+    ).toHaveAttribute('href', '/forgot-password');
+    expect(
+      main.getByRole('link', { name: 'Manage workspaces' }),
+    ).toHaveAttribute('href', '/app/workspaces');
+    const form = main.getByRole('button', { name: 'Sign out' }).closest('form');
+    expect(form).toHaveAttribute('action', '/auth/signout');
+    expect(form).toHaveAttribute('method', 'post');
+
+    fireEvent.change(main.getByLabelText('Appearance theme'), {
+      target: { value: 'dark' },
+    });
+    expect(screen.getByLabelText('Theme')).toHaveValue('dark');
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(localStorage.getItem('ai-platform-theme')).toBe('dark');
+
+    fireEvent.change(screen.getByLabelText('Theme'), {
+      target: { value: 'light' },
+    });
+    expect(main.getByLabelText('Appearance theme')).toHaveValue('light');
+    expect(document.documentElement.dataset.theme).toBe('light');
   });
 
   it('theme preference is selectable and persisted', () => {
