@@ -557,6 +557,18 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: Json;
       };
+      read_ai_workspace_usage: {
+        Args: {
+          p_before_id: string;
+          p_before_reserved_at: string;
+          p_from: string;
+          p_limit: number;
+          p_organization_id: string;
+          p_to: string;
+          p_workspace_id: string;
+        };
+        Returns: Json;
+      };
       reject_workspace_invitation: {
         Args: { invitation_token: string };
         Returns: string;
