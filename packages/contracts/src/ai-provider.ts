@@ -51,3 +51,24 @@ export type AiAccessClass = z.infer<typeof aiAccessClassSchema>;
 export type AiModality = z.infer<typeof aiModalitySchema>;
 export type AiModel = z.infer<typeof aiModelSchema>;
 export type AiCatalog = z.infer<typeof aiCatalogSchema>;
+
+export const directProviderIdSchema = z.enum(['gemini', 'groq']);
+
+export const directAiModelSchema = aiModelSchema.extend({
+  providerId: directProviderIdSchema,
+  accessClass: z.literal('unknown'),
+  catalogZeroPriceCandidate: z.literal(false),
+  reportedMethods: z.array(z.string().min(1).max(80)).max(32),
+  inputTokenLimit: z.number().int().positive().nullable(),
+  outputTokenLimit: z.number().int().positive().nullable(),
+});
+
+export const directAiCatalogSchema = aiCatalogSchema.extend({
+  providerId: directProviderIdSchema,
+  zeroPriceCandidates: z.literal(0),
+  models: z.array(directAiModelSchema).max(2000),
+});
+
+export type DirectProviderId = z.infer<typeof directProviderIdSchema>;
+export type DirectAiModel = z.infer<typeof directAiModelSchema>;
+export type DirectAiCatalog = z.infer<typeof directAiCatalogSchema>;

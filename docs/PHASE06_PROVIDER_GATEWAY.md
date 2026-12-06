@@ -122,3 +122,51 @@ regenerates and typechecks the full schema, which remains to be reconciled
 with the repository. No hosted mutation, credential change or scheduler
 creation occurred. Full upstream response validation, retention, actual
 account verification, concurrency acceptance and direct adapters are pending.
+
+## Fourth implementation slice — direct Gemini and Groq discovery
+
+Database CI run [47589159644](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47589159644)
+passed migration replay, lint, 99 pgTAP assertions (75 existing + 24 registry),
+generated database typechecking and cleanup on commit `08c5327`. Application CI
+stopped on one catalog-test formatting warning. This slice simplifies that test
+without removing any pricing cases.
+
+Direct discovery adds separate normalized catalog contracts and fixed-origin
+GET adapters for Gemini and Groq, using the existing catalog adapter interface
+and bounded body reader. Gemini supports a bounded paginated list with
+repeated-token rejection; Groq preserves reported model IDs and token limits
+and excludes explicitly inactive records. Reported methods and limits are
+metadata, not inferred modalities, commercial permissions or proof of free
+access. No model is executable. Duplicate IDs are excluded, response and
+runtime limits are bounded, credentials are sent only to the designated
+provider header, redirects are rejected and errors are normalized.
+
+Reviewed official documentation on 2026-12-06:
+
+- [Gemini models API](https://ai.google.dev/api/models) and
+  [API key security](https://ai.google.dev/gemini-api/docs/api-key).
+- [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing): free access
+  varies by model and free-tier content may be used for product improvement.
+- [Groq models API](https://console.groq.com/docs/models),
+  [rate limits](https://console.groq.com/docs/rate-limits) and
+  [billing FAQs](https://console.groq.com/docs/billing-faqs): organization
+  limits and plan status must be verified separately.
+
+Only an explicitly opted-in trusted operator can call
+`POST /api/internal/ai/catalog/direct?provider=gemini` or
+`?provider=groq`. Keep `AI_DIRECT_DISCOVERY_ENABLED=false` by default.
+The route requires the existing dedicated catalog refresh Bearer secret,
+and loads only the selected provider key from approved server-side
+configuration (`GOOGLE_GENERATIVE_AI_API_KEY` or `GROQ_API_KEY`).
+No caller-supplied key, URL, prompt, generation parameter or tenant data is
+accepted. Do not enable the flag or configure real keys without verifying
+account tier, billing, terms, data handling and credential restrictions.
+Do not send keys in chats, source or public CI.
+
+Direct account catalogs remain operator-only and are not persisted in the
+OpenRouter-specific registry or surfaced in the workspace catalog. That
+separation is deliberate until multi-provider evidence, account/credential
+binding and quota schema changes are reviewed. All direct entries remain
+unknown, freeEligible=false, and verifiedHostedFree=0. No live provider
+calls, credential setup, paid inference, new dependency or hosted migration
+occurred. Mocked adapter/route tests must pass exact-head CI.

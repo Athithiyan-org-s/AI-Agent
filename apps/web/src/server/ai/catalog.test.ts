@@ -55,18 +55,21 @@ describe('provider catalog policy', () => {
     });
   });
 
-  it.each([
-    ['missing', { prompt: '0' }],
-    ['negative', { prompt: '-1', completion: '-1' }],
-    ['blank', { prompt: '', completion: '0' }],
-    ['non-string', { prompt: 0, completion: '0' }],
-    ['additional fee', { prompt: '0', completion: '0', request: '0.01' }],
-    ['overrides', { prompt: '0', completion: '0', overrides: [] }],
-    ['tiny nonzero', { prompt: '0.000000000001', completion: '0' }],
-  ])('rejects %s pricing as a free candidate', (_label, pricing) => {
-    const result = normalize(model('example/chat:free', { pricing }));
-    expect(result.zeroPriceCandidates).toBe(0);
-    expect(result.models[0]?.freeEligible).toBe(false);
+  it('rejects unknown or nonzero pricing', () => {
+    const cases = [
+      { prompt: '0' },
+      { prompt: '-1', completion: '-1' },
+      { prompt: '', completion: '0' },
+      { prompt: 0, completion: '0' },
+      { prompt: '0', completion: '0', request: '0.01' },
+      { prompt: '0', completion: '0', overrides: [] },
+      { prompt: '0.000000000001', completion: '0' },
+    ];
+    for (const pricing of cases) {
+      const result = normalize(model('example/chat:free', { pricing }));
+      expect(result.zeroPriceCandidates).toBe(0);
+      expect(result.models[0]?.freeEligible).toBe(false);
+    }
   });
 
   it('rejects expired, unknown expiry and incompatible models', () => {
@@ -155,12 +158,15 @@ describe('provider adapter and cache', () => {
 
   it('coalesces requests and rejects stale data', async () => {
     vi.useFakeTimers();
-    const discover = vi.fn(async () => normalize(model('example/chat:free')));
+    const fixture = normalize(model('example/chat:free'));
+    const discover = vi.fn(async () => fixture);
     const service = createCatalogService({
       providerId: 'openrouter',
       discover,
     });
-    const result = await Promise.all([service.discover(), service.discover()]);
+    const first = service.discover();
+    const second = service.discover();
+    const result = await Promise.all([first, second]);
     expect(result[0]).toEqual(result[1]);
     expect(discover).toHaveBeenCalledTimes(1);
     await service.discover();

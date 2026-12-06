@@ -29,9 +29,9 @@ const upstreamModelSchema = z.object({
   expiration_date: z.string().nullish(),
 });
 
-export interface ProviderCatalogAdapter {
+export interface ProviderCatalogAdapter<Catalog = AiCatalog> {
   readonly providerId: string;
-  discover(signal?: AbortSignal): Promise<AiCatalog>;
+  discover(signal?: AbortSignal): Promise<Catalog>;
 }
 
 function modalities(values: string[] = []): AiModality[] {
@@ -139,7 +139,7 @@ export function normalizeOpenRouterCatalog(
   });
 }
 
-async function boundedJson(response: Response): Promise<unknown> {
+export async function boundedJson(response: Response): Promise<unknown> {
   const reader = response.body?.getReader();
   if (!reader) throw new Error('Catalog response body missing');
   const decoder = new TextDecoder();
