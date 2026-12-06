@@ -1,6 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import ModulePlaceholder from './page';
+
+vi.mock('@/server/supabase/server', () => ({
+  createSupabaseServerClient: vi.fn(),
+}));
+vi.mock('next/headers', () => ({ cookies: vi.fn() }));
+vi.mock('@/server/ai/python-offline', () => ({
+  offlineUiEnabled: () => false,
+}));
 
 describe('planned module placeholders', () => {
   it.each([

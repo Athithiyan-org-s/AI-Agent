@@ -130,3 +130,5 @@ PR #76 preserves its original comparison implementation and now stacks on the co
 
 - Candidate `c601d2132de5d7f0d556d082df0b7051295b6662`: disposable database schema lint and all pgTAP passed; actual earlier integration checks passed. Offline Python integration stopped on missing `UUID` import; Python Ruff identified the same issue. Application formatting failed. Runner verification passed. No acceptance claimed.
 - Restored UUID import, recovered exact pinned formatter blobs, and preserved CLI-generated migration `20261206100316_offline_conversations.sql` (byte-identical to staging). Removed temporary migration/format recovery. OpenAPI generation and type parity still require exact artifacts and rerun.
+
+- `c4d7987e6eb49aa87b3d60a69642ecee9fa984c7`: Ruff and 739 Python tests passed; checked-in OpenAPI parity was the remaining Python failure. Application ARM64 reached unit tests and found the placeholder test missing mocks for its new server-only dependencies. Recovered the generated OpenAPI schemas/routes and retained all placeholder assertions with explicit disabled-flag mocks. Exact-head CI still required.
