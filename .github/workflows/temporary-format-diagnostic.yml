@@ -1,0 +1,38 @@
+name: Temporary exact formatter diagnostic
+on:
+  push:
+    branches: [fix/phase04-05-foundation-completion]
+permissions:
+  contents: read
+jobs:
+  format-diff:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.22.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Obtain exact formatter output without pushing
+        shell: bash
+        run: |
+          format_file() {
+            local path="$1"
+            pnpm exec prettier --stdin-filepath "$path" < "$path" > "$RUNNER_TEMP/format-output"
+            printf 'FORMAT_BEGIN %s\n' "$path"
+            diff -u --label "$path" --label "$path" "$path" "$RUNNER_TEMP/format-output" || test "$?" -eq 1
+            printf 'FORMAT_END %s\n' "$path"
+          }
+          format_file 'apps/web/src/app/app/help/page.tsx'
+          format_file 'apps/web/src/app/app/workspaces/[workspaceId]/settings/page.test.tsx'
+          format_file 'apps/web/src/app/app/workspaces/[workspaceId]/settings/page.tsx'
+          format_file 'apps/web/src/components/app-shell/routes.test.ts'
+          format_file 'tests/e2e/phase04-acceptance.spec.ts'
+          format_file 'tests/e2e/foundation-help.spec.ts'
