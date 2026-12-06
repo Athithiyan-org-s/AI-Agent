@@ -3,6 +3,7 @@ import {
   agentResponseSchema,
 } from '@ai-platform/contracts';
 import { privateCoreOrigin } from '@/server/python-core';
+import { configuredSameOrigin } from '@/server/request-origin';
 import {
   boundedText,
   offlineError,
@@ -12,8 +13,10 @@ import {
 
 export async function POST(request: Request) {
   if (!offlineUiEnabled()) return offlineError(404);
-  if (request.headers.get('origin') !== new URL(request.url).origin)
+  if (!configuredSameOrigin(request, process.env.NEXT_PUBLIC_APP_URL))
     return offlineError(403);
+  if (request.headers.get('content-type')?.split(';', 1)[0] !== 'application/json')
+    return offlineError(400);
   try {
     const token = await sessionToken();
     if (!token) return offlineError(401);

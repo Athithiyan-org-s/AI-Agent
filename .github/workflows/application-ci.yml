@@ -235,11 +235,6 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Formatting and whitespace
         run: pnpm format && git diff --check
-      - name: Recover pinned Agent Studio OpenAPI formatting
-        if: failure() && (github.head_ref == 'feat/polyglot-agent-runtime' || github.ref == 'refs/heads/feat/polyglot-agent-runtime')
-        run: |
-          pnpm exec prettier --write apps/core-api/openapi.json
-          git diff -- apps/core-api/openapi.json
       - name: Show Phase 06 formatting diff
         if: >-
           failure() &&
