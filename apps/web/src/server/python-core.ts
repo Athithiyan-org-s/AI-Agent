@@ -1,4 +1,4 @@
-import 'server-only';
+// Called only by the server route; configuration and tokens are passed in.
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 

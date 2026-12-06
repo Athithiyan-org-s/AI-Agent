@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readPythonProfile } from './python-core';
 
@@ -59,10 +60,8 @@ describe('Python core profile bridge', () => {
   });
 
   it('fails closed without exposing upstream error details', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response('private upstream error', { status: 500 })),
-    );
+    const upstream = new Response('private upstream error', { status: 500 });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(upstream));
     const result = await readPythonProfile('https://core.example', id, 'token');
     expect(result.status).toBe(503);
     expect(await result.json()).toEqual({ error: 'Profile fetch failed' });
