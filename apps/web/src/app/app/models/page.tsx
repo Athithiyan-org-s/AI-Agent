@@ -81,7 +81,9 @@ function ModelCard({ model }: { model: AiModel }) {
           <dd>{model.contextWindow ?? 'Not reported'}</dd>
         </div>
       </dl>
-      <p className="muted">Inference unavailable. Account access not verified.</p>
+      <p className="muted">
+        Inference unavailable. Account access not verified.
+      </p>
     </article>
   );
 }

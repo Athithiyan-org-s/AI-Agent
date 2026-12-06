@@ -43,7 +43,9 @@ describe('read-only model catalog preview', () => {
     vi.stubGlobal('fetch', fetchMock);
     render(<ModelsPage />);
 
-    expect(screen.getByRole('status')).toHaveTextContent('Loading model catalog');
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Loading model catalog',
+    );
     expect(
       await screen.findByRole('heading', { name: candidate.displayName }),
     ).toBeVisible();
@@ -57,7 +59,10 @@ describe('read-only model catalog preview', () => {
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/ai/models?offset=0&limit=25&candidatesOnly=true',
-      expect.objectContaining({ credentials: 'same-origin', cache: 'no-store' }),
+      expect.objectContaining({
+        credentials: 'same-origin',
+        cache: 'no-store',
+      }),
     );
   });
 
@@ -155,9 +160,11 @@ describe('read-only model catalog preview', () => {
   it('shows a genuine empty state', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue(
-        ok({ ...catalog, zeroPriceCandidates: 0, models: [] }),
-      ),
+      vi
+        .fn()
+        .mockResolvedValue(
+          ok({ ...catalog, zeroPriceCandidates: 0, models: [] }),
+        ),
     );
     render(<ModelsPage />);
     expect(
