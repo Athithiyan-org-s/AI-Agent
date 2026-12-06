@@ -63,7 +63,11 @@ describe('application route metadata', () => {
   });
 
   it('labels real workspace destinations available and resolves help', () => {
-    for (const href of ['/app/team', '/app/settings', '/app/account-settings']) {
+    for (const href of [
+      '/app/team',
+      '/app/settings',
+      '/app/account-settings',
+    ]) {
       expect(
         navigationItems.find((item) => item.href === href)?.availability,
       ).toBe('available');

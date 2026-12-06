@@ -28,10 +28,10 @@ export default function HelpPage() {
         <article className="dashboard-card">
           <h3>Workspaces and invitations</h3>
           <p>
-            Use the workspace selector to switch between memberships. Owners
-            and administrators can manage permitted team roles and invitations.
-            If an invitation has expired, contact a workspace administrator for
-            a new invitation. Use the email address that was invited.
+            Use the workspace selector to switch between memberships. Owners and
+            administrators can manage permitted team roles and invitations. If
+            an invitation has expired, contact a workspace administrator for a
+            new invitation. Use the email address that was invited.
           </p>
           <Link href="/app/workspaces">Manage workspaces</Link>
           <Link href="/app/team">Open team management</Link>
@@ -42,9 +42,9 @@ export default function HelpPage() {
           <h3>Navigation and appearance</h3>
           <p>
             Open the command palette with Ctrl+K on Windows or Command+K on
-            macOS. Escape closes the palette or navigation drawer. Choose
-            Light, Dark or System in the top bar or account settings. Theme
-            and desktop sidebar preferences are saved in this browser.
+            macOS. Escape closes the palette or navigation drawer. Choose Light,
+            Dark or System in the top bar or account settings. Theme and desktop
+            sidebar preferences are saved in this browser.
           </p>
         </article>
 
@@ -52,8 +52,8 @@ export default function HelpPage() {
           <h3>AI capabilities and limitations</h3>
           <p>
             Features marked Planned are not available for use. Model discovery
-            does not establish free inference eligibility. Notifications,
-            chat, agents and workflows require their underlying services and
+            does not establish free inference eligibility. Notifications, chat,
+            agents and workflows require their underlying services and
             verification before execution can be enabled.
           </p>
         </article>
@@ -62,11 +62,10 @@ export default function HelpPage() {
           <h3>Report a problem safely</h3>
           <p>
             Record the affected page, the action you attempted, the error
-            message and the steps to reproduce it. Share those details with
-            your workspace administrator or application maintainer. Do not
-            share passwords, recovery links, invitation tokens, API keys or
-            private workspace data. There is no integrated support-ticket
-            service yet.
+            message and the steps to reproduce it. Share those details with your
+            workspace administrator or application maintainer. Do not share
+            passwords, recovery links, invitation tokens, API keys or private
+            workspace data. There is no integrated support-ticket service yet.
           </p>
           <Link href="/app">Return to dashboard</Link>
         </article>

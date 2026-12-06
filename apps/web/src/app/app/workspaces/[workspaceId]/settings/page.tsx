@@ -41,7 +41,10 @@ export default function WorkspaceSettings({
   // A route change must discard the previous form and its pending mutation
   // feedback before the next workspace can be edited.
   return (
-    <WorkspaceSettingsForm key={resolved.workspaceId} id={resolved.workspaceId} />
+    <WorkspaceSettingsForm
+      key={resolved.workspaceId}
+      id={resolved.workspaceId}
+    />
   );
 }
 
