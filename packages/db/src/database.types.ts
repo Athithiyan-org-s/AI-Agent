@@ -655,6 +655,10 @@ export type Database = {
         };
         Returns: Json;
       };
+      read_model_hub_snapshot: {
+        Args: { p_provider_id: string };
+        Returns: Json;
+      };
       reject_workspace_invitation: {
         Args: { invitation_token: string };
         Returns: string;

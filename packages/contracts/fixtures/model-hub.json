@@ -9,12 +9,8 @@
         "providerId": "openrouter",
         "providerModelId": "fixture/hub-alpha:free",
         "displayName": "Synthetic Hub Alpha",
-        "inputModalities": [
-          "text"
-        ],
-        "outputModalities": [
-          "text"
-        ],
+        "inputModalities": ["text"],
+        "outputModalities": ["text"],
         "contextWindow": 8192,
         "accessClass": "unknown",
         "catalogZeroPriceCandidate": true,
@@ -29,12 +25,8 @@
         "providerId": "openrouter",
         "providerModelId": "fixture/hub-beta",
         "displayName": "Synthetic Hub Beta",
-        "inputModalities": [
-          "text"
-        ],
-        "outputModalities": [
-          "text"
-        ],
+        "inputModalities": ["text"],
+        "outputModalities": ["text"],
         "contextWindow": 8192,
         "accessClass": "paid",
         "catalogZeroPriceCandidate": false,
@@ -93,12 +85,8 @@
         "providerId": "openrouter",
         "providerModelId": "fixture/hub-alpha:free",
         "displayName": "Synthetic Hub Alpha",
-        "inputModalities": [
-          "text"
-        ],
-        "outputModalities": [
-          "text"
-        ],
+        "inputModalities": ["text"],
+        "outputModalities": ["text"],
         "contextWindow": 8192,
         "accessClass": "unknown",
         "catalogZeroPriceCandidate": true,
@@ -117,12 +105,8 @@
       "providerId": "openrouter",
       "providerModelId": "fixture/hub-alpha:free",
       "displayName": "Synthetic Hub Alpha",
-      "inputModalities": [
-        "text"
-      ],
-      "outputModalities": [
-        "text"
-      ],
+      "inputModalities": ["text"],
+      "outputModalities": ["text"],
       "contextWindow": 8192,
       "accessClass": "unknown",
       "catalogZeroPriceCandidate": true,

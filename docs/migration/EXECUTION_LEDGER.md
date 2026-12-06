@@ -32,7 +32,7 @@ Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop remains
 - Dependencies: M01-M03.
 - Status: Implemented full vertical Model Hub candidate on #77; verification pending. Caller JWT bridge and private Python list/detail, scoped metadata RPC, shared fixtures/contracts, search, provider/capability filters, pagination, details UI, Auth/RLS tests, actual loopback and browser tests added. Temporary generation only on candidate; retire it and commit generated migration/types/OpenAPI/format before acceptance.
 - Candidate: Existing #77, 987a71713356e6fa36e19e0dbb7a1ee0a6bc7002; reuse #50.
-- Next action: Retrieve CLI-generated migration and pinned OpenAPI/format artifacts; preserve all four gates, regenerate types, verify actual Python and browser steps, integrate non-forced. Never enable execution.
+- Next action: Permanent CLI-generated migration and combined generated types committed; pinned OpenAPI generated data and formatting recovered. Fresh CI required; remove temporary formatting recovery before acceptance. Never enable execution.
 
 ### M05 Chat and comparison
 
@@ -113,3 +113,7 @@ PR #79 contains the three-parent reconciliation. Database run 47633204283 passed
 ### Model Hub resume
 
 The accepted gateway is 41589498d9108c9db9e6b03cf1831e3dbe6e8f28. PR #77 now stacks on it while retaining the preview history. Complete permanent artifacts and fresh CI before fast-forward. The new registry reader is metadata-only. Independent #72 additional Gemini changes remain preserved but unaccepted. Durable worker foundation is the next dependency for Chat, Agent Studio, approvals and workflows.
+
+### Model Hub generated artifacts
+
+First candidate 95a6e35baf3c7f4fa036baa2b84cc728a382773a: Python 717 passed with only checked-in OpenAPI mismatch (47634664646); DB 293 pgTAP, actual loopback list/detail/authorization/capability checks passed (47634664578), but app typecheck failed on a relative fixture import. Corrected import; exact CLI-generated migration 20261206094423_model_hub_reader.sql (blob bc256f824d9f65e6b3a06e7e57cdc6a83778b78e) and generated DB types blob 12f8614d8d60ce09694e076c8adae8d13b997a5e committed. Retired temporary migration and schema generation steps. The OpenAPI reconstruction matches all generated path and schema digests; final formatting and exact-head contract test required. Recovered pinned Prettier blobs from ARM64 output, preserving assertions. No real provider calls. Next: inspect new exact-head CI and repair only actual failures.

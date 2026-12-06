@@ -33,8 +33,8 @@ export const hubModelSchema = z
       model.evidenceUrl !== evidence[model.providerId] ||
       model.inputModalities.length > 32 ||
       model.outputModalities.length > 32 ||
-      model.contextWindow !== null &&
-        !Number.isSafeInteger(model.contextWindow)
+      (model.contextWindow !== null &&
+        !Number.isSafeInteger(model.contextWindow))
     )
       return false;
     if (model.providerId === 'openrouter')
@@ -82,9 +82,12 @@ export const hubPageSchema = z
     if (
       page.matching > page.totalDiscovered ||
       page.zeroPriceCandidates > page.totalDiscovered ||
-      page.models.length !== Math.max(0, Math.min(page.limit, page.matching - page.offset)) ||
+      page.models.length !==
+        Math.max(0, Math.min(page.limit, page.matching - page.offset)) ||
       page.nextOffset !==
-        (page.offset + page.limit < page.matching ? page.offset + page.limit : null)
+        (page.offset + page.limit < page.matching
+          ? page.offset + page.limit
+          : null)
     )
       return false;
     for (const model of page.models) {
@@ -109,7 +112,10 @@ export const hubDetailSchema = z
   })
   .strict();
 
-const digits = z.string().regex(/^\d{1,4}$/).transform(Number);
+const digits = z
+  .string()
+  .regex(/^\d{1,4}$/)
+  .transform(Number);
 export const hubListQuerySchema = z
   .object({
     provider: hubProviderSchema.default('openrouter'),

@@ -35,7 +35,10 @@ test.describe('authenticated Phase 05 shell', () => {
   test('models preview renders a read-only catalog and fits mobile', async ({
     page,
   }) => {
-    test.skip(process.env.PYTHON_MODEL_HUB_ENABLED === 'true', 'Legacy preview rollback only');
+    test.skip(
+      process.env.PYTHON_MODEL_HUB_ENABLED === 'true',
+      'Legacy preview rollback only',
+    );
     const discoveredAt = '2026-12-06T00:00:00.000Z';
     await login(page);
     await page.route(
@@ -97,15 +100,31 @@ test.describe('authenticated Phase 05 shell', () => {
       .toBeLessThanOrEqual(375);
   });
 
-  test('authenticated Model Hub through private Python registry', async ({ page }) => {
-    test.skip(process.env.PYTHON_MODEL_HUB_ENABLED !== 'true', 'Private Hub acceptance only');
+  test('authenticated Model Hub through private Python registry', async ({
+    page,
+  }) => {
+    test.skip(
+      process.env.PYTHON_MODEL_HUB_ENABLED !== 'true',
+      'Private Hub acceptance only',
+    );
     await login(page);
-    await page.getByRole('navigation', { name: 'Application navigation' }).first()
-      .getByRole('link', { name: 'Models', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Model Hub' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Synthetic Hub Alpha' })).toBeVisible();
-    await expect(page.getByText('Zero-price candidate — not verified')).toBeVisible();
-    await page.getByRole('button', { name: 'View details for Synthetic Hub Alpha' }).click();
+    await page
+      .getByRole('navigation', { name: 'Application navigation' })
+      .first()
+      .getByRole('link', { name: 'Models', exact: true })
+      .click();
+    await expect(
+      page.getByRole('heading', { name: 'Model Hub' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Synthetic Hub Alpha' }),
+    ).toBeVisible();
+    await expect(
+      page.getByText('Zero-price candidate — not verified'),
+    ).toBeVisible();
+    await page
+      .getByRole('button', { name: 'View details for Synthetic Hub Alpha' })
+      .click();
     const details = page.getByRole('region', { name: 'Model details' });
     await expect(details.getByText('fixture/hub-alpha:free')).toBeVisible();
     await expect(details.getByText('Execution is disabled.')).toBeVisible();
@@ -115,7 +134,9 @@ test.describe('authenticated Phase 05 shell', () => {
     await page.getByLabel('Input capability').selectOption('text');
     await page.getByLabel('Output capability').selectOption('text');
     await page.getByRole('button', { name: 'Search catalog' }).click();
-    await expect(page.getByRole('heading', { name: 'Synthetic Hub Beta' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Synthetic Hub Beta' }),
+    ).toBeVisible();
     await expect(page.getByText('Paid catalog entry — blocked')).toBeVisible();
     await page.getByLabel('Search models').fill('no-such-model');
     await page.getByRole('button', { name: 'Search catalog' }).click();
@@ -125,11 +146,21 @@ test.describe('authenticated Phase 05 shell', () => {
     await page.getByLabel('Input capability').selectOption('');
     await page.getByLabel('Output capability').selectOption('');
     await page.getByRole('button', { name: 'Search catalog' }).click();
-    await expect(page.getByRole('heading', { name: 'Synthetic Hub Direct' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Synthetic Hub Direct' }),
+    ).toBeVisible();
     await expect(page.getByText('Eligibility unknown — blocked')).toBeVisible();
-    await page.getByRole('button', { name: 'View details for Synthetic Hub Direct' }).click();
-    await expect(page.getByRole('region', { name: 'Model details' }).getByText('fixture/hub-direct')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Run model' })).toHaveCount(0);
+    await page
+      .getByRole('button', { name: 'View details for Synthetic Hub Direct' })
+      .click();
+    await expect(
+      page
+        .getByRole('region', { name: 'Model details' })
+        .getByText('fixture/hub-direct'),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Run model' })).toHaveCount(
+      0,
+    );
   });
 
   test('profile and workspace settings navigation', async ({ page }) => {
@@ -159,18 +190,21 @@ test.describe('authenticated Phase 05 shell', () => {
   test('authorized workspace creation and switching', async ({ page }) => {
     await login(page);
     const workspaceName = `Phase05 E2E Workspace ${Date.now()}`;
-    const creation = await page.evaluate(async (payload) => {
-      const response = await fetch('/api/workspaces', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      return { status: response.status, body: await response.json() };
-    }, {
-      name: 'Phase05 E2E Org',
-      slug: `phase05-${Date.now()}`,
-      workspaceName,
-    });
+    const creation = await page.evaluate(
+      async (payload) => {
+        const response = await fetch('/api/workspaces', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        return { status: response.status, body: await response.json() };
+      },
+      {
+        name: 'Phase05 E2E Org',
+        slug: `phase05-${Date.now()}`,
+        workspaceName,
+      },
+    );
     expect(creation.status).toBe(201);
     const workspaceId = creation.body.workspaceId;
     await page.goto('/app/workspaces');
@@ -186,16 +220,15 @@ test.describe('authenticated Phase 05 shell', () => {
     await page.getByLabel('Active workspace').selectOption(workspaceId);
     expect((await switchResponse).status()).toBe(200);
     await expect
-      .poll(
-        () =>
-          page.evaluate(async () => {
-            const response = await fetch('/api/workspaces/active', {
-              cache: 'no-store',
-              credentials: 'same-origin',
-            });
-            if (!response.ok) throw new Error('Workspace lookup failed.');
-            return (await response.json()).activeWorkspaceId;
-          }),
+      .poll(() =>
+        page.evaluate(async () => {
+          const response = await fetch('/api/workspaces/active', {
+            cache: 'no-store',
+            credentials: 'same-origin',
+          });
+          if (!response.ok) throw new Error('Workspace lookup failed.');
+          return (await response.json()).activeWorkspaceId;
+        }),
       )
       .toBe(workspaceId);
     await expect(page.getByLabel('Active workspace')).toHaveValue(workspaceId);
@@ -219,18 +252,29 @@ test.describe('authenticated Phase 05 shell', () => {
         summary.getByRole('heading', { name: 'Recent activity' }),
       ).toBeVisible();
       if (process.env.PYTHON_ORG_ACTIVITY_READS_ENABLED === 'true') {
-        const activity = summary.getByRole('article', { name: 'Organization activity' });
+        const activity = summary.getByRole('article', {
+          name: 'Organization activity',
+        });
         await expect(activity).toBeVisible();
         await activity.getByLabel('Event category').selectOption('workspace');
         const request = page.waitForResponse(
-          (response) => response.url().includes('/api/organizations/') &&
+          (response) =>
+            response.url().includes('/api/organizations/') &&
             response.url().includes('/activity?'),
         );
-        await activity.getByRole('button', { name: 'Load organization activity' }).click();
+        await activity
+          .getByRole('button', { name: 'Load organization activity' })
+          .click();
         expect((await request).status()).toBe(200);
-        await expect(activity.getByText('Organization activity loaded.')).toBeVisible();
+        await expect(
+          activity.getByText('Organization activity loaded.'),
+        ).toBeVisible();
         await page.setViewportSize({ width: 375, height: 812 });
-        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= window.innerWidth,
+          ),
+        ).toBe(true);
       }
     }
     if (process.env.PYTHON_USAGE_READS_ENABLED === 'true') {
@@ -242,8 +286,12 @@ test.describe('authenticated Phase 05 shell', () => {
       await usage.getByRole('button', { name: 'Load workspace usage' }).click();
       expect((await response).status()).toBe(200);
       await expect(usage.getByText('Workspace usage loaded.')).toBeVisible();
-      await expect(usage.getByText('No reservations in this range.')).toBeVisible();
-      await expect(usage.getByText('Workspace quota limit: unavailable.')).toBeVisible();
+      await expect(
+        usage.getByText('No reservations in this range.'),
+      ).toBeVisible();
+      await expect(
+        usage.getByText('Workspace quota limit: unavailable.'),
+      ).toBeVisible();
     }
   });
 

@@ -20,9 +20,10 @@ them; the previous read-only preview is restored. Do not automatically
 fall back on enabled-route failures. Keep AI discovery/production
 execution switches unchanged. The additive RPC can remain unused.
 
-Acceptance requires the permanent CLI-generated migration (retire the
-temporary branch-only generation step), full database type regeneration
-and exact OpenAPI parity, pinned formatting, unit/contract tests, actual
-disposable loopback registry integration, and authenticated browser
-journeys with core route evidence. Until all four exact-head gates pass,
+The permanent CLI-generated migration is 20261206094423_model_hub_reader.sql.
+Its generated types are committed, and branch-only migration generation
+is retired. The first combined database run passed 293 pgTAP assertions
+and actual loopback registry integration. Final acceptance requires exact
+OpenAPI and database type parity, pinned formatting, unit/contract tests
+and authenticated browser journeys with core route evidence. Until all four exact-head gates pass,
 this is not accepted or production-ready.

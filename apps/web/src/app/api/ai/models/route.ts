@@ -48,7 +48,10 @@ export async function GET(request: Request) {
       return error('FORBIDDEN', 'An active workspace is required.', 403);
     }
     if (process.env.PYTHON_MODEL_HUB_ENABLED === 'true') {
-      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      const {
+        data: { session },
+        error: sessionError,
+      } = await supabase.auth.getSession();
       if (sessionError || !session || session.user.id !== user.id)
         return error('UNAUTHORIZED', 'Unauthorized.', 401);
       const result = await readPythonModelHub(
@@ -56,16 +59,29 @@ export async function GET(request: Request) {
         session.access_token,
         new URL(request.url).searchParams,
       );
-      if (result.status === 401) return error('UNAUTHORIZED', 'Unauthorized.', 401);
-      if (result.status === 403) return error('FORBIDDEN', 'Catalog access denied.', 403);
-      if (result.status === 400) return error('INVALID_QUERY', 'Invalid model query.', 400);
-      if (result.status === 404) return error('NOT_FOUND', 'Catalog entry unavailable.', 404);
-      if (result.status !== 200) return error('CATALOG_UNAVAILABLE', 'Model catalog unavailable.', result.status);
+      if (result.status === 401)
+        return error('UNAUTHORIZED', 'Unauthorized.', 401);
+      if (result.status === 403)
+        return error('FORBIDDEN', 'Catalog access denied.', 403);
+      if (result.status === 400)
+        return error('INVALID_QUERY', 'Invalid model query.', 400);
+      if (result.status === 404)
+        return error('NOT_FOUND', 'Catalog entry unavailable.', 404);
+      if (result.status !== 200)
+        return error(
+          'CATALOG_UNAVAILABLE',
+          'Model catalog unavailable.',
+          result.status,
+        );
       const response = jsonSuccess(result.data, { requestId });
       response.headers.set('Cache-Control', 'no-store');
       return response;
     }
-    if (['search', 'inputModality', 'outputModality', 'modelId'].some((key) => new URL(request.url).searchParams.has(key)))
+    if (
+      ['search', 'inputModality', 'outputModality', 'modelId'].some((key) =>
+        new URL(request.url).searchParams.has(key),
+      )
+    )
       return error('NOT_FOUND', 'Model Hub is disabled.', 404);
     const query = querySchema.safeParse(
       Object.fromEntries(new URL(request.url).searchParams),

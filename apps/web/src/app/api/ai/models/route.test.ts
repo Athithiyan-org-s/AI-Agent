@@ -1,13 +1,15 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { createClient, discover, getUser, membership, getSession } = vi.hoisted(() => ({
-  createClient: vi.fn(),
-  discover: vi.fn(),
-  getUser: vi.fn(),
-  membership: vi.fn(),
-  getSession: vi.fn(),
-}));
+const { createClient, discover, getUser, membership, getSession } = vi.hoisted(
+  () => ({
+    createClient: vi.fn(),
+    discover: vi.fn(),
+    getUser: vi.fn(),
+    membership: vi.fn(),
+    getSession: vi.fn(),
+  }),
+);
 
 vi.mock('@/server/supabase/server', () => ({
   createSupabaseServerClient: createClient,
@@ -87,7 +89,10 @@ describe('authenticated provider discovery', () => {
 
   it('fails closed without a matching caller session when Python Hub is enabled', async () => {
     vi.stubEnv('PYTHON_MODEL_HUB_ENABLED', 'true');
-    getSession.mockResolvedValue({ data: { session: { user: { id: 'foreign' } } }, error: null });
+    getSession.mockResolvedValue({
+      data: { session: { user: { id: 'foreign' } } },
+      error: null,
+    });
     expect((await GET(request())).status).toBe(401);
     expect(discover).not.toHaveBeenCalled();
     expect(readRegistry).not.toHaveBeenCalled();
