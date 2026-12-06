@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 const { token } = vi.hoisted(() => ({
   token: 'a-very-long-synthetic-invitation-token-1234567890',
@@ -42,5 +42,32 @@ describe('invitation acceptance page', () => {
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(false);
+  });
+
+  it('displays an actionable error when acceptance conflicts with an existing membership', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json(
+          {
+            error:
+              'A membership already exists for this workspace. Contact a workspace administrator.',
+            code: 'WORKSPACE_MEMBERSHIP_EXISTS',
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+    try {
+      render(<AcceptInvitation />);
+      fireEvent.click(
+        screen.getByRole('button', { name: /accept invitation/i }),
+      );
+      const alert = await screen.findByRole('alert');
+      expect(alert.textContent).toContain('Contact a workspace administrator.');
+      expect(screen.queryByRole('status')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

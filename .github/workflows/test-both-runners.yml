@@ -1,48 +1,47 @@
-name: Self-Hosted Runner Verification
+name: Hosted Runner Verification
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - '**'
 
 permissions:
   contents: read
 
 jobs:
-  github-hosted-x64:
+  github-hosted-linux-x64:
     name: GitHub-hosted Linux X64
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      - name: Verify GitHub-hosted X64 runner
+        with:
+          persist-credentials: false
+      - name: Verify hosted Linux X64 runner
+        shell: bash
         run: |
-          echo "Running on a GitHub-hosted X64 runner."
-          echo "Runner: $RUNNER_NAME"
-          echo "OS: $(uname -s)"
-          echo "Architecture: $(uname -m)"
-          echo "User: $(whoami)"
-          echo "Working directory: $(pwd)"
-          cat /etc/os-release
-          echo "Docker CLI:"
-          docker --version
-          echo "Docker daemon:"
-          docker info
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$RUNNER_OS" = Linux
+          test "$RUNNER_ARCH" = X64
+          docker version
+          docker info >/dev/null
 
   github-hosted-arm64:
     name: GitHub-hosted Linux ARM64
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Verify GitHub-hosted ARM64 runner
+        with:
+          persist-credentials: false
+      - name: Verify hosted Linux ARM64 runner
+        shell: bash
         run: |
-          echo "Running on the GitHub-hosted ARM64 runner."
-          echo "Runner: $RUNNER_NAME"
-          echo "OS: $(uname -s)"
-          echo "Architecture: $(uname -m)"
-          echo "User: $(whoami)"
-          echo "Working directory: $(pwd)"
-          cat /etc/os-release
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$RUNNER_OS" = Linux
+          test "$RUNNER_ARCH" = ARM64

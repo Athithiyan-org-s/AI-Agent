@@ -133,18 +133,55 @@ The first full CI browser execution exposed a real public-environment bundling d
 
 The next Application CI attempt on `713c634c` failed before tests because `supabase/setup-cli@v1` queried GitHub for the `latest` CLI release and hit an API rate limit. To remove this external GitHub-release lookup from CI, both workflows now use `supabase/setup-cli@v3` with the `v2.stable` CLI maintenance channel. The CLI major is deliberately pinned to v2 to avoid breaking CLI v3 behavior changes; rerun evidence on the workflow-fix SHA is pending.
 
-## Prerequisite completion sprint update — 2026-12-05
+## December 5 CI acceptance update
 
-- Requested audit baseline: `991f7a50b876278ded3e163ab87b11607379a9b5`; exact latest Develop head: `073c2dbc3fa0e3becb1774a9ef814e90cbbefd5d`.
-- PR #25 remains open and unmerged. Its trigger correction targets Develop and the existing feature branch; it has not been integrated into Develop.
-- Latest observed Application CI run `47382959626` failed at formatting/whitespace before lint, type-check, unit, build, or Playwright. Latest observed Database CI run `47382959650` passed on the earlier PR commit `192f170514d0be67091c4052c661c34953532b9`.
-- The six authenticated viewport sizes (375, 430, 768, 1024, 1440, 1920) still have no executed screenshot evidence. Authenticated axe and rendered contrast checks were not executed. No violations were suppressed and no assertions were removed.
-- GitHub Actions browser access was unauthenticated, so no current-Develop manual dispatch was possible.
+On integration commit `bbe289e4d3048de4033850fd7bd17d12ceae2c02`, Application
+CI ([47539649915](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47539649915))
+passed formatting, lint, typecheck, unit tests, build and 20 Playwright tests.
+Database CI ([47539649908](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47539649908))
+and hosted runner verification passed. This is draft PR #41 evidence, not a
+merged release or proof of live email delivery. The browser suite includes six
+responsive viewports, authenticated journeys and automated axe checks.
 
-**Updated classification: PARTIALLY COMPLETE.** Green current CI and authenticated responsive/accessibility evidence remain outstanding.
+Issue #37 now proposes running CI browsers against the production build, with
+axe-core bundled from the pinned lockfile instead of an external CDN. Preserve
+all existing assertions. Re-run the complete suite on the new commit; manual
+keyboard, focus, screen-reader and rendered contrast review still require
+recorded evidence. The runner/fork policy settings gate remains separate.
 
-## Prerequisite sprint checkpoint — 2026-12-05
+## Consolidation acceptance remediation
 
-PR #25 is open and draft. Its trigger correction is not integrated into Develop. The latest completed PR #25 merge-head checks were Application CI run 47382959626, which failed at formatting before lint, typecheck, tests, build, or browser tests, and Database CI run 47382959650, which passed database validation and generated-type/application typecheck.
+PR #45 Application CI run 47543691017 passed 19 of 21 browser tests.
+Workspace creation/switching passed. The two failures were the command
+palette trigger assertion after the background became inert and the
+axe label-content-name-mismatch rule on adjacent navigation label/badge
+and account initials/email text. The candidate adds explicit text
+separators, unit regressions and a DOM-based trigger state assertion
+while preserving the modal's inert background and focus restoration.
+The existing axe scan and all responsive checks remain enabled.
 
-The current head has not produced a completed Application CI or Database CI result. Authenticated six-viewport screenshots, axe results, rendered contrast measurements, and manual interaction evidence therefore remain unverified. Phase 05 remains PARTIALLY COMPLETE.
+Exact-head CI and live acceptance remain required. No production
+acceptance, merge or deployment is claimed.
+
+The subsequent run 47593159976 stopped on formatting in the shell. The
+space separators are now part of the corresponding text nodes, rather
+than standalone JSX whitespace. The visible words, ARIA names, inert
+behavior and regression assertions are unchanged; CI must verify them.
+
+## Downstream accessibility scan readiness
+
+PR #45 passed its synchronized push and pull-request Application and Database
+CI. In subsequent runs 47593853936 (PR #46) and 47593877062 (PR #47), 20 of 21
+browser tests passed; both failed the axe page-has-heading-one rule on
+profile-dark. The shell supplies an unconditional route-level h1, and the
+same source trees previously passed all 21 browser tests. This is consistent
+with an audit starting before the streamed layout and profile have loaded,
+not yet proof of a deterministic accessibility defect. The candidate waits
+for the profile URL, hydrated shell, visible page heading, loaded form,
+correct theme and visible dialogs before auditing each intended state. No
+axe rules, tags, assertions or test cases are disabled; no arbitrary sleeps
+or retries are added. Fresh full CI must confirm the remediation.
+
+PR #45 remains unchanged with its passing checks. Hosted Phase 04/05
+acceptance and approval requirements remain outstanding. No merge or
+deployment is authorized.

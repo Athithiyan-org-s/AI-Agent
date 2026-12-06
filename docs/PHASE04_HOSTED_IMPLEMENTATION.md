@@ -124,18 +124,19 @@ The variable names are listed in `.env.example`; its values are placeholders, no
 
 **PARTIALLY COMPLETE.** The authentication/workspace implementation, hosted migrations and database hardening, hosted synthetic checks, Application CI (including Playwright browser smoke tests), and Database CI have passed. The phase remains open pending live hosted Auth/SMTP, Resend delivery, deployed-app and end-to-end account acceptance. Phase 05 remains blocked.
 
-## Prerequisite completion sprint update — 2026-12-05
+## Existing membership acceptance remediation (#35)
 
-- Requested audit baseline: `991f7a50b876278ded3e163ab87b11607379a9b5`; exact latest Develop head: `073c2dbc3fa0e3becb1774a9ef814e90cbbefd5d`.
-- PR #25 remains open and unmerged; its CI-trigger correction is not on Develop. The current tip was rechecked after this report update.
-- Latest observed PR #25 Application CI run `47382959626` failed at formatting before application tests; latest Database CI run `47382959650` passed on the earlier PR commit `192f170514d0be67091c4052c661c34953532b9`.
-- Hosted Supabase read-only checks remain healthy: security and health have zero findings; three informational unused-index notices remain.
-- No deployed HTTPS origin, hosted Auth settings, SMTP/Resend configuration, controlled inboxes, or owner authorization for real email were available. No live signup, recovery, invitation, or acceptance test was executed.
+An authenticated matching-email recipient can accept a valid pending invitation
+only if no membership row already exists. An active, pending, suspended or
+revoked membership returns HTTP 409 with `WORKSPACE_MEMBERSHIP_EXISTS`, without
+changing its role or status or consuming the invitation. The administrator
+must resolve the membership explicitly; invitation acceptance must not
+reactivate or escalate access. The additive migration uses the existing unique
+membership constraint to avoid a check-then-insert race. Same-token acceptance
+remains serialized by the invitation row lock.
 
-**Updated classification: PARTIALLY COMPLETE.** Live owner-authorized acceptance remains outstanding.
-
-## Prerequisite sprint checkpoint — 2026-12-05
-
-The current Develop head is 991f7a50b876278ded3e163ab87b11607379a9b5. The hosted project remains ACTIVE_HEALTHY and the read-only migration, RLS, function-security, security-advisor, health-advisor, and table checks are recorded in the Phase 01–05 completion audit.
-
-No deployed HTTPS application, hosted Auth control-plane access, controlled inboxes, or owner authorization for real email was available during this sprint. No production settings, hosted schema, live account, or email delivery was changed or triggered. Phase 04 remains PARTIALLY COMPLETE pending the live acceptance actions listed in Issue #4.
+The migration and pgTAP/API/UI regression sources are proposed on a development
+branch; database replay, race testing and final application CI must be verified
+before acceptance. The hosted database has not been modified. Live HTTPS,
+Auth/SMTP and Resend acceptance remain open under #4. Do not mark this phase
+complete from disposable CI evidence alone.

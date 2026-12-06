@@ -1,4 +1,4 @@
-name: CI Guardian - Event Driven Retry
+name: CI Guardian - Manual Retry Guidance
 
 on:
   workflow_run:
@@ -8,36 +8,21 @@ on:
     types:
       - completed
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
-  recover:
-    if: (github.event.workflow_run.head_branch == 'Develop' || github.event.workflow_run.head_branch == 'feat/ai-platform-foundation') && github.event.workflow_run.conclusion == 'failure'
+  report:
+    if: >-
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.event == 'push' &&
+      (github.event.workflow_run.head_branch == 'Develop' || github.event.workflow_run.head_branch == 'main') &&
+      github.event.workflow_run.conclusion != 'success' &&
+      github.event.workflow_run.conclusion != 'skipped'
     runs-on: ubuntu-24.04
-    permissions:
-      actions: write
-      contents: read
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
-      - name: Inspect failure and retry failed jobs (maximum 3 attempts)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
-          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
-          REPO: ${{ github.repository }}
-          WORKFLOW: ${{ github.event.workflow_run.name }}
-          COMMIT: ${{ github.event.workflow_run.head_sha }}
+      - name: Report manual recovery policy
         run: |
-          echo "Workflow: $WORKFLOW"
-          echo "Commit: $COMMIT"
-          echo "Run attempt: $RUN_ATTEMPT"
-
-          if [ "$RUN_ATTEMPT" -lt 3 ]; then
-            echo "Retrying failed jobs for this workflow run..."
-            gh api --method POST \
-              "repos/$REPO/actions/runs/$RUN_ID/rerun-failed-jobs"
-            echo "Retry request submitted."
-          else
-            echo "Retry limit reached (3 attempts). Manual investigation is required."
-          fi
+          echo "Investigate the original CI run before retrying."
+          echo "Retry only a confirmed transient infrastructure failure, at most two additional attempts."
+          echo "Fix deterministic format, lint, test, build, or migration failures before rerunning."

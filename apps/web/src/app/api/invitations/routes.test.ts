@@ -60,6 +60,20 @@ describe('invitation acceptance and rejection endpoints', () => {
     expect(await response.json()).toEqual({ workspaceId: 'workspace-1' });
   });
 
+  it('returns a stable conflict for an existing membership without exposing database details', async () => {
+    rpc.mockResolvedValueOnce({
+      data: null,
+      error: { code: 'PT409', message: 'workspace membership already exists' },
+    });
+    const response = await acceptInvitation(request({ token: 'a'.repeat(40) }));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      error:
+        'A membership already exists for this workspace. Contact a workspace administrator.',
+      code: 'WORKSPACE_MEMBERSHIP_EXISTS',
+    });
+  });
+
   it('requires an authenticated account before rejecting', async () => {
     auth.getUser.mockResolvedValueOnce({ data: { user: null } });
     const response = await rejectInvitation(request({ token: 'a'.repeat(40) }));

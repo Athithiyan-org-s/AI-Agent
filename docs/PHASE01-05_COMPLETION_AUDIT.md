@@ -1,5 +1,9 @@
 # Phases 01–05 Completion Audit
 
+> Historical checkpoint, 2026-12-05. The original findings below describe
+> the repository at that date, not current acceptance or hosted state.
+> See the reconciliation addendum for subsequent verified evidence.
+
 Verification date: 2026-12-05 (Asia/Calcutta)
 
 This audit covers the Phase 04 and Phase 05 prerequisite sprint. Phase 06 was not started, merged, or accepted.
@@ -39,7 +43,7 @@ The workflow files are formatter-clean at the current PR #25 head, and the audit
 
 ### Verified read-only evidence
 
-- Supabase project imcxwffahbtprubnpzur is ACTIVE_HEALTHY in ap-northeast-2 with PostgreSQL 17.12.
+- The hosted Supabase project (reference omitted) is ACTIVE_HEALTHY in ap-northeast-2 with PostgreSQL 17.12.
 - Hosted migration history contains the fourteen Develop foundation migrations 001–014.
 - Hosted history also contains deepseek_vault_secret and deepseek_vault_case_insensitive_lookup, which are absent from Develop source.
 - The six public application tables are RLS-enabled and currently contain zero rows.
@@ -103,3 +107,58 @@ Reviewed staging plan:
 ## Final decision
 
 Phases 04 and 05 are not genuinely ready for owner acceptance. Phase 04 remains blocked on owner-provided deployment, Auth/email access, controlled accounts, and authorization for real email. Phase 05 remains blocked on a current green CI run and authenticated browser/accessibility evidence. Phase 06 remains deferred.
+
+## Reconciliation addendum — 2026-12-06
+
+PR #25's original head was `bca0e8bbf2feb729d8f1c86c0730c6d0d958f547`.
+This reconciliation starts from Develop `c02bed9c10448db0736b56351fc21b393563b70c`, which includes
+the merged Phase 04/05 fixes (#44/#45), CI repair (#48), the fail-closed
+provider foundation (#46), and the opt-in Python foundation (#47).
+Application CI 47601116970, Database CI 47601117027 and Python Core CI
+47601117031 passed on that exact Develop head. This is disposable CI
+evidence, not fresh hosted acceptance.
+
+All 25 paths changed by the original PR were compared to the current
+Develop tree. Ten paths already match exactly. The other 15 are resolved
+as follows:
+
+- Application/Database workflows: retain the newer Develop triggers,
+  hosted-runner isolation, cleanup and Python integration checks. Do not
+  restore the obsolete concurrency group: independent hosted VMs do not
+  share local database state (see [runner policy](CI_RUNNER_POLICY.md)).
+- CI Guardian and hosted-runner verification: retain the newer
+  advisory-only, read-only/least-privilege workflows.
+- Team UI: keep the single existing member ID label rather than reverting
+  its truncation length; duplicate label removal is already incorporated.
+- Workspace creation: the duplicate slug input has already been removed.
+- App shell and tests: retain the newer focus management, inert background,
+  focus restoration and all regression assertions; the original duplicate
+  declarations and malformed filter are already corrected.
+- Global stylesheet: recover the one still-missing original fix by removing
+  the literal escaped newline before the main-content selector. Strengthen
+  the existing six-viewport test to assert the computed maximum width.
+- README: preserve current implementation and Python architecture notes;
+  original differences from the old baseline are whitespace.
+- Phase 04 and 05 reports: preserve current reports. The historical sprint
+  evidence is retained here and in the original immutable commit below.
+- Master prompt and roadmap: preserve the current canonical planning
+  documents and approved 00–21 phase ownership (06 provider gateway,
+  10 agent runtime). Do not restore the obsolete competing phase numbering.
+  The detailed legacy text remains accessible via the original history for
+  subsequent requirements reconciliation.
+- Unique audit: preserve this historical record, including its explicit
+  hosted migration-drift and live acceptance limitations.
+
+Original detailed documents retained in the legacy parent history:
+
+- [Legacy Phase 04 report](https://github.com/Athithiyan-org-s/AI-Agent/blob/bca0e8bbf2feb729d8f1c86c0730c6d0d958f547/docs/PHASE04_HOSTED_IMPLEMENTATION.md)
+- [Legacy Phase 05 report](https://github.com/Athithiyan-org-s/AI-Agent/blob/bca0e8bbf2feb729d8f1c86c0730c6d0d958f547/docs/PHASE05_IMPLEMENTATION.md)
+- [Legacy master prompt](https://github.com/Athithiyan-org-s/AI-Agent/blob/bca0e8bbf2feb729d8f1c86c0730c6d0d958f547/docs/prompts/master.md)
+- [Legacy roadmap](https://github.com/Athithiyan-org-s/AI-Agent/blob/bca0e8bbf2feb729d8f1c86c0730c6d0d958f547/docs/roadmap.md)
+
+The reconciliation preserves both parent histories without rewriting either.
+Fresh full CI on the resulting candidate is required before merge.
+Manual keyboard/screen-reader/contrast review, live Auth/SMTP/Resend,
+controlled hosted user journeys, owner runner settings and durable avatar
+cleanup acceptance remain outstanding. No hosted migration, deployment,
+provider call or Python migration branch change is authorized.

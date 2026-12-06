@@ -1,0 +1,61 @@
+import { directProviderIdSchema } from '@ai-platform/contracts';
+import { jsonError, jsonSuccess } from '@ai-platform/shared';
+import { requestIdFor } from '@/server/http';
+import { getServerEnv } from '@/server/env.server';
+import { isCatalogRefreshAuthorized } from '@/server/ai/refresh-auth';
+import {
+  createDirectCatalogAdapter,
+  DirectCatalogError,
+} from '@/server/ai/direct-catalog';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+export async function POST(request: Request) {
+  const requestId = requestIdFor(request);
+  const error = (code: string, message: string, status: number) => {
+    const response = jsonError(code, message, status, { requestId });
+    response.headers.set('Cache-Control', 'no-store');
+    return response;
+  };
+
+  try {
+    const env = getServerEnv();
+    if (!env.AI_DIRECT_DISCOVERY_ENABLED) {
+      return error('NOT_FOUND', 'Not found.', 404);
+    }
+    if (
+      !isCatalogRefreshAuthorized(
+        request.headers.get('authorization'),
+        env.AI_CATALOG_REFRESH_SECRET,
+      )
+    ) {
+      return error('UNAUTHORIZED', 'Unauthorized.', 401);
+    }
+    const params = new URL(request.url).searchParams;
+    const provider = directProviderIdSchema.safeParse(params.get('provider'));
+    if (!provider.success || params.getAll('provider').length !== 1) {
+      return error('INVALID_PROVIDER', 'Unknown direct provider.', 400);
+    }
+    // Provider keys and endpoints are server-controlled, never supplied by a
+    // workspace user. This endpoint does not accept model or prompt input.
+    const key =
+      provider.data === 'gemini'
+        ? env.GOOGLE_GENERATIVE_AI_API_KEY
+        : env.GROQ_API_KEY;
+    const adapter = createDirectCatalogAdapter(provider.data, key);
+    const catalog = await adapter.discover(request.signal);
+    const response = jsonSuccess(
+      { ...catalog, inferenceEnabled: false, catalogSource: 'direct-list' },
+      { requestId },
+    );
+    response.headers.set('Cache-Control', 'no-store');
+    return response;
+  } catch (cause) {
+    if (cause instanceof DirectCatalogError) {
+      const status = cause.code === 'PROVIDER_RATE_LIMITED' ? 429 : 503;
+      return error(cause.code, 'Direct catalog unavailable.', status);
+    }
+    return error('CATALOG_UNAVAILABLE', 'Direct catalog unavailable.', 503);
+  }
+}
