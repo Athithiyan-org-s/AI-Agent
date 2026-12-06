@@ -297,6 +297,57 @@ export type Database = {
           },
         ];
       };
+      ai_provider_account_health: {
+        Row: {
+          account_id: string;
+          circuit_until: string | null;
+          credential_id: string;
+          failures: number;
+          last_successful: boolean;
+          observed_at: string;
+          provider_id: string;
+          rate_limit_unknown: boolean;
+          rate_limit_until: string | null;
+          review_reason: string | null;
+          revision: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          account_id: string;
+          circuit_until?: string | null;
+          credential_id: string;
+          failures: number;
+          last_successful: boolean;
+          observed_at: string;
+          provider_id: string;
+          rate_limit_unknown: boolean;
+          rate_limit_until?: string | null;
+          review_reason?: string | null;
+          revision: number;
+        };
+        Update: {
+          account_id?: string;
+          circuit_until?: string | null;
+          credential_id?: string;
+          failures?: number;
+          last_successful?: boolean;
+          observed_at?: string;
+          provider_id?: string;
+          rate_limit_unknown?: boolean;
+          rate_limit_until?: string | null;
+          review_reason?: string | null;
+          revision?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'ai_provider_account_health_account_id_fkey';
+            columns: ['account_id'];
+            isOneToOne: true;
+            referencedRelation: 'ai_free_accounts';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       audit_events: {
         Row: {
           actor_user_id: string | null;
@@ -537,6 +588,14 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: string[];
       };
+      compare_and_swap_ai_account_health: {
+        Args: {
+          p_account_id: string;
+          p_expected_revision: number;
+          p_snapshot: Json;
+        };
+        Returns: string;
+      };
       create_organization_workspace: {
         Args: {
           p_organization_name: string;
@@ -552,6 +611,10 @@ export type Database = {
       finish_profile_avatar_cleanup_job: {
         Args: { p_path: string };
         Returns: boolean;
+      };
+      read_ai_account_health: {
+        Args: { p_account_id: string; p_provider_id: string };
+        Returns: Json;
       };
       read_ai_catalog_snapshot: {
         Args: Record<PropertyKey, never>;
