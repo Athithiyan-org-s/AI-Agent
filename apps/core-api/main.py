@@ -15,7 +15,10 @@ from fastapi import FastAPI, HTTPException, Request, Security
 from fastapi.security import APIKeyHeader
 from pydantic import BaseModel, JsonValue, ValidationError
 
-from mutations import OrganizationBody, ProfilePatchBody, mutation_body_schema, UpdatedProfileResponse, WorkspaceCreated, create_organization, read_object, update_profile
+from mutations import (MemberRemovalBody, MemberRemovedResponse, MemberRoleBody, MemberUpdatedResponse,
+    OrganizationBody, OUTCOME_UNKNOWN, ProfilePatchBody, REMOVAL_DENIED, ROLE_DENIED, UpdatedProfileResponse,
+    WorkspaceCreated, WorkspaceSettingsBody, change_member_role, create_organization, mutation_body_schema,
+    read_object, remove_workspace_member, update_profile, update_workspace_settings)
 from provider_catalog import catalog_router
 from workspaces import (MembersResponse, WorkspaceDetailResponse, WorkspaceResponse, read_workspace_detail, read_workspace_members, read_workspaces, workspace_uuid)
 
@@ -108,7 +111,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         route = request.scope.get("route")
         logging.getLogger("uvicorn.error").info(json.dumps({
             "request_id": request_id, "route": getattr(route, "path", None),
-            "status": response.status_code,
+            "status": response.status_code, "method": request.method,
         }))
         return response
 
@@ -223,6 +226,50 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                 return await create_organization(upstream, headers, await read_object(request))
         except (httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
             raise HTTPException(502, "Organization creation failed.") from None
+
+    def require_workspace_mutations():
+        require_writes()
+        if os.getenv("PYTHON_WORKSPACE_MUTATIONS_ENABLED") != "true":
+            raise HTTPException(503, "Python workspace mutations disabled")
+
+    @app.patch("/v1/workspaces/{workspace_id}", response_model=WorkspaceCreated,
+               openapi_extra=mutation_body_schema(WorkspaceSettingsBody))
+    async def patch_workspace_settings(workspace_id: str, request: Request, authorization: BearerHeader):
+        require_workspace_mutations()
+        origin, headers = credentials(authorization)
+        try:
+            async with client(origin) as upstream:
+                await authenticated_user(upstream, headers)
+                identifier = workspace_uuid(workspace_id, 404, "Workspace not found")
+                return await update_workspace_settings(upstream, headers, identifier, await read_object(request))
+        except (httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(503, OUTCOME_UNKNOWN) from None
+
+    @app.patch("/v1/workspaces/{workspace_id}/members", response_model=MemberUpdatedResponse,
+               openapi_extra=mutation_body_schema(MemberRoleBody))
+    async def patch_workspace_member(workspace_id: str, request: Request, authorization: BearerHeader):
+        require_workspace_mutations()
+        origin, headers = credentials(authorization)
+        try:
+            async with client(origin) as upstream:
+                await authenticated_user(upstream, headers)
+                identifier = workspace_uuid(workspace_id, 403, ROLE_DENIED)
+                return await change_member_role(upstream, headers, identifier, await read_object(request))
+        except (httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(503, OUTCOME_UNKNOWN) from None
+
+    @app.delete("/v1/workspaces/{workspace_id}/members", response_model=MemberRemovedResponse,
+                openapi_extra=mutation_body_schema(MemberRemovalBody))
+    async def delete_workspace_member(workspace_id: str, request: Request, authorization: BearerHeader):
+        require_workspace_mutations()
+        origin, headers = credentials(authorization)
+        try:
+            async with client(origin) as upstream:
+                await authenticated_user(upstream, headers)
+                identifier = workspace_uuid(workspace_id, 403, REMOVAL_DENIED)
+                return await remove_workspace_member(upstream, headers, identifier, await read_object(request))
+        except (httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(503, OUTCOME_UNKNOWN) from None
 
     return app
 

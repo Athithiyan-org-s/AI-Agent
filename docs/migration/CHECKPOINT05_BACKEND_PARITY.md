@@ -82,3 +82,9 @@ the durable reservation/cleanup tests. Avatar migration 20261206050149
 precedes quota lifecycle 20261206051900 during disposable replay.
 The combined head requires all four exact-head checks again. No hosted
 migration, deployment or Python cutover is approved.
+
+## Subsequent workspace mutation slice
+
+See [workspace mutation parity](WORKSPACE_MUTATIONS.md) for the next
+candidate, using the existing RPC, RLS and protected-owner guards. It is
+independent of Model Hub execution and remains default-off pending CI.

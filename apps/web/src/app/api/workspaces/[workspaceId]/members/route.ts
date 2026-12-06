@@ -1,4 +1,8 @@
 import { NextResponse } from 'next/server';
+import {
+  changePythonWorkspaceMember,
+  removePythonWorkspaceMember,
+} from '@/server/workspaces/python-mutations';
 import { readPythonWorkspaceMembers } from '@/server/workspaces/python-reads';
 import { createSupabaseServerClient } from '@/server/supabase/server';
 type C = { params: Promise<{ workspaceId: string }> };
@@ -55,6 +59,19 @@ export async function PATCH(req: Request, ctx: C) {
     !['admin', 'manager', 'member', 'viewer'].includes(b.role)
   )
     return NextResponse.json({ error: 'Invalid role change' }, { status: 400 });
+  if (process.env.PYTHON_WORKSPACE_MUTATIONS_ENABLED === 'true') {
+    const {
+      data: { session },
+    } = await s.auth.getSession();
+    if (!session || session.user.id !== user.id)
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return changePythonWorkspaceMember(
+      process.env.PYTHON_CORE_URL ?? '',
+      session.access_token,
+      workspaceId,
+      { userId: b.userId, role: b.role },
+    );
+  }
   const { data, error } = await s
     .from('workspace_members')
     .update({ role: b.role })
@@ -80,6 +97,19 @@ export async function DELETE(req: Request, ctx: C) {
   const b = await req.json().catch(() => null);
   if (typeof b?.userId !== 'string')
     return NextResponse.json({ error: 'Member id required' }, { status: 400 });
+  if (process.env.PYTHON_WORKSPACE_MUTATIONS_ENABLED === 'true') {
+    const {
+      data: { session },
+    } = await s.auth.getSession();
+    if (!session || session.user.id !== user.id)
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return removePythonWorkspaceMember(
+      process.env.PYTHON_CORE_URL ?? '',
+      session.access_token,
+      workspaceId,
+      b.userId,
+    );
+  }
   const { data, error } = await s
     .from('workspace_members')
     .delete()
