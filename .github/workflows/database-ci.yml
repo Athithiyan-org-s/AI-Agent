@@ -106,6 +106,8 @@ jobs:
         run: pnpm db:types
       - name: Type-check generated types and app
         run: pnpm typecheck
+      - name: Verify checked-in database type parity
+        run: git diff --exit-code -- packages/db/src/database.types.ts
       - name: Stop disposable Supabase
         if: >-
           always() &&

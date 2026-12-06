@@ -7,28 +7,312 @@ export type Json =
   | Json[];
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: '14.18';
-  };
   public: {
     Tables: {
+      ai_catalog_snapshots: {
+        Row: {
+          discovered_at: string;
+          id: string;
+          provider_id: string;
+          stored_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          discovered_at: string;
+          id?: string;
+          provider_id: string;
+          stored_at?: string;
+        };
+        Update: {
+          discovered_at?: string;
+          id?: string;
+          provider_id?: string;
+          stored_at?: string;
+        };
+        Relationships: [];
+      };
+      ai_free_accounts: {
+        Row: {
+          auto_topup_disabled: boolean;
+          credential_expires_at: string | null;
+          credential_id: string | null;
+          credential_verified_at: string | null;
+          enabled: boolean;
+          expires_at: string | null;
+          free_only_confirmed: boolean;
+          id: string;
+          no_payment_required: boolean;
+          paid_overage_disabled: boolean;
+          provider_id: string;
+          quota_end: string | null;
+          quota_limit: number | null;
+          quota_start: string | null;
+          quota_used: number;
+          verified_at: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          auto_topup_disabled?: boolean;
+          credential_expires_at?: string | null;
+          credential_id?: string | null;
+          credential_verified_at?: string | null;
+          enabled?: boolean;
+          expires_at?: string | null;
+          free_only_confirmed?: boolean;
+          id?: string;
+          no_payment_required?: boolean;
+          paid_overage_disabled?: boolean;
+          provider_id: string;
+          quota_end?: string | null;
+          quota_limit?: number | null;
+          quota_start?: string | null;
+          quota_used?: number;
+          verified_at?: string | null;
+        };
+        Update: {
+          auto_topup_disabled?: boolean;
+          credential_expires_at?: string | null;
+          credential_id?: string | null;
+          credential_verified_at?: string | null;
+          enabled?: boolean;
+          expires_at?: string | null;
+          free_only_confirmed?: boolean;
+          id?: string;
+          no_payment_required?: boolean;
+          paid_overage_disabled?: boolean;
+          provider_id?: string;
+          quota_end?: string | null;
+          quota_limit?: number | null;
+          quota_start?: string | null;
+          quota_used?: number;
+          verified_at?: string | null;
+        };
+        Relationships: [];
+      };
+      ai_free_quota_reservations: {
+        Row: {
+          account_id: string;
+          claimed_until: string | null;
+          cost_status: string;
+          credential_id: string | null;
+          evidence_id: string;
+          execution_state: string;
+          input_tokens: number | null;
+          lifecycle_updated_at: string | null;
+          model_id: string;
+          output_tokens: number | null;
+          reconciliation_id: string | null;
+          request_id: string;
+          reserved_at: string;
+          reserved_until: string | null;
+          snapshot_id: string;
+          total_tokens: number | null;
+          user_id: string;
+          window_end: string;
+          window_start: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          account_id: string;
+          claimed_until?: string | null;
+          cost_status?: string;
+          credential_id?: string | null;
+          evidence_id: string;
+          execution_state?: string;
+          input_tokens?: number | null;
+          lifecycle_updated_at?: string | null;
+          model_id: string;
+          output_tokens?: number | null;
+          reconciliation_id?: string | null;
+          request_id: string;
+          reserved_at?: string;
+          reserved_until?: string | null;
+          snapshot_id: string;
+          total_tokens?: number | null;
+          user_id: string;
+          window_end: string;
+          window_start: string;
+          workspace_id: string;
+        };
+        Update: {
+          account_id?: string;
+          claimed_until?: string | null;
+          cost_status?: string;
+          credential_id?: string | null;
+          evidence_id?: string;
+          execution_state?: string;
+          input_tokens?: number | null;
+          lifecycle_updated_at?: string | null;
+          model_id?: string;
+          output_tokens?: number | null;
+          reconciliation_id?: string | null;
+          request_id?: string;
+          reserved_at?: string;
+          reserved_until?: string | null;
+          snapshot_id?: string;
+          total_tokens?: number | null;
+          user_id?: string;
+          window_end?: string;
+          window_start?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'ai_free_quota_reservations_account_id_fkey';
+            columns: ['account_id'];
+            isOneToOne: false;
+            referencedRelation: 'ai_free_accounts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'ai_free_quota_reservations_evidence_id_fkey';
+            columns: ['evidence_id'];
+            isOneToOne: false;
+            referencedRelation: 'ai_model_free_evidence';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'ai_free_quota_reservations_snapshot_id_fkey';
+            columns: ['snapshot_id'];
+            isOneToOne: false;
+            referencedRelation: 'ai_catalog_snapshots';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'ai_free_quota_reservations_snapshot_id_model_id_fkey';
+            columns: ['snapshot_id', 'model_id'];
+            isOneToOne: false;
+            referencedRelation: 'ai_model_registry';
+            referencedColumns: ['snapshot_id', 'model_id'];
+          },
+          {
+            foreignKeyName: 'ai_free_quota_reservations_workspace_id_fkey';
+            columns: ['workspace_id'];
+            isOneToOne: false;
+            referencedRelation: 'workspaces';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      ai_model_free_evidence: {
+        Row: {
+          access_class: string;
+          account_id: string;
+          callable_verified: boolean;
+          data_policy_approved: boolean;
+          enabled: boolean;
+          endpoint: string;
+          evidence_url: string;
+          expires_at: string;
+          id: string;
+          model_id: string;
+          pricing_zero: boolean;
+          terms_approved: boolean;
+          verified_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          access_class: string;
+          account_id: string;
+          callable_verified?: boolean;
+          data_policy_approved?: boolean;
+          enabled?: boolean;
+          endpoint: string;
+          evidence_url: string;
+          expires_at: string;
+          id?: string;
+          model_id: string;
+          pricing_zero?: boolean;
+          terms_approved?: boolean;
+          verified_at: string;
+        };
+        Update: {
+          access_class?: string;
+          account_id?: string;
+          callable_verified?: boolean;
+          data_policy_approved?: boolean;
+          enabled?: boolean;
+          endpoint?: string;
+          evidence_url?: string;
+          expires_at?: string;
+          id?: string;
+          model_id?: string;
+          pricing_zero?: boolean;
+          terms_approved?: boolean;
+          verified_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'ai_model_free_evidence_account_id_fkey';
+            columns: ['account_id'];
+            isOneToOne: false;
+            referencedRelation: 'ai_free_accounts';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      ai_model_registry: {
+        Row: {
+          catalog_access_class: string;
+          context_window: number | null;
+          display_name: string;
+          evidence_url: string;
+          input_modalities: string[];
+          model_id: string;
+          output_modalities: string[];
+          snapshot_id: string;
+          zero_price_candidate: boolean;
+        };
+        ComputedFields: never;
+        Insert: {
+          catalog_access_class: string;
+          context_window?: number | null;
+          display_name: string;
+          evidence_url: string;
+          input_modalities: string[];
+          model_id: string;
+          output_modalities: string[];
+          snapshot_id: string;
+          zero_price_candidate: boolean;
+        };
+        Update: {
+          catalog_access_class?: string;
+          context_window?: number | null;
+          display_name?: string;
+          evidence_url?: string;
+          input_modalities?: string[];
+          model_id?: string;
+          output_modalities?: string[];
+          snapshot_id?: string;
+          zero_price_candidate?: boolean;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'ai_model_registry_snapshot_id_fkey';
+            columns: ['snapshot_id'];
+            isOneToOne: false;
+            referencedRelation: 'ai_catalog_snapshots';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       audit_events: {
         Row: {
           actor_user_id: string | null;
           created_at: string;
           event_type: string;
           id: string;
-          metadata: Json;
+          metadata: NonNullable<Json>;
           workspace_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           actor_user_id?: string | null;
           created_at?: string;
           event_type: string;
           id?: string;
-          metadata?: Json;
+          metadata?: NonNullable<Json>;
           workspace_id?: string | null;
         };
         Update: {
@@ -36,7 +320,7 @@ export type Database = {
           created_at?: string;
           event_type?: string;
           id?: string;
-          metadata?: Json;
+          metadata?: NonNullable<Json>;
           workspace_id?: string | null;
         };
         Relationships: [
@@ -64,6 +348,7 @@ export type Database = {
           updated_at: string;
           workspace_id: string;
         };
+        ComputedFields: never;
         Insert: {
           accepted_at?: string | null;
           created_at?: string;
@@ -111,6 +396,7 @@ export type Database = {
           slug: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           created_by: string;
@@ -134,15 +420,16 @@ export type Database = {
           avatar_path: string | null;
           created_at: string;
           display_name: string | null;
-          preferences: Json;
+          preferences: NonNullable<Json>;
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           avatar_path?: string | null;
           created_at?: string;
           display_name?: string | null;
-          preferences?: Json;
+          preferences?: NonNullable<Json>;
           updated_at?: string;
           user_id: string;
         };
@@ -150,7 +437,7 @@ export type Database = {
           avatar_path?: string | null;
           created_at?: string;
           display_name?: string | null;
-          preferences?: Json;
+          preferences?: NonNullable<Json>;
           updated_at?: string;
           user_id?: string;
         };
@@ -167,6 +454,7 @@ export type Database = {
           user_id: string;
           workspace_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: string;
@@ -207,6 +495,7 @@ export type Database = {
           organization_id: string | null;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           created_by: string;
@@ -280,16 +569,45 @@ export type Database = {
         };
         Returns: boolean;
       };
-      reserve_profile_avatar: {
-        Args: { p_path: string };
-        Returns: boolean;
+      reserve_ai_free_execution: {
+        Args: {
+          p_account_id: string;
+          p_credential_id: string;
+          p_model_id: string;
+          p_request_id: string;
+          p_user_id: string;
+          p_workspace_id: string;
+        };
+        Returns: string;
       };
-      retire_profile_avatar: {
-        Args: { p_path: string };
-        Returns: boolean;
+      reserve_ai_free_request: {
+        Args: {
+          p_account_id: string;
+          p_model_id: string;
+          p_request_id: string;
+          p_user_id: string;
+          p_workspace_id: string;
+        };
+        Returns: string;
       };
-      store_ai_catalog_snapshot: {
-        Args: { p_catalog: Json };
+      reserve_profile_avatar: { Args: { p_path: string }; Returns: boolean };
+      retire_profile_avatar: { Args: { p_path: string }; Returns: boolean };
+      store_ai_catalog_snapshot: { Args: { p_catalog: Json }; Returns: string };
+      transition_ai_free_execution: {
+        Args: {
+          p_account_id: string;
+          p_action: string;
+          p_cost_status?: string;
+          p_credential_id: string;
+          p_input_tokens?: number;
+          p_model_id: string;
+          p_output_tokens?: number;
+          p_reconciliation_id?: string;
+          p_request_id: string;
+          p_total_tokens?: number;
+          p_user_id: string;
+          p_workspace_id: string;
+        };
         Returns: string;
       };
       update_workspace_settings: {
