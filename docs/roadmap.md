@@ -107,3 +107,11 @@ strict-free routing and account health/cooldown logic are implemented in
 stacked offline candidates. See [routing](PHASE06_ROUTING_PLAN.md) and
 [health](PHASE06_PROVIDER_HEALTH.md). Production persistence, trusted
 observations, live inference and release verification remain pending.
+
+## Phase 06 durable health candidate
+
+Provider health RPC persistence is implemented as a staged database
+candidate. See [durable provider health](PHASE06_DURABLE_PROVIDER_HEALTH.md)
+for validation status. Production wiring and migration materialization
+are still required. Phase 04/05 final acceptance remains deferred after
+Phase 21 implementation.

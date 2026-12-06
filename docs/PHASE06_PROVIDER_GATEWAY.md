@@ -240,3 +240,10 @@ See [Phase 06 provider health](PHASE06_PROVIDER_HEALTH.md). The offline
 state machine and route wrapper implement account-wide cooldowns, review
 latches, monotonic revisions and fail-closed health projection. The
 persistence adapter, trusted recovery and exact-head CI remain pending.
+
+## Durable health storage candidate
+
+See [durable provider health](PHASE06_DURABLE_PROVIDER_HEALTH.md).
+The service-only RPC adapter and staged SQL reuse existing account and
+credential references. Local focused tests passed; full disposable database
+acceptance and the CLI-generated migration remain pending.

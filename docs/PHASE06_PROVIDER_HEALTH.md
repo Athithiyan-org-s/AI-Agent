@@ -78,3 +78,10 @@ Use disposable database tests and full application/Python/database CI.
 Supabase CLI and Docker are unavailable in this isolated local environment;
 no migration is authored or applied by this candidate. No deployment,
 merge, hosted configuration change or provider request.
+
+## Durable storage follow-up
+
+See [durable provider health candidate](PHASE06_DURABLE_PROVIDER_HEALTH.md).
+The RPC adapter and staged SQL add revision-checked persistence tied to
+existing account credentials. Actual database replay and migration
+materialization remain pending; recovery remains locked pending review.
