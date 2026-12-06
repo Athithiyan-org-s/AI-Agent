@@ -72,3 +72,12 @@ Checkpoint 03 adds provider-neutral contracts, a common discovery registry,
 bounded text stream decoding and synthetic-only offline inference tests.
 This is not a live execution grant or Phase 06 acceptance. Phase 04 hosted
 Auth/email acceptance and Phase 05 release requirements remain open.
+
+## Strict-free quota lifecycle candidate
+
+Checkpoint 03 passed all four exact-head hosted workflows at `4a3b286f`.
+Checkpoint 04 extends the existing PostgreSQL reservation lifecycle and
+adds a fail-closed Python policy boundary. See the
+[checkpoint 04 report](CHECKPOINT04_EXECUTION_POLICY.md) for implementation and verification status.
+No live inference is authorized; durable recovery scheduling and verified
+credential provenance remain separate acceptance gates.
