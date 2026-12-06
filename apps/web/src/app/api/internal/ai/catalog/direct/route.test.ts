@@ -1,23 +1,29 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { env, createAdapter, discover, python, pythonGemini } = vi.hoisted(
-  () => ({
+const { env, createAdapter, discover, python, pythonGemini, pythonDeepSeek } =
+  vi.hoisted(() => ({
     env: vi.fn(),
     python: vi.fn(),
     pythonGemini: vi.fn(),
+    pythonDeepSeek: vi.fn(),
     createAdapter: vi.fn(),
     discover: vi.fn(),
-  }),
-);
+  }));
 
 vi.mock('@/server/env.server', () => ({ getServerEnv: env }));
 vi.mock('@/server/ai/direct-catalog', () => ({
   createDirectCatalogAdapter: createAdapter,
   readPythonGroqCatalog: python,
   readPythonGeminiCatalog: pythonGemini,
+  readPythonDeepSeekCatalog: pythonDeepSeek,
   DirectCatalogError: class extends Error {},
 }));
+
+const { publishDirectRegistry } = vi.hoisted(() => ({
+  publishDirectRegistry: vi.fn(),
+}));
+vi.mock('@/server/ai/registry', () => ({ publishDirectRegistry }));
 
 import { POST } from './route';
 
@@ -36,6 +42,8 @@ describe('operator direct discovery endpoint', () => {
   beforeEach(() => {
     vi.stubEnv('PYTHON_GROQ_DISCOVERY_ENABLED', 'false');
     vi.stubEnv('PYTHON_GEMINI_DISCOVERY_ENABLED', 'false');
+    vi.stubEnv('PYTHON_DEEPSEEK_DISCOVERY_ENABLED', 'false');
+    vi.stubEnv('PYTHON_VAULT_CATALOG_ENABLED', 'false');
     vi.resetAllMocks();
     env.mockReturnValue({
       AI_DIRECT_DISCOVERY_ENABLED: true,
@@ -97,11 +105,58 @@ describe('operator direct discovery endpoint', () => {
     expect(createAdapter).not.toHaveBeenCalled();
   });
 
+  it('requires the private Python adapter for DeepSeek', async () => {
+    expect((await POST(request('deepseek'))).status).toBe(404);
+    vi.stubEnv('PYTHON_DEEPSEEK_DISCOVERY_ENABLED', 'true');
+    vi.stubEnv('PYTHON_CORE_URL', 'https://core.example');
+    expect((await POST(request('deepseek', false))).status).toBe(401);
+    expect(pythonDeepSeek).not.toHaveBeenCalled();
+    pythonDeepSeek.mockResolvedValueOnce({ models: [], verifiedHostedFree: 0 });
+    const response = await POST(request('deepseek'));
+    expect(response.status).toBe(200);
+    expect((await response.json()).data.inferenceEnabled).toBe(false);
+    expect(pythonDeepSeek).toHaveBeenCalledWith(
+      new URL('https://core.example'),
+      'Bearer ' + secret,
+      expect.any(AbortSignal),
+    );
+    pythonDeepSeek.mockRejectedValueOnce(new Error('synthetic failure'));
+    expect((await POST(request('deepseek'))).status).toBe(503);
+    expect(createAdapter).not.toHaveBeenCalled();
+  });
+
+  it('does not fall back to local Gemini keys in Vault mode', async () => {
+    vi.stubEnv('PYTHON_VAULT_CATALOG_ENABLED', 'true');
+    expect((await POST(request('gemini'))).status).toBe(404);
+    expect(createAdapter).not.toHaveBeenCalled();
+  });
+
   it('rejects unknown or repeated provider selections', async () => {
     expect((await POST(request('other'))).status).toBe(400);
     const repeated = request('groq&provider=gemini');
     expect((await POST(repeated)).status).toBe(400);
     expect(createAdapter).not.toHaveBeenCalled();
+  });
+
+  it('publishes only authorized direct metadata when persistence is enabled', async () => {
+    env.mockReturnValue({
+      AI_DIRECT_DISCOVERY_ENABLED: true,
+      AI_PERSISTENT_CATALOG_ENABLED: true,
+      AI_CATALOG_REFRESH_SECRET: secret,
+      GROQ_API_KEY: 'synthetic-groq',
+    });
+    expect((await POST(request('groq', false))).status).toBe(401);
+    expect(publishDirectRegistry).not.toHaveBeenCalled();
+    publishDirectRegistry.mockResolvedValueOnce({ status: 'published' });
+    const response = await POST(request('groq'));
+    expect(response.status).toBe(200);
+    expect((await response.json()).data.catalogSource).toBe('registry');
+    expect(publishDirectRegistry).toHaveBeenCalledWith(
+      expect.objectContaining({ verifiedHostedFree: 0 }),
+      'groq',
+    );
+    publishDirectRegistry.mockResolvedValueOnce({ status: 'cooldown' });
+    expect((await POST(request('groq'))).status).toBe(429);
   });
 
   it('selects only server-configured credentials and disables inference', async () => {

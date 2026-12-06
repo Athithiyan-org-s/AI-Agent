@@ -18,3 +18,10 @@
 !provider_retry.py
 !provider_routing.py
 !provider_health.py
+!provider_health_store.py
+!provider_runtime.py
+!deepseek_catalog.py
+!catalog_vault.py
+!organization_activity.py
+!usage.py
+!model_hub_api.py

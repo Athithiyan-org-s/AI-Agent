@@ -35,6 +35,7 @@ test.describe('authenticated Phase 05 shell', () => {
   test('models preview renders a read-only catalog and fits mobile', async ({
     page,
   }) => {
+    test.skip(process.env.PYTHON_MODEL_HUB_ENABLED === 'true', 'Legacy preview rollback only');
     const discoveredAt = '2026-12-06T00:00:00.000Z';
     await login(page);
     await page.route(
@@ -94,6 +95,41 @@ test.describe('authenticated Phase 05 shell', () => {
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
       .toBeLessThanOrEqual(375);
+  });
+
+  test('authenticated Model Hub through private Python registry', async ({ page }) => {
+    test.skip(process.env.PYTHON_MODEL_HUB_ENABLED !== 'true', 'Private Hub acceptance only');
+    await login(page);
+    await page.getByRole('navigation', { name: 'Application navigation' }).first()
+      .getByRole('link', { name: 'Models', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Model Hub' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Synthetic Hub Alpha' })).toBeVisible();
+    await expect(page.getByText('Zero-price candidate — not verified')).toBeVisible();
+    await page.getByRole('button', { name: 'View details for Synthetic Hub Alpha' }).click();
+    const details = page.getByRole('region', { name: 'Model details' });
+    await expect(details.getByText('fixture/hub-alpha:free')).toBeVisible();
+    await expect(details.getByText('Execution is disabled.')).toBeVisible();
+    await page.getByRole('button', { name: 'Close details' }).click();
+    await page.getByLabel('Catalog filter').selectOption('all');
+    await page.getByLabel('Search models').fill('beta');
+    await page.getByLabel('Input capability').selectOption('text');
+    await page.getByLabel('Output capability').selectOption('text');
+    await page.getByRole('button', { name: 'Search catalog' }).click();
+    await expect(page.getByRole('heading', { name: 'Synthetic Hub Beta' })).toBeVisible();
+    await expect(page.getByText('Paid catalog entry — blocked')).toBeVisible();
+    await page.getByLabel('Search models').fill('no-such-model');
+    await page.getByRole('button', { name: 'Search catalog' }).click();
+    await expect(page.getByText('No matching models.')).toBeVisible();
+    await page.getByLabel('Provider', { exact: true }).selectOption('groq');
+    await page.getByLabel('Search models').fill('');
+    await page.getByLabel('Input capability').selectOption('');
+    await page.getByLabel('Output capability').selectOption('');
+    await page.getByRole('button', { name: 'Search catalog' }).click();
+    await expect(page.getByRole('heading', { name: 'Synthetic Hub Direct' })).toBeVisible();
+    await expect(page.getByText('Eligibility unknown — blocked')).toBeVisible();
+    await page.getByRole('button', { name: 'View details for Synthetic Hub Direct' }).click();
+    await expect(page.getByRole('region', { name: 'Model details' }).getByText('fixture/hub-direct')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Run model' })).toHaveCount(0);
   });
 
   test('profile and workspace settings navigation', async ({ page }) => {
@@ -182,6 +218,32 @@ test.describe('authenticated Phase 05 shell', () => {
       await expect(
         summary.getByRole('heading', { name: 'Recent activity' }),
       ).toBeVisible();
+      if (process.env.PYTHON_ORG_ACTIVITY_READS_ENABLED === 'true') {
+        const activity = summary.getByRole('article', { name: 'Organization activity' });
+        await expect(activity).toBeVisible();
+        await activity.getByLabel('Event category').selectOption('workspace');
+        const request = page.waitForResponse(
+          (response) => response.url().includes('/api/organizations/') &&
+            response.url().includes('/activity?'),
+        );
+        await activity.getByRole('button', { name: 'Load organization activity' }).click();
+        expect((await request).status()).toBe(200);
+        await expect(activity.getByText('Organization activity loaded.')).toBeVisible();
+        await page.setViewportSize({ width: 375, height: 812 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      }
+    }
+    if (process.env.PYTHON_USAGE_READS_ENABLED === 'true') {
+      const usage = page.getByRole('article', { name: 'Workspace usage' });
+      await expect(usage).toBeVisible();
+      const response = page.waitForResponse((result) =>
+        result.url().includes('/api/ai/usage?'),
+      );
+      await usage.getByRole('button', { name: 'Load workspace usage' }).click();
+      expect((await response).status()).toBe(200);
+      await expect(usage.getByText('Workspace usage loaded.')).toBeVisible();
+      await expect(usage.getByText('No reservations in this range.')).toBeVisible();
+      await expect(usage.getByText('Workspace quota limit: unavailable.')).toBeVisible();
     }
   });
 

@@ -13,7 +13,7 @@ from typing import Literal, cast
 from catalog_support import decode_catalog_json
 from provider_contracts import Finish, FinishReason, ProviderStreamError, StreamEvent, TextDelta, TokenUsage
 
-Protocol = Literal["openai", "openrouter", "groq", "gemini"]
+Protocol = Literal["openai", "openrouter", "groq", "gemini", "deepseek"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -226,7 +226,7 @@ class _Compatible:
         if any(delta.get(key) is not None for key in ("tool_calls", "function_call", "audio", "images")):
             raise ProviderStreamError("PROVIDER_STREAM_UNSUPPORTED")
         reason = choice.get("finish_reason")
-        if reason == "error":
+        if reason in ("error", "insufficient_system_resource", "aborted"):
             raise ProviderStreamError("PROVIDER_STREAM_FAILED")
         if reason is not None:
             if reason not in ("stop", "length", "content_filter"):
@@ -308,7 +308,7 @@ class _Gemini:
 
 async def decode_text_stream(source: AsyncIterator[bytes], protocol: Protocol, *, limits: StreamLimits | None = None, cancel: asyncio.Event | None = None) -> AsyncIterator[StreamEvent]:
     """Normalize text only. Compatible streams need [DONE]; Gemini needs clean EOF after finishReason."""
-    if protocol not in ("openai", "openrouter", "groq", "gemini"):
+    if protocol not in ("openai", "openrouter", "groq", "gemini", "deepseek"):
         await _close(source)
         raise ProviderStreamError("PROVIDER_STREAM_UNSUPPORTED")
     state = _Gemini() if protocol == "gemini" else _Compatible(protocol == "groq")

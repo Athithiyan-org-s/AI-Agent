@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
+import { OrganizationActivity } from '@/components/app-shell/organization-activity';
+import { WorkspaceUsage } from '@/components/app-shell/workspace-usage';
 import { createSupabaseServerClient } from '@/server/supabase/server';
 import {
   loadPythonDashboard,
@@ -174,9 +176,30 @@ export default async function Dashboard() {
             </article>
             <article className="dashboard-card">
               <h3>Model availability and usage</h3>
-              <p>Verified catalog and usage summaries are not available yet.</p>
+              <Link href="/app/models">Browse models</Link>
+              <p>
+                {process.env.PYTHON_USAGE_READS_ENABLED === 'true'
+                  ? 'Usage is reported separately below. Model availability remains unverified.'
+                  : 'Verified catalog and usage summaries are not available yet.'}
+              </p>
             </article>
           </div>
+          {process.env.PYTHON_ORG_ACTIVITY_READS_ENABLED === 'true' &&
+            summary.organization &&
+            summary.workspace &&
+            summary.recent_activity !== null && (
+              <OrganizationActivity
+                key={summary.workspace.id}
+                organizationId={summary.organization.id}
+                workspaceId={summary.workspace.id}
+                initialFrom={new Date(Date.now() - 7 * 86400000)
+                  .toISOString()
+                  .slice(0, 10)}
+                initialTo={new Date(Date.now() + 86400000)
+                  .toISOString()
+                  .slice(0, 10)}
+              />
+            )}
           <article className="dashboard-card">
             <h3>Recent activity</h3>
             {summary.recent_activity === null ? (
@@ -199,6 +222,26 @@ export default async function Dashboard() {
         </section>
       )}
 
+      {process.env.PYTHON_USAGE_READS_ENABLED === 'true' && workspace && (
+        <section className="dashboard-section" aria-label="Usage reporting">
+          {role === 'owner' || role === 'admin' ? (
+            <WorkspaceUsage
+              key={workspace.id}
+              workspaceId={workspace.id}
+              organizationId={summary?.organization?.id}
+              initialFrom={new Date(Date.now() - 7 * 86400000)
+                .toISOString()
+                .slice(0, 10)}
+              initialTo={new Date(Date.now() + 86400000)
+                .toISOString()
+                .slice(0, 10)}
+            />
+          ) : (
+            <p>Usage requires an owner or administrator.</p>
+          )}
+        </section>
+      )}
+
       <section
         aria-labelledby="dashboard-next-heading"
         className="dashboard-next"
@@ -206,16 +249,17 @@ export default async function Dashboard() {
         <div>
           <p className="page-eyebrow">In development</p>
           <h2 id="dashboard-next-heading">
-            AI execution is planned—not active yet
+            AI capabilities are planned—not active yet
           </h2>
           <p>
-            Browse the read-only model catalog to inspect discovery metadata.
-            Chat, model execution, agent runtime, workflows, knowledge and
-            integrations remain unavailable until their verification gates pass.
+            Chat, model selection, agent runtime, workflows, knowledge and
+            integrations will be enabled as their roadmap phases ship. These
+            links currently open informational placeholders, not working AI
+            tools.
           </p>
         </div>
-        <Link className="button-secondary" href="/app/models">
-          Browse model catalog
+        <Link className="button-secondary" href="/app/agents">
+          View planned capabilities
         </Link>
       </section>
     </section>

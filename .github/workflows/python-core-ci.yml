@@ -30,10 +30,25 @@ jobs:
       - run: python -m compileall -q main.py workspaces.py mutations.py integration_check.py tests
       - run: python -m pip install ruff==0.12.12
       - run: ruff check .
+      - name: Export generated Model Hub contract for review
+        if: >-
+          github.head_ref == 'feat/polyglot-model-hub-integration' ||
+          github.ref == 'refs/heads/feat/polyglot-model-hub-integration'
+        run: |
+          python -c 'from main import app; import json; from pathlib import Path; Path("/tmp/model-hub-openapi.json").write_text(json.dumps(app.openapi(), indent=2, ensure_ascii=False) + "\n")'
+      - name: Preserve generated Model Hub contract
+        if: >-
+          github.head_ref == 'feat/polyglot-model-hub-integration' ||
+          github.ref == 'refs/heads/feat/polyglot-model-hub-integration'
+        uses: actions/upload-artifact@v4
+        with:
+          name: model-hub-openapi
+          path: /tmp/model-hub-openapi.json
+          if-no-files-found: error
       - run: python -m pytest -q
       - name: Verify private API container builds
         run: docker build -t core-api-ci .
       - name: Verify offline provider intelligence is packaged
         run: >-
           docker run --rm --network none --entrypoint python core-api-ci
-          -c 'import provider_retry, provider_routing, provider_health'
+          -c 'import provider_retry, provider_routing, provider_health, provider_health_store, provider_runtime, deepseek_catalog, catalog_vault'

@@ -185,6 +185,20 @@ def main():
             require(core.patch(path, headers=other_headers, json=settings).status_code == 403,
                     "Ordinary member settings update accepted")
             require(core.get(activity_path, headers=other_headers).status_code == 403, "Member activity disclosed")
+            org_activity_path = f"/v1/organizations/{detail['organization']['id']}/activity"
+            org_filters = {
+                "from_created_at": (datetime.now(UTC) - timedelta(days=1)).isoformat(),
+                "to_created_at": (datetime.now(UTC) + timedelta(minutes=5)).isoformat(),
+                "category": "workspace", "limit": 2,
+            }
+            require(core.get(org_activity_path, headers=actor_headers, params=org_filters).status_code == 404,
+                    "Disabled organization activity route accepted")
+            os.environ["PYTHON_ORG_ACTIVITY_READS_ENABLED"] = "true"
+            require(core.get(org_activity_path, headers=other_headers, params=org_filters).status_code == 403,
+                    "Ordinary member organization activity disclosed")
+            require(core.get(org_activity_path, headers=actor_headers, params={
+                **org_filters, "workspace_id": second.json()["workspaceId"],
+            }).status_code == 403, "Different organization workspace accepted")
             require(core.get("/v1/dashboard/summary", headers=actor_headers).status_code == 404, "Disabled dashboard route accepted")
             os.environ["PYTHON_DASHBOARD_READS_ENABLED"] = "true"
             dashboard_params = {"workspace_id": created_id}
@@ -214,6 +228,8 @@ def main():
             require(core.patch(path, headers=other_headers, json={**settings, "workspaceName": "CI Admin Renamed"}).status_code == 200,
                     "Admin settings update denied")
             require(core.get(activity_path, headers=other_headers).status_code == 200, "Admin activity denied")
+            require(core.get(org_activity_path, headers=other_headers, params=org_filters).status_code == 200,
+                    "Authorized admin organization activity denied")
             require(core.request("DELETE", members_path, headers=other_headers, json={"userId": actor_id}).status_code == 403,
                     "Admin removed owner")
             require(core.patch(members_path, headers=actor_headers, json={"userId": other_id, "role": "viewer"}).status_code == 200,
@@ -223,6 +239,8 @@ def main():
             require(core.get(members_path, headers=other_headers).status_code == 403,
                     "Stale admin token retained member-list permission")
             require(core.get(activity_path, headers=other_headers).status_code == 403, "Stale admin activity disclosed")
+            require(core.get(org_activity_path, headers=other_headers, params=org_filters).status_code == 403,
+                    "Stale admin organization activity disclosed")
 
             # Two independent callers race the same removal. Only a returned
             # affected row is success; the second request must fail closed.
@@ -275,6 +293,47 @@ def main():
             require(all(row["workspace_id"] == created_id and "metadata" not in row
                         for row in first["events"] + second_events), "Activity scope or private metadata leaked")
             require(core.get(activity_path, headers=other_headers).status_code == 403, "Removed member audit disclosed")
+            org_activity = core.get(org_activity_path, headers=actor_headers, params=org_filters)
+            require(org_activity.status_code == 200, "Owner organization activity unavailable")
+            org_page = org_activity.json()
+            require(len(org_page["events"]) == 2 and org_page["next_cursor"] is not None,
+                    "Organization activity page or cursor missing")
+            require(all(row["workspace_id"] == created_id and row["event_type"].startswith("workspace.")
+                        and "metadata" not in row for row in org_page["events"]),
+                    "Organization scope, category or metadata mismatch")
+            org_cursor = org_page["next_cursor"]
+            next_org = core.get(org_activity_path, headers=actor_headers, params={
+                **org_filters, "before_created_at": org_cursor["created_at"], "before_id": org_cursor["id"],
+            })
+            require(next_org.status_code == 200 and bool(next_org.json()["events"])
+                    and {row["id"] for row in org_page["events"]}.isdisjoint(
+                        {row["id"] for row in next_org.json()["events"]}), "Organization activity cursor failed")
+            require(core.get(org_activity_path, headers=other_headers, params=org_filters).status_code == 403,
+                    "Removed member organization activity disclosed")
+            usage_path = f"/v1/workspaces/{created_id}/usage"
+            usage_filters = {
+                "from_reserved_at": (datetime.now(UTC) - timedelta(days=1)).isoformat(),
+                "to_reserved_at": (datetime.now(UTC) + timedelta(minutes=1)).isoformat(),
+                "organization_id": str(owner_summary.organization.id),
+            }
+            require(core.get(usage_path, headers=actor_headers, params=usage_filters).status_code == 404,
+                    "Disabled usage route accepted")
+            os.environ["PYTHON_USAGE_READS_ENABLED"] = "true"
+            usage = core.get(usage_path, headers=actor_headers, params=usage_filters)
+            require(usage.status_code == 200, "Authorized usage HTTP route failed")
+            report = usage.json()
+            require(report["workspace_id"] == created_id and report["counts"]["total"] == 0
+                    and report["settled_usage"] is None and report["quota_limit"] is None
+                    and report["history"] == [], "Empty usage scope or settlement invalid")
+            require(core.get(usage_path, headers=other_headers, params=usage_filters).status_code == 403,
+                    "Removed member usage disclosed")
+            require(core.get(usage_path, headers=actor_headers, params={
+                **usage_filters, "organization_id": str(uuid4()),
+            }).status_code == 403, "Mismatched organization usage disclosed")
+            os.environ["PYTHON_USAGE_READS_ENABLED"] = "false"
+            print("Disposable caller-scoped usage API, empty accounting and authorization passed.")
+            os.environ["PYTHON_ORG_ACTIVITY_READS_ENABLED"] = "false"
+            print("Disposable organization activity filters, pagination and two-account authorization passed.")
             os.environ["PYTHON_ACTIVITY_READS_ENABLED"] = "false"
             require(core.get(activity_path, headers=actor_headers).status_code == 404, "Disabled activity route accepted")
             print("Disposable audit activity authorization, pagination and metadata minimization passed.")
