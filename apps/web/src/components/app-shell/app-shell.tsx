@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { BrandLink } from '@/components/brand/brand-link';
+import { brand } from '@/lib/brand';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   useCallback,
@@ -614,12 +616,7 @@ export function AppShell({
       </a>
       <aside className="app-sidebar" aria-label="Sidebar" inert={paletteOpen}>
         <div className="sidebar-brand">
-          <Link href="/app" aria-label="AI Workspace dashboard">
-            <span className="brand-mark">
-              <ShellIcon name="sparkles" size={18} />
-            </span>
-            <span className="brand-name">AI Workspace</span>
-          </Link>
+          <BrandLink workspace />
           <button
             className="icon-button sidebar-collapse"
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
@@ -702,12 +699,7 @@ export function AppShell({
             }}
           >
             <div className="sidebar-brand">
-              <Link href="/app">
-                <span className="brand-mark">
-                  <ShellIcon name="sparkles" size={18} />
-                </span>
-                <span className="brand-name">AI Workspace</span>
-              </Link>
+              <BrandLink workspace />
               <button
                 className="icon-button"
                 aria-label="Close navigation"
@@ -833,7 +825,7 @@ export function AppShell({
         >
           <div className="page-title-row">
             <div>
-              <p className="page-eyebrow">AI workspace</p>
+              <p className="page-eyebrow">{brand.name} workspace</p>
               <h1>{title}</h1>
             </div>
             {pathname === '/app' && (

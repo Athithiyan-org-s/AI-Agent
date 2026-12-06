@@ -70,6 +70,13 @@ describe('authenticated application shell', () => {
     expect(
       screen.getByRole('navigation', { name: 'Application navigation' }),
     ).toBeTruthy();
+    const brand = screen.getByRole('link', { name: 'ThinkFrame dashboard' });
+    expect(brand).toHaveAttribute('href', '/app');
+    expect(brand).toHaveTextContent('ThinkFrame');
+    expect(brand.querySelector('.brand-mark')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
     expect(screen.getByText('Protected content')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Dashboard' })).toBeTruthy();
     expect(screen.getAllByText('Planned').length).toBeGreaterThan(0);
@@ -122,6 +129,12 @@ describe('authenticated application shell', () => {
     expect(
       screen.getByRole('dialog', { name: 'Application navigation' }),
     ).toBeTruthy();
+    const drawer = screen.getByRole('dialog', {
+      name: 'Application navigation',
+    });
+    expect(
+      within(drawer).getByRole('link', { name: 'ThinkFrame dashboard' }),
+    ).toHaveAttribute('href', '/app');
     const close = screen.getByRole('button', { name: 'Close navigation' });
     expect(document.activeElement).toBe(close);
     fireEvent.keyDown(window, { key: 'Escape' });
@@ -150,7 +163,7 @@ describe('authenticated application shell', () => {
       </AppShell>,
     );
     expect(
-      screen.getByRole('link', { name: 'AI Workspace dashboard' }),
+      screen.getByRole('link', { name: 'ThinkFrame dashboard' }),
     ).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Search ⌘ K — Open command palette' }),

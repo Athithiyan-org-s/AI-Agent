@@ -1,6 +1,11 @@
-# AI Agent Platform
+# ThinkFrame
+
+**Think beyond boundaries.**
 
 Unified workspace for multi-model AI, agents, workflows, knowledge and tools.
+
+[Product identity and logo](docs/product/THINKFRAME_BRAND.md). The existing
+`AI-Agent` repository and technical identifiers are retained for compatibility.
 
 ## Vision
 
