@@ -1,5 +1,18 @@
 # Prompt Stage Checklist
 
+## Current Phase 06 scope — Gemini only
+
+The owner narrowed Phase 06 to one eligible Gemini text model with
+user-provided API keys (BYOK). The previous bulk-model and multi-provider
+implementation target is retired. Existing adapters and historical
+verification evidence are preserved, not additional acceptance gates.
+Use the [revised Phase 06 prompt](prompts/phases-00-06.md#06-gemini-provider-engine-byok),
+[implementation roadmap](requirements/ai-model-integration/10-implementation-roadmap.md)
+and [acceptance criteria](requirements/ai-model-integration/09-testing-and-acceptance.md).
+Strict free-only execution, tenant isolation, secure credentials and
+full integration verification remain mandatory. Phase 06 remains in
+progress; this scope change is not evidence of completed implementation.
+
 This is the source-of-truth checklist for the sequential implementation prompts in docs/prompts/. Update this file whenever a stage changes status or a new stage prompt is issued. Do not mark a stage complete merely because code exists: use CI, tests, target-environment verification, and the phase acceptance criteria.
 
 **Current hand-off:** Phase 04 live hosted authentication/email acceptance remains outstanding. The owner explicitly authorized Phase 05 development as a sequencing exception; keep Phase 04 partially complete and track Phase 05 separately. Vercel deployment is explicitly deferred by the owner for a later hosting pass.

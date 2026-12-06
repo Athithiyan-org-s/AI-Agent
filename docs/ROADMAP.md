@@ -1,5 +1,18 @@
 # Product Roadmap
 
+## Current Phase 06 scope — Gemini only
+
+The owner narrowed Phase 06 to one eligible Gemini text model with
+user-provided API keys (BYOK). The previous bulk-model and multi-provider
+implementation target is retired. Existing adapters and historical
+verification evidence are preserved, not additional acceptance gates.
+Use the [revised Phase 06 prompt](prompts/phases-00-06.md#06-gemini-provider-engine-byok),
+[implementation roadmap](requirements/ai-model-integration/10-implementation-roadmap.md)
+and [acceptance criteria](requirements/ai-model-integration/09-testing-and-acceptance.md).
+Strict free-only execution, tenant isolation, secure credentials and
+full integration verification remain mandatory. Phase 06 remains in
+progress; this scope change is not evidence of completed implementation.
+
 Status values: Not Started / Planning / In Progress / Implemented / Testing / Verified / Blocked.
 
 0. Planning and architecture — inspect repo, choose stack, MVP, risks, decisions.

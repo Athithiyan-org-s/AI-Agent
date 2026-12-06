@@ -10,6 +10,8 @@ Supabase is mandatory: PostgreSQL, Auth, Storage, Realtime, RLS, pgvector, migra
 
 ## Providers
 
+**Current Phase 06 scope:** Gemini only, one selected eligible text model and each user's own Gemini API key (BYOK). Follow the Phase 06 prompt. The previous bulk-model integration target is retired. Other provider ambitions below are historical/future scope and must not be implemented, enabled or treated as acceptance requirements in Phase 06 without a separately approved scope change.
+
 Build normalized adapters for OpenAI, Anthropic, Gemini, Azure OpenAI, Bedrock, Mistral, DeepSeek, xAI, Cohere, Groq, OpenRouter, Together, Fireworks, Perplexity, Hugging Face, Ollama, LM Studio, vLLM and custom OpenAI-compatible endpoints. Availability is credential/provider-dependent. Discover dynamically where supported; otherwise allow configuration. Model capability claims must be truthful.
 
 ## Modules
