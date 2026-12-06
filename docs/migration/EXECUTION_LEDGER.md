@@ -2,6 +2,8 @@
 
 Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop observed at c7127375db1b47d723c8cad25d9390b2d46ccc2b; branding reconciliation is outstanding. Accepted migration head: 12fac75240c29add98c5bfe7d617c00b6a00da1a (PR #76). No production cutover, hosted database changes, live inference, external actions or production workers authorized.
 
+The [technology stack completion checklist](TECHNOLOGY_STACK_COMPLETION_CHECKLIST.md) tracks the owner-approved eight-sprint architecture delivery and completion evidence. This ledger remains the historical source of migration workstream evidence; use the checklist for remaining sprint tasks and keep the two records aligned.
+
 ## Workstreams
 
 ### M01 Organization activity
