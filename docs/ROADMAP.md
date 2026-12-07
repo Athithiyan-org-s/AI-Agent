@@ -1,33 +1,41 @@
-# Product Roadmap
+# ThinkFrame product roadmap
 
 Status values: Not Started / Planning / In Progress / Implemented / Testing / Verified / Blocked.
 
-0. Planning and architecture — inspect repo, choose stack, MVP, risks, decisions.
-1. Project foundation — structure, tooling, environment validation, lint/test/build, logging, routing.
-2. Supabase — migrations, types, initial schemas, RLS, storage policies.
-3. Auth/workspaces — auth, profile, personal/org workspace, members, roles.
-4. UI design system — responsive shell, components, accessibility, themes.
-5. Dashboard — real data, quick actions, recent activity, usage.
-6. Provider engine — adapters, credentials, streaming, errors, usage.
-7. Model hub — discovery, search, filters, favorites, custom endpoints.
-8. Chat — conversations, streaming, attachments, tools, message actions.
-9. Model comparison — 2–4 parallel models, metrics, evaluation, synthesis.
-10. Agent Studio — bounded runtime, traces, budgets, pause/cancel.
-11. Tool registry/approval — schemas, scopes, risk, approval center, audit.
-12. Knowledge/memory — ingestion, chunking, embeddings, retrieval, citations.
-13. Multi-agent teams — task graph, dependencies, parallelism, synthesis.
-14. Workflow automation — visual editor, durable runtime, triggers, retries, logs.
-15. Research/coding/doc/data modules — specialized real capabilities.
-16. Creative/audio/video — capability-gated features.
-17. Local AI/hybrid routing — local gateways, privacy and health.
-18. Integrations/marketplace — OAuth connectors, webhooks, package safety.
-19. Business/analytics — teams, budgets, usage, governance, billing.
-20. Desktop/mobile — clients and native features.
-21. Security/production — audit, threat tests, monitoring, recovery, release gates.
+The [mandatory technology stack](architecture/TECH_STACK_FINAL.md) and [ADR-008](architecture/adr/ADR-008-mandatory-polyglot-stack.md) govern every phase. Phase numbers follow the [prompt-stage checklist](PROMPT-STAGE-CHECKLIST.md); both roadmap filename variants are synchronized. The former differently numbered outline is superseded.
 
-## MVP
+## Phase 00–21 implementation requirements
 
-Phases 1–10 with limited tested providers and tools. Defer marketplace, media, mobile and complex workflow features until core reliability.
+- Phase 00 — Audit: Inventory actual Git branches, implementation, dependencies, security and test evidence; retain history.
+- Phase 01 — Architecture: Adopt the mandatory stack and ADR-008, document interfaces and trust boundaries; no substitute technologies.
+- Phase 02 — Foundation: Next.js/React/TypeScript/JavaScript, Python/FastAPI/Pydantic, shared contracts, pinned tooling, Docker and GitHub Actions.
+- Phase 03 — Database: Supabase/PostgreSQL/SQL, Auth, RLS, Storage, migrations, generated types and pgvector ownership; test tenant isolation.
+- Phase 04 — Authentication and workspaces: Python domain services, Supabase identity/RLS, Next.js session BFF; migrate legacy logic with contract and rollback parity.
+- Phase 05 — Shell and dashboard: Next.js/React/TypeScript accessible UI, authenticated Python dashboard reads, real metrics and responsive/browser acceptance.
+- Phase 06 — Provider gateway: Python Gemini-only BYOK, encrypted user-owned keys, strict-free eligibility, quota, discovery, streaming, health and usage; Go/gRPC ingress contract and implementation after Python parity. No 200+ model target or other hosted providers.
+- Phase 07 — Model Hub: Python Gemini registry and TypeScript UI; only validated models available to the user's own connection; truthful capabilities.
+- Phase 08 — Chat: Python conversation engine and streaming, Gemini BYOK, PostgreSQL persistence and Next.js UI; cancellation/reconnect.
+- Phase 09 — Comparison and routing: Python routing and bounded comparison of eligible Gemini models; Go high-concurrency ingress; no alternate hosted provider.
+- Phase 10 — Agent Studio: Python custom bounded agent engine and agent SDKs, persisted plans/steps, budgets, approvals, cancellation and workers.
+- Phase 11 — Tools and approvals: Python policy and approval engine; Rust isolated execution with least privilege, resource/network/filesystem limits and escape tests.
+- Phase 12 — Knowledge and memory: Python ingestion/embeddings and SQL/pgvector scoped retrieval, citations, retention/deletion and durable jobs.
+- Phase 13 — Multi-agent teams: Python/LangGraph and custom orchestration, bounded DAG, independent authorization, budget and recovery tests.
+- Phase 14 — Workflows: Python/Go workers, Redis cache/dispatch, PostgreSQL authoritative fenced queue/outbox; React editor and restart recovery.
+- Phase 15 — Productivity: Python research/coding/document/data services, React/TypeScript UI and Rust isolation; reuse authorized tools and memory.
+- Phase 16 — Media: Python capability-gated media jobs, Python/Go workers, Rust isolation; no unsupported Gemini functions or hidden provider fallback.
+- Phase 17 — Local AI, training and GPU: C++/Python llama.cpp and PyTorch inference, Python PyTorch/Transformers training, C++/NVIDIA CUDA GPU execution; isolated CPU/GPU builds, data permissions and privacy.
+- Phase 18 — Integrations and marketplace: Python integration services and workers, Go ingress, Rust sandbox, encrypted credentials and scoped OAuth.
+- Phase 19 — Business and analytics: Python/SQL domain and usage services, Redis cache, Go ingress limits, Next.js dashboards; no payment without approval.
+- Phase 20 — Native clients: Tauri/TypeScript/Rust desktop; Swift/SwiftUI Apple; Kotlin/Jetpack Compose Android; versioned API and actual platform builds.
+- Phase 21 — Production and security: Docker, Terraform/HCL, Bash/YAML and GitHub Actions; all mandatory layers verified, security/performance/restore and approved rollout.
+
+## MVP and final target
+
+Phases 01–10 establish the web and Python/Gemini core. Every named final-stack component is required in its assigned phase, not necessarily in the MVP. Preserve Phase 04/05 release gates and existing implementation evidence. No phase completion is implied by documentation.
+
+## Historical status and evidence
+
+Earlier multi-provider and optional-stack proposals are superseded; the following evidence remains historical and phase statuses are unchanged.
 
 ## Definition of Done
 
@@ -80,8 +88,7 @@ claim that existing phases passed.
 
 See [migration stages and gates](architecture/PYTHON_FIRST_MIGRATION.md).
 The first slice adds a private core API and opt-in read-only profile route.
-Go, Rust, C++/CUDA, native clients and infrastructure choices are staged
-according to need and the existing Phase 00–21 acceptance order.
+Go, Rust, C++/CUDA, native clients and infrastructure are required, staged by the Phase 00–21 acceptance order.
 
 Python migration slice two: opt-in authenticated workspace reads, shared
 identity verification and disposable two-account Auth/RLS integration CI
@@ -123,3 +130,39 @@ review branch. See
 [ThinkFrame brand assets and acceptance criteria](product/THINKFRAME_BRAND.md).
 Application CI and rendered visual acceptance are required before release. No
 phase completion statuses or backend migration gates change.
+
+## Python provider gateway checkpoint
+
+Checkpoint 02 is integrated at `0be496fe6122b858021f48f8299583f5e351db94`
+with all four exact-head hosted workflows green, including the 16 dedicated
+web-to-core discovery acceptance tests. See the
+[checkpoint 03 candidate report](migration/CHECKPOINT03_PROVIDER_GATEWAY.md) for follow-up status.
+Checkpoint 03 adds provider-neutral contracts, a common discovery registry,
+bounded text stream decoding and synthetic-only offline inference tests.
+This is not a live execution grant or Phase 06 acceptance. Phase 04 hosted
+Auth/email acceptance and Phase 05 release requirements remain open.
+
+## Strict-free quota lifecycle candidate
+
+Checkpoint 03 passed all four exact-head hosted workflows at `4a3b286f`.
+Checkpoint 04 extends the existing PostgreSQL reservation lifecycle and
+adds a fail-closed Python policy boundary. See the
+[checkpoint 04 report](migration/CHECKPOINT04_EXECUTION_POLICY.md) for implementation and verification status.
+No live inference is authorized; durable recovery scheduling and verified
+credential provenance remain separate acceptance gates.
+
+## Phase 06 routing and health candidate
+
+Remaining Phase 04/05 final acceptance is deferred until after Phase 21
+implementation by owner direction. Phase 06 is in progress: compatible
+strict-free routing and account health/cooldown logic are implemented in
+stacked offline candidates. See [routing](PHASE06_ROUTING_PLAN.md) and
+[health](PHASE06_PROVIDER_HEALTH.md). Production persistence, trusted
+observations, live inference and release verification remain pending.
+
+## Durable provider health storage
+
+See [durable provider health](PHASE06_DURABLE_PROVIDER_HEALTH.md) for the
+revision-checked store, concurrency and restart evidence. The combined
+candidate preserves the #73 single-read reconciliation of ambiguous writes;
+no replay or live probing is enabled.

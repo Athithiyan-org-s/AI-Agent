@@ -1,12 +1,10 @@
 # System Design
 
-Status: Accepted direction; Python-first revision in progress.
+Status: Binding target under [ADR-008](adr/ADR-008-mandatory-polyglot-stack.md); implementation in progress.
 
-Target: clients → Next BFF → private Python core API and durable workers.
-Supabase Auth/Postgres RLS/Storage/Realtime remain authoritative. Python
-provider adapters and agent runtime migrate behind existing contracts.
-The current TypeScript implementation remains active until each route passes
-parity checks; Go and Rust services are deferred to demonstrated needs.
+Clients (Next.js web, Tauri desktop, SwiftUI Apple, Jetpack Compose Android) use HTTPS via the browser BFF when needed. Go ingress handles authentication/routing and rate limits; internal gRPC connects to the private Python FastAPI core. Python owns domain authorization, Gemini BYOK provider policy, custom agents, LangGraph orchestration and durable workers. Rust isolates tool execution. Python/Go workers coordinate via Redis; PostgreSQL remains authoritative. Supabase Auth/RLS/Storage/Realtime and pgvector are retained. Isolated Python/PyTorch/Transformers training and C++/llama.cpp/CUDA inference are explicit local routes. Docker/Terraform/GitHub Actions govern infrastructure.
+
+Keep legacy TypeScript paths until parity and rollback tests pass. Go and Rust are mandatory at their roadmap phases, not optional alternatives.
 
 Modules: workspaces, providers/models, chat, compare, agents, tools/approvals, usage, later knowledge/workflows/integrations.
 

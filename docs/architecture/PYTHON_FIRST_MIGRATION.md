@@ -1,10 +1,6 @@
 # Python-first architecture migration
 
-Status: In Progress. Owner requested implementation of the polyglot target.
-This is a stacked draft on PR #46, preserving all earlier Phase 04–06
-changes. The separate agent runtime draft #27 and other open PRs are not
-merged, overwritten or closed. Phase 04/05 and strict-free provider release
-gates remain unchanged.
+Status: In progress. The owner requires the [mandatory technology stack](TECH_STACK_FINAL.md) and [ADR-008](adr/ADR-008-mandatory-polyglot-stack.md). PR #49 tracks integration; PR #81 reconciles Develop branding and binding architecture. Historical checkpoint records retain their original evidence. Phase 04/05 and strict-free release gates remain unchanged.
 
 ## Target boundaries
 
@@ -14,11 +10,12 @@ gates remain unchanged.
   agent and workflow execution after their acceptance gates.
 - Supabase/Postgres: authentication, authorization via RLS, persistent data
   and storage. Preserve SQL migrations, existing data and policies.
-- Go: measured high-concurrency routing needs, not an immediate dependency.
-- Rust: narrow native bridge and isolated secure execution where justified.
-- C++/CUDA/PyTorch: optional local inference/training; no requirement for
-  external API orchestration.
-- Tauri, SwiftUI and Kotlin: later client development.
+- Go/gRPC: mandatory ingress and high-concurrency services, staged after Python parity.
+- Rust: mandatory isolated execution and Tauri bridge.
+- C++/llama.cpp/CUDA and Python/PyTorch/Transformers: mandatory isolated Phase 17 inference, GPU and training; not required for external API agents.
+- Tauri/TypeScript/Rust, Swift/SwiftUI and Kotlin/Jetpack Compose: mandatory Phase 20 clients.
+- Redis: mandatory cache and dispatch coordination in Phase 14; PostgreSQL is the durable authority.
+- Docker, Terraform/HCL, Bash/YAML and GitHub Actions: mandatory infrastructure.
 
 ## First migration slice
 
@@ -46,14 +43,13 @@ paid services, deployments or production settings changes are included.
 2. Phase 04/05: reconcile existing acceptance PRs, verify live email and
    authenticated browser gates; port profile/workspace reads, then mutations
    and invitations with contract, concurrency, RLS and audit parity.
-3. Phase 06–09: port provider catalog, registry, policy, strict-free quota,
+3. Phase 06–09: Gemini-only BYOK; port provider catalog, registry, policy, strict-free quota,
    chat streaming and compare only after prerequisite verification. Never
    weaken existing fail-closed provider or entitlement checks.
 4. Phase 10–14: bounded agents, tools/approval, memory, multi-agent execution
    and workflows with durable persistence and restart, cancellation, budget
    and authorization tests.
-5. Phase 15–19: specialized workloads, optional local AI, integrations and
-   governance; evaluate Go/Rust/Redis based on measurable requirements.
+5. Phase 15–19: specialized workloads, mandatory local AI/training/GPU, integrations and governance. Deliver Go, Rust and Redis at their assigned phases; validate isolation, performance and recovery.
 6. Phase 20–21: native clients, release hardening, recovery and operations.
    Deploy only after explicit approval and all applicable acceptance gates.
 

@@ -9,19 +9,11 @@ description. Both language suites exercise the same synthetic profile contract.
 ADR-002 and ADR-004 describe the Python core and runtime. This decision
 supersedes the TypeScript worker selection in ADR-005 for new execution work.
 Preserve its requirements for idempotency, durable state and reauthorization.
-The durable queue implementation is deferred until a worker needs leases,
-atomic claiming, cancellation, bounded retries and restart recovery. Compare
-those properties on a disposable database before selecting a queue. A worker
+Preserve the implemented PostgreSQL queue with leases, atomic claiming, cancellation, bounded retries and restart recovery. Add mandatory Redis coordination without duplicating durable state. A worker
 must resume from PostgreSQL and recheck tenant membership and approval before
 a side effect. Multi-agent scheduling depends on those same primitives.
 
-Start with the existing ingress. Consider Go after measuring a concurrency
-bottleneck. Consider a separate Rust execution service only with an audited
-isolation boundary and verified identity, resource, network and filesystem
-restrictions. Python, C++ and optional CUDA inference belong outside the core
-environment in Phase 17. Native clients in Phase 20 consume versioned APIs.
-Compare latency, resource usage and operational costs with the current
-implementation before extracting any service.
+Retain the existing ingress during migration. Go/gRPC is required for the final ingress and high-concurrency layer. Rust is required for separately audited secure execution. Python/PyTorch/Transformers and C++/llama.cpp/CUDA workloads run outside the core in Phase 17. Native clients consume versioned APIs in Phase 20. Measure performance and resource costs before activation; do not substitute required technologies. [ADR-008](ADR-008-mandatory-polyglot-stack.md) governs the target.
 
 Roll back individual routes through the server-side bridge controls in
 apps/core-api/README.md. Approval, quota and audit records must survive a
