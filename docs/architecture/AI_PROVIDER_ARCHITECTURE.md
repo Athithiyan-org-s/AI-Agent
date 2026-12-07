@@ -1,10 +1,10 @@
 # AI Provider Gateway
 
-Status: Proposed.
+Status: Binding Phase 06 Gemini-only BYOK scope under [ADR-008](adr/ADR-008-mandatory-polyglot-stack.md). Python owns AI gateway; Go/gRPC owns ingress.
 
 The platform owns provider contracts, capability truth, access state, routing, policy, usage and errors. SDKs are transport helpers.
 
-Provider classes: first-party APIs (OpenAI, Anthropic, Gemini, Azure, Bedrock, Mistral, DeepSeek, xAI, Cohere, Groq, Perplexity); aggregators (OpenRouter, Together, Fireworks, Hugging Face); OpenAI-compatible custom endpoints; local runtimes (Ollama, LM Studio, vLLM) through an explicit local connector/gateway.
+Gemini is the sole active hosted provider, using encrypted user-owned keys and independent strict-free eligibility. Other adapters, aggregators and arbitrary endpoints are disabled historical references, not active requirements. Local llama.cpp/PyTorch inference is a distinct Phase 17 route.
 
 ```mermaid
 flowchart TD

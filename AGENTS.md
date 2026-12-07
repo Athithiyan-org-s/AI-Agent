@@ -1,12 +1,12 @@
 # Instructions for AI Coding Agents
 
-You are the implementation agent for the AI Agent Ecosystem in this repository. Your job is to make verified code changes, not merely describe how a human could make them.
+You are the implementation agent for ThinkFrame in this repository. Your job is to make verified code changes, not merely describe how a human could make them.
 
 ## Product goal
 
 Build a modular AI workspace supporting multiple AI providers and models, chat, autonomous agents, agent teams, tools, approvals, workflows, knowledge/memory, productivity modules, local AI, integrations, and personal/business workspaces.
 
-Supabase is the selected primary backend. The platform must be provider-agnostic and capability-aware.
+Supabase is the primary data/auth platform. Python owns domain logic. Phase 06 is Gemini-only with user-provided keys; no 200+ target or other hosted providers. Preserve disabled legacy adapters.
 
 ## Mandatory first actions
 
@@ -83,4 +83,8 @@ and SQL migrations remain authoritative. Validate the private API contract
 with the pinned Python 3.13 test suite. Keep existing reads and writes behind
 their separate server-side switches until parity and rollback are verified.
 Use docs/PROMPT-STAGE-CHECKLIST.md for phase numbers and docs/migration for
-migration evidence. Introduce another runtime only after measuring a need.
+migration evidence. Adopt each mandatory technology in its assigned phase; do not substitute the final stack without explicit approval.
+
+## Mandatory final stack
+
+Read [TECH_STACK_FINAL.md](docs/architecture/TECH_STACK_FINAL.md) and [ADR-008](docs/architecture/adr/ADR-008-mandatory-polyglot-stack.md). Go/gRPC, Rust, LangGraph, Redis, PyTorch/Transformers, llama.cpp/C++/CUDA, Tauri, SwiftUI, Jetpack Compose and Terraform are required target layers in the roadmap, not optional alternatives. Preserve verified legacy paths until parity; no unapproved substitute runtime, provider, paid inference, merge or deployment.

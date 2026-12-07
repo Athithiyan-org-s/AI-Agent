@@ -1,5 +1,7 @@
 # Phase 06 — Provider gateway
 
+**Historical implementation evidence:** Phase 06 now uses Gemini-only BYOK under [ADR-008](architecture/adr/ADR-008-mandatory-polyglot-stack.md). Earlier multi-provider/200+ requirements are superseded by the [active implementation roadmap](requirements/ai-model-integration/10-implementation-roadmap.md). Preserve existing code and tests; disable non-Gemini paths before acceptance. No live inference is authorized.
+
 Status: In Progress. The owner requested starting the next phases on a
 separate development branch. The owner has deferred remaining Phase 04/05
 final acceptance until after Phase 21 implementation. These remain production
