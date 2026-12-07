@@ -1,6 +1,10 @@
 # Python-first migration execution ledger
 
-Checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop observed at c7127375db1b47d723c8cad25d9390b2d46ccc2b; branding reconciliation is outstanding. Accepted migration head: 12fac75240c29add98c5bfe7d617c00b6a00da1a (PR #76). No production cutover, hosted database changes, live inference, external actions or production workers authorized.
+Historical checkpoint: 2026-12-06. Central PR #49 must stay open and draft. Develop observed at c7127375db1b47d723c8cad25d9390b2d46ccc2b; branding reconciliation was outstanding at that checkpoint. Accepted migration head at that checkpoint: 12fac75240c29add98c5bfe7d617c00b6a00da1a (PR #76). No production cutover, hosted database changes, live inference, external actions or production workers authorized.
+
+The [technology stack completion checklist](TECHNOLOGY_STACK_COMPLETION_CHECKLIST.md) tracks the owner-approved eight-sprint architecture delivery and completion evidence. This ledger remains the historical source of migration workstream evidence; use the checklist for remaining sprint tasks and keep the two records aligned.
+
+S1-03 integration checkpoint (2026-12-07): owner-approved PR #83 source `86ebf54f8821a15858224ccfdcdc93b71eb34390` was merged into `develop-python-first-polyglot` at `41ba34ad168af25ce5cd72266b3824c2eca6bd34`, retaining both histories and the exact approved tree. The fresh regression and checklist integration gates are not yet accepted; see S1-03 for exact source, run links, verified counts, outstanding checks and rollback. PR #49 remains draft. Existing Phase 04/05 external acceptance and all production/live approval gates remain open.
 
 ## Workstreams
 
