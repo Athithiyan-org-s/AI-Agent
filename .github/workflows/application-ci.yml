@@ -1,10 +1,12 @@
 name: Application CI
 on:
   push:
-    branches: [Develop, main, 'feat/**', 'fix/**']
+    branches:
+      [Develop, main, develop-python-first-polyglot, 'feat/**', 'fix/**']
   pull_request:
     branches:
       - Develop
+      - develop-python-first-polyglot
       - main
       - feat/ai-platform-foundation
       - fix/ci-runner-isolation
@@ -30,6 +32,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Audit locked web dependencies
+        run: pnpm audit --audit-level=high
       - uses: supabase/setup-cli@v3
         with:
           version: v2.stable
@@ -127,6 +131,78 @@ jobs:
         with:
           name: phase05-e2e-evidence
           path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: apps/core-api/requirements.txt
+      - name: Exercise authenticated browser through private Python service
+        env:
+          PYTHON_CORE_URL: http://127.0.0.1:8000
+          PYTHON_CORE_WRITES_ENABLED: 'true'
+          PYTHON_WORKSPACE_READS_ENABLED: 'true'
+          PYTHON_WORKSPACE_MUTATIONS_ENABLED: 'true'
+          PYTHON_ACTIVITY_READS_ENABLED: 'true'
+          PYTHON_DASHBOARD_READS_ENABLED: 'true'
+          PYTHON_ORG_ACTIVITY_READS_ENABLED: 'true'
+          PYTHON_USAGE_READS_ENABLED: 'true'
+          PYTHON_MODEL_HUB_ENABLED: 'true'
+          PYTHON_OFFLINE_EXECUTION_ENABLED: 'true'
+        run: |
+          python -m pip install -r apps/core-api/requirements.txt
+          export SUPABASE_URL="$NEXT_PUBLIC_SUPABASE_URL"
+          export SUPABASE_PUBLIC_KEY="$NEXT_PUBLIC_SUPABASE_ANON_KEY"
+          test "${RUNNER_ENVIRONMENT:-}" = github-hosted
+          local_env="$(mktemp)"
+          umask 077
+          supabase status -o env > "$local_env"
+          source "$local_env"
+          rm -f "$local_env"
+          test "${API_URL:-}" = "$SUPABASE_URL"
+          echo "::add-mask::$SERVICE_ROLE_KEY"
+          CORE_TEST_SERVICE_KEY="$SERVICE_ROLE_KEY" python apps/core-api/model_hub_integration_check.py --seed-browser
+          CORE_TEST_SERVICE_KEY="$SERVICE_ROLE_KEY" python apps/core-api/offline_worker_fixture.py >"$RUNNER_TEMP/offline-worker.log" 2>&1 &
+          offline_pid=$!
+          unset SERVICE_ROLE_KEY CORE_TEST_SERVICE_KEY
+          log="$RUNNER_TEMP/core-browser.log"
+          python -m uvicorn main:app --app-dir apps/core-api --host 127.0.0.1 --port 8000 --no-access-log >"$log" 2>&1 &
+          core_pid=$!
+          trap 'kill "$core_pid" "$offline_pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 10 --retry-delay 1 --retry-connrefused --max-time 5 "$PYTHON_CORE_URL/ready" >/dev/null
+          pnpm exec playwright test tests/e2e/authenticated-shell.spec.ts tests/e2e/workspace-read-parity.spec.ts tests/e2e/phase04-acceptance.spec.ts tests/e2e/responsive-accessibility.spec.ts tests/e2e/offline-workspace.spec.ts tests/e2e/knowledge-workspace.spec.ts --grep 'authenticated durable knowledge and memory|authenticated durable offline chat and comparison through Python|authenticated Model Hub through private Python registry|authorized workspace creation and switching|workspace read parity|two-account invitation, token rotation and membership lifecycle|authenticated responsive shell|axe-core checks dashboard/profile' --output=test-results-core
+          # Require evidence at the core boundary to detect accidental BFF fallback.
+          grep -Fq '"route": "/v1/workspaces", "status": 201' "$log"
+          grep -Fq '"route": "/v1/workspaces/{workspace_id}", "status": 200' "$log"
+          grep -Fq '"route": "/v1/workspaces/{workspace_id}/members", "status": 200' "$log"
+          grep -Fq '"route": "/v1/workspaces/{workspace_id}", "status": 200, "method": "PATCH"' "$log"
+          grep -Fq '"route": "/v1/workspaces/{workspace_id}/members", "status": 200, "method": "PATCH"' "$log"
+          grep -Fq '"route": "/v1/workspaces/{workspace_id}/members", "status": 200, "method": "DELETE"' "$log"
+          grep -Fq '"route": "/v1/workspaces/{workspace_id}/activity", "status": 200, "method": "GET"' "$log"
+          grep -Fq '"route": "/v1/dashboard/summary", "status": 200, "method": "GET"' "$log"
+          grep -Fq '"route": "/v1/organizations/{organization_id}/activity", "status": 200, "method": "GET"' "$log"
+          grep -Fq '"route": "/v1/models", "status": 200, "method": "GET"' "$log"
+          grep -Fq '"route": "/v1/models/detail", "status": 200, "method": "GET"' "$log"
+          grep -Fq '"route": "/v1/offline/runs", "status": 200, "method": "POST"' "$log"
+          grep -Fq '"route": "/v1/offline/runs/{run_id}/events", "status": 200, "method": "GET"' "$log"
+      - name: Verify actual web-to-Python provider discovery
+        env:
+          CATALOG_HTTP_TEST: 'true'
+          PYTHONPATH: apps/core-api
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          python apps/core-api/tests/catalog_http_fixture.py >"$RUNNER_TEMP/catalog-http.log" 2>&1 &
+          fixture_pid=$!
+          trap 'kill "$fixture_pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 10 --retry-delay 1 --retry-connrefused --max-time 5 http://127.0.0.1:8001/health >/dev/null
+          pnpm --filter @ai-platform/web exec vitest run --config vitest.config.ts src/server/ai/catalog-http.test.ts
+      - name: Upload Python bridge browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-bridge-browser-evidence
+          path: test-results-core/
           if-no-files-found: ignore
           retention-days: 14
       - name: Stop disposable Supabase

@@ -1,18 +1,45 @@
 """Private Python API; Supabase remains the identity and RLS authority."""
 
+import asyncio
 import base64
 import binascii
 import json
+import logging
 import os
+from typing import Annotated
 from urllib.parse import urlsplit
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request, Security
+from fastapi.security import APIKeyHeader
 from pydantic import BaseModel, JsonValue, ValidationError
 
-from mutations import UpdatedProfileResponse, WorkspaceCreated, create_organization, read_object, update_profile
-from workspaces import WorkspaceResponse, read_workspaces
+from dashboard import DashboardSummary, read_dashboard_summary
+from offline_api import install_offline_routes
+from knowledge_api import install_knowledge_routes
+from model_hub import ModelHubError, ModelQuery
+from model_hub_api import HubDetail, HubPage, catalog_detail, catalog_page, hub_http_error
+from openrouter_catalog import Modality
+from provider_contracts import HostedProvider
+from usage import UsageSummary, read_workspace_usage
+from mutations import (MemberRemovalBody, MemberRemovedResponse, MemberRoleBody, MemberUpdatedResponse,
+    OrganizationBody, OUTCOME_UNKNOWN, ProfilePatchBody, REMOVAL_DENIED, ROLE_DENIED, UpdatedProfileResponse,
+    WorkspaceCreated, WorkspaceSettingsBody, change_member_role, create_organization, mutation_body_schema,
+    read_object, remove_workspace_member, update_profile, update_workspace_settings)
+from organization_activity import read_organization_activity
+from provider_catalog import catalog_router
+from workspaces import (ActivityPage, MembersResponse, read_workspace_activity, WorkspaceDetailResponse, WorkspaceResponse, read_workspace_detail, read_workspace_members, read_workspaces, workspace_uuid)
+
+
+BearerHeader = Annotated[str | None, Security(APIKeyHeader(
+    name="Authorization", scheme_name="SupabaseAccessToken",
+    description="Bearer followed by the caller's Supabase access token.", auto_error=False,
+))]
+
+
+class Version(BaseModel):
+    version: str
 
 
 class Profile(BaseModel):
@@ -80,16 +107,29 @@ async def authenticated_user(upstream: httpx.AsyncClient, headers: dict[str, str
 
 
 def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
-    app = FastAPI(title="AI Agent Core API", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="AI Agent Core API", version="1", docs_url=None, redoc_url=None, openapi_url=None)
+
+    app.include_router(catalog_router(transport))
 
     @app.middleware("http")
-    async def no_cache(request, call_next):
+    async def trace_request(request: Request, call_next):
+        request_id = str(uuid4())
         response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Request-ID"] = request_id
+        route = request.scope.get("route")
+        logging.getLogger("uvicorn.error").info(json.dumps({
+            "request_id": request_id, "route": getattr(route, "path", None),
+            "status": response.status_code, "method": request.method,
+        }))
         return response
 
     def client(origin: str) -> httpx.AsyncClient:
         return httpx.AsyncClient(base_url=origin, transport=transport, timeout=5.0, follow_redirects=False, trust_env=False)
+
+    @app.get("/api/v1/version", response_model=Version)
+    async def version():
+        return Version(version="1")
 
     @app.get("/health")
     async def health():
@@ -99,16 +139,16 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     async def ready():
         origin, key = settings()
         try:
-            async with client(origin) as upstream:
-                result = await upstream.get("/rest/v1/", headers={"apikey": key, "Accept": "application/openapi+json"})
-            if not result.is_success:
-                raise HTTPException(503, "Data API unavailable")
-        except httpx.HTTPError:
+            async with asyncio.timeout(5), client(origin) as upstream:
+                async with upstream.stream("GET", "/rest/v1/", headers={"apikey": key, "Accept": "application/openapi+json"}) as result:
+                    if not result.is_success:
+                        raise HTTPException(503, "Data API unavailable")
+        except (TimeoutError, httpx.HTTPError):
             raise HTTPException(503, "Data API unavailable") from None
         return {"status": "ready"}
 
     @app.get("/v1/profile", response_model=ProfileResponse)
-    async def profile(authorization: str | None = Header(default=None)):
+    async def profile(authorization: BearerHeader):
         origin, headers = credentials(authorization)
         try:
             async with client(origin) as upstream:
@@ -133,7 +173,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
             raise HTTPException(502, "Profile fetch failed") from None
 
     @app.get("/v1/workspaces", response_model=WorkspaceResponse)
-    async def workspaces(authorization: str | None = Header(default=None)):
+    async def workspaces(authorization: BearerHeader):
         origin, headers = credentials(authorization)
         try:
             async with client(origin) as upstream:
@@ -142,12 +182,40 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         except (httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
             raise HTTPException(502, "Could not load workspaces") from None
 
+    def require_workspace_reads():
+        if os.getenv("PYTHON_WORKSPACE_READS_ENABLED") != "true":
+            raise HTTPException(404, "NOT_FOUND")
+
+    @app.get("/v1/workspaces/{workspace_id}", response_model=WorkspaceDetailResponse)
+    async def workspace_detail(workspace_id: str, authorization: BearerHeader):
+        require_workspace_reads()
+        origin, headers = credentials(authorization)
+        try:
+            async with client(origin) as upstream:
+                await authenticated_user(upstream, headers)
+                identifier = workspace_uuid(workspace_id, 404, "Workspace not found")
+                return await read_workspace_detail(upstream, headers, identifier)
+        except (httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(502, "Workspace settings unavailable") from None
+
+    @app.get("/v1/workspaces/{workspace_id}/members", response_model=MembersResponse)
+    async def workspace_members(workspace_id: str, authorization: BearerHeader):
+        require_workspace_reads()
+        origin, headers = credentials(authorization)
+        try:
+            async with client(origin) as upstream:
+                user_id = await authenticated_user(upstream, headers)
+                identifier = workspace_uuid(workspace_id, 403, "Forbidden")
+                return await read_workspace_members(upstream, headers, identifier, user_id)
+        except (httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(502, "Unavailable") from None
+
     def require_writes():
         if os.getenv("PYTHON_CORE_WRITES_ENABLED") != "true":
             raise HTTPException(503, "Python writes disabled")
 
-    @app.patch("/v1/profile", response_model=UpdatedProfileResponse)
-    async def patch_profile(request: Request, authorization: str | None = Header(default=None)):
+    @app.patch("/v1/profile", response_model=UpdatedProfileResponse, openapi_extra=mutation_body_schema(ProfilePatchBody))
+    async def patch_profile(request: Request, authorization: BearerHeader):
         require_writes()
         origin, headers = credentials(authorization)
         try:
@@ -157,8 +225,8 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         except (httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
             raise HTTPException(502, "Profile update failed") from None
 
-    @app.post("/v1/workspaces", response_model=WorkspaceCreated, status_code=201)
-    async def post_workspace(request: Request, authorization: str | None = Header(default=None)):
+    @app.post("/v1/workspaces", response_model=WorkspaceCreated, status_code=201, openapi_extra=mutation_body_schema(OrganizationBody))
+    async def post_workspace(request: Request, authorization: BearerHeader):
         require_writes()
         origin, headers = credentials(authorization)
         try:
@@ -168,6 +236,183 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         except (httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
             raise HTTPException(502, "Organization creation failed.") from None
 
+    def require_workspace_mutations():
+        require_writes()
+        if os.getenv("PYTHON_WORKSPACE_MUTATIONS_ENABLED") != "true":
+            raise HTTPException(503, "Python workspace mutations disabled")
+
+    @app.patch("/v1/workspaces/{workspace_id}", response_model=WorkspaceCreated,
+               openapi_extra=mutation_body_schema(WorkspaceSettingsBody))
+    async def patch_workspace_settings(workspace_id: str, request: Request, authorization: BearerHeader):
+        require_workspace_mutations()
+        origin, headers = credentials(authorization)
+        try:
+            async with client(origin) as upstream:
+                await authenticated_user(upstream, headers)
+                identifier = workspace_uuid(workspace_id, 404, "Workspace not found")
+                return await update_workspace_settings(upstream, headers, identifier, await read_object(request))
+        except (httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(503, OUTCOME_UNKNOWN) from None
+
+    @app.patch("/v1/workspaces/{workspace_id}/members", response_model=MemberUpdatedResponse,
+               openapi_extra=mutation_body_schema(MemberRoleBody))
+    async def patch_workspace_member(workspace_id: str, request: Request, authorization: BearerHeader):
+        require_workspace_mutations()
+        origin, headers = credentials(authorization)
+        try:
+            async with client(origin) as upstream:
+                await authenticated_user(upstream, headers)
+                identifier = workspace_uuid(workspace_id, 403, ROLE_DENIED)
+                return await change_member_role(upstream, headers, identifier, await read_object(request))
+        except (httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(503, OUTCOME_UNKNOWN) from None
+
+    @app.delete("/v1/workspaces/{workspace_id}/members", response_model=MemberRemovedResponse,
+                openapi_extra=mutation_body_schema(MemberRemovalBody))
+    async def delete_workspace_member(workspace_id: str, request: Request, authorization: BearerHeader):
+        require_workspace_mutations()
+        origin, headers = credentials(authorization)
+        try:
+            async with client(origin) as upstream:
+                await authenticated_user(upstream, headers)
+                identifier = workspace_uuid(workspace_id, 403, REMOVAL_DENIED)
+                return await remove_workspace_member(upstream, headers, identifier, await read_object(request))
+        except (httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(503, OUTCOME_UNKNOWN) from None
+
+
+    @app.get("/v1/workspaces/{workspace_id}/activity", response_model=ActivityPage)
+    async def workspace_activity(workspace_id: str, authorization: BearerHeader, request: Request,
+                                 limit: Annotated[int, Query(ge=1, le=100)] = 25,
+                                 before_created_at: Annotated[str | None, Query(max_length=40)] = None,
+                                 before_id: Annotated[str | None, Query(max_length=36)] = None):
+        if os.getenv("PYTHON_ACTIVITY_READS_ENABLED") != "true":
+            raise HTTPException(404, "NOT_FOUND")
+        origin, headers = credentials(authorization)
+        try:
+            async with client(origin) as upstream:
+                user_id = await authenticated_user(upstream, headers)
+                identifier = workspace_uuid(workspace_id, 403, "Forbidden")
+                pairs = list(request.query_params.multi_items())
+                keys = [key for key, _ in pairs]
+                if len(set(keys)) != len(keys) or any(key not in {"limit", "before_created_at", "before_id"} for key in keys):
+                    raise HTTPException(400, "Invalid activity pagination")
+                return await read_workspace_activity(upstream, headers, identifier, user_id, limit, before_created_at, before_id)
+        except (httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(502, "Activity unavailable") from None
+
+    @app.get("/v1/dashboard/summary", response_model=DashboardSummary)
+    async def dashboard_summary(authorization: BearerHeader, request: Request,
+                                workspace_id: Annotated[str | None, Query(max_length=36)] = None):
+        if os.getenv("PYTHON_DASHBOARD_READS_ENABLED") != "true":
+            raise HTTPException(404, "NOT_FOUND")
+        origin, headers = credentials(authorization)
+        keys = [key for key, _ in request.query_params.multi_items()]
+        if keys not in ([], ["workspace_id"]):
+            raise HTTPException(400, "Invalid dashboard selection")
+        try:
+            async with asyncio.timeout(10), client(origin) as upstream:
+                user_id = await authenticated_user(upstream, headers)
+                identifier = workspace_uuid(workspace_id, 400, "Invalid dashboard selection") if workspace_id is not None else None
+                return await read_dashboard_summary(upstream, headers, user_id, identifier)
+        except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(502, "Dashboard unavailable") from None
+
+    @app.get("/v1/organizations/{organization_id}/activity", response_model=ActivityPage)
+    async def organization_activity(organization_id: str, authorization: BearerHeader, request: Request,
+            from_created_at: Annotated[str, Query(max_length=40)],
+            to_created_at: Annotated[str, Query(max_length=40)],
+            limit: Annotated[int, Query(ge=1, le=100)] = 25,
+            workspace_id: Annotated[str | None, Query(max_length=36)] = None,
+            category: Annotated[str | None, Query(max_length=32)] = None,
+            before_created_at: Annotated[str | None, Query(max_length=40)] = None,
+            before_id: Annotated[str | None, Query(max_length=36)] = None):
+        if os.getenv("PYTHON_ORG_ACTIVITY_READS_ENABLED") != "true":
+            raise HTTPException(404, "NOT_FOUND")
+        origin, headers = credentials(authorization)
+        keys = [key for key, _ in request.query_params.multi_items()]
+        allowed = {"from_created_at", "to_created_at", "limit", "workspace_id", "category", "before_created_at", "before_id"}
+        if len(set(keys)) != len(keys) or not set(keys) <= allowed:
+            raise HTTPException(400, "Invalid organization activity filters")
+        try:
+            async with asyncio.timeout(10), client(origin) as upstream:
+                user_id = await authenticated_user(upstream, headers)
+                identifier = workspace_uuid(organization_id, 403, "Forbidden")
+                selected = workspace_uuid(workspace_id, 400, "Invalid organization activity filters") if workspace_id is not None else None
+                return await read_organization_activity(upstream, headers, user_id, identifier,
+                    from_created_at, to_created_at, limit, selected, category, before_created_at, before_id)
+        except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(502, "Activity unavailable") from None
+
+    @app.get("/v1/workspaces/{workspace_id}/usage", response_model=UsageSummary)
+    async def workspace_usage(workspace_id: str, authorization: BearerHeader, request: Request,
+                              from_reserved_at: Annotated[str, Query(max_length=40)],
+                              to_reserved_at: Annotated[str, Query(max_length=40)],
+                              organization_id: Annotated[str | None, Query(max_length=36)] = None,
+                              limit: Annotated[int, Query(ge=1, le=100)] = 25,
+                              before_reserved_at: Annotated[str | None, Query(max_length=40)] = None,
+                              before_id: Annotated[str | None, Query(max_length=36)] = None):
+        if os.getenv("PYTHON_USAGE_READS_ENABLED") != "true":
+            raise HTTPException(404, "NOT_FOUND")
+        origin, headers = credentials(authorization)
+        keys = [key for key, _ in request.query_params.multi_items()]
+        allowed = {"from_reserved_at", "to_reserved_at", "organization_id", "limit", "before_reserved_at", "before_id"}
+        if len(set(keys)) != len(keys) or any(key not in allowed for key in keys):
+            raise HTTPException(400, "Invalid usage filters")
+        try:
+            async with asyncio.timeout(10), client(origin) as upstream:
+                user_id = await authenticated_user(upstream, headers)
+                identifier = workspace_uuid(workspace_id, 403, "Forbidden")
+                organization = workspace_uuid(organization_id, 400, "Invalid usage filters") if organization_id is not None else None
+                return await read_workspace_usage(upstream, headers, user_id, identifier, organization,
+                                                  from_reserved_at, to_reserved_at, limit, before_reserved_at, before_id)
+        except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(502, "Usage unavailable") from None
+
+    @app.get("/v1/models", response_model=HubPage)
+    async def model_catalog(authorization: BearerHeader, request: Request,
+                            provider: HostedProvider = "openrouter",
+                            search: Annotated[str, Query(max_length=160)] = "",
+                            input_modality: Modality | None = None, output_modality: Modality | None = None,
+                            candidates_only: bool = True,
+                            offset: Annotated[int, Query(ge=0, le=2000)] = 0,
+                            limit: Annotated[int, Query(ge=1, le=100)] = 25):
+        if os.getenv("PYTHON_MODEL_HUB_ENABLED") != "true":
+            raise HTTPException(404, "NOT_FOUND")
+        keys = [key for key, _ in request.query_params.multi_items()]
+        allowed = {"provider", "search", "input_modality", "output_modality", "candidates_only", "offset", "limit"}
+        if len(keys) != len(set(keys)) or not set(keys) <= allowed:
+            raise HTTPException(400, "Invalid model query")
+        origin, headers = credentials(authorization)
+        try:
+            async with asyncio.timeout(10), client(origin) as upstream:
+                return await catalog_page(upstream, headers, ModelQuery(provider=provider, search=search,
+                    input_modality=input_modality, output_modality=output_modality, candidates_only=candidates_only,
+                    offset=offset, limit=limit))
+        except ModelHubError as error:
+            raise hub_http_error(error) from None
+        except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(503, "Catalog unavailable") from None
+
+    @app.get("/v1/models/detail", response_model=HubDetail)
+    async def model_detail(authorization: BearerHeader, request: Request, provider: HostedProvider,
+                           model_id: Annotated[str, Query(min_length=1, max_length=200)]):
+        if os.getenv("PYTHON_MODEL_HUB_ENABLED") != "true":
+            raise HTTPException(404, "NOT_FOUND")
+        keys = [key for key, _ in request.query_params.multi_items()]
+        if len(keys) != 2 or set(keys) != {"provider", "model_id"}:
+            raise HTTPException(400, "Invalid model query")
+        origin, headers = credentials(authorization)
+        try:
+            async with asyncio.timeout(10), client(origin) as upstream:
+                return await catalog_detail(upstream, headers, provider, model_id)
+        except ModelHubError as error:
+            raise hub_http_error(error) from None
+        except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(503, "Catalog unavailable") from None
+
+    install_offline_routes(app, credentials, authenticated_user, client)
+    install_knowledge_routes(app, credentials, authenticated_user, client)
     return app
 
 

@@ -2,18 +2,18 @@
 
 **Think beyond boundaries.**
 
-Unified workspace for multi-model AI, agents, workflows, knowledge and tools.
+Unified Python-first polyglot workspace for AI, agents, workflows, knowledge and tools.
 
 [Product identity and logo](docs/product/THINKFRAME_BRAND.md). The existing
 `AI-Agent` repository and technical identifiers are retained for compatibility.
 
 ## Vision
 
-A modular AI workspace that connects many AI providers and model families, chat, model comparison, autonomous agents, agent teams, workflows, research, coding, creative tools, knowledge and memory, integrations, and local AI.
+A modular AI workspace starting with Gemini BYOK and supporting chat, model comparison, autonomous agents, agent teams, workflows, research, coding, creative tools, knowledge and memory, integrations, and local AI.
 
 ## Status
 
-Planning and foundation documentation. No production application features are claimed yet.
+Web foundation and incremental Python migration exist in development branches. Production acceptance remains pending.
 
 ## Principles
 
@@ -27,7 +27,7 @@ Planning and foundation documentation. No production application features are cl
 ## Start Here
 
 - [Architecture](docs/architecture/overview.md)
-- [Technology Stack](docs/architecture/tech-stack.md)
+- [Mandatory Technology Stack](docs/architecture/TECH_STACK_FINAL.md)
 - [Roadmap](docs/roadmap.md)
 - [Database Plan](docs/architecture/database-plan.md)
 - [Security](docs/security.md)
@@ -40,18 +40,18 @@ Supabase is the primary platform for PostgreSQL, Auth, Storage, Realtime, RLS, a
 
 ## Current State
 
-The repository contains initial documentation bootstrap and a GitHub Actions runner test workflow. Application stack selection and implementation remain pending.
+The final stack is owner-approved. PR #49 tracks Python migration; PR #81 reconciles branding and binding stack documentation.
 **Status:** Phase 03 hosted database foundation is complete. Phase 04 authentication and workspace management is **partially complete**: implementation, hosted database hardening, automated application checks, and database CI have passed. Live hosted Auth/SMTP and Resend email acceptance remain outstanding. The Vercel deployment step is intentionally deferred for a later deployment pass. Phase 05 production-readiness work is **in progress**; authenticated responsive viewport and automated accessibility/contrast verification, plus a passing acceptance CI run on the latest remediation, remain outstanding. The platform is not production-ready.
 
 ## Roadmap
 
 The complete phased plan, statuses, exit criteria, acceptance gates and architecture direction are maintained in **[docs/ROADMAP.md](docs/ROADMAP.md)**.
 
-Upcoming milestone: **Phase 06 — Production-grade AI Agent Runtime**, including the typed agent registry, runtime/task lifecycle, model-provider abstraction, planning/execution loop, secure tool registry, approvals, streaming events, retry/timeout/cancellation, output validation, observability and tests. Phase 06 should begin after Phase 05 exit criteria are met.
+Upcoming milestone: Phase 06 — Gemini-only provider gateway with user-provided keys, Python policy, streaming, quota and secure credential lifecycle. Phase 10 is the agent runtime.
 
 ## Stack
 
-Next.js App Router, TypeScript, pnpm/Turborepo, Tailwind, Supabase Auth/Postgres/Storage/RLS, Vitest, Playwright.
+Mandatory final target: [TECH_STACK_FINAL.md](docs/architecture/TECH_STACK_FINAL.md) and [ADR-008](docs/architecture/adr/ADR-008-mandatory-polyglot-stack.md). Next.js/React/TypeScript web, Python/FastAPI core, Go/gRPC ingress, Rust sandbox, Python/LangGraph orchestration, PyTorch/Transformers/llama.cpp/C++/CUDA, Supabase/PostgreSQL/pgvector, Python/Go/Redis workers, Tauri/SwiftUI/Jetpack Compose clients and Docker/Terraform/GitHub Actions. Delivery is staged, not a claim of current implementation.
 
 ## Hosted Supabase foundation
 
@@ -95,3 +95,7 @@ starts the incremental migration without replacing Supabase or changing
 hosted data. See the [core API](apps/core-api/README.md) and
 [architecture migration](docs/architecture/PYTHON_FIRST_MIGRATION.md).
 Existing phase acceptance and deployment restrictions remain in force.
+
+For the isolated Python migration, see the [repository audit and phase matrix](docs/migration/REPOSITORY_AUDIT.md),
+[private API setup and rollback controls](apps/core-api/README.md), and
+[service boundaries decision](docs/architecture/adr/ADR-007-python-core-boundaries.md).

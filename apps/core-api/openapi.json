@@ -1,0 +1,4331 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "AI Agent Core API",
+    "version": "1"
+  },
+  "paths": {
+    "/v1/internal/catalog/groq": {
+      "get": {
+        "summary": "Discover",
+        "operationId": "discover_v1_internal_catalog_groq_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Catalog"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/internal/catalog/deepseek": {
+      "get": {
+        "summary": "Discover Deepseek",
+        "operationId": "discover_deepseek_v1_internal_catalog_deepseek_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeepSeekCatalog"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/internal/catalog/openrouter": {
+      "get": {
+        "summary": "Discover Openrouter",
+        "operationId": "discover_openrouter_v1_internal_catalog_openrouter_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenRouterCatalog"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/internal/catalog/gemini": {
+      "get": {
+        "summary": "Discover Gemini",
+        "operationId": "discover_gemini_v1_internal_catalog_gemini_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeminiCatalog"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/version": {
+      "get": {
+        "summary": "Version",
+        "operationId": "version_api_v1_version_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Version"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "summary": "Ready",
+        "operationId": "ready_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/profile": {
+      "get": {
+        "summary": "Profile",
+        "operationId": "profile_v1_profile_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ]
+      },
+      "patch": {
+        "summary": "Patch Profile",
+        "operationId": "patch_profile_v1_profile_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "display_name": {
+                    "type": "string",
+                    "title": "Display Name"
+                  },
+                  "preferences": {
+                    "additionalProperties": true,
+                    "type": "object",
+                    "title": "Preferences"
+                  }
+                },
+                "type": "object",
+                "title": "ProfilePatchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdatedProfileResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ]
+      }
+    },
+    "/v1/workspaces": {
+      "get": {
+        "summary": "Workspaces",
+        "operationId": "workspaces_v1_workspaces_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Post Workspace",
+        "operationId": "post_workspace_v1_workspaces_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "title": "Name"
+                  },
+                  "slug": {
+                    "type": "string",
+                    "title": "Slug"
+                  },
+                  "workspaceName": {
+                    "type": "string",
+                    "title": "Workspacename"
+                  }
+                },
+                "type": "object",
+                "required": ["name", "slug", "workspaceName"],
+                "title": "OrganizationBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceCreated"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace_id}": {
+      "get": {
+        "summary": "Workspace Detail",
+        "operationId": "workspace_detail_v1_workspaces__workspace_id__get",
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Patch Workspace Settings",
+        "operationId": "patch_workspace_settings_v1_workspaces__workspace_id__patch",
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "workspaceName": {
+                    "type": "string",
+                    "title": "Workspacename"
+                  },
+                  "organizationName": {
+                    "type": "string",
+                    "title": "Organizationname"
+                  },
+                  "organizationSlug": {
+                    "type": "string",
+                    "title": "Organizationslug"
+                  }
+                },
+                "type": "object",
+                "required": ["workspaceName"],
+                "title": "WorkspaceSettingsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspace_id}/members": {
+      "get": {
+        "summary": "Workspace Members",
+        "operationId": "workspace_members_v1_workspaces__workspace_id__members_get",
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembersResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Patch Workspace Member",
+        "operationId": "patch_workspace_member_v1_workspaces__workspace_id__members_patch",
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "userId": {
+                    "type": "string",
+                    "title": "Userid"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": ["admin", "manager", "member", "viewer"],
+                    "title": "Role"
+                  }
+                },
+                "type": "object",
+                "required": ["userId", "role"],
+                "title": "MemberRoleBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberUpdatedResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete Workspace Member",
+        "operationId": "delete_workspace_member_v1_workspaces__workspace_id__members_delete",
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "userId": {
+                    "type": "string",
+                    "title": "Userid"
+                  }
+                },
+                "type": "object",
+                "required": ["userId"],
+                "title": "MemberRemovalBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberRemovedResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspace_id}/activity": {
+      "get": {
+        "summary": "Workspace Activity",
+        "operationId": "workspace_activity_v1_workspaces__workspace_id__activity_get",
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "before_created_at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before Created At"
+            }
+          },
+          {
+            "name": "before_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 36
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/dashboard/summary": {
+      "get": {
+        "summary": "Dashboard Summary",
+        "operationId": "dashboard_summary_v1_dashboard_summary_get",
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 36
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/organizations/{organization_id}/activity": {
+      "get": {
+        "summary": "Organization Activity",
+        "operationId": "organization_activity_v1_organizations__organization_id__activity_get",
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organization_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Organization Id"
+            }
+          },
+          {
+            "name": "from_created_at",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "title": "From Created At"
+            }
+          },
+          {
+            "name": "to_created_at",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "title": "To Created At"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "workspace_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 36
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Workspace Id"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "name": "before_created_at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before Created At"
+            }
+          },
+          {
+            "name": "before_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 36
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspace_id}/usage": {
+      "get": {
+        "summary": "Workspace Usage",
+        "operationId": "workspace_usage_v1_workspaces__workspace_id__usage_get",
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace Id"
+            }
+          },
+          {
+            "name": "from_reserved_at",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "title": "From Reserved At"
+            }
+          },
+          {
+            "name": "to_reserved_at",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "title": "To Reserved At"
+            }
+          },
+          {
+            "name": "organization_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 36
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Organization Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "before_reserved_at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before Reserved At"
+            }
+          },
+          {
+            "name": "before_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 36
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models": {
+      "get": {
+        "summary": "Model Catalog",
+        "operationId": "model_catalog_v1_models_get",
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": ["openrouter", "gemini", "groq", "deepseek"],
+              "type": "string",
+              "default": "openrouter",
+              "title": "Provider"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 160,
+              "default": "",
+              "title": "Search"
+            }
+          },
+          {
+            "name": "input_modality",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "text",
+                    "image",
+                    "audio",
+                    "video",
+                    "file",
+                    "embeddings",
+                    "rerank",
+                    "speech",
+                    "transcription",
+                    "decisions"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Input Modality"
+            }
+          },
+          {
+            "name": "output_modality",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "text",
+                    "image",
+                    "audio",
+                    "video",
+                    "file",
+                    "embeddings",
+                    "rerank",
+                    "speech",
+                    "transcription",
+                    "decisions"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Output Modality"
+            }
+          },
+          {
+            "name": "candidates_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Candidates Only"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models/detail": {
+      "get": {
+        "summary": "Model Detail",
+        "operationId": "model_detail_v1_models_detail_get",
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": ["openrouter", "gemini", "groq", "deepseek"],
+              "type": "string",
+              "title": "Provider"
+            }
+          },
+          {
+            "name": "model_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "title": "Model Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/offline/threads": {
+      "get": {
+        "summary": "List Threads",
+        "operationId": "list_threads_v1_offline_threads_get",
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workspace Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Thread"
+                  },
+                  "title": "Response List Threads V1 Offline Threads Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create Thread",
+        "operationId": "create_thread_v1_offline_threads_post",
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThreadCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Thread"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/offline/runs": {
+      "get": {
+        "summary": "List Runs",
+        "operationId": "list_runs_v1_offline_runs_get",
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workspace Id"
+            }
+          },
+          {
+            "name": "thread_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Thread Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Run"
+                  },
+                  "title": "Response List Runs V1 Offline Runs Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Submit",
+        "operationId": "submit_v1_offline_runs_post",
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Run"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/offline/runs/{run_id}": {
+      "get": {
+        "summary": "Read Run",
+        "operationId": "read_run_v1_offline_runs__run_id__get",
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "workspace_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Run"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/offline/runs/{run_id}/cancel": {
+      "post": {
+        "summary": "Cancel",
+        "operationId": "cancel_v1_offline_runs__run_id__cancel_post",
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/offline/runs/{run_id}/events": {
+      "get": {
+        "summary": "Events",
+        "operationId": "events_v1_offline_runs__run_id__events_get",
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "workspace_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/knowledge": {
+      "post": {
+        "summary": "Knowledge Command",
+        "operationId": "knowledge_command_v1_knowledge_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/KnowledgeList"
+                  },
+                  {
+                    "$ref": "#/components/schemas/KnowledgeIngest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/KnowledgeSearch"
+                  },
+                  {
+                    "$ref": "#/components/schemas/KnowledgeRemember"
+                  },
+                  {
+                    "$ref": "#/components/schemas/KnowledgeForget"
+                  }
+                ],
+                "title": "Body",
+                "discriminator": {
+                  "propertyName": "operation",
+                  "mapping": {
+                    "documents": "#/components/schemas/KnowledgeList",
+                    "ingests": "#/components/schemas/KnowledgeList",
+                    "memories": "#/components/schemas/KnowledgeList",
+                    "ingest": "#/components/schemas/KnowledgeIngest",
+                    "search": "#/components/schemas/KnowledgeSearch",
+                    "remember": "#/components/schemas/KnowledgeRemember",
+                    "forget_document": "#/components/schemas/KnowledgeForget",
+                    "forget_memory": "#/components/schemas/KnowledgeForget"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ActivityCursor": {
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": ["created_at", "id"],
+        "title": "ActivityCursor"
+      },
+      "ActivityEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "actor_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor User Id"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "event_type": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_.:-]{1,128}$",
+            "title": "Event Type"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "actor_user_id",
+          "workspace_id",
+          "event_type",
+          "created_at"
+        ],
+        "title": "ActivityEvent"
+      },
+      "ActivityPage": {
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityEvent"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityCursor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": ["events", "next_cursor"],
+        "title": "ActivityPage"
+      },
+      "CancelRequest": {
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["fixture/alpha", "fixture/beta", "fixture/slow"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["workspace_id"],
+        "title": "CancelRequest"
+      },
+      "CancelResult": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "CANCEL_REQUESTED",
+              "CANCELLED",
+              "SUCCEEDED",
+              "FAILED",
+              "RECONCILIATION_REQUIRED"
+            ],
+            "title": "Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["status"],
+        "title": "CancelResult"
+      },
+      "Catalog": {
+        "properties": {
+          "providerId": {
+            "type": "string",
+            "const": "groq",
+            "title": "Providerid",
+            "default": "groq"
+          },
+          "discoveredAt": {
+            "type": "string",
+            "title": "Discoveredat"
+          },
+          "totalDiscovered": {
+            "type": "integer",
+            "title": "Totaldiscovered"
+          },
+          "zeroPriceCandidates": {
+            "type": "integer",
+            "const": 0,
+            "title": "Zeropricecandidates",
+            "default": 0
+          },
+          "verifiedHostedFree": {
+            "type": "integer",
+            "const": 0,
+            "title": "Verifiedhostedfree",
+            "default": 0
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogModel"
+            },
+            "type": "array",
+            "title": "Models"
+          }
+        },
+        "type": "object",
+        "required": ["discoveredAt", "totalDiscovered", "models"],
+        "title": "Catalog"
+      },
+      "CatalogModel": {
+        "properties": {
+          "providerId": {
+            "type": "string",
+            "const": "groq",
+            "title": "Providerid",
+            "default": "groq"
+          },
+          "providerModelId": {
+            "type": "string",
+            "title": "Providermodelid"
+          },
+          "displayName": {
+            "type": "string",
+            "title": "Displayname"
+          },
+          "discoveredAt": {
+            "type": "string",
+            "title": "Discoveredat"
+          },
+          "evidenceUrl": {
+            "type": "string",
+            "title": "Evidenceurl",
+            "default": "https://api.groq.com/openai/v1/models"
+          },
+          "inputModalities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Inputmodalities"
+          },
+          "outputModalities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Outputmodalities"
+          },
+          "reportedMethods": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reportedmethods"
+          },
+          "contextWindow": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contextwindow"
+          },
+          "inputTokenLimit": {
+            "type": "null",
+            "title": "Inputtokenlimit"
+          },
+          "outputTokenLimit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outputtokenlimit"
+          },
+          "accessClass": {
+            "type": "string",
+            "const": "unknown",
+            "title": "Accessclass",
+            "default": "unknown"
+          },
+          "verificationStatus": {
+            "type": "string",
+            "const": "unknown",
+            "title": "Verificationstatus",
+            "default": "unknown"
+          },
+          "commercialUse": {
+            "type": "string",
+            "const": "unknown",
+            "title": "Commercialuse",
+            "default": "unknown"
+          },
+          "paymentMethodRequired": {
+            "type": "string",
+            "const": "unknown",
+            "title": "Paymentmethodrequired",
+            "default": "unknown"
+          },
+          "freeEligible": {
+            "type": "boolean",
+            "const": false,
+            "title": "Freeeligible",
+            "default": false
+          },
+          "catalogZeroPriceCandidate": {
+            "type": "boolean",
+            "const": false,
+            "title": "Catalogzeropricecandidate",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "providerModelId",
+          "displayName",
+          "discoveredAt",
+          "contextWindow",
+          "outputTokenLimit"
+        ],
+        "title": "CatalogModel"
+      },
+      "Citation": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Revision"
+          },
+          "ordinal": {
+            "type": "integer",
+            "maximum": 511,
+            "minimum": 0,
+            "title": "Ordinal"
+          },
+          "start_character": {
+            "type": "integer",
+            "maximum": 262143,
+            "minimum": 0,
+            "title": "Start Character"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 1024,
+            "title": "Content"
+          },
+          "distance": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1,
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "document_id",
+          "revision",
+          "ordinal",
+          "start_character",
+          "content"
+        ],
+        "title": "Citation"
+      },
+      "DashboardSummary": {
+        "properties": {
+          "visible_workspace_count": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Visible Workspace Count"
+          },
+          "workspace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DashboardWorkspace"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "organization": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrganizationSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active_member_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Member Count"
+          },
+          "recent_activity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityPage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "visible_workspace_count",
+          "workspace",
+          "organization",
+          "active_member_count",
+          "recent_activity"
+        ],
+        "title": "DashboardSummary"
+      },
+      "DashboardWorkspace": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["personal", "organization"],
+            "title": "Kind"
+          },
+          "role": {
+            "type": "string",
+            "enum": ["owner", "admin", "manager", "member", "viewer"],
+            "title": "Role"
+          }
+        },
+        "type": "object",
+        "required": ["id", "name", "kind", "role"],
+        "title": "DashboardWorkspace"
+      },
+      "DeepSeekCatalog": {
+        "properties": {
+          "providerId": {
+            "type": "string",
+            "const": "deepseek",
+            "title": "Providerid",
+            "default": "deepseek"
+          },
+          "discoveredAt": {
+            "type": "string",
+            "title": "Discoveredat"
+          },
+          "totalDiscovered": {
+            "type": "integer",
+            "title": "Totaldiscovered"
+          },
+          "zeroPriceCandidates": {
+            "type": "integer",
+            "const": 0,
+            "title": "Zeropricecandidates",
+            "default": 0
+          },
+          "verifiedHostedFree": {
+            "type": "integer",
+            "const": 0,
+            "title": "Verifiedhostedfree",
+            "default": 0
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/DeepSeekModel"
+            },
+            "type": "array",
+            "title": "Models"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["discoveredAt", "totalDiscovered", "models"],
+        "title": "DeepSeekCatalog"
+      },
+      "DeepSeekModel": {
+        "properties": {
+          "providerId": {
+            "type": "string",
+            "const": "deepseek",
+            "title": "Providerid",
+            "default": "deepseek"
+          },
+          "providerModelId": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9._-]+$",
+            "title": "Providermodelid"
+          },
+          "displayName": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Displayname"
+          },
+          "discoveredAt": {
+            "type": "string",
+            "title": "Discoveredat"
+          },
+          "evidenceUrl": {
+            "type": "string",
+            "const": "https://api.deepseek.com/models",
+            "title": "Evidenceurl",
+            "default": "https://api.deepseek.com/models"
+          },
+          "inputModalities": {
+            "type": "array",
+            "maxItems": 0,
+            "minItems": 0,
+            "title": "Inputmodalities",
+            "default": []
+          },
+          "outputModalities": {
+            "type": "array",
+            "maxItems": 0,
+            "minItems": 0,
+            "title": "Outputmodalities",
+            "default": []
+          },
+          "reportedMethods": {
+            "type": "array",
+            "maxItems": 0,
+            "minItems": 0,
+            "title": "Reportedmethods",
+            "default": []
+          },
+          "contextWindow": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991,
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contextwindow"
+          },
+          "inputTokenLimit": {
+            "type": "null",
+            "title": "Inputtokenlimit"
+          },
+          "outputTokenLimit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991,
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outputtokenlimit"
+          },
+          "accessClass": {
+            "type": "string",
+            "const": "unknown",
+            "title": "Accessclass",
+            "default": "unknown"
+          },
+          "verificationStatus": {
+            "type": "string",
+            "const": "unknown",
+            "title": "Verificationstatus",
+            "default": "unknown"
+          },
+          "commercialUse": {
+            "type": "string",
+            "const": "unknown",
+            "title": "Commercialuse",
+            "default": "unknown"
+          },
+          "paymentMethodRequired": {
+            "type": "string",
+            "const": "unknown",
+            "title": "Paymentmethodrequired",
+            "default": "unknown"
+          },
+          "freeEligible": {
+            "type": "boolean",
+            "const": false,
+            "title": "Freeeligible",
+            "default": false
+          },
+          "catalogZeroPriceCandidate": {
+            "type": "boolean",
+            "const": false,
+            "title": "Catalogzeropricecandidate",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "providerModelId",
+          "displayName",
+          "discoveredAt",
+          "contextWindow",
+          "outputTokenLimit"
+        ],
+        "title": "DeepSeekModel"
+      },
+      "Delta": {
+        "properties": {
+          "sequence": {
+            "type": "integer",
+            "maximum": 128,
+            "minimum": 1,
+            "title": "Sequence"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["sequence", "text"],
+        "title": "Delta"
+      },
+      "Document": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 160,
+            "title": "Title"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": ["private", "workspace"],
+            "title": "Visibility"
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Revision"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "visibility",
+          "revision",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "Document"
+      },
+      "FixtureUsage": {
+        "properties": {
+          "input_units": {
+            "type": "integer",
+            "maximum": 65536,
+            "minimum": 0,
+            "title": "Input Units"
+          },
+          "output_units": {
+            "type": "integer",
+            "maximum": 8192,
+            "minimum": 0,
+            "title": "Output Units"
+          },
+          "total_units": {
+            "type": "integer",
+            "maximum": 73728,
+            "minimum": 0,
+            "title": "Total Units"
+          },
+          "cost_status": {
+            "type": "string",
+            "const": "not_applicable_synthetic",
+            "title": "Cost Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "input_units",
+          "output_units",
+          "total_units",
+          "cost_status"
+        ],
+        "title": "FixtureUsage"
+      },
+      "GeminiCatalog": {
+        "properties": {
+          "providerId": {
+            "type": "string",
+            "const": "gemini",
+            "title": "Providerid",
+            "default": "gemini"
+          },
+          "discoveredAt": {
+            "type": "string",
+            "title": "Discoveredat"
+          },
+          "totalDiscovered": {
+            "type": "integer",
+            "title": "Totaldiscovered"
+          },
+          "zeroPriceCandidates": {
+            "type": "integer",
+            "const": 0,
+            "title": "Zeropricecandidates",
+            "default": 0
+          },
+          "verifiedHostedFree": {
+            "type": "integer",
+            "const": 0,
+            "title": "Verifiedhostedfree",
+            "default": 0
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/GeminiModel"
+            },
+            "type": "array",
+            "title": "Models"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["discoveredAt", "totalDiscovered", "models"],
+        "title": "GeminiCatalog"
+      },
+      "GeminiModel": {
+        "properties": {
+          "providerId": {
+            "type": "string",
+            "const": "gemini",
+            "title": "Providerid",
+            "default": "gemini"
+          },
+          "providerModelId": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^models/[a-zA-Z0-9._-]+$",
+            "title": "Providermodelid"
+          },
+          "displayName": {
+            "type": "string",
+            "title": "Displayname"
+          },
+          "discoveredAt": {
+            "type": "string",
+            "title": "Discoveredat"
+          },
+          "evidenceUrl": {
+            "type": "string",
+            "const": "https://generativelanguage.googleapis.com/v1beta/models",
+            "title": "Evidenceurl",
+            "default": "https://generativelanguage.googleapis.com/v1beta/models"
+          },
+          "inputModalities": {
+            "type": "array",
+            "maxItems": 0,
+            "minItems": 0,
+            "title": "Inputmodalities",
+            "default": []
+          },
+          "outputModalities": {
+            "type": "array",
+            "maxItems": 0,
+            "minItems": 0,
+            "title": "Outputmodalities",
+            "default": []
+          },
+          "reportedMethods": {
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 1
+            },
+            "type": "array",
+            "title": "Reportedmethods"
+          },
+          "contextWindow": {
+            "type": "null",
+            "title": "Contextwindow"
+          },
+          "inputTokenLimit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991,
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inputtokenlimit"
+          },
+          "outputTokenLimit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991,
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outputtokenlimit"
+          },
+          "accessClass": {
+            "type": "string",
+            "const": "unknown",
+            "title": "Accessclass",
+            "default": "unknown"
+          },
+          "verificationStatus": {
+            "type": "string",
+            "const": "unknown",
+            "title": "Verificationstatus",
+            "default": "unknown"
+          },
+          "commercialUse": {
+            "type": "string",
+            "const": "unknown",
+            "title": "Commercialuse",
+            "default": "unknown"
+          },
+          "paymentMethodRequired": {
+            "type": "string",
+            "const": "unknown",
+            "title": "Paymentmethodrequired",
+            "default": "unknown"
+          },
+          "freeEligible": {
+            "type": "boolean",
+            "const": false,
+            "title": "Freeeligible",
+            "default": false
+          },
+          "catalogZeroPriceCandidate": {
+            "type": "boolean",
+            "const": false,
+            "title": "Catalogzeropricecandidate",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "providerModelId",
+          "displayName",
+          "discoveredAt",
+          "reportedMethods",
+          "inputTokenLimit",
+          "outputTokenLimit"
+        ],
+        "title": "GeminiModel"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HubDetail": {
+        "properties": {
+          "metadata": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpenRouterModel"
+              },
+              {
+                "$ref": "#/components/schemas/GeminiModel"
+              },
+              {
+                "$ref": "#/components/schemas/CatalogModel"
+              },
+              {
+                "$ref": "#/components/schemas/DeepSeekModel"
+              }
+            ],
+            "title": "Metadata"
+          },
+          "availability": {
+            "type": "string",
+            "const": "unknown",
+            "title": "Availability",
+            "default": "unknown"
+          },
+          "executable": {
+            "type": "boolean",
+            "const": false,
+            "title": "Executable",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["metadata"],
+        "title": "HubDetail"
+      },
+      "HubPage": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": ["openrouter", "gemini", "groq", "deepseek"],
+            "title": "Provider"
+          },
+          "discoveredAt": {
+            "type": "string",
+            "title": "Discoveredat"
+          },
+          "totalDiscovered": {
+            "type": "integer",
+            "title": "Totaldiscovered"
+          },
+          "zeroPriceCandidates": {
+            "type": "integer",
+            "title": "Zeropricecandidates"
+          },
+          "matching": {
+            "type": "integer",
+            "title": "Matching"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "verifiedHostedFree": {
+            "type": "integer",
+            "const": 0,
+            "title": "Verifiedhostedfree",
+            "default": 0
+          },
+          "inferenceEnabled": {
+            "type": "boolean",
+            "const": false,
+            "title": "Inferenceenabled",
+            "default": false
+          },
+          "catalogSource": {
+            "type": "string",
+            "const": "registry",
+            "title": "Catalogsource",
+            "default": "registry"
+          },
+          "availability": {
+            "type": "string",
+            "const": "unknown",
+            "title": "Availability",
+            "default": "unknown"
+          },
+          "modelHub": {
+            "type": "boolean",
+            "const": true,
+            "title": "Modelhub",
+            "default": true
+          },
+          "models": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/OpenRouterModel"
+                },
+                {
+                  "$ref": "#/components/schemas/GeminiModel"
+                },
+                {
+                  "$ref": "#/components/schemas/CatalogModel"
+                },
+                {
+                  "$ref": "#/components/schemas/DeepSeekModel"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Models"
+          },
+          "nextOffset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextoffset"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provider",
+          "discoveredAt",
+          "totalDiscovered",
+          "zeroPriceCandidates",
+          "matching",
+          "offset",
+          "limit",
+          "models",
+          "nextOffset"
+        ],
+        "title": "HubPage"
+      },
+      "IngestStatus": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled",
+              "reconciliation_required"
+            ],
+            "title": "State"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["id", "document_id", "state"],
+        "title": "IngestStatus"
+      },
+      "JsonValue": {},
+      "KnowledgeForget": {
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "operation": {
+            "type": "string",
+            "enum": ["forget_document", "forget_memory"],
+            "title": "Operation"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["workspace_id", "operation", "id"],
+        "title": "KnowledgeForget"
+      },
+      "KnowledgeIngest": {
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "operation": {
+            "type": "string",
+            "const": "ingest",
+            "title": "Operation"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": ["private", "workspace"],
+            "title": "Visibility"
+          },
+          "media_type": {
+            "type": "string",
+            "enum": ["text/plain", "text/markdown"],
+            "title": "Media Type"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 32768,
+            "minLength": 1,
+            "title": "Content"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "workspace_id",
+          "operation",
+          "id",
+          "title",
+          "visibility",
+          "media_type",
+          "content"
+        ],
+        "title": "KnowledgeIngest"
+      },
+      "KnowledgeList": {
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "operation": {
+            "type": "string",
+            "enum": ["documents", "ingests", "memories"],
+            "title": "Operation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["workspace_id", "operation"],
+        "title": "KnowledgeList"
+      },
+      "KnowledgeRemember": {
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "operation": {
+            "type": "string",
+            "const": "remember",
+            "title": "Operation"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Content"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": ["private", "workspace"],
+            "title": "Visibility"
+          },
+          "retention_days": {
+            "type": "integer",
+            "maximum": 90,
+            "minimum": 1,
+            "title": "Retention Days"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "workspace_id",
+          "operation",
+          "content",
+          "visibility",
+          "retention_days"
+        ],
+        "title": "KnowledgeRemember"
+      },
+      "KnowledgeResponse": {
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "documents",
+              "ingests",
+              "memories",
+              "ingest",
+              "search",
+              "remember",
+              "forget_document",
+              "forget_memory"
+            ],
+            "title": "Operation"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Document"
+                },
+                "type": "array"
+              },
+              {
+                "items": {
+                  "$ref": "#/components/schemas/IngestStatus"
+                },
+                "type": "array"
+              },
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Citation"
+                },
+                "type": "array"
+              },
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Memory"
+                },
+                "type": "array"
+              },
+              {
+                "$ref": "#/components/schemas/IngestStatus"
+              },
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "boolean"
+              }
+            ],
+            "title": "Data"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["operation", "data"],
+        "title": "KnowledgeResponse"
+      },
+      "KnowledgeSearch": {
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "operation": {
+            "type": "string",
+            "const": "search",
+            "title": "Operation"
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Query"
+          },
+          "method": {
+            "type": "string",
+            "enum": ["text", "vector"],
+            "title": "Method",
+            "default": "text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["workspace_id", "operation", "query"],
+        "title": "KnowledgeSearch"
+      },
+      "Lane": {
+        "properties": {
+          "model_id": {
+            "type": "string",
+            "enum": ["fixture/alpha", "fixture/beta", "fixture/slow"],
+            "title": "Model Id"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 8192
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FixtureUsage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["model_id", "text", "error_code", "usage"],
+        "title": "Lane"
+      },
+      "MemberRemovedResponse": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true,
+            "title": "Ok"
+          }
+        },
+        "type": "object",
+        "required": ["ok"],
+        "title": "MemberRemovedResponse"
+      },
+      "MemberSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "role": {
+            "type": "string",
+            "enum": ["owner", "admin", "manager", "member", "viewer"],
+            "title": "Role"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["active", "pending", "suspended", "revoked"],
+            "title": "Status"
+          },
+          "joined_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Joined At"
+          }
+        },
+        "type": "object",
+        "required": ["id", "user_id", "role", "status", "joined_at"],
+        "title": "MemberSummary"
+      },
+      "MemberUpdatedResponse": {
+        "properties": {
+          "member": {
+            "$ref": "#/components/schemas/UpdatedWorkspaceMember"
+          }
+        },
+        "type": "object",
+        "required": ["member"],
+        "title": "MemberUpdatedResponse"
+      },
+      "MembersResponse": {
+        "properties": {
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberSummary"
+            },
+            "type": "array",
+            "title": "Members"
+          }
+        },
+        "type": "object",
+        "required": ["members"],
+        "title": "MembersResponse"
+      },
+      "Membership": {
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "role": {
+            "type": "string",
+            "enum": ["owner", "admin", "manager", "member", "viewer"],
+            "title": "Role"
+          },
+          "status": {
+            "type": "string",
+            "const": "active",
+            "title": "Status"
+          },
+          "workspaces": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Workspace"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": ["workspace_id", "role", "status", "workspaces"],
+        "title": "Membership"
+      },
+      "Memory": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "author_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Author Id"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 1024,
+            "title": "Content"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": ["private", "workspace"],
+            "title": "Visibility"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "author_id",
+          "content",
+          "visibility",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "Memory"
+      },
+      "OpenRouterCatalog": {
+        "properties": {
+          "discoveredAt": {
+            "type": "string",
+            "title": "Discoveredat"
+          },
+          "totalDiscovered": {
+            "type": "integer",
+            "title": "Totaldiscovered"
+          },
+          "zeroPriceCandidates": {
+            "type": "integer",
+            "title": "Zeropricecandidates"
+          },
+          "verifiedHostedFree": {
+            "type": "integer",
+            "const": 0,
+            "title": "Verifiedhostedfree",
+            "default": 0
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/OpenRouterModel"
+            },
+            "type": "array",
+            "title": "Models"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "discoveredAt",
+          "totalDiscovered",
+          "zeroPriceCandidates",
+          "models"
+        ],
+        "title": "OpenRouterCatalog"
+      },
+      "OpenRouterModel": {
+        "properties": {
+          "providerId": {
+            "type": "string",
+            "const": "openrouter",
+            "title": "Providerid",
+            "default": "openrouter"
+          },
+          "providerModelId": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^[a-zA-Z0-9._-]+/[a-zA-Z0-9._:-]+$",
+            "title": "Providermodelid"
+          },
+          "displayName": {
+            "type": "string",
+            "title": "Displayname"
+          },
+          "inputModalities": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "text",
+                "image",
+                "audio",
+                "video",
+                "file",
+                "embeddings",
+                "rerank",
+                "speech",
+                "transcription",
+                "decisions"
+              ]
+            },
+            "type": "array",
+            "title": "Inputmodalities"
+          },
+          "outputModalities": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "text",
+                "image",
+                "audio",
+                "video",
+                "file",
+                "embeddings",
+                "rerank",
+                "speech",
+                "transcription",
+                "decisions"
+              ]
+            },
+            "type": "array",
+            "title": "Outputmodalities"
+          },
+          "contextWindow": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991,
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contextwindow"
+          },
+          "accessClass": {
+            "type": "string",
+            "enum": ["paid", "unknown"],
+            "title": "Accessclass"
+          },
+          "catalogZeroPriceCandidate": {
+            "type": "boolean",
+            "title": "Catalogzeropricecandidate"
+          },
+          "discoveredAt": {
+            "type": "string",
+            "title": "Discoveredat"
+          },
+          "evidenceUrl": {
+            "type": "string",
+            "const": "https://openrouter.ai/api/v1/models",
+            "title": "Evidenceurl",
+            "default": "https://openrouter.ai/api/v1/models"
+          },
+          "verificationStatus": {
+            "type": "string",
+            "const": "unknown",
+            "title": "Verificationstatus",
+            "default": "unknown"
+          },
+          "freeEligible": {
+            "type": "boolean",
+            "const": false,
+            "title": "Freeeligible",
+            "default": false
+          },
+          "commercialUse": {
+            "type": "string",
+            "const": "unknown",
+            "title": "Commercialuse",
+            "default": "unknown"
+          },
+          "paymentMethodRequired": {
+            "type": "string",
+            "const": "unknown",
+            "title": "Paymentmethodrequired",
+            "default": "unknown"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "providerModelId",
+          "displayName",
+          "inputModalities",
+          "outputModalities",
+          "contextWindow",
+          "accessClass",
+          "catalogZeroPriceCandidate",
+          "discoveredAt"
+        ],
+        "title": "OpenRouterModel"
+      },
+      "OrganizationSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          }
+        },
+        "type": "object",
+        "required": ["id", "name", "slug"],
+        "title": "OrganizationSummary"
+      },
+      "Profile": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "avatar_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Path"
+          },
+          "preferences": {
+            "$ref": "#/components/schemas/JsonValue"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "display_name",
+          "avatar_path",
+          "preferences",
+          "updated_at"
+        ],
+        "title": "Profile"
+      },
+      "ProfileResponse": {
+        "properties": {
+          "profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Profile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": ["profile"],
+        "title": "ProfileResponse"
+      },
+      "Result": {
+        "properties": {
+          "lanes": {
+            "items": {
+              "$ref": "#/components/schemas/Lane"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Lanes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["lanes"],
+        "title": "Result"
+      },
+      "Run": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "thread_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["chat_response", "comparison"],
+            "title": "Kind"
+          },
+          "prompt": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Prompt"
+          },
+          "models": {
+            "items": {
+              "type": "string",
+              "enum": ["fixture/alpha", "fixture/beta", "fixture/slow"]
+            },
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Models"
+          },
+          "regenerate_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regenerate Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled",
+              "reconciliation_required"
+            ],
+            "title": "State"
+          },
+          "attempt": {
+            "type": "integer",
+            "maximum": 5,
+            "minimum": 0,
+            "title": "Attempt"
+          },
+          "cancel_requested": {
+            "type": "boolean",
+            "title": "Cancel Requested"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Result"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "deltas": {
+            "items": {
+              "$ref": "#/components/schemas/Delta"
+            },
+            "type": "array",
+            "maxItems": 128,
+            "title": "Deltas"
+          },
+          "cancelled_models": {
+            "items": {
+              "type": "string",
+              "enum": ["fixture/alpha", "fixture/beta", "fixture/slow"]
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Cancelled Models"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "workspace_id",
+          "thread_id",
+          "kind",
+          "prompt",
+          "models",
+          "regenerate_id",
+          "created_at",
+          "state",
+          "attempt",
+          "cancel_requested",
+          "result",
+          "error_code",
+          "deltas",
+          "cancelled_models"
+        ],
+        "title": "Run"
+      },
+      "RunCreate": {
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "thread_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread Id"
+          },
+          "prompt": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Prompt"
+          },
+          "models": {
+            "items": {
+              "type": "string",
+              "enum": ["fixture/alpha", "fixture/beta", "fixture/slow"]
+            },
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Models"
+          },
+          "regenerate_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regenerate Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["workspace_id", "id", "prompt", "models"],
+        "title": "RunCreate"
+      },
+      "SettledUsage": {
+        "properties": {
+          "input_tokens": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,19})$",
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,19})$",
+            "title": "Output Tokens"
+          },
+          "total_tokens": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,19})$",
+            "title": "Total Tokens"
+          },
+          "cost_status": {
+            "type": "string",
+            "const": "zero_reported",
+            "title": "Cost Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "input_tokens",
+          "output_tokens",
+          "total_tokens",
+          "cost_status"
+        ],
+        "title": "SettledUsage"
+      },
+      "Thread": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["id", "workspace_id", "title", "created_at"],
+        "title": "Thread"
+      },
+      "ThreadCreate": {
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["workspace_id", "id", "title"],
+        "title": "ThreadCreate"
+      },
+      "UpdatedProfile": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "avatar_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Path"
+          },
+          "preferences": {
+            "$ref": "#/components/schemas/JsonValue"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "display_name",
+          "avatar_path",
+          "preferences",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "UpdatedProfile"
+      },
+      "UpdatedProfileResponse": {
+        "properties": {
+          "profile": {
+            "$ref": "#/components/schemas/UpdatedProfile"
+          }
+        },
+        "type": "object",
+        "required": ["profile"],
+        "title": "UpdatedProfileResponse"
+      },
+      "UpdatedWorkspaceMember": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "role": {
+            "type": "string",
+            "enum": ["owner", "admin", "manager", "member", "viewer"],
+            "title": "Role"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["active", "pending", "suspended", "revoked"],
+            "title": "Status"
+          },
+          "joined_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Joined At"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "role",
+          "status",
+          "joined_at",
+          "workspace_id",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "UpdatedWorkspaceMember"
+      },
+      "UsageCounts": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "maximum": 10000,
+            "minimum": 0,
+            "title": "Total"
+          },
+          "legacy_reserved": {
+            "type": "integer",
+            "maximum": 10000,
+            "minimum": 0,
+            "title": "Legacy Reserved"
+          },
+          "reserved": {
+            "type": "integer",
+            "maximum": 10000,
+            "minimum": 0,
+            "title": "Reserved"
+          },
+          "claimed": {
+            "type": "integer",
+            "maximum": 10000,
+            "minimum": 0,
+            "title": "Claimed"
+          },
+          "cancelled": {
+            "type": "integer",
+            "maximum": 10000,
+            "minimum": 0,
+            "title": "Cancelled"
+          },
+          "expired": {
+            "type": "integer",
+            "maximum": 10000,
+            "minimum": 0,
+            "title": "Expired"
+          },
+          "ambiguous": {
+            "type": "integer",
+            "maximum": 10000,
+            "minimum": 0,
+            "title": "Ambiguous"
+          },
+          "settled": {
+            "type": "integer",
+            "maximum": 10000,
+            "minimum": 0,
+            "title": "Settled"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "total",
+          "legacy_reserved",
+          "reserved",
+          "claimed",
+          "cancelled",
+          "expired",
+          "ambiguous",
+          "settled"
+        ],
+        "title": "UsageCounts"
+      },
+      "UsageCursor": {
+        "properties": {
+          "reserved_at": {
+            "type": "string",
+            "title": "Reserved At"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["reserved_at", "id"],
+        "title": "UsageCursor"
+      },
+      "UsageHistoryRecord": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Request Id"
+          },
+          "reserved_at": {
+            "type": "string",
+            "title": "Reserved At"
+          },
+          "lifecycle_updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lifecycle Updated At"
+          },
+          "execution_state": {
+            "type": "string",
+            "enum": [
+              "legacy_reserved",
+              "reserved",
+              "claimed",
+              "cancelled",
+              "expired",
+              "ambiguous",
+              "settled"
+            ],
+            "title": "Execution State"
+          },
+          "input_tokens": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,19})$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,19})$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Tokens"
+          },
+          "total_tokens": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,19})$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Tokens"
+          },
+          "cost_status": {
+            "type": "string",
+            "enum": ["unknown", "zero_reported"],
+            "title": "Cost Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "request_id",
+          "reserved_at",
+          "lifecycle_updated_at",
+          "execution_state",
+          "input_tokens",
+          "output_tokens",
+          "total_tokens",
+          "cost_status"
+        ],
+        "title": "UsageHistoryRecord"
+      },
+      "UsageSummary": {
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "organization_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Id"
+          },
+          "from_reserved_at": {
+            "type": "string",
+            "title": "From Reserved At"
+          },
+          "to_reserved_at": {
+            "type": "string",
+            "title": "To Reserved At"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/UsageCounts"
+          },
+          "settled_usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SettledUsage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quota_limit": {
+            "type": "null",
+            "title": "Quota Limit"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/UsageHistoryRecord"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "History"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UsageCursor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "workspace_id",
+          "organization_id",
+          "from_reserved_at",
+          "to_reserved_at",
+          "counts",
+          "settled_usage",
+          "quota_limit",
+          "history",
+          "next_cursor"
+        ],
+        "title": "UsageSummary"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": ["loc", "msg", "type"],
+        "title": "ValidationError"
+      },
+      "Version": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": ["version"],
+        "title": "Version"
+      },
+      "Workspace": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["personal", "organization"],
+            "title": "Kind"
+          },
+          "organization_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Id"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": ["id", "name", "kind", "organization_id", "created_at"],
+        "title": "Workspace"
+      },
+      "WorkspaceCreated": {
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspaceid"
+          }
+        },
+        "type": "object",
+        "required": ["workspaceId"],
+        "title": "WorkspaceCreated"
+      },
+      "WorkspaceDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["personal", "organization"],
+            "title": "Kind"
+          },
+          "organization_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Id"
+          },
+          "created_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Created By"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "organization_id",
+          "created_by",
+          "updated_at"
+        ],
+        "title": "WorkspaceDetail"
+      },
+      "WorkspaceDetailResponse": {
+        "properties": {
+          "workspace": {
+            "$ref": "#/components/schemas/WorkspaceDetail"
+          },
+          "organization": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrganizationSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": ["workspace", "organization"],
+        "title": "WorkspaceDetailResponse"
+      },
+      "WorkspaceResponse": {
+        "properties": {
+          "workspaces": {
+            "items": {
+              "$ref": "#/components/schemas/Membership"
+            },
+            "type": "array",
+            "title": "Workspaces"
+          }
+        },
+        "type": "object",
+        "required": ["workspaces"],
+        "title": "WorkspaceResponse"
+      }
+    },
+    "securitySchemes": {
+      "SupabaseAccessToken": {
+        "type": "apiKey",
+        "description": "Bearer followed by the caller's Supabase access token.",
+        "in": "header",
+        "name": "Authorization"
+      }
+    }
+  }
+}

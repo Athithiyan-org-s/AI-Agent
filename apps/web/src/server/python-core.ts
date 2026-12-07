@@ -35,6 +35,25 @@ const workspaceSchema = z.object({
     .max(1000),
 });
 
+export function privateCoreOrigin(origin: string) {
+  const url = new URL(origin);
+  if (
+    url.username ||
+    url.password ||
+    url.pathname !== '/' ||
+    url.search ||
+    url.hash ||
+    (url.protocol !== 'https:' &&
+      !(
+        url.protocol === 'http:' &&
+        ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+      ))
+  )
+    throw new Error('Invalid private API origin');
+
+  return url;
+}
+
 async function requestPython<T>(
   origin: string,
   token: string,
@@ -50,20 +69,7 @@ async function requestPython<T>(
       { status, headers: { 'Cache-Control': 'no-store' } },
     );
   try {
-    const url = new URL(origin);
-    if (
-      url.username ||
-      url.password ||
-      url.pathname !== '/' ||
-      url.search ||
-      url.hash ||
-      (url.protocol !== 'https:' &&
-        !(
-          url.protocol === 'http:' &&
-          ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
-        ))
-    )
-      return fail(503);
+    const url = privateCoreOrigin(origin);
 
     const headers: Record<string, string> = {
       Authorization: `Bearer ${token}`,

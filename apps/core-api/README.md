@@ -66,3 +66,90 @@ backend after a failure, because an upstream commit may already have occurred.
 Only display name and preferences may be updated. Body size is capped at
 64 KiB in Python; invalid JSON and non-finite numbers fail closed. Workspace
 settings, invitation and avatar mutations remain on their legacy paths.
+
+## Contract and container verification
+
+Use Python 3.13 and the committed requirements. On Windows, activate the
+virtual environment with `.venv\Scripts\Activate.ps1`. Regenerate the private
+service description with `python export_openapi.py` after an intentional API
+change, then run the repository Prettier on openapi.json. Pytest compares the committed JSON with the application schema.
+The public Next.js response envelopes and the browser's cookie session remain
+owned by the web routes. The version endpoint is `GET /api/v1/version`.
+Each completed private HTTP response carries a server-generated X-Request-ID.
+The structured completion log contains the matched route template, status and
+request ID. The container disables raw access logs.
+
+Build from this directory with `docker build -t ai-agent-core .`. For a
+liveness check run `docker run --rm -p 127.0.0.1:8000:8000 ai-agent-core`
+and request /health. Supply a reachable development Supabase origin and public
+key for readiness and authenticated operations. Container loopback refers to
+the container itself.
+
+## Direct Groq catalog migration
+
+Enable AI_DIRECT_DISCOVERY_ENABLED and PYTHON_GROQ_DISCOVERY_ENABLED in both
+services, configure their matching operator refresh secret, and keep the Groq
+key in the private core. The existing internal web route still authenticates
+the operator and requires an explicit provider selection. It sends only the
+operator credential to the validated private core origin. Python lists
+metadata from Groq's fixed HTTPS models endpoint, bounds elapsed time and
+response size, rejects redirects and excludes duplicate model IDs. Account
+metadata grants no inference, payment or free eligibility. Disable the Python
+switch to return to the existing adapter and configure its server-side key
+before routing traffic back. Offline tests use synthetic credentials and
+mock transport. Live account acceptance remains open.
+
+## Additional discovery candidates
+
+The OpenRouter and Gemini adapters use the same private operator boundary as
+Groq. Set `PYTHON_OPENROUTER_DISCOVERY_ENABLED=true` or
+`PYTHON_GEMINI_DISCOVERY_ENABLED=true` on both the web and core services only
+after acceptance. The core requires the matching `AI_CATALOG_REFRESH_SECRET`;
+Gemini also requires `AI_DIRECT_DISCOVERY_ENABLED=true` and its server-owned
+`GOOGLE_GENERATIVE_AI_API_KEY` in the core. OpenRouter retains the existing
+public metadata-only behavior, without provider or user credentials.
+
+The web continues to enforce authenticated active workspace membership for
+public model listing and operator authentication for direct discovery and
+registry refresh. The registry's PostgreSQL RPC boundary is unchanged. The
+OpenRouter cache is separated by selected backend; errors never cause
+automatic fallback. Keep the Python core private. To roll back, disable the
+affected switch on the web and core, restore the legacy server-only
+credential if needed, and restart both processes. No inference is enabled.
+
+Shared synthetic fixtures are in
+`packages/contracts/fixtures/provider-catalog.json`. These are not evidence
+of live free-tier access. See the
+[checkpoint audit](../../docs/migration/CHECKPOINT02_PROVIDER_AUDIT.md) for
+the historical candidate and subsequent verification gates.
+
+## Python provider gateway checkpoint
+
+Checkpoint 02 is integrated at `0be496fe6122b858021f48f8299583f5e351db94`
+with all four exact-head hosted workflows green, including the 16 dedicated
+web-to-core discovery acceptance tests. See the
+[checkpoint 03 candidate report](../../docs/migration/CHECKPOINT03_PROVIDER_GATEWAY.md) for follow-up status.
+Checkpoint 03 adds provider-neutral contracts, a common discovery registry,
+bounded text stream decoding and synthetic-only offline inference tests.
+This is not a live execution grant or Phase 06 acceptance. Phase 04 hosted
+Auth/email acceptance and Phase 05 release requirements remain open.
+
+## Strict-free quota lifecycle candidate
+
+Checkpoint 03 passed all four exact-head hosted workflows at `4a3b286f`.
+Checkpoint 04 extends the existing PostgreSQL reservation lifecycle and
+adds a fail-closed Python policy boundary. See the
+[checkpoint 04 report](../../docs/migration/CHECKPOINT04_EXECUTION_POLICY.md) for implementation and verification status.
+No live inference is authorized; durable recovery scheduling and verified
+credential provenance remain separate acceptance gates.
+
+## Dashboard summary candidate
+
+Set `PYTHON_DASHBOARD_READS_ENABLED=true` on both services only after
+exact-head acceptance. The private GET /v1/dashboard/summary takes an
+optional workspace_id. The caller's token and existing RLS protect the
+selected workspace, counts and recent audit activity. Non-administrators
+receive null for restricted counts and events. The Next.js server component
+retains session and active-workspace selection. An enabled bridge failure
+is shown as unavailable; it never triggers a legacy dashboard query.
+Disable the web switch first, then the core switch, to roll back.

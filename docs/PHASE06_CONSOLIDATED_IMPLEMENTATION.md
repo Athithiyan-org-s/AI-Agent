@@ -1,0 +1,212 @@
+# Phase 06 — Consolidated gateway candidate
+
+**Historical implementation evidence:** Phase 06 now uses Gemini-only BYOK under [ADR-008](architecture/adr/ADR-008-mandatory-polyglot-stack.md). Earlier multi-provider/200+ requirements are superseded by the [active implementation roadmap](requirements/ai-model-integration/10-implementation-roadmap.md) and [single-model Gemini acceptance criteria](requirements/ai-model-integration/09-testing-and-acceptance.md). The requirement crosswalk and prior results below are historical evidence, not additional provider acceptance gates. Preserve existing code and tests; disable non-Gemini paths before acceptance. No live inference is authorized.
+
+Status: consolidated implementation candidate; NOT live execution or
+Phase 06 completion. Owner requested all 6.1–6.12 remaining work together.
+Base is the accepted migration head `bf0b83545083340b83a2ab034de5d299767ee3b8`,
+which already reconciles retry #65, routing #67 and health #68 through #69.
+Preserve existing work and PRs; no merge or deployment.
+
+## Reconciliation and verified migration
+
+PR #70 Database CI [47626453256](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47626453256)
+passed all 177 pgTAP assertions, disposable concurrent health CAS, reconnect
+and cooldown persistence, and generated-type parity. The CLI-generated
+migration `20261206081022_phase06_provider_health_store.sql` is committed
+using the same validated SQL blob. No temporary health staging is retained.
+PR #70 Python CI failed only Docker packaging, not pytest or Ruff. Reuse
+the newer migration branch allowlist and add the health-store and runtime
+modules to both Docker COPY and allowlist, retaining dashboard.py.
+
+## Requirement crosswalk
+
+- **6.1:** Existing Python contracts, discovery registry and bounded transport. Remaining: Exact-head CI.
+- **6.2:** Private Vault binding, verification metadata, rotation/revocation, audit and redacted resolver. Remaining: Disposable Vault SQL tests; dedicated privileged broker and real credential provenance.
+- **6.3:** OpenRouter discovery, persistent registry, explicit free-variant mock transport and reserve/claim/settle rehearsal. Remaining: Verified upstream endpoint/price/account evidence and approved live dispatch.
+- **6.4:** Gemini/Groq discovery, fixed-origin mock text transport, metadata persistence. Remaining: Direct-provider account/credential/quota evidence and live free-only execution.
+- **6.5:** Existing OpenRouter normalized rows plus metadata-only direct snapshots in the same snapshot table; operator publication, authenticated read, Python reader. Remaining: Migration and CI, approved refresh scheduling.
+- **6.6:** Existing strict-free deny policy; paid, trial and unknown models denied; no real network inference. Remaining: Independently verified callable free models; production execution authorization.
+- **6.7:** Existing durable quota lifecycle, retry/backoff and reconciliation. Remaining: Real account/model/user quota dimensions and trusted recovery.
+- **6.8:** Existing compatible deterministic routing, explicit selection and bounded fallback advice. Remaining: Trusted candidate readers; no automatic replay after ambiguous dispatch.
+- **6.9:** Existing OpenRouter/Groq/Gemini stream decoders; fixed mocked HTTP transport and cancellation. Remaining: Approved real streaming endpoint and disconnect/worker recovery.
+- **6.10:** Existing account circuit breaker and verified persistent health migration. Remaining: Trusted live observations, review recovery and cross-worker reconciliation.
+- **6.11:** Existing reservation ledger, scoped exact-decimal usage report and opt-in read API; redacted rehearsal result. Remaining: SQL/HTTP CI and real telemetry/reconciliation provenance.
+- **6.12:** Existing CI gates and new synthetic provider runtime, RLS, vault, catalog and usage tests. Remaining: All exact-head CI and controlled live acceptance.
+
+## Security and operation
+
+Secrets remain in Supabase Vault, encrypted by the extension. Operators
+create keys through the approved Vault interface, bind opaque secret IDs
+with the private SQL lifecycle, independently verify credential/account
+terms and set the appropriate evidence. Rotation and revocation disable
+the account and invalidate current billing and credential verification;
+old Vault bindings are not reused. Audit records contain opaque references,
+not keys. No public function returns decrypted secrets; anon, authenticated
+and Data API service_role cannot execute the private resolver. An isolated
+privileged broker with independently reviewed grants and provenance is
+still needed before any runtime use. Do not expose Vault or private schemas
+in the Data API or update a bound Vault secret in place. Revoke old upstream
+credentials using the provider's approved controls.
+
+Use the existing operator-only direct catalog endpoint to refresh metadata.
+When both AI_DIRECT_DISCOVERY_ENABLED and AI_PERSISTENT_CATALOG_ENABLED
+are enabled, it publishes direct metadata via the service-only RPC. The
+authenticated models route may select provider=gemini or provider=groq
+and candidatesOnly=false. Direct records always have unknown eligibility;
+no direct inference is enabled. No stale or paid fallback.
+PYTHON_USAGE_READS_ENABLED remains default false on web and core. The
+caller-authorized usage RPC and Python read API from PR #71 are canonical.
+Token totals are exact strings; unsettled execution and unknown cost are
+not reported as confirmed settlement. No service-role usage overload is
+installed in the unreleased combined migration.
+
+The Python runtime is explicitly a rehearsal: it accepts only
+httpx.MockTransport, uses the actual provider stream decoders, and
+exercises the existing strict-free planner and quota coordinator. It
+cannot contact a provider. No production route is registered. A new
+reservation and claim are required, duplicate/unknown outcomes stop,
+and a complete reported-zero settlement is required before returning
+synthetic output. Cancellation after claim is conservative, not a
+refund. Never treat fixture evidence or a reservation as a live grant.
+No real prompt, API key, provider call or payment occurred.
+
+## Reconciled candidate
+
+The migration-owned branch preserves the #71 reporting boundary, the
+identical #72/#73 health migration, and #73 conflict/read-back behavior.
+The #72 scoped quota and recovery additions remain intact. Generated types
+must be regenerated for the combined schema before acceptance.
+
+## Verification
+
+Local Python 3.13.5, Pydantic 2.13.5, HTTPX 0.28.1, pytest 9.0.2:
+41 new runtime cases plus 125 prior health/routing/store cases passed
+(166 total). Exact existing source blob hashes were checked for provider
+contracts, policy, routing, retry, health, storage, catalog JSON and
+stream decoding. The new runtime and test blobs match tested hashes.
+New direct-registry reader tests, web routes and SQL tests require CI.
+Database CI 47627610767 passed migration replay, lint, 207 pgTAP
+assertions, Auth/RLS and durable health integration, generated-type
+creation and app type-check. The final parity check found three nullable
+direct_catalog type differences. Python CI passed 629 tests and Docker
+packaging. Application CI stopped at formatting. This follow-up commits
+the exact CLI-generated migration 20261206082339_phase06_gateway_completion.sql
+with the already tested SQL blob, removes temporary staging and corrects
+nullable type declarations and formatting. Exact-head CI is required.
+
+Official references reviewed 2026-12-06: [Supabase Vault](https://supabase.com/docs/guides/database/vault),
+[API grants and RLS](https://supabase.com/docs/guides/api/securing-your-api),
+[OpenRouter free-model policy](https://openrouter.ai/collections/free-models),
+[OpenRouter provider selection](https://learn.openrouter.ai/courses/control-routing/provider-selection),
+[Gemini text API](https://ai.google.dev/api/generate-content),
+[Groq API](https://console.groq.com/docs/api-reference).
+
+## Non-negotiable release gates
+
+Do not mark Phase 06 complete: actual account/endpoint billing safety,
+per-model eligibility, credential broker, production transport, direct
+quota support, recovery scheduling, trusted health and reconciliation,
+provider-side free pricing enforcement and 200+ individually verified
+hosted-free models remain unverified or incomplete. No paid or trial
+fallback, hosted migration, deployment, secret provisioning or merge is
+authorized. Phase 04/05 final acceptance is deferred until after Phase 21
+implementation; automated security and regression testing continue.
+
+## Initial-provider integration follow-up
+
+DeepSeek and Gemini are the first direct-provider test targets. Reuse the
+two existing Vault records rather than duplicating provider secrets.
+DeepSeek's official [API pricing](https://api-docs.deepseek.com/quick_start/pricing/)
+is paid; Gemini's [pricing](https://ai.google.dev/gemini-api/docs/pricing)
+depends on model and project billing configuration. Neither is authorized
+for real inference by this change.
+
+- Extend the Python and shared model/provider contracts, fixed DeepSeek
+  metadata GET adapter, registry reader, operator discovery bridge and
+  authenticated catalog pagination. Direct catalog snapshots remain
+  unverified and non-executable; the registry supports 2,000 models per
+  provider snapshot with bounded pages. No hardcoded DeepSeek model list.
+- Reuse the existing text transport and stream decoders for synthetic
+  DeepSeek and Gemini tests. Reasoning-only deltas are not emitted as
+  answer text. Provider token usage is retained but unknown cost never
+  becomes reported-zero cost.
+- Add a private, audited, least-privilege catalog credential reader with
+  separate database role, validated account/credential/provider binding,
+  expiry, and TLS-verified parameterized SQL transport. Default off.
+  A broker failure cannot fall back to an environment credential.
+- Preserve the OpenRouter reservation lifecycle, with a bounded batch
+  expiry operation that never replays requests or refunds quota. A
+  scheduler is not activated. Direct accounts are database-disabled for
+  inference until provider-specific evidence and quota integration exist.
+- Add synthetic Python tests and database assertions including a
+  1,000-model catalog pagination/storage case. These are test targets,
+  not a claim of 1,000 available or verified-free hosted models.
+
+The completion migration is still an unmerged draft; these changes
+extend it before release and require fresh CI and generated-type parity.
+Prior CI evidence only covers the earlier SQL blob.
+
+### Controlled configuration after review
+
+After approval of the database migration and privileges, an operator
+must bind the existing Vault secret identifiers to separate provider
+accounts and independently verify the bindings. Provision a dedicated
+database login inheriting only the catalog reader role; use TLS and
+the server-only configuration in .env.example. Enable both private
+Python and web catalog switches for the selected provider and Vault
+mode. Keep all inference disabled. Validate metadata retrieval first.
+Never read or print the raw Vault values during setup.
+
+Live Gemini generation requires independently established free-only
+billing and model eligibility plus provider-specific durable quota
+authorization, production transport, settlement and integration tests.
+DeepSeek generation remains blocked under the strict-free policy.
+A catalog credential is not an inference grant. The 200+ requirement
+is registry capacity and adapter extensibility now; individually
+verified-free availability is a separate operational target. No real
+API key provisioning, paid usage, hosted migration or deployment is
+part of this PR.
+
+## Scoped quotas and maintenance follow-up
+
+The prior head `4e3d127334a03b59e3f0632989ab3bee31f42186` passed
+both Application CI jobs and Database CI 47632039260, including all
+222 pgTAP assertions, disposable integration and generated-type parity.
+Python reported 646 passes and one OpenAPI mismatch. The contract-only
+follow-up `77840e4b72ae9d368fbba5656f471413acaa28ea` passed
+Python Core CI 47632623205, including Docker verification.
+
+The new scoped reservation path requires current provider, model,
+workspace and user request/token ceilings simultaneously, in addition
+to the existing account cap. It charges all four scopes transactionally
+under ordered locks and records an immutable per-request charge. A
+matching scoped claim checks the original windows and token bound;
+unknown or missing limits fail closed. Existing account-only RPCs
+remain for offline rehearsal compatibility and are not production
+authorization. The Python ScopedQuotaCoordinator selects the new RPCs
+without fallback. The token ceiling must come from a trusted
+provider-aware conservative estimator; caller-supplied estimates
+cannot authorize inference.
+
+The unmerged completion migration has been extended in place because
+it has not been released. New tests and exact-head database parity must
+pass before any hosted application. No default quota limits are seeded,
+no automatic replenishment is enabled, and the currently supported
+reservation provider remains OpenRouter only. Gemini requires a
+provider-specific entitlement and ledger implementation.
+
+A default-off internal POST recovery endpoint accepts only a dedicated
+scheduler credential, invokes one fixed 100-row batch, validates
+aggregate counts, and never replays an ambiguous dispatch or refunds
+capacity. Recovery acquires account locks in consistent order. After
+approval, a trusted scheduler can invoke the endpoint using a separate
+server-side bearer credential. No scheduler is activated or hosted
+configuration modified in this PR. The current recovery job handles
+ledger expiry, not live provider probing or ambiguous-cost reconciliation.
+
+Acceptance for this follow-up: Python contract/unit/build checks,
+database replay, quota isolation and RLS tests, generated type parity,
+and application lint/test/build/browser checks. Provider/model/user/
+workspace caps have authored regression coverage; real cross-account
+concurrency and operational scheduler acceptance remain required.
