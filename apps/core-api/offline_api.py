@@ -15,7 +15,8 @@ from offline_contracts import CancelRequest, CancelResult, Run, RunCreate, Threa
 Bearer = Annotated[str | None, Security(APIKeyHeader(name="Authorization", scheme_name="SupabaseAccessToken",
     description="Bearer followed by the caller's Supabase access token.",auto_error=False))]
 
-RPC_NAMES = {"create_offline_thread","list_offline_threads","submit_offline_run","list_offline_runs",
+RPC_NAMES = {"save_offline_agent","list_offline_agents","submit_offline_agent_run","list_offline_agent_runs","read_offline_agent_run",
+             "create_offline_thread","list_offline_threads","submit_offline_run","list_offline_runs",
              "read_offline_run","cancel_durable_job","cancel_offline_lane",
              "list_knowledge_documents","list_knowledge_ingests","list_knowledge_memories","queue_knowledge_ingest",
              "search_knowledge_documents","match_knowledge_chunks","remember_preference","forget_knowledge_document","forget_preference"}

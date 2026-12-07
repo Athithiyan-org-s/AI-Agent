@@ -107,6 +107,7 @@ jobs:
           python apps/core-api/worker_integration_check.py
           python apps/core-api/offline_integration_check.py
           python apps/core-api/knowledge_integration_check.py
+          python apps/core-api/agent_integration_check.py
       - name: Generate TypeScript database types
         run: pnpm db:types
       - name: Type-check generated types and app

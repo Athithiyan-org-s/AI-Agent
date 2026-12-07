@@ -1,10 +1,11 @@
 """Private, caller-authorized Model Hub read API. No provider transport."""
 import asyncio
-from typing import Literal
+from datetime import datetime
+from typing import Annotated, Literal, NotRequired, TypedDict
 
 import httpx
 from fastapi import HTTPException
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints, model_validator
 
 from model_hub import MAX_BYTES, ModelHub, ModelHubError, ModelQuery, ModelType
 from provider_contracts import HostedProvider
@@ -103,3 +104,78 @@ def hub_http_error(error: ModelHubError) -> HTTPException:
     if error.code == "MODEL_HUB_INVALID_QUERY":
         return HTTPException(400, "Invalid model query")
     return HTTPException(503, "Catalog unavailable")
+
+
+ModelIdentifier = Annotated[str, StringConstraints(min_length=1, max_length=200, pattern=r"^[a-zA-Z0-9._:/-]+$")]
+
+
+class PreferenceIdentity(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    providerId: HostedProvider
+    modelId: ModelIdentifier
+
+    @model_validator(mode="after")
+    def reject_url(self):
+        if "://" in self.modelId:
+            raise ValueError("Invalid model identifier")
+        return self
+
+
+class RecentPreference(PreferenceIdentity):
+    viewedAt: datetime
+
+
+class HubPreferences(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    favorites: list[PreferenceIdentity] = Field(max_length=100)
+    recent: list[RecentPreference] = Field(max_length=50)
+
+    @model_validator(mode="after")
+    def distinct(self):
+        for rows in (self.favorites, self.recent):
+            if len({(row.providerId, row.modelId) for row in rows}) != len(rows):
+                raise ValueError("Duplicate preference")
+        return self
+
+
+class PreferenceCommand(PreferenceIdentity):
+    action: Literal["favorite", "view"]
+    favorite: StrictBool | None = None
+
+    @model_validator(mode="after")
+    def validate_action(self):
+        if (self.action == "favorite") != (self.favorite is not None):
+            raise ValueError("Invalid preference action")
+        return self
+
+
+class PreferenceBody(TypedDict):
+    providerId: HostedProvider
+    modelId: str
+    action: Literal["favorite", "view"]
+    favorite: NotRequired[bool]
+
+
+async def model_preferences(upstream: httpx.AsyncClient, headers: dict[str, str],
+                            command: PreferenceCommand | None = None) -> HubPreferences:
+    await authorize_catalog(upstream, headers)
+    if command is None:
+        path, params = "read_model_hub_preferences", {}
+    else:
+        path, params = "update_model_hub_preferences", {
+            "p_provider_id": command.providerId, "p_model_id": command.modelId,
+            "p_action": command.action, "p_favorite": command.favorite,
+        }
+    async with upstream.stream("POST", "/rest/v1/rpc/" + path, headers=headers, json=params) as response:
+        if response.status_code in (401, 403):
+            raise HTTPException(response.status_code, "Preferences access denied")
+        if response.status_code == 400:
+            raise HTTPException(400, "Preference rejected")
+        if response.status_code != 200:
+            raise HTTPException(503, "Preferences unavailable")
+        data = bytearray()
+        async for chunk in response.aiter_bytes():
+            if len(data) + len(chunk) > 128 * 1024:
+                raise HTTPException(502, "Invalid preferences")
+            data.extend(chunk)
+    return HubPreferences.model_validate_json(bytes(data))

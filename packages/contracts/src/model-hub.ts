@@ -135,3 +135,39 @@ export type HubPage = z.infer<typeof hubPageSchema>;
 export type HubDetail = z.infer<typeof hubDetailSchema>;
 export type HubModel = z.infer<typeof hubModelSchema>;
 export type HubProvider = z.infer<typeof hubProviderSchema>;
+
+export const hubPreferenceIdentitySchema = z
+  .object({ providerId: hubProviderSchema, modelId: hubModelIdSchema })
+  .strict();
+
+export const hubPreferenceCommandSchema = z.discriminatedUnion('action', [
+  hubPreferenceIdentitySchema.extend({
+    action: z.literal('favorite'),
+    favorite: z.boolean(),
+  }),
+  hubPreferenceIdentitySchema.extend({ action: z.literal('view') }),
+]);
+
+export const hubPreferencesSchema = z
+  .object({
+    favorites: z.array(hubPreferenceIdentitySchema).max(100),
+    recent: z
+      .array(
+        hubPreferenceIdentitySchema.extend({
+          viewedAt: z.string().datetime({ offset: true }),
+        }),
+      )
+      .max(50),
+  })
+  .strict()
+  .refine((data) =>
+    [data.favorites, data.recent].every(
+      (items) =>
+        new Set(items.map((item) => item.providerId + ':' + item.modelId))
+          .size === items.length,
+    ),
+  );
+
+export type HubPreferenceIdentity = z.infer<typeof hubPreferenceIdentitySchema>;
+export type HubPreferenceCommand = z.infer<typeof hubPreferenceCommandSchema>;
+export type HubPreferences = z.infer<typeof hubPreferencesSchema>;

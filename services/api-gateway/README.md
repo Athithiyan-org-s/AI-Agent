@@ -1,0 +1,41 @@
+# ThinkFrame Go API gateway
+
+This is a local-only transitional read gateway for Sprint 3. It does not change
+the active Next.js ingress and cannot perform writes, provider execution,
+credential management, or arbitrary proxying. The private FastAPI service
+remains the authentication and domain authorization authority.
+
+## Local development
+
+Start the existing private Python core on a loopback address. From this directory:
+
+```powershell
+$env:THINKFRAME_GATEWAY_UPSTREAM = 'http://127.0.0.1:8000'
+$env:THINKFRAME_GATEWAY_LISTEN = '127.0.0.1:8080'
+go run .
+```
+
+- GET `/health`: gateway liveness.
+- GET `/ready`: bounded upstream readiness probe.
+- GET `/v1/profile`, `/v1/workspaces`, `/v1/workspaces/{uuid}` and
+  `/v1/workspaces/{uuid}/members`: caller-bearer authenticated reads delegated
+  to the Python core. No cookie or caller-controlled identity headers are
+  forwarded.
+
+All other paths, methods and query parameters are rejected. The upstream is
+fixed to a loopback HTTP origin, redirects are not followed, concurrency is
+bounded at 16, requests have a 10-second deadline, and JSON responses are
+bounded to 2 MiB. The gateway emits no request bodies or tokens in logs.
+
+## Verification and limits
+
+Local Go 1.23.2: `go vet ./...`, `go test -race ./...` (five test functions)
+and `go build .` passed against disposable loopback fixtures. Hosted CI
+repeats these checks. No real database, credentials, or provider calls were used.
+
+This is not complete Sprint 3 acceptance. The required gRPC service contract
+and transport, supported audited production Go toolchain, service identity/TLS,
+per-caller rate limits, streaming, real Python/Supabase parity, load testing,
+metrics and approved ingress activation remain open. The local environment
+could not resolve the Go module proxy to fetch gRPC dependencies. Do not expose
+this service publicly or route production traffic through it.
