@@ -1726,6 +1726,326 @@
           }
         ]
       }
+    },
+    "/v1/agents": {
+      "post": {
+        "summary": "Agent Command",
+        "operationId": "agent_command_v1_agents_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/AgentList"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AgentSave"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AgentSubmit"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AgentRuns"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AgentRunCommand"
+                  }
+                ],
+                "title": "Body",
+                "discriminator": {
+                  "propertyName": "operation",
+                  "mapping": {
+                    "agents": "#/components/schemas/AgentList",
+                    "save": "#/components/schemas/AgentSave",
+                    "submit": "#/components/schemas/AgentSubmit",
+                    "runs": "#/components/schemas/AgentRuns",
+                    "read": "#/components/schemas/AgentRunCommand",
+                    "cancel": "#/components/schemas/AgentRunCommand"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace_id}/gemini-connection": {
+      "get": {
+        "summary": "Get Gemini Connection",
+        "operationId": "get_gemini_connection_v1_workspaces__workspace_id__gemini_connection_get",
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeminiConnectionStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Put Gemini Connection",
+        "operationId": "put_gemini_connection_v1_workspaces__workspace_id__gemini_connection_put",
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeminiConnectionStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  },
+                  "api_key": {
+                    "type": "string",
+                    "minLength": 16,
+                    "maxLength": 4096,
+                    "writeOnly": true,
+                    "format": "password"
+                  }
+                },
+                "required": ["revision", "api_key"]
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete Gemini Connection",
+        "operationId": "delete_gemini_connection_v1_workspaces__workspace_id__gemini_connection_delete",
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeminiConnectionStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": ["revision"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models/preferences": {
+      "get": {
+        "summary": "Read Hub Preferences",
+        "operationId": "read_hub_preferences_v1_models_preferences_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubPreferences"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Update Hub Preferences",
+        "operationId": "update_hub_preferences_v1_models_preferences_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "providerId": {
+                    "type": "string",
+                    "enum": ["openrouter", "gemini", "groq", "deepseek"],
+                    "title": "Providerid"
+                  },
+                  "modelId": {
+                    "type": "string",
+                    "title": "Modelid"
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": ["favorite", "view"],
+                    "title": "Action"
+                  },
+                  "favorite": {
+                    "type": "boolean",
+                    "title": "Favorite"
+                  }
+                },
+                "type": "object",
+                "required": ["providerId", "modelId", "action"],
+                "title": "PreferenceBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubPreferences"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SupabaseAccessToken": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -4317,6 +4637,623 @@
         "type": "object",
         "required": ["workspaces"],
         "title": "WorkspaceResponse"
+      },
+      "AgentDefinition": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "version": {
+            "type": "integer",
+            "maximum": 20,
+            "minimum": 1,
+            "title": "Version"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "instructions": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Instructions"
+          },
+          "model": {
+            "type": "string",
+            "enum": ["fixture/alpha", "fixture/beta", "fixture/slow"],
+            "title": "Model"
+          },
+          "step_limit": {
+            "type": "integer",
+            "maximum": 25,
+            "minimum": 1,
+            "title": "Step Limit"
+          },
+          "unit_limit": {
+            "type": "integer",
+            "maximum": 65536,
+            "minimum": 1024,
+            "title": "Unit Limit"
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "maximum": 120,
+            "minimum": 10,
+            "title": "Timeout Seconds"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "workspace_id",
+          "version",
+          "title",
+          "instructions",
+          "model",
+          "step_limit",
+          "unit_limit",
+          "timeout_seconds",
+          "created_at"
+        ],
+        "title": "AgentDefinition"
+      },
+      "AgentList": {
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "operation": {
+            "type": "string",
+            "const": "agents",
+            "title": "Operation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["workspace_id", "operation"],
+        "title": "AgentList"
+      },
+      "AgentResponse": {
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": ["agents", "save", "submit", "runs", "read", "cancel"],
+            "title": "Operation"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AgentDefinition"
+                },
+                "type": "array"
+              },
+              {
+                "$ref": "#/components/schemas/AgentDefinition"
+              },
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AgentRun"
+                },
+                "type": "array"
+              },
+              {
+                "$ref": "#/components/schemas/AgentRun"
+              },
+              {
+                "$ref": "#/components/schemas/CancelResult"
+              }
+            ],
+            "title": "Data"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["operation", "data"],
+        "title": "AgentResponse"
+      },
+      "AgentResult": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "completed_steps": {
+            "type": "integer",
+            "maximum": 3,
+            "minimum": 1,
+            "title": "Completed Steps"
+          },
+          "total_units": {
+            "type": "integer",
+            "maximum": 65536,
+            "minimum": 1,
+            "title": "Total Units"
+          },
+          "cost_status": {
+            "type": "string",
+            "const": "not_applicable_synthetic",
+            "title": "Cost Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["text", "completed_steps", "total_units", "cost_status"],
+        "title": "AgentResult"
+      },
+      "AgentRun": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "agent_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Agent Id"
+          },
+          "agent_version": {
+            "type": "integer",
+            "maximum": 20,
+            "minimum": 1,
+            "title": "Agent Version"
+          },
+          "prompt": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Prompt"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled",
+              "reconciliation_required"
+            ],
+            "title": "State"
+          },
+          "attempt": {
+            "type": "integer",
+            "maximum": 5,
+            "minimum": 0,
+            "title": "Attempt"
+          },
+          "cancel_requested": {
+            "type": "boolean",
+            "title": "Cancel Requested"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/AgentStep"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Steps"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "workspace_id",
+          "agent_id",
+          "agent_version",
+          "prompt",
+          "created_at",
+          "state",
+          "attempt",
+          "cancel_requested",
+          "steps",
+          "result",
+          "error_code"
+        ],
+        "title": "AgentRun"
+      },
+      "AgentRunCommand": {
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "operation": {
+            "type": "string",
+            "enum": ["read", "cancel"],
+            "title": "Operation"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["workspace_id", "operation", "id"],
+        "title": "AgentRunCommand"
+      },
+      "AgentRuns": {
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "operation": {
+            "type": "string",
+            "const": "runs",
+            "title": "Operation"
+          },
+          "agent_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Agent Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["workspace_id", "operation", "agent_id"],
+        "title": "AgentRuns"
+      },
+      "AgentSave": {
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "operation": {
+            "type": "string",
+            "const": "save",
+            "title": "Operation"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "expected_version": {
+            "type": "integer",
+            "maximum": 19,
+            "minimum": 0,
+            "title": "Expected Version"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "instructions": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Instructions"
+          },
+          "model": {
+            "type": "string",
+            "enum": ["fixture/alpha", "fixture/beta", "fixture/slow"],
+            "title": "Model"
+          },
+          "step_limit": {
+            "type": "integer",
+            "maximum": 25,
+            "minimum": 1,
+            "title": "Step Limit"
+          },
+          "unit_limit": {
+            "type": "integer",
+            "maximum": 65536,
+            "minimum": 1024,
+            "title": "Unit Limit"
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "maximum": 120,
+            "minimum": 10,
+            "title": "Timeout Seconds"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "workspace_id",
+          "operation",
+          "id",
+          "expected_version",
+          "title",
+          "instructions",
+          "model",
+          "step_limit",
+          "unit_limit",
+          "timeout_seconds"
+        ],
+        "title": "AgentSave"
+      },
+      "AgentStep": {
+        "properties": {
+          "sequence": {
+            "type": "integer",
+            "maximum": 3,
+            "minimum": 1,
+            "title": "Sequence"
+          },
+          "action": {
+            "type": "string",
+            "enum": ["draft", "review", "finalize"],
+            "title": "Action"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "input_units": {
+            "type": "integer",
+            "maximum": 65536,
+            "minimum": 1,
+            "title": "Input Units"
+          },
+          "output_units": {
+            "type": "integer",
+            "maximum": 1024,
+            "minimum": 1,
+            "title": "Output Units"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sequence",
+          "action",
+          "text",
+          "input_units",
+          "output_units"
+        ],
+        "title": "AgentStep"
+      },
+      "AgentSubmit": {
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "operation": {
+            "type": "string",
+            "const": "submit",
+            "title": "Operation"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "agent_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Agent Id"
+          },
+          "agent_version": {
+            "type": "integer",
+            "maximum": 20,
+            "minimum": 1,
+            "title": "Agent Version"
+          },
+          "prompt": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Prompt"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "workspace_id",
+          "operation",
+          "id",
+          "agent_id",
+          "agent_version",
+          "prompt"
+        ],
+        "title": "AgentSubmit"
+      },
+      "GeminiConnectionStatus": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "disconnected",
+              "pending_verification",
+              "credential_verified",
+              "verification_expired"
+            ],
+            "title": "State"
+          },
+          "revision": {
+            "type": "integer",
+            "maximum": 2147483647,
+            "minimum": 0,
+            "title": "Revision"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "verified_until": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified Until"
+          },
+          "inference_enabled": {
+            "type": "boolean",
+            "const": false,
+            "title": "Inference Enabled"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "state",
+          "revision",
+          "model_id",
+          "updated_at",
+          "verified_until",
+          "inference_enabled"
+        ],
+        "title": "GeminiConnectionStatus"
+      },
+      "HubPreferences": {
+        "properties": {
+          "favorites": {
+            "items": {
+              "$ref": "#/components/schemas/PreferenceIdentity"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Favorites"
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/RecentPreference"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Recent"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["favorites", "recent"],
+        "title": "HubPreferences"
+      },
+      "PreferenceIdentity": {
+        "properties": {
+          "providerId": {
+            "type": "string",
+            "enum": ["openrouter", "gemini", "groq", "deepseek"],
+            "title": "Providerid"
+          },
+          "modelId": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9._:/-]+$",
+            "title": "Modelid"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["providerId", "modelId"],
+        "title": "PreferenceIdentity"
+      },
+      "RecentPreference": {
+        "properties": {
+          "providerId": {
+            "type": "string",
+            "enum": ["openrouter", "gemini", "groq", "deepseek"],
+            "title": "Providerid"
+          },
+          "modelId": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9._:/-]+$",
+            "title": "Modelid"
+          },
+          "viewedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Viewedat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["providerId", "modelId", "viewedAt"],
+        "title": "RecentPreference"
       }
     },
     "securitySchemes": {

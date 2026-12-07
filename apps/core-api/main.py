@@ -17,9 +17,12 @@ from pydantic import BaseModel, JsonValue, ValidationError
 
 from dashboard import DashboardSummary, read_dashboard_summary
 from offline_api import install_offline_routes
+from agent_api import install_agent_routes
+from gemini_byok import GeminiConnectionStatus, manage as manage_gemini_connection, read_mutation as read_gemini_mutation, request_schema as gemini_request_schema, require_enabled as require_gemini_byok
 from knowledge_api import install_knowledge_routes
 from model_hub import ModelHubError, ModelQuery
-from model_hub_api import HubDetail, HubPage, catalog_detail, catalog_page, hub_http_error
+from model_hub_api import (HubDetail, HubPage, HubPreferences, PreferenceBody, PreferenceCommand,
+    catalog_detail, catalog_page, hub_http_error, model_preferences)
 from openrouter_catalog import Modality
 from provider_contracts import HostedProvider
 from usage import UsageSummary, read_workspace_usage
@@ -369,6 +372,36 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
             raise HTTPException(502, "Usage unavailable") from None
 
+    async def gemini_connection(workspace_id: str, authorization: BearerHeader, request: Request, action: str):
+        require_gemini_byok()
+        if request.query_params:
+            raise HTTPException(400, "INVALID_CONNECTION_REQUEST")
+        origin, headers = credentials(authorization)
+        try:
+            async with asyncio.timeout(13), client(origin) as upstream:
+                user_id = await authenticated_user(upstream, headers)
+                workspace = workspace_uuid(workspace_id, 403, "Forbidden")
+                if action == "get":
+                    return await manage_gemini_connection(user_id, workspace, action)
+                revision, key = await read_gemini_mutation(request, action)
+                return await manage_gemini_connection(user_id, workspace, action, revision, key)
+        except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(503, "CONNECTION_UNAVAILABLE") from None
+
+    @app.get("/v1/workspaces/{workspace_id}/gemini-connection", response_model=GeminiConnectionStatus)
+    async def get_gemini_connection(workspace_id: str, authorization: BearerHeader, request: Request):
+        return await gemini_connection(workspace_id, authorization, request, "get")
+
+    @app.put("/v1/workspaces/{workspace_id}/gemini-connection", response_model=GeminiConnectionStatus,
+             openapi_extra=gemini_request_schema("save"))
+    async def put_gemini_connection(workspace_id: str, authorization: BearerHeader, request: Request):
+        return await gemini_connection(workspace_id, authorization, request, "save")
+
+    @app.delete("/v1/workspaces/{workspace_id}/gemini-connection", response_model=GeminiConnectionStatus,
+                openapi_extra=gemini_request_schema("disconnect"))
+    async def delete_gemini_connection(workspace_id: str, authorization: BearerHeader, request: Request):
+        return await gemini_connection(workspace_id, authorization, request, "disconnect")
+
     @app.get("/v1/models", response_model=HubPage)
     async def model_catalog(authorization: BearerHeader, request: Request,
                             provider: HostedProvider = "openrouter",
@@ -377,7 +410,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                             candidates_only: bool = True,
                             offset: Annotated[int, Query(ge=0, le=2000)] = 0,
                             limit: Annotated[int, Query(ge=1, le=100)] = 25):
-        if os.getenv("PYTHON_MODEL_HUB_ENABLED") != "true":
+        if os.getenv("PYTHON_GEMINI_BYOK_ENABLED") == "true" or os.getenv("PYTHON_MODEL_HUB_ENABLED") != "true":
             raise HTTPException(404, "NOT_FOUND")
         keys = [key for key, _ in request.query_params.multi_items()]
         allowed = {"provider", "search", "input_modality", "output_modality", "candidates_only", "offset", "limit"}
@@ -397,7 +430,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     @app.get("/v1/models/detail", response_model=HubDetail)
     async def model_detail(authorization: BearerHeader, request: Request, provider: HostedProvider,
                            model_id: Annotated[str, Query(min_length=1, max_length=200)]):
-        if os.getenv("PYTHON_MODEL_HUB_ENABLED") != "true":
+        if os.getenv("PYTHON_GEMINI_BYOK_ENABLED") == "true" or os.getenv("PYTHON_MODEL_HUB_ENABLED") != "true":
             raise HTTPException(404, "NOT_FOUND")
         keys = [key for key, _ in request.query_params.multi_items()]
         if len(keys) != 2 or set(keys) != {"provider", "model_id"}:
@@ -411,6 +444,42 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
             raise HTTPException(503, "Catalog unavailable") from None
 
+    def require_hub_preferences():
+        if (os.getenv("PYTHON_GEMINI_BYOK_ENABLED") == "true"
+                or os.getenv("PYTHON_MODEL_HUB_ENABLED") != "true"
+                or os.getenv("PYTHON_MODEL_HUB_PREFERENCES_ENABLED") != "true"):
+            raise HTTPException(404, "NOT_FOUND")
+
+    @app.get("/v1/models/preferences", response_model=HubPreferences)
+    async def read_hub_preferences(authorization: BearerHeader, request: Request):
+        require_hub_preferences()
+        if request.query_params:
+            raise HTTPException(400, "Invalid query")
+        origin, headers = credentials(authorization)
+        try:
+            async with asyncio.timeout(10), client(origin) as upstream:
+                return await model_preferences(upstream, headers)
+        except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(503, "Preferences unavailable") from None
+
+    @app.post("/v1/models/preferences", response_model=HubPreferences,
+              openapi_extra=mutation_body_schema(PreferenceBody))
+    async def update_hub_preferences(authorization: BearerHeader, request: Request):
+        require_hub_preferences()
+        if request.query_params:
+            raise HTTPException(400, "Invalid query")
+        origin, headers = credentials(authorization)
+        try:
+            command = PreferenceCommand.model_validate(await read_object(request))
+        except ValidationError:
+            raise HTTPException(400, "Invalid preference") from None
+        try:
+            async with asyncio.timeout(10), client(origin) as upstream:
+                return await model_preferences(upstream, headers, command)
+        except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(503, "Preferences unavailable; reload before retrying") from None
+
+    install_agent_routes(app, credentials, authenticated_user, client)
     install_offline_routes(app, credentials, authenticated_user, client)
     install_knowledge_routes(app, credentials, authenticated_user, client)
     return app

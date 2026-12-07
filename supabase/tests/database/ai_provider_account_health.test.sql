@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(30);
 
 select ok((select relrowsecurity and relforcerowsecurity from pg_class
   where oid='public.ai_provider_account_health'::regclass),'health table forces RLS');
@@ -51,5 +51,20 @@ reset role;
 set local role authenticated;
 select throws_ok($q$select public.read_ai_account_health('91919191-9191-4191-8191-919191919191','openrouter')$q$,'42501',null,'ordinary client read denied');
 reset role;
+
+-- Same durable CAS and account binding for a second provider.
+set local role service_role;
+insert into public.ai_free_accounts(id,provider_id,credential_id,credential_verified_at,credential_expires_at)
+values ('94949494-9494-4494-8494-949494949494','gemini','95959595-9595-4595-8595-959595959595',now(),now()+interval '1 hour');
+select is(public.read_ai_account_health('94949494-9494-4494-8494-949494949494','gemini'),null::jsonb,'new Gemini health is unknown');
+select is(public.compare_and_swap_ai_account_health('94949494-9494-4494-8494-949494949494',0,
+ pg_temp.health_fixture(1,-15,true)||'{"account_id":"94949494-9494-4494-8494-949494949494","provider_id":"gemini","credential_id":"95959595-9595-4595-8595-959595959595"}'::jsonb),'SAVED','Gemini health snapshot persisted');
+select is(public.read_ai_account_health('94949494-9494-4494-8494-949494949494','openrouter'),null::jsonb,'health reader isolates provider scope');
+select is((public.read_ai_account_health('94949494-9494-4494-8494-949494949494','gemini')->>'revision')::bigint,1::bigint,'Gemini health revision retained');
+select throws_ok($q$select public.compare_and_swap_ai_account_health('94949494-9494-4494-8494-949494949494',1,
+ pg_temp.health_fixture(2,-14,true)||'{"account_id":"94949494-9494-4494-8494-949494949494","provider_id":"deepseek","credential_id":"95959595-9595-4595-8595-959595959595"}'::jsonb)$q$,'22023','health account binding invalid','wrong provider observation denied');
+select ok(not (select enabled from public.ai_free_accounts where id='94949494-9494-4494-8494-949494949494'),'health observation cannot enable inference');
+reset role;
+
 select * from finish();
 rollback;

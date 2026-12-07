@@ -1,6 +1,19 @@
 # Phase 06 — Consolidated gateway candidate
 
-**Historical implementation evidence:** Phase 06 now uses Gemini-only BYOK under [ADR-008](architecture/adr/ADR-008-mandatory-polyglot-stack.md). Earlier multi-provider/200+ requirements are superseded by the [active implementation roadmap](requirements/ai-model-integration/10-implementation-roadmap.md) and [single-model Gemini acceptance criteria](requirements/ai-model-integration/09-testing-and-acceptance.md). The requirement crosswalk and prior results below are historical evidence, not additional provider acceptance gates. Preserve existing code and tests; disable non-Gemini paths before acceptance. No live inference is authorized.
+The active single-Gemini scope and [ADR-008](architecture/adr/ADR-008-mandatory-polyglot-stack.md) govern this report. Historical multi-provider work is evidence only. The combined 2026-12-07 candidate preserves the accepted gateway migration and applies the Gemini changes as a new forward migration; fresh replay, upgrade and integration checks are required. No live inference is authorized.
+
+## Current Phase 06 scope — Gemini only
+
+The owner narrowed Phase 06 to one eligible Gemini text model with
+user-provided API keys (BYOK). The previous bulk-model and multi-provider
+implementation target is retired. Existing adapters and historical
+verification evidence are preserved, not additional acceptance gates.
+Use the [revised Phase 06 prompt](prompts/PHASES-00-07.md),
+[implementation roadmap](requirements/ai-model-integration/10-implementation-roadmap.md)
+and [acceptance criteria](requirements/ai-model-integration/09-testing-and-acceptance.md).
+Strict free-only execution, tenant isolation, secure credentials and
+full integration verification remain mandatory. Phase 06 remains in
+progress; this scope change is not evidence of completed implementation.
 
 Status: consolidated implementation candidate; NOT live execution or
 Phase 06 completion. Owner requested all 6.1–6.12 remaining work together.
@@ -210,3 +223,225 @@ database replay, quota isolation and RLS tests, generated type parity,
 and application lint/test/build/browser checks. Provider/model/user/
 workspace caps have authored regression coverage; real cross-account
 concurrency and operational scheduler acceptance remain required.
+
+## Gemini-specific scoped execution bookkeeping
+
+At the previous reconciled head, Database CI 47633027394 passed all
+249 pgTAP assertions, integration and type parity; Python CI and hosted
+runner verification passed. Application CI 47633023334 failed formatting
+of the private OpenAPI JSON and recovery route. The follow-up restores
+the compact JSON arrays and wraps the recovery authorization call.
+No test or validation gate is removed.
+
+The candidate now extends the existing reservation ledger for Gemini
+without treating discovery as verified pricing. Gemini catalog identities
+are normalized with zero_price_candidate=false; the existing public
+registry remains metadata-only. A separate private, operator-only,
+credential-bound project attestation requires billing disabled and expires
+within one hour. A Google project number is unique across accounts.
+Rotation/revocation invalidates project proof transactionally. Model
+entitlement and current catalog support for generateContent are checked
+separately; membership, account limits and all four quota scopes apply.
+The legacy unscoped reservation remains OpenRouter-only. Claims recheck
+project proof, current model evidence, credential, quota windows and
+original scope charges. Unknown Gemini cost stays ambiguous: a provider
+stream's token counts are not a monetary zero report. No live grant
+is returned and no new inference route is exposed.
+
+Python adds typed Gemini project evidence to account eligibility and
+extends the scoped quota coordinator; no environment-key fallback is
+introduced. Synthetic tests exercise absent, expired, future, mismatched,
+revoked and billing-enabled evidence, model entitlement, duplicate claims,
+quota accounting and refusal to invent zero cost. The 27 new pgTAP
+assertions and new Python cases require exact-head CI. This extends the
+existing unreleased completion migration, not a hosted database.
+The operator proof is a limited-duration attestation, not an automated
+Google billing verification. Production authorization requires trusted
+billing-status provenance and enforcement, credential broker wiring and
+real upstream transport with safe settlement; no actual account or model
+is enabled, no scheduler is activated and no paid inference is attempted.
+
+## Reconciled verification
+
+Gemini candidate head `8420781c2319d8e505a26d5b534a86d639807c7f` passed Python Core CI
+47633758585 and Database CI 47633758574 (276 assertions, including
+all Gemini tests). Application CI 47633758711 stopped on formatting
+of the recovery route. The newer migration base `41589498d9108c9db9e6b03cf1831e3dbe6e8f28`
+already incorporates the earlier gateway foundation, formatting fix,
+caller-scoped usage API, dashboard and additional health regression tests.
+Use that base tree as the canonical reporting and packaging implementation.
+Carry forward the Gemini authorization, scoped quota ledger and tests;
+remove the obsolete service-role summary from the unreleased migration.
+Preserve caller-auth integration tests and exact generated RPC types.
+No live dispatch is enabled. Exact-head integrated CI remains required.
+
+## Scoped runtime and redacted telemetry
+
+The synthetic runtime now accepts exactly one quota path. For the
+scoped path it selects the compatible target using existing health and
+eligibility checks, derives a conservative total token ceiling from the
+trusted candidate input bound plus the output cap, and constructs a
+fresh scoped coordinator for reserve and claim. It never falls back to
+the legacy quota RPC. Invalid bounds, missing quota, uncertain claims,
+cancellation and incompatible targets stop without further dispatch.
+Observed token counts over a reserved bound force unknown-cost
+settlement and withhold output. Gemini's unknown monetary cost likewise
+never produces a zero-cost settlement. Each result includes synthetic
+monotonic elapsed/first-text timing, processing phase, observed token
+counts, dispatch-attempt and reconciliation flags. These are redacted
+in-memory rehearsal measurements, not actual provider telemetry; no
+synthetic health or billing data is persisted to hosted infrastructure.
+Automatic routing remains a single compatible selection, not an
+automatic replay. Real credential loading, trusted token estimation,
+fallback orchestration, production transport and operational metrics
+persistence remain release gates.
+
+The existing credential-bound durable health store additionally accepts
+Gemini accounts using the same CAS, scope checks and review latches.
+This extends the unmerged gateway completion migration only; new
+regression assertions require disposable CI. No live probing or automatic
+recovery scheduler is activated. No provider keys, real calls, hosted
+migrations or deployments are part of this change.
+
+## Claim-bound runtime credential broker
+
+The reconciled scoped runtime head `9bb8e8ca8781c65d4f17a453e98eb8e1d20df5b8` passed all seven
+push and pull-request workflows, including Python Core CI 47634574682,
+Database CI 47634574623 and Application CI 47634574643.
+
+The next candidate introduces a private Gemini-only SQL broker. It
+requires a current credential-bound healthy snapshot, exact scoped
+reservation identity and token ceiling. The existing atomic claim
+rechecks membership, quota, model evidence and expiring project billing
+proof. Only a new successful claim may return a Vault secret, with a
+short lease capped by both claim and health expiry. Repeated claims,
+missing keys, revoked bindings and changed evidence cannot release a key.
+A missing key or expired lease aborts the transaction. The audit event
+contains only opaque request/account/credential references.
+
+The new no-login group has execution permission on the single private
+claim function, not direct Vault access, raw resolver access or Data API
+membership. No login or membership is created in the migration. The
+Python broker uses parameterized SQL, a separate dedicated-login DSN,
+verified TLS, bounded timeouts, strict response identity/lease validation
+and redacted SecretStr values. Unknown outcomes are not retried and
+cannot fall back to catalog or environment API keys. Configuration is
+default off; neither the production application nor the rehearsal
+dispatch path invokes this connector. A returned credential explicitly
+does not constitute permission for live inference.
+
+Local isolated validation: 34 Python cases passed using synthetic
+query responses and a matching request-contract schema; both uploaded
+source and test blobs were checked against the local Git object hashes.
+The dedicated role, private claim function and 22 new synthetic SQL
+assertions extend the unreleased gateway completion migration and require
+fresh disposable CI. Real dedicated-login/TLS connectivity, operator
+grant, trusted billing provenance, provider-side restrictions, final
+transport orchestration and external cost reconciliation remain release
+gates. No hosted migration or secret retrieval has occurred.
+
+## Claim-bound Gemini streaming pipeline
+
+The preceding broker candidate `b08dcc526d336282eb76f977b72f6ee038e58abb`
+passed Python Core CI and Database CI (334 pgTAP assertions).
+Application push CI passed; the PR application run failed one browser
+test in Help & Support navigation (25 passed, 1 failed). The
+`8b05d9da7fd63f26e2ad74634386a1bed828bd59` migration base advanced with
+Model Hub and durable workers, and all seven base workflows passed.
+Reconciled the overlapping environment and Docker packaging files,
+preserved both implementations, and did not weaken the browser test.
+
+The next isolated pipeline in gemini_runtime.py exercises the entire
+Gemini-specific sequence against trusted fixtures: validate pinned
+model and tenant, select the healthy eligible route, derive the
+conservative token ceiling, reserve scoped quotas, recheck evidence,
+invoke the atomic claim-bound broker once, parse bounded HTTP SSE,
+and record unknown-cost settlement. The wire request is fixed to the
+Gemini HTTPS endpoint and API-key header, with redirects and environment
+proxies disabled. Cancellation and monotonic deadline span header wait
+and response body; the remaining credential lease caps the deadline,
+and stream events recheck lease expiry. No HTTP retry, legacy claim,
+catalog-key fallback or automatic quota refund is used. Denied or
+uncertain claims are left for durable expiry; a known claim can be
+cancelled conservatively on interrupted execution. No response text is
+released while monetary cost remains unknown, even if a test backend
+incorrectly reports settled. Redacted timing, token and reconciliation
+metrics reuse the existing rehearsal result type.
+
+The public entry requires exactly HTTPX MockTransport and an injected
+fixture query. It does not use the real database connector, a production
+HTTP transport, a browser API or worker startup hook. The actual live
+dispatch gate remains closed. Gemini billing attestations are not
+automated provider billing verification. Remaining release work:
+independent billing provenance and provider-side controls, trusted
+token estimation and live health, audited deployment configuration,
+production dispatch authorization and external cost reconciliation.
+The one-shot broker does not revoke a key already held in process.
+
+Both source and test files passed local syntax compilation and were
+verified by exact Git blob hashes. Four isolated checks of the actual
+cancellation helper passed: success, timeout cleanup, cancellation
+cleanup and pre-cancellation denial. The 22 authored integration
+cases exercise the real repository contracts and decoders in CI; full
+local integration could not be run because the authenticated repository
+is available through the GitHub connector rather than a local clone.
+All new exact-head checks must pass before acceptance.
+No hosted database changes, real credentials, network inference,
+deployment or merge into the integration branch were performed.
+
+## Gemini-only BYOK connection implementation
+
+The owner-approved revised scope removes the bulk model count and other
+provider integration requirements. Documentation head `770cecc7ddf6dcaa896aaa73d6f6a57d2ede7b33`
+passed all seven workflows. This implementation candidate adds the
+missing authenticated user connection path instead of requiring a shared
+owner API key.
+
+- Account settings links to Connect Google Gemini for the active
+  workspace. A masked key field submits through the authenticated web
+  route; the UI never persists or redisplays the key, and displays only
+  disconnected, pending, verified or expired credential status.
+- The private Python API verifies the caller bearer with Supabase Auth,
+  accepts bounded strict JSON and calls a dedicated, parameterized SQL
+  write boundary over verified TLS. A revision check and save cooldown
+  prevent stale or repeated replacements. Cookie-authenticated writes
+  require exact same-origin requests. Error responses are sanitized and
+  an uncertain write must be followed by a status refresh, not replay.
+- The private database ownership table binds a Gemini account, credential
+  and configured model to one user and workspace. The existing Vault
+  lifecycle encrypts new secrets. Replacement/disconnect revoke the old
+  binding and remove its encrypted value; owner/workspace deletion
+  cascades through the cleanup trigger. No shared organization
+  connection or platform-owner fallback is allowed.
+- Existing Gemini reservation and claim checks require exact owner,
+  workspace and model binding. The legacy global catalog broker cannot
+  retrieve an owned key. Existing other-provider adapters and their
+  regression tests are preserved, not expanded. In BYOK mode the legacy
+  Model Hub entry and catalog route direct users to Gemini settings.
+- This is a credential connection candidate, not a live authorization.
+  The new SQL writer has no login or direct Vault read grant. Both web
+  and core switches are default off. Set a reviewed Gemini model ID
+  explicitly; no model eligibility is inferred from that setting.
+
+### Validation and remaining gates
+
+Added 24 disposable pgTAP assertions, Python API/broker cases and five
+web route tests. Updated the prior synthetic Gemini runtime fixture to
+include an explicit owner binding. The existing unreleased completion
+migration is extended in place, preserving its history and all hosted
+data. The private tables require no public generated-type additions.
+Updated the private OpenAPI contract and Docker allowlist. Full
+repository and disposable database execution are required on the new
+commit; local authenticated clone, exact pinned runtime and Supabase CLI
+are unavailable in this session. No claim of passing unexecuted tests.
+
+Before activating real key submission, approve migration replay and
+restricted writer-login provisioning, validate database parameter and
+audit/proxy log redaction (the connector rejects unsafe parameter
+logging), configure the selected model and test the real TLS boundary.
+Saving creates a pending-verification connection. Independent
+credential/model metadata verification, Google project binding and
+billing evidence, trusted runtime candidate resolution, production
+streaming authorization and external monetary cost reconciliation
+remain required. No real key is accessed or submitted, and no inference,
+hosted migration, grant, merge or deployment is performed by this PR.

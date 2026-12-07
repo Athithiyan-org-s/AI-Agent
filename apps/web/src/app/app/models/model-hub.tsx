@@ -10,8 +10,10 @@ import {
   type HubModel,
   type HubPage,
   type HubProvider,
+  type HubPreferenceIdentity,
 } from '@ai-platform/contracts';
 import styles from './models.module.css';
+import ModelPreferences from './model-preferences';
 
 type Filters = {
   provider: HubProvider;
@@ -88,7 +90,11 @@ function failure(status: number) {
   return 'The model registry is unavailable or stale. Try again later.';
 }
 
-export default function ModelHubClient() {
+export default function ModelHubClient({
+  preferencesEnabled = false,
+}: {
+  preferencesEnabled?: boolean;
+}) {
   const [filters, setFilters] = useState<Filters>(initial);
   const [query, setQuery] = useState<Query>({ ...initial, offset: 0 });
   const [result, setResult] = useState<{
@@ -96,9 +102,12 @@ export default function ModelHubClient() {
     data?: HubPage;
     error?: string;
   } | null>(null);
-  const [selected, setSelected] = useState<HubModel | null>(null);
+  const [selected, setSelected] = useState<Pick<
+    HubModel,
+    'providerId' | 'providerModelId'
+  > | null>(null);
   const [detail, setDetail] = useState<{
-    selected: HubModel;
+    selected: Pick<HubModel, 'providerId' | 'providerModelId'>;
     data?: HubDetail;
     error?: string;
   } | null>(null);
@@ -357,6 +366,24 @@ export default function ModelHubClient() {
             </button>
           </nav>
         </>
+      )}
+      {preferencesEnabled && (
+        <ModelPreferences
+          viewed={
+            currentDetail?.data
+              ? {
+                  providerId: currentDetail.data.metadata.providerId,
+                  modelId: currentDetail.data.metadata.providerModelId,
+                }
+              : null
+          }
+          onOpen={(item: HubPreferenceIdentity) =>
+            setSelected({
+              providerId: item.providerId,
+              providerModelId: item.modelId,
+            })
+          }
+        />
       )}
       {selected && (
         <section className={styles.tile} aria-label="Model details">

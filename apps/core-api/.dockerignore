@@ -33,3 +33,9 @@
 !knowledge_ingestion.py
 !knowledge_api.py
 !knowledge_worker.py
+!agent_plan.py
+!agent_runtime.py
+!agent_api.py
+!runtime_vault.py
+!gemini_runtime.py
+!gemini_byok.py

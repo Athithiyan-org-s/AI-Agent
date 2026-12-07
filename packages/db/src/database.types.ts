@@ -587,6 +587,19 @@ export type Database = {
         Args: { invitation_token: string };
         Returns: string;
       };
+      append_offline_agent_step: {
+        Args: {
+          p_action: string;
+          p_fence: number;
+          p_id: string;
+          p_input_units: number;
+          p_output_units: number;
+          p_sequence: number;
+          p_text: string;
+          p_worker: string;
+        };
+        Returns: string;
+      };
       append_offline_delta: {
         Args: {
           p_fence: number;
@@ -730,6 +743,11 @@ export type Database = {
           visibility: string;
         }[];
       };
+      list_offline_agent_runs: {
+        Args: { p_agent: string; p_workspace: string };
+        Returns: Json;
+      };
+      list_offline_agents: { Args: { p_workspace: string }; Returns: Json };
       list_offline_runs: {
         Args: { p_limit: number; p_thread: string; p_workspace: string };
         Returns: Json;
@@ -798,8 +816,20 @@ export type Database = {
         Args: { p_fence: number; p_id: string; p_worker: string };
         Returns: Json;
       };
+      read_model_hub_preferences: {
+        Args: Record<PropertyKey, never>;
+        Returns: Json;
+      };
       read_model_hub_snapshot: {
         Args: { p_provider_id: string };
+        Returns: Json;
+      };
+      read_offline_agent_context: {
+        Args: { p_fence: number; p_id: string; p_worker: string };
+        Returns: Json;
+      };
+      read_offline_agent_run: {
+        Args: { p_id: string; p_workspace: string };
         Returns: Json;
       };
       read_offline_job_context: {
@@ -877,6 +907,20 @@ export type Database = {
       };
       reserve_profile_avatar: { Args: { p_path: string }; Returns: boolean };
       retire_profile_avatar: { Args: { p_path: string }; Returns: boolean };
+      save_offline_agent: {
+        Args: {
+          p_expected_version: number;
+          p_id: string;
+          p_instructions: string;
+          p_model: string;
+          p_step_limit: number;
+          p_timeout: number;
+          p_title: string;
+          p_unit_limit: number;
+          p_workspace: string;
+        };
+        Returns: Json;
+      };
       search_knowledge_documents: {
         Args: { p_limit: number; p_query: string; p_workspace: string };
         Returns: {
@@ -891,6 +935,16 @@ export type Database = {
       store_ai_direct_catalog_snapshot: {
         Args: { p_catalog: Json };
         Returns: string;
+      };
+      submit_offline_agent_run: {
+        Args: {
+          p_agent: string;
+          p_id: string;
+          p_prompt: string;
+          p_version: number;
+          p_workspace: string;
+        };
+        Returns: Json;
       };
       submit_offline_run: {
         Args: {
@@ -919,6 +973,15 @@ export type Database = {
           p_workspace_id: string;
         };
         Returns: string;
+      };
+      update_model_hub_preferences: {
+        Args: {
+          p_action: string;
+          p_favorite: boolean;
+          p_model_id: string;
+          p_provider_id: string;
+        };
+        Returns: Json;
       };
       update_workspace_settings: {
         Args: {

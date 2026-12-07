@@ -19,3 +19,7 @@ this architecture migration.
 See [Python-first migration](../PYTHON_FIRST_MIGRATION.md).
 
 [ADR-008](ADR-008-mandatory-polyglot-stack.md) governs the mandatory target.
+
+## Structured plan validation
+
+The Phase 10 version 1 graph accepts up to 25 named tasks, action identifiers and explicit dependencies. Python validates the full graph before selecting ready tasks in declaration order. Execution authorization, durable claims and approvals remain with the dispatcher. This bounded Phase 10 slice does not replace the mandatory Phase 13 LangGraph implementation or satisfy its durable branching and interrupt/resume acceptance.

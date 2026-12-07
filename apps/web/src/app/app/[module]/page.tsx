@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { createSupabaseServerClient } from '@/server/supabase/server';
 import { offlineUiEnabled } from '@/server/ai/python-offline';
 import KnowledgeWorkspace from '@/components/app-shell/knowledge-workspace';
+import AgentWorkspace from '@/components/app-shell/agent-workspace';
 import OfflineWorkspace from '@/components/app-shell/offline-workspace';
 import { navigationItems } from '@/components/app-shell/routes';
 
@@ -13,7 +14,10 @@ export default async function ModulePlaceholder({
 }) {
   const { module } = await params;
   if (
-    (module === 'chat' || module === 'compare' || module === 'knowledge') &&
+    (module === 'chat' ||
+      module === 'compare' ||
+      module === 'knowledge' ||
+      module === 'agents') &&
     offlineUiEnabled()
   ) {
     const supabase = await createSupabaseServerClient();
@@ -37,6 +41,13 @@ export default async function ModulePlaceholder({
       (member.role === 'viewer' && module !== 'knowledge')
     )
       return <p role="alert">An active writable workspace is required.</p>;
+    if (module === 'agents')
+      return (
+        <AgentWorkspace
+          key={member.workspace_id}
+          workspaceId={member.workspace_id}
+        />
+      );
     if (module === 'knowledge')
       return (
         <KnowledgeWorkspace
