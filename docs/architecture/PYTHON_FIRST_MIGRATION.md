@@ -6,6 +6,8 @@ changes. The separate agent runtime draft #27 and other open PRs are not
 merged, overwritten or closed. Phase 04/05 and strict-free provider release
 gates remain unchanged.
 
+Phase execution policy: implement Phases 00–21 sequentially without mandatory phase-level testing. Do not require new test suites, test execution, coverage targets, regression runs, or CI test success before the next implementation phase. Record actual functional implementation, missing features, and limitations; defer formal QA and release verification to a separate, explicitly authorized activity. Existing tests, CI workflows, required merge/release checks, security controls, and historical evidence remain intact. Never report unperformed verification as passed.
+
 ## Target boundaries
 
 - Next.js/TypeScript: web UI and cookie-aware BFF, not the long-term domain
@@ -39,19 +41,17 @@ implementations. Workspace reads now also have an opt-in Python path.
 No provider calls, inference authorization, live database migrations,
 paid services, deployments or production settings changes are included.
 
-## Migration order and acceptance
+## Migration order and implementation criteria
 
-1. Core service foundation and profile-read canary: implemented in draft;
-   require passing Python and web CI and integrated disposable Auth/RLS tests.
-2. Phase 04/05: reconcile existing acceptance PRs, verify live email and
-   authenticated browser gates; port profile/workspace reads, then mutations
+1. Core service foundation and profile-read canary: implemented in draft; preserve web/Python contracts and integrated Auth/RLS behavior.
+2. Phase 04/05: reconcile existing implementation PRs; port profile/workspace reads, then mutations
    and invitations with contract, concurrency, RLS and audit parity.
 3. Phase 06–09: port provider catalog, registry, policy, strict-free quota,
-   chat streaming and compare only after prerequisite verification. Never
+   chat streaming and compare after prerequisite implementation. Never
    weaken existing fail-closed provider or entitlement checks.
 4. Phase 10–14: bounded agents, tools/approval, memory, multi-agent execution
    and workflows with durable persistence and restart, cancellation, budget
-   and authorization tests.
+   and authorization enforcement.
 5. Phase 15–19: specialized workloads, optional local AI, integrations and
    governance; evaluate Go/Rust/Redis based on measurable requirements.
 6. Phase 20–21: native clients, release hardening, recovery and operations.
