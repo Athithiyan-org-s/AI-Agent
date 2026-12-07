@@ -1,5 +1,7 @@
 # Prompts — Phases 14–21
 
+Phase execution policy: implement Phases 00–21 sequentially without mandatory phase-level testing. Do not require new test suites, test execution, coverage targets, regression runs, or CI test success before the next implementation phase. Record actual functional implementation, missing features, and limitations; defer formal QA and release verification to a separate, explicitly authorized activity. Existing tests, CI workflows, required merge/release checks, security controls, and historical evidence remain intact. Never report unperformed verification as passed.
+
 ## 14 Workflows
 
 Visual nodes for triggers/schedules/webhooks, AI/model/agent/team, search/HTTP, conditions/switch/loops, transforms/code/files/database, approval/notification/output. Validate; draft/version/publish. Durable backend runtime with retry, timeout, cancellation, idempotency, logs and recovery. No fake execution.
@@ -14,7 +16,7 @@ Image generation/editing, transcription/speech/audio analysis, video understandi
 
 ## 17 Local AI
 
-Ollama, LM Studio, vLLM and compatible endpoints: connect/test, discovery, health, configuration and resource data where available. Cloud/local/hybrid, privacy-only, cost/quality/latency/task routing. Clearly show disconnected states. Local gateway is separate from Supabase.
+Ollama, LM Studio, vLLM and compatible endpoints: connection validation, discovery, health, configuration and resource data where available. Cloud/local/hybrid, privacy-only, cost/quality/latency/task routing. Clearly show disconnected states. Local gateway is separate from Supabase.
 
 ## 18 Integrations/Marketplace
 
@@ -26,8 +28,8 @@ Organizations, invitations, roles, shared assets, audit, real usage analytics, b
 
 ## 20 Desktop/Mobile
 
-Approved frameworks, shared contracts. Desktop local files/system integration only with permissions. Mobile camera/files/voice/push approvals. Test builds/simulators; do not claim platform support without verification.
+Approved frameworks, shared contracts. Desktop local files/system integration only with permissions. Mobile camera/files/voice/push approvals. Implement build configuration; do not claim platform support without verification.
 
 ## 21 Security/Production
 
-Audit auth/RLS/tenant isolation/secrets/OAuth/files/storage/provider calls/execution/sandbox/SSRF/prompt injection/rate limits/budgets/audit/monitoring/backup/recovery/deployment. Test unauthorized access, leakage, privilege escalation, malicious inputs, loops and secrets. Fix critical/high findings and produce release checklist. No unverified production-ready claim.
+Audit auth/RLS/tenant isolation/secrets/OAuth/files/storage/provider calls/execution/sandbox/SSRF/prompt injection/rate limits/budgets/audit/monitoring/backup/recovery/deployment. Implement protections against unauthorized access, leakage, privilege escalation, malicious inputs, unbounded loops and secret exposure. Fix critical/high findings and produce release checklist. No unverified production-ready claim.

@@ -2,6 +2,8 @@
 
 Run one phase at a time. Follow AGENTS.md, the approved ADRs, and docs/roadmap.md.
 
+Phase execution policy: implement Phases 00–21 sequentially without mandatory phase-level testing. Do not require new test suites, test execution, coverage targets, regression runs, or CI test success before the next implementation phase. Record actual functional implementation, missing features, and limitations; defer formal QA and release verification to a separate, explicitly authorized activity. Existing tests, CI workflows, required merge/release checks, security controls, and historical evidence remain intact. Never report unperformed verification as passed.
+
 ## Phase 16 — Creative, audio, and video
 
 Build capability-aware image, audio, and video modules. Support generation or processing only through verified provider adapters. Include prompt/configuration forms, job lifecycle, progress, cancellation, outputs/assets, history, export, usage, and cost where available. Never show unsupported operations as available. Validate file types and size, scan/process in isolated workers, and apply quotas.
@@ -20,10 +22,10 @@ Implement team roles, shared resources, seat/membership controls, budgets, usage
 
 ## Phase 20 — Desktop and mobile
 
-Based on approved ADRs, implement desktop and mobile clients. Reuse API contracts and shared business logic where practical. Implement secure auth/session, chat, model selection, conversations, approvals, notifications, file/camera input, and local gateway access where supported. Add native permissions and platform-specific secure storage. Test actual builds and core smoke paths on each target; distinguish simulator checks from physical-device verification.
+Based on approved ADRs, implement desktop and mobile clients. Reuse API contracts and shared business logic where practical. Implement secure auth/session, chat, model selection, conversations, approvals, notifications, file/camera input, and local gateway access where supported. Add native permissions and platform-specific secure storage. Implement native build configuration for each approved target; do not claim unverified platform support.
 
 ## Phase 21 — Security, reliability, and release
 
 Perform threat-model-driven review of auth, RLS, storage, API, provider secrets, OAuth, uploads, parsing, vector retrieval, agent execution, tool permissions, workflow engine, SSRF, prompt injection, code execution, browser automation, cost abuse, rate limiting, logs, backup, and recovery.
 
-Add security tests for horizontal/vertical privilege escalation, cross-tenant leaks, prompt injection, malicious files, unsafe URLs, token leakage, replay, infinite loops, and budget bypass. Add observability, alerts, backup/restore procedure, deployment and rollback guides, performance and accessibility checks. Fix critical/high findings or document explicit risk acceptance. Do not call the service production-ready without recorded verification.
+Implement protections against horizontal/vertical privilege escalation, cross-tenant leaks, prompt injection, malicious files, unsafe URLs, token leakage, replay, infinite loops, and budget bypass. Add observability, alerts, backup/restore procedure, deployment and rollback guides, performance and accessibility safeguards. Fix critical/high findings or document explicit risk acceptance. Do not call the service production-ready without recorded verification.
