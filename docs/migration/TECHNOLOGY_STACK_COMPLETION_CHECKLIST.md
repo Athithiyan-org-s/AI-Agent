@@ -228,3 +228,10 @@ remain authoritative. Enforce event stream budgets at the Python source
 and retain browser schemas, UI and flag-off transport. The new switch
 defaults off and preserves all disposable execution guards. No manual
 validation or tests run; no verified checklist counts change.
+
+S2-01/S2-02/S2-07/S5-03 continuation: connect the retained knowledge
+UI to the existing Python semantic service under a separate local-only
+availability gate. Keep document processing and embeddings Python-owned,
+preserve disposable fixtures, retain browser file selection and session
+transport. No live provider calls, model installation or validation
+performed. Existing verification counts are unchanged.

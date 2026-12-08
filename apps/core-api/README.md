@@ -320,3 +320,30 @@ Gemini or other provider invocation is enabled.
 
 Implementation only under ADR-010; no manual tests, validation builds,
 CI inspection or live database/provider operations were performed.
+
+## Local semantic knowledge in retained clients
+
+The existing Python semantic knowledge service can now be used by the
+retained React knowledge screen as well as the Python web UI. The
+server-only `knowledgeMode` helper distinguishes disposable fixtures
+from explicitly enabled semantic knowledge. The retained adapter only
+accepts the semantic mode when `PYTHON_SEMANTIC_KNOWLEDGE_ENABLED=true`,
+offline fixture execution is not enabled, and the app, Supabase and core
+origins are explicit loopback HTTP origins with ports. Configure the
+same semantic feature flag on the Python core, provision the approved
+local model revision, start its private embedding service and its
+separately credentialed durable worker. These services are not started
+automatically by the browser. No service-role credential is needed by
+the React app.
+
+The existing `/v1/knowledge` endpoint remains the owner of document
+ingestion, search, memory, visibility and retention operations. The
+browser retains local file selection, session transport and response
+contracts. Semantic requests require the configured same origin.
+The model revision and execution mode are selected on the Python side,
+never by user request. Other AI modules retain their existing guards;
+no Gemini live invocation or hosted provider is enabled by this change.
+Flag-off behavior remains unchanged.
+
+Implementation only under ADR-010. No model files downloaded, worker
+started, database operation invoked or manual checks/tests run.

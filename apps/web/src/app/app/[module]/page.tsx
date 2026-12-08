@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { createSupabaseServerClient } from '@/server/supabase/server';
 import { offlineUiEnabled } from '@/server/ai/python-offline';
+import { knowledgeMode } from '@/server/ai/python-knowledge';
 import KnowledgeWorkspace from '@/components/app-shell/knowledge-workspace';
 import AgentWorkspace from '@/components/app-shell/agent-workspace';
 import OfflineWorkspace from '@/components/app-shell/offline-workspace';
@@ -13,12 +14,11 @@ export default async function ModulePlaceholder({
   params: Promise<{ module: string }>;
 }) {
   const { module } = await params;
+  const mode = module === 'knowledge' ? knowledgeMode() : null;
   if (
-    (module === 'chat' ||
-      module === 'compare' ||
-      module === 'knowledge' ||
-      module === 'agents') &&
-    offlineUiEnabled()
+    mode ||
+    ((module === 'chat' || module === 'compare' || module === 'agents') &&
+      offlineUiEnabled())
   ) {
     const supabase = await createSupabaseServerClient();
     const {
@@ -54,6 +54,7 @@ export default async function ModulePlaceholder({
           key={member.workspace_id}
           workspaceId={member.workspace_id}
           canWrite={member.role !== 'viewer'}
+          semantic={mode === 'semantic'}
         />
       );
     return (
