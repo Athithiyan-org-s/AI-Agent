@@ -252,3 +252,24 @@ counts only. Uncertain outcomes remain recoverable through the
 existing database lifecycle. These implementation changes have not
 been verified; no maintenance job was invoked and no tests or manual
 CI checks were performed.
+
+## Active workspace selection
+
+`resolve_active_workspace` in `workspaces.py` owns active-membership
+resolution for the retained client. Enable
+`PYTHON_ACTIVE_WORKSPACE_ENABLED=true` and
+`PYTHON_WORKSPACE_READS_ENABLED=true` on both the core and retained web,
+with the existing private `PYTHON_CORE_URL`. Both the active-workspace
+API and server-side workspace helper delegate to
+`POST /internal/workspaces/active` when enabled. The requested workspace
+is a hint for reads; the core confirms the current caller's active
+membership or selects the earliest active membership. Explicit switches
+require membership and never fall back to a different workspace.
+Database failures are reported as unavailable, not a valid selection.
+
+The retained Next.js client still owns its secure HTTP-only cookie and
+server-component redirect behavior. The standalone Python web already
+performs caller-scoped membership selection; its existing session
+selection behavior remains intact. No database grants or schema changes
+are required. Existing fallback routes remain when the flag is off.
+No manual checks or tests were run under ADR-010.

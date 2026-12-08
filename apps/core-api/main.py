@@ -35,7 +35,7 @@ from mutations import (MemberRemovalBody, MemberRemovedResponse, MemberRoleBody,
     read_object, remove_workspace_member, update_profile, update_workspace_settings)
 from organization_activity import read_organization_activity
 from provider_catalog import catalog_router
-from workspaces import (ActivityPage, MembersResponse, read_workspace_activity, WorkspaceDetailResponse, WorkspaceResponse, read_workspace_detail, read_workspace_members, read_workspaces, workspace_uuid)
+from workspaces import (ActiveWorkspaceResponse, resolve_active_workspace, ActivityPage, MembersResponse, read_workspace_activity, WorkspaceDetailResponse, WorkspaceResponse, read_workspace_detail, read_workspace_members, read_workspaces, workspace_uuid)
 
 
 BearerHeader = Annotated[str | None, Security(APIKeyHeader(
@@ -191,6 +191,27 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     def require_workspace_reads():
         if os.getenv("PYTHON_WORKSPACE_READS_ENABLED") != "true":
             raise HTTPException(404, "NOT_FOUND")
+
+    @app.post("/internal/workspaces/active", response_model=ActiveWorkspaceResponse, include_in_schema=False)
+    async def active_workspace(request: Request, authorization: BearerHeader):
+        require_workspace_reads()
+        if os.getenv("PYTHON_ACTIVE_WORKSPACE_ENABLED") != "true":
+            raise HTTPException(503, "Python workspace selection disabled")
+        origin, headers = credentials(authorization)
+        body = await read_object(request)
+        action = body.get("action")
+        requested = body.get("workspaceId")
+        if (set(body) != {"action", "workspaceId"} or action not in ("resolve", "select")
+                or (requested is not None and (not isinstance(requested, str) or len(requested) > 128))
+                or (action == "select" and not isinstance(requested, str))):
+            raise HTTPException(400, "Workspace id required")
+        try:
+            async with asyncio.timeout(12), client(origin) as upstream:
+                user_id = await authenticated_user(upstream, headers)
+                return await resolve_active_workspace(upstream, headers, user_id, requested,
+                                                      select_only=action == "select")
+        except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(503, "Active workspace unavailable") from None
 
     @app.get("/v1/workspaces/{workspace_id}", response_model=WorkspaceDetailResponse)
     async def workspace_detail(workspace_id: str, authorization: BearerHeader):

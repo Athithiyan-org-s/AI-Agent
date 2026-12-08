@@ -202,3 +202,9 @@ rollout switches remain default-off. Python response envelopes and
 bounded reports are defined in `api_contracts.py`. No provider
 execution, hosted changes, manual validation or tests were performed.
 No verified completion count changes.
+
+S2-01/S2-02 continuation: active-workspace resolution and explicit
+selection for the retained web now delegate to a Python caller-scoped
+service under an independent rollout flag. Browser cookie transport
+remains in TypeScript. Implementation is not verification; historical
+verified task counts remain unchanged.
