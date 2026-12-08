@@ -13,17 +13,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 
 class MainActivity : ComponentActivity() {
+    private var foreground by mutableStateOf(false)
+    override fun onStart(){super.onStart();foreground=true}
+    override fun onStop(){foreground=false;super.onStop()}
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val api = NativeApi(applicationContext)
-        setContent { MaterialTheme { Surface(modifier = Modifier.fillMaxSize()) { ThinkFrame(api) } } }
+        setContent { MaterialTheme { Surface(modifier = Modifier.fillMaxSize()) { ThinkFrame(api,foreground) } } }
     }
 }
 
 @Composable
-fun ThinkFrame(api: NativeApi) {
+fun ThinkFrame(api: NativeApi,foreground:Boolean) {
     val scope = rememberCoroutineScope()
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -86,9 +91,9 @@ fun ThinkFrame(api: NativeApi) {
         } else if (approvals) {
             ApprovalPanel(api,checkNotNull(selected)) { approvals=false }
         } else if (gemini) {
-            GeminiPanel(api,checkNotNull(selected)) { gemini=false }
+            GeminiPanel(api,checkNotNull(selected),foreground) { gemini=false }
         } else if (savedRuns) {
-            LocalRunsPanel(api,checkNotNull(selected)) { savedRuns = false }
+            LocalRunsPanel(api,checkNotNull(selected),foreground) { savedRuns = false }
         } else {
             val workspace = checkNotNull(selected)
             Text(workspace.name, style = MaterialTheme.typography.titleLarge)
@@ -113,7 +118,7 @@ fun ThinkFrame(api: NativeApi) {
 }
 
 @Composable
-fun LocalRunsPanel(api: NativeApi,workspace: Workspace,onBack: () -> Unit) {
+fun LocalRunsPanel(api: NativeApi,workspace: Workspace,foreground:Boolean,onBack: () -> Unit) {
     val scope=rememberCoroutineScope()
     var history by remember(workspace.id) { mutableStateOf(emptyList<LocalRun>()) }
     var prompt by remember(workspace.id) { mutableStateOf("") }
@@ -124,9 +129,10 @@ fun LocalRunsPanel(api: NativeApi,workspace: Workspace,onBack: () -> Unit) {
     var busy by remember(workspace.id) { mutableStateOf(false) }
     var notice by remember(workspace.id) { mutableStateOf("") }
     var remove by remember(workspace.id) { mutableStateOf<LocalRun?>(null) }
+    var streamNotice by remember(workspace.id){mutableStateOf("")}
 
     suspend fun reload() {
-        busy=true
+        busy=true;streamNotice=""
         try { history=api.localRuns(workspace.id); available=true; notice="" }
         catch (e:kotlinx.coroutines.CancellationException) { throw e }
         catch (_:Exception) { history=emptyList(); available=false; notice="Saved local AI unavailable or access denied." }
@@ -134,6 +140,26 @@ fun LocalRunsPanel(api: NativeApi,workspace: Workspace,onBack: () -> Unit) {
     }
 
     LaunchedEffect(workspace.id) { reload() }
+    val watched=if(foreground&&!busy)history.firstOrNull{it.active} else null
+    LaunchedEffect(workspace.id,watched?.id){
+        val initial=watched?:return@LaunchedEffect
+        streamNotice="Following saved run updates."
+        try{
+            repeat(6){
+                if(!foreground||busy||history.none{it.id==initial.id&&it.active})return@LaunchedEffect
+                api.watchLocalRun(workspace.id,initial){row->
+                    if(foreground&&!busy){
+                        history=history.map{if(it.id==row.id)row else it}
+                        if(!row.active)streamNotice="Run state updated: "+row.state
+                    }
+                }
+                delay(500)
+            }
+            streamNotice="Live update window ended. Refresh to follow again."
+        }catch(e:CancellationException){throw e}
+        catch(_:SecurityException){history=emptyList();available=false;streamNotice="Run access unavailable. Refresh."}
+        catch(_:Exception){streamNotice="Live updates unavailable. Refresh runs."}
+    }
     LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()) {
         item {
             OutlinedButton(onBack,enabled=!busy) { Text("Back") }
@@ -142,6 +168,7 @@ fun LocalRunsPanel(api: NativeApi,workspace: Workspace,onBack: () -> Unit) {
             OutlinedButton({scope.launch { reload() }},enabled=!busy) { Text("Refresh runs") }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (notice.isNotEmpty()) Text(notice)
+            if (streamNotice.isNotEmpty()) Text(streamNotice)
             if (available && workspace.role!="viewer") {
                 Row { Checkbox(team,{team=it;parent=null;pendingId=java.util.UUID.randomUUID().toString()},enabled=!busy); Text("Draft / review / finalize team") }
                 if (parent!=null) {

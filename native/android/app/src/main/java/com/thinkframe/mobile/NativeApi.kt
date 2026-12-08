@@ -2,6 +2,10 @@ package com.thinkframe.mobile
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import java.io.ByteArrayOutputStream
+import java.io.BufferedInputStream
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -14,13 +18,13 @@ import javax.net.ssl.HttpsURLConnection
 
 data class Workspace(val id: String, val name: String, val role: String, val kind: String = "")
 
-data class LocalRun(val id: String,val mode: String,val state: String,val prompt: String,val answer: String?,val error: String?) {
+data class LocalRun(val id: String,val mode: String,val state: String,val prompt: String,val answer: String?,val error: String?,val actor: String) {
     val active: Boolean get() = state == "queued" || state == "running"
 }
 
 data class GeminiConnection(val state: String, val revision: Int, val model: String?)
 data class GeminiRun(val id: String, val state: String, val prompt: String, val model: String,
-    val maxOutput: Int, val answerState: String, val answer: String?, val outputTokens: Int?, val error: String?) {
+    val maxOutput: Int, val answerState: String, val answer: String?, val outputTokens: Int?, val error: String?,val actor: String) {
     val active: Boolean get() = state == "queued" || state == "running"
 }
 
@@ -147,7 +151,7 @@ class NativeApi(context: Context) {
             require(it.getString("cost_status")=="local_no_provider_charge")
             it.getString("text").also { text -> require(text.encodeToByteArray().size<=12000) }
         }
-        return LocalRun(id,mode,state,prompt,answer,row.optString("error_code").takeUnless { it=="null" || it.isEmpty() })
+        return LocalRun(id,mode,state,prompt,answer,row.optString("error_code").takeUnless { it=="null" || it.isEmpty() },UUID.fromString(row.getString("actor_id")).toString())
     }
     suspend fun localRuns(workspace: String): List<LocalRun> = withContext(Dispatchers.IO) {
         mutex.withLock {
@@ -235,7 +239,7 @@ class NativeApi(context: Context) {
             require(answer==null && usage==null && ((state=="succeeded")== (answerState=="accounting_pending")))
             null
         }
-        return GeminiRun(id,state,prompt,model,maxOutput,answerState,answer,tokens,row.optString("error_code").takeUnless { it.isEmpty() || it=="null" })
+        return GeminiRun(id,state,prompt,model,maxOutput,answerState,answer,tokens,row.optString("error_code").takeUnless { it.isEmpty() || it=="null" },UUID.fromString(row.getString("actor_id")).toString())
     }
     suspend fun geminiRuns(workspace: String): List<GeminiRun> = withContext(Dispatchers.IO) {
         mutex.withLock {
@@ -269,6 +273,90 @@ class NativeApi(context: Context) {
         mutex.withLock {
             val row=JSONObject(geminiRequest(workspace,JSONObject().put("operation","forget").put("id",UUID.fromString(id).toString())))
             require(row.getBoolean("removed"))
+        }
+    }
+    // Read-only snapshots over the existing private HTTPS ingress. The
+    // session lock protects token refresh, not the long-lived connection.
+    private suspend fun runEvents(path:String,workspace:String,snapshot:suspend(JSONObject)->Boolean) {
+        val canonical=UUID.fromString(workspace).toString()
+        val bearer=mutex.withLock{access()}
+        val connection=endpoint(BuildConfig.API_ORIGIN,path,"workspace_id=$canonical").openConnection() as HttpsURLConnection
+        try {
+            connection.requestMethod="GET"
+            connection.instanceFollowRedirects=false
+            connection.connectTimeout=5000
+            connection.readTimeout=12000
+            connection.useCaches=false
+            connection.setRequestProperty("Accept","text/event-stream")
+            connection.setRequestProperty("Accept-Encoding","identity")
+            connection.setRequestProperty("Authorization","Bearer $bearer")
+            val status=connection.responseCode
+            if(status==401||status==403)throw SecurityException("Run access denied")
+            require(status==200 && connection.contentType?.substringBefore(';')?.trim()?.lowercase()=="text/event-stream" &&
+                (connection.contentEncoding?:"identity").lowercase()=="identity")
+            var total=0
+            var count=0
+            var seen=false
+            var data:String?=null
+            var event:String?=null
+            val line=ByteArrayOutputStream()
+            val deadline=System.nanoTime()+35_000_000_000L
+            BufferedInputStream(connection.inputStream).use{ input->
+                while(true){
+                    currentCoroutineContext().ensureActive()
+                    val byte=input.read()
+                    if(byte<0)break
+                    total++
+                    require(total<=4*1024*1024 && System.nanoTime()<deadline)
+                    if(byte!=10){
+                        require(line.size()<256*1024)
+                        line.write(byte)
+                        continue
+                    }
+                    val value=line.toByteArray().decodeToString(throwOnInvalidSequence=true).removeSuffix("\r")
+                    line.reset()
+                    when {
+                        value.isEmpty()->{
+                            val payload=data
+                            if(payload!=null){
+                                require(++count<=64)
+                                when(event){
+                                    null->{seen=true;if(snapshot(JSONObject(payload)))return}
+                                    "reconnect"->{require(seen&&payload=="{}");return}
+                                    "unavailable"->throw SecurityException("Run access unavailable")
+                                    else->error("Invalid run event")
+                                }
+                            }else require(event==null)
+                            data=null;event=null
+                        }
+                        value.startsWith("data: ")->{require(data==null);data=value.substring(6)}
+                        value.startsWith("event: ")->{
+                            require(event==null)
+                            event=value.substring(7)
+                            require(event=="reconnect"||event=="unavailable")
+                        }
+                        value==": heartbeat"->Unit
+                        else->error("Invalid run event")
+                    }
+                }
+            }
+            require(seen && line.size()==0 && data==null && event==null)
+        }finally{connection.disconnect()}
+    }
+    suspend fun watchLocalRun(workspace:String,run:LocalRun,onSnapshot:(LocalRun)->Unit)=withContext(Dispatchers.IO){
+        runEvents("/v1/local/runs/"+UUID.fromString(run.id).toString()+"/events",workspace){raw->
+            val row=decodeLocalRun(raw,workspace)
+            require(row.id==run.id&&row.actor==run.actor&&row.prompt==run.prompt&&row.mode==run.mode)
+            withContext(Dispatchers.Main.immediate){onSnapshot(row)}
+            !row.active
+        }
+    }
+    suspend fun watchGeminiRun(workspace:String,run:GeminiRun,onSnapshot:(GeminiRun)->Unit)=withContext(Dispatchers.IO){
+        runEvents("/v1/gemini/chats/"+UUID.fromString(run.id).toString()+"/events",workspace){raw->
+            val row=decodeGeminiRun(raw,workspace)
+            require(row.id==run.id&&row.actor==run.actor&&row.prompt==run.prompt&&row.model==run.model&&row.maxOutput==run.maxOutput)
+            withContext(Dispatchers.Main.immediate){onSnapshot(row)}
+            !row.active&&row.answerState!="accounting_pending"
         }
     }
     private fun approvalRequest(workspace: String,body: JSONObject): String {

@@ -25,3 +25,16 @@ network, remote IPC, persistence or workspace transfer. The user decides
 whether to copy and paste into a workspace. OS/WebView file-dialog behavior
 and packaging remain unverified. Signed updates and secure persistent
 settings are not enabled; the approved origin remains operator-configured.
+
+### Native run event transport
+
+SwiftUI and Jetpack Compose now consume authenticated bounded SSE snapshots
+from the existing Go/Python local and Gemini run endpoints while a relevant
+screen is in the foreground. Each frame is bound to the original run,
+workspace, actor and immutable prompt/model parameters. Gemini text and usage
+remain subject to the existing verified-release contract. A bounded read-only
+reconnect loop follows queued/running jobs and accounting-pending replies;
+it never automatically submits or retries a mutation. Stream failure leaves
+a manual refresh path. There are no background notification permissions or
+push registrations. Native build, device and transport acceptance remain
+separate; no manual verification was run.

@@ -11,10 +11,11 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import java.util.UUID
 
 @Composable
-fun GeminiPanel(api: NativeApi, workspace: Workspace, onBack: () -> Unit) {
+fun GeminiPanel(api: NativeApi, workspace: Workspace, foreground:Boolean,onBack: () -> Unit) {
     val scope=rememberCoroutineScope()
     var connection by remember(workspace.id) { mutableStateOf<GeminiConnection?>(null) }
     var history by remember(workspace.id) { mutableStateOf(emptyList<GeminiRun>()) }
@@ -27,9 +28,10 @@ fun GeminiPanel(api: NativeApi, workspace: Workspace, onBack: () -> Unit) {
     var busy by remember(workspace.id) { mutableStateOf(false) }
     var disconnect by remember(workspace.id) { mutableStateOf(false) }
     var remove by remember(workspace.id) { mutableStateOf<GeminiRun?>(null) }
+    var streamNotice by remember(workspace.id){mutableStateOf("")}
 
     suspend fun reload() {
-        busy=true; connection=null; history=emptyList(); available=false
+        busy=true; connection=null; history=emptyList(); available=false;streamNotice=""
         try {
             try { connection=api.geminiConnection(workspace.id) }
             catch(e:CancellationException){throw e}
@@ -42,6 +44,26 @@ fun GeminiPanel(api: NativeApi, workspace: Workspace, onBack: () -> Unit) {
         finally{busy=false}
     }
     LaunchedEffect(workspace.id){reload()}
+    val watched=if(foreground&&!busy)history.firstOrNull{it.active||it.answerState=="accounting_pending"}else null
+    LaunchedEffect(workspace.id,watched?.id){
+        val initial=watched?:return@LaunchedEffect
+        streamNotice="Following verified run snapshots."
+        try{
+            repeat(6){
+                if(!foreground||busy||history.none{it.id==initial.id&&(it.active||it.answerState=="accounting_pending")})return@LaunchedEffect
+                api.watchGeminiRun(workspace.id,initial){row->
+                    if(foreground&&!busy){
+                        history=history.map{if(it.id==row.id)row else it}
+                        if(!row.active&&row.answerState!="accounting_pending")streamNotice="Run state updated: "+row.state
+                    }
+                }
+                delay(500)
+            }
+            streamNotice="Live update window ended. Refresh to follow again."
+        }catch(e:CancellationException){throw e}
+        catch(_:SecurityException){history=emptyList();available=false;streamNotice="Run access unavailable. Refresh."}
+        catch(_:Exception){streamNotice="Live updates unavailable. Refresh history."}
+    }
     LazyColumn(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         item {
             OutlinedButton(onBack,enabled=!busy){Text("Back")}
@@ -50,6 +72,7 @@ fun GeminiPanel(api: NativeApi, workspace: Workspace, onBack: () -> Unit) {
             OutlinedButton({scope.launch{reload()}},enabled=!busy){Text("Refresh connection and history")}
             if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if(notice.isNotEmpty()) Text(notice)
+            if(streamNotice.isNotEmpty())Text(streamNotice)
             connection?.let { c->
                 Text(c.state.replace('_',' ')+" · "+(c.model?:"No model"))
                 if(workspace.role=="owner"){
