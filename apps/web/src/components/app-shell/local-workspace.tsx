@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { watchRun } from '@/lib/run-events';
 import {
   localHistory, localRun, localCancel, localForget, directResult,
   type LocalRun, type LocalCommand, type DirectResult,
@@ -70,7 +71,15 @@ export default function LocalWorkspace({ workspaceId, mode, durable, semantic }:
         if (abort.signal.aborted) return;
         setRuns(rows);
         setParent((current) => current && rows.some((row) => row.id === current && row.mode === 'chat' && row.state === 'succeeded') ? current : null);
-        if (rows.some(active) && Date.now() < deadline) timer = setTimeout(read, 2000);
+        const pending = rows.find(active);
+        if (pending && Date.now() < deadline) {
+          await watchRun('/api/ai/local', workspaceId, pending, (raw) => localRun.parse(raw),
+            (row) => {
+              if (!abort.signal.aborted)
+                setRuns((previous) => previous.map((entry) => entry.id === row.id ? row : entry));
+            }, abort.signal);
+          if (!abort.signal.aborted && Date.now() < deadline) timer = setTimeout(read, 1000);
+        }
       } catch {
         if (!abort.signal.aborted) {
           setRuns([]); setParent(null);

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { watchRun } from '@/lib/run-events';
 import {
   geminiHistory, geminiRun, geminiCancel, geminiForget,
   type GeminiCommand, type GeminiRun,
@@ -76,8 +77,16 @@ export default function GeminiWorkspace({ workspaceId, compare }: {
         setSource((previous) => previous && released.has(previous) ? previous : null);
         setSelected((previous) => previous.filter((id) => released.has(id)));
         setComparison((previous) => previous.length && previous.every((row) => released.has(row.id)) ? previous : []);
-        if (next.some(waiting) && Date.now() < deadline)
-          timer = setTimeout(read, 2000);
+        const pending = next.find(waiting);
+        if (pending && Date.now() < deadline) {
+          await watchRun('/api/ai/gemini-chat', workspaceId, pending,
+            (raw) => geminiRun.parse(raw), (row) => {
+              if (!abort.signal.aborted)
+                setRuns((previous) => previous.map((entry) => entry.id === row.id ? row : entry));
+            }, abort.signal);
+          if (!abort.signal.aborted && Date.now() < deadline)
+            timer = setTimeout(read, 1000);
+        }
       } catch {
         if (!abort.signal.aborted) {
           setRuns([]);

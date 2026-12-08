@@ -3,6 +3,7 @@ import { privateCoreOrigin } from '@/server/python-core';
 import { configuredSameOrigin } from '@/server/request-origin';
 import { boundedText } from '@/server/ai/python-offline';
 import { geminiChatAvailable } from '@/server/ai/python-gemini-chat';
+import { relayRunEvents } from '@/server/ai/run-events';
 import {
   geminiCommand, geminiRun, geminiHistory, geminiCancel, geminiForget, geminiAgent,
   type GeminiRun,
@@ -88,4 +89,9 @@ export async function POST(request: Request) {
     // Never retry a selected write through a second backend.
     return error(503);
   }
+}
+
+export async function GET(request: Request) {
+  if (!geminiChatAvailable()) return error(404);
+  return relayRunEvents(request, '/v1/gemini/chats', (raw) => geminiRun.parse(raw), error);
 }

@@ -3,6 +3,7 @@ import { privateCoreOrigin } from '@/server/python-core';
 import { configuredSameOrigin } from '@/server/request-origin';
 import { boundedText } from '@/server/ai/python-offline';
 import { localMode } from '@/server/ai/python-local';
+import { relayRunEvents } from '@/server/ai/run-events';
 import {
   localCommand, localRun, localHistory, localCancel, localForget,
   directResult, localResult, type LocalRun,
@@ -107,4 +108,9 @@ export async function POST(request: Request) {
   } catch {
     return error(503);
   }
+}
+
+export async function GET(request: Request) {
+  if (!localMode()?.durable) return error(404);
+  return relayRunEvents(request, '/v1/local/runs', (raw) => localRun.parse(raw), error);
 }

@@ -375,3 +375,5 @@ gate fails closed instead of selecting rollback. Disposable-only
 execution safeguards remain unchanged. No verification performed.
 
 S2-02/S2-07/S3-03/S5-07: shared bounded Python durable run event delivery for Gemini and local AI. Existing caller-scoped read handlers reauthorize each snapshot; held answers remain private. Explicit feature and stream allowlists extend both HTTP and mTLS gRPC transport. No provider dispatch, schema changes or verification performed.
+
+S2-02/S2-07/S5-07: retained Gemini and local Chat/Agent Team run views now consume Python durable snapshots via shared same-origin, identity-bound SSE relays. Live answer release remains receipt-gated. No verification performed.
