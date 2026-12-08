@@ -2,6 +2,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { privateCoreOrigin } from './python-core';
+import { boundedText } from './ai/python-offline';
 
 const failure = z.object({
   error: z.string(),
@@ -93,5 +94,65 @@ export async function mutatePythonAvatar(
     });
   } catch {
     return unknown();
+  }
+}
+
+
+// The existing response shape is retained; ownership and signing are Python-owned.
+export async function readPythonAvatar(
+  origin: string,
+  storageOrigin: string,
+  userId: string,
+  token: string,
+) {
+  const fail = (status: number) =>
+    NextResponse.json(
+      { error: status === 401 ? 'Unauthorized' : 'Avatar unavailable' },
+      { status, headers: { 'Cache-Control': 'no-store' } },
+    );
+  try {
+    const response = await fetch(
+      new URL('/internal/profile/avatar', privateCoreOrigin(origin)),
+      {
+        headers: { Authorization: 'Bearer ' + token },
+        cache: 'no-store',
+        redirect: 'error',
+        signal: AbortSignal.timeout(18_000),
+      },
+    );
+    if (response.status !== 200) {
+      await response.body?.cancel().catch(() => undefined);
+      return fail([400, 401].includes(response.status) ? response.status : 503);
+    }
+    const parsed = z
+      .object({ signedUrl: z.string().max(8192).nullable() })
+      .strict()
+      .safeParse(JSON.parse(await boundedText(response, 8192)));
+    if (!parsed.success) return fail(502);
+    if (parsed.data.signedUrl) {
+      const url = new URL(parsed.data.signedUrl);
+      const storage = privateCoreOrigin(storageOrigin);
+      const prefix = '/storage/v1/object/sign/profile-avatars/' + userId + '/';
+      const parameters = [...url.searchParams.entries()];
+      if (
+        url.origin !== storage.origin ||
+        url.username ||
+        url.password ||
+        url.hash ||
+        !url.pathname.startsWith(prefix) ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|webp)$/.test(
+          url.pathname.slice(prefix.length),
+        ) ||
+        parameters.length !== 1 ||
+        parameters[0]?.[0] !== 'token' ||
+        !/^[A-Za-z0-9_.-]{1,4096}$/.test(parameters[0][1])
+      )
+        return fail(502);
+    }
+    return NextResponse.json(parsed.data, {
+      headers: { 'Cache-Control': 'no-store' },
+    });
+  } catch {
+    return fail(503);
   }
 }

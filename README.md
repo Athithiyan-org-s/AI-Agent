@@ -138,3 +138,34 @@ acceptance. Runtime startup probes are application lifecycle behavior;
 none were executed while making this migration change. No tests, builds,
 manual CI checks, hosted calls, model downloads or job invocations were
 performed.
+
+## Default local runtime: Python-first
+
+The root `pnpm dev` command now starts the retained interactive client
+on port 3000 and Python/FastAPI backend on port 8000. The standalone
+Python web remains available on port 8010. Activate the Python
+environment containing `apps/core-api/requirements-web.txt`, install the
+existing frontend dependencies, and provide the local Supabase public
+URL and anon/publishable key in the parent environment. The launcher
+rejects Next.js local dotenv files that could reintroduce privileged
+secrets; do not commit secrets.
+
+The default local profile enables the migrated workspace, profile,
+avatar, activity, usage and invitation adapters, including local
+mutations with manual invitation links. Readiness and the one-hour
+signed avatar preview now delegate to Python when a core is configured.
+Existing browser response shapes are preserved. No failed mutation
+automatically retries through legacy code.
+
+Gemini-only mode is selected; no additional providers or live inference
+are enabled. To use the existing Gemini credential management broker,
+pass `--gemini-connection` with the dedicated server-only
+`AI_GEMINI_BYOK_DSN` and `AI_GEMINI_MODEL_ID` configuration. The broker
+must be provisioned for the selected Auth/database environment.
+`--semantic` and `--maintenance` remain explicitly configured services.
+
+The former root development command is retained as `pnpm dev:legacy`.
+`pnpm dev:python` still starts the standalone Python frontend.
+The default cutover concerns local development, not hosted deployment.
+No services, tests, builds, manual CI checks, database mutations or
+provider requests were executed while implementing this change.

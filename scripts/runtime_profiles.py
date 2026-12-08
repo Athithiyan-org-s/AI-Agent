@@ -105,8 +105,19 @@ def profiles(args, source=None):
     common.update(PYTHON_SEMANTIC_KNOWLEDGE_ENABLED="true" if args.semantic else "false",
                   PYTHON_WEB_INVITATIONS_ENABLED="true" if args.enable_invitations else "false",
                   PYTHON_INVITATIONS_ENABLED="true" if args.enable_invitations else "false")
+    # Gemini-only mode prevents the legacy multi-provider catalog path
+    # from being implicitly enabled by the local development launcher.
+    common["PYTHON_GEMINI_BYOK_ENABLED"] = "true"
     core = common.copy()
     web = common | web
+    if getattr(args, "gemini_connection", False):
+        dsn = source.get("AI_GEMINI_BYOK_DSN", "")
+        model = source.get("AI_GEMINI_MODEL_ID", "")
+        if not dsn or not re.fullmatch(r"models/[A-Za-z0-9._-]{1,193}", model):
+            raise RuntimeError("Configure the dedicated Gemini BYOK writer DSN and model")
+        # The existing writer validates its dedicated role and requires
+        # verified TLS. Its DSN never reaches either browser-facing process.
+        core.update(AI_GEMINI_BYOK_DSN=dsn, AI_GEMINI_MODEL_ID=model)
     if args.enable_invitations:
         if not args.enable_workspace_writes:
             raise RuntimeError("Invitation mutations require --enable-workspace-writes")

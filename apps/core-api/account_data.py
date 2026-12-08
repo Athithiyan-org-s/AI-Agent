@@ -8,6 +8,7 @@ avatar lifecycle ledger remain the authorization boundary.
 import json
 import re
 from dataclasses import dataclass, field
+from urllib.parse import parse_qsl, urlsplit
 from uuid import UUID, uuid4
 
 import httpx
@@ -115,6 +116,35 @@ class AccountData:
         if value is not None and not own_avatar(session.user_id, value):
             error(503, 'Avatar path requires reconciliation')
         return value
+
+    async def signed_avatar(self, session) -> str | None:
+        """Issue a one-hour avatar preview with the caller's existing Storage authority."""
+        path = await self.avatar(session)
+        if path is None:
+            return None
+        endpoint = "/object/sign/profile-avatars/" + path
+        try:
+            response = await self.call(session, "POST", "/storage/v1" + endpoint,
+                                       body={"expiresIn": 3600}, limit=8192)
+        except AccountRejected as exc:
+            if exc.status_code in (400, 403, 404):
+                error(400, "Avatar unavailable")
+            raise
+        try:
+            raw = response["signedURL"]
+            if not isinstance(raw, str) or len(raw) > 8192:
+                raise ValueError
+            url = urlsplit(raw)
+            fields = parse_qsl(url.query, strict_parsing=True, max_num_fields=1)
+            if (url.scheme or url.netloc or url.fragment or url.path != endpoint
+                    or len(fields) != 1 or fields[0][0] != "token"
+                    or not re.fullmatch(r"[A-Za-z0-9_.-]{1,4096}", fields[0][1])
+                    or raw != endpoint + "?token=" + fields[0][1]):
+                raise ValueError
+            origin, _ = self.connection()
+            return origin + "/storage/v1" + raw
+        except (ValueError, TypeError, KeyError):
+            error(502, "Avatar unavailable")
 
     async def cas(self, session, previous, replacement):
         rows = await self.call(session, 'PATCH', '/rest/v1/profiles', params={'select': 'user_id,avatar_path', 'user_id': 'eq.' + str(session.user_id), 'avatar_path': 'is.null' if previous is None else 'eq.' + previous}, body={'avatar_path': replacement}, extra_headers={'Prefer': 'return=representation'})

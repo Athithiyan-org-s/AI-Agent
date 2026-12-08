@@ -361,6 +361,19 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError):
             raise HTTPException(503, "Avatar update could not be confirmed. Reload before retrying.") from None
 
+    @app.get("/internal/profile/avatar", include_in_schema=False)
+    async def get_avatar(authorization: BearerHeader):
+        origin, headers = credentials(authorization)
+        try:
+            async with asyncio.timeout(15):
+                async with client(origin) as upstream:
+                    user_id = await authenticated_user(upstream, headers)
+                caller = Caller(user_id, headers["Authorization"].split(" ", 1)[1])
+                api = AccountData(lambda: (origin, headers["apikey"]), transport)
+                return {"signedUrl": await api.signed_avatar(caller)}
+        except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError):
+            raise HTTPException(503, "Avatar unavailable") from None
+
     @app.post("/internal/profile/avatar", include_in_schema=False)
     async def post_avatar(request: Request, authorization: BearerHeader):
         return await avatar_mutation(request, authorization, remove=False)

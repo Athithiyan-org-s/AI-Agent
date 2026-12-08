@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAvatarFormat } from '@/server/avatar-image';
-import { mutatePythonAvatar } from '@/server/python-avatar';
+import { mutatePythonAvatar, readPythonAvatar } from '@/server/python-avatar';
 import { createSupabaseServerClient } from '@/server/supabase/server';
 
 type Client = Awaited<ReturnType<typeof createSupabaseServerClient>>;
@@ -123,6 +123,21 @@ export async function GET() {
   } = await supabase.auth.getUser();
   if (!user)
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const coreUrl = process.env.PYTHON_CORE_URL;
+  if (coreUrl) {
+    const {
+      data: { session },
+      error,
+    } = await supabase.auth.getSession();
+    if (error || !session || session.user.id !== user.id)
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return readPythonAvatar(
+      coreUrl,
+      process.env.NEXT_PUBLIC_SUPABASE_URL ?? '',
+      user.id,
+      session.access_token,
+    );
+  }
   const profile = await readAvatar(supabase, user.id);
   if (!profile) return unavailable();
   if (!profile.avatar_path) return NextResponse.json({ signedUrl: null });

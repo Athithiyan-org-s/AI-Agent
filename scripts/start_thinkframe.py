@@ -37,9 +37,10 @@ def arguments(argv=None):
     parser.add_argument("--maintenance", action="store_true", help="Start the isolated maintenance API; does not invoke jobs")
     parser.add_argument("--maintenance-port", type=port, default=8020)
     parser.add_argument("--enable-invitations", action="store_true", help="Enable local manual invitation links; no email delivery")
+    parser.add_argument("--gemini-connection", action="store_true", help="Enable configured Gemini BYOK credential management; never inference")
     args = parser.parse_args(argv)
     if args.landing_only and (args.enable_workspace_writes or args.enable_invitations or args.semantic
-                              or args.maintenance or args.client != "python"):
+                              or args.maintenance or args.gemini_connection or args.client != "python"):
         parser.error("Optional services require the authenticated local runtime")
     ports = [args.web_port]
     if not args.landing_only:

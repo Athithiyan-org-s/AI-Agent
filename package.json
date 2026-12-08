@@ -7,7 +7,7 @@
     "node": ">=20.9.0"
   },
   "scripts": {
-    "dev": "turbo dev",
+    "dev": "python scripts/start_thinkframe.py --client next --enable-workspace-writes --enable-invitations",
     "build": "turbo build",
     "lint": "turbo lint",
     "typecheck": "turbo typecheck",
@@ -23,7 +23,8 @@
     "db:test": "supabase test db",
     "db:lint": "supabase db lint --local --schema public,private",
     "dev:python": "python scripts/start_thinkframe.py",
-    "dev:python:client": "python scripts/start_thinkframe.py --client next"
+    "dev:python:client": "python scripts/start_thinkframe.py --client next",
+    "dev:legacy": "turbo dev"
   },
   "devDependencies": {
     "@eslint/js": "9.29.0",

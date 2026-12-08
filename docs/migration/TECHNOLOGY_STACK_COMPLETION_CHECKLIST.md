@@ -270,3 +270,12 @@ manual validation performed.
 - S7-01 through S7-04: native source projects with real workspace/session flows and optional local chat, see continuation ledger. No acceptance boxes changed.
 
 - S8-01/S8-02/S8-04: local Docker Terraform module, private gRPC/metrics overlays, encrypted logical backup and redacted operational instrumentation. No acceptance boxes changed.
+
+## ADR-010 primary local runtime cutover
+
+S2-01/S2-02/S2-07/S8-01: root development command selects Python core
+with retained interactive client and existing local mutation adapters.
+Explicit legacy rollback remains. Readiness and signed avatar preview
+are Python-owned in migrated mode; Gemini-only mode and isolated broker
+configuration are preserved. Implementation only; no verification counts
+change, no tests/checks/hosted operations performed.
