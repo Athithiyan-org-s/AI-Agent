@@ -7,7 +7,7 @@ from uuid import UUID
 
 import httpx
 from fastapi import HTTPException
-from pydantic import BaseModel, ConfigDict, Field, StrictBool
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 
 from knowledge_api import Citation, Document, Memory
 from local_tasks import Task, DataProfile, profile_csv, profile_reference, task_instruction
@@ -37,6 +37,35 @@ class ContextChatRequest(LocalChatRequest):
     mode: Literal["chat", "team"] = "chat"
     task: Task | None = None
     data_csv: str | None = Field(default=None,max_length=16384,repr=False)
+
+
+class DirectCommand(BaseModel):
+    """Browser-compatible local execution command; Python owns routing and bounds."""
+    model_config = ConfigDict(extra="forbid")
+    operation: Literal["direct"]
+    workspace_id: UUID
+    mode: Literal["chat", "team"]
+    prompt: str = Field(min_length=1, max_length=8000, repr=False)
+    max_output: int = Field(strict=True, ge=1, le=512)
+    use_documents: StrictBool
+    use_memories: StrictBool
+    task: Task | None = None
+    data_csv: str | None = Field(default=None, max_length=16384, repr=False)
+
+    @model_validator(mode="after")
+    def bounds(self):
+        context = self.use_documents or self.use_memories
+        size = len(self.prompt.encode("utf-8"))
+        if not self.prompt.strip() or size > (2000 if self.mode == "team" else 8000):
+            raise ValueError("Invalid local prompt")
+        if self.task is not None and (
+                self.mode != "chat" or size > 4000
+                or (self.task == "data") != (self.data_csv is not None)
+                or (self.task == "data" and context)):
+            raise ValueError("Invalid local task")
+        if self.task is None and self.data_csv is not None:
+            raise ValueError("CSV requires the data task")
+        return self
 
 
 class DocumentReference(BaseModel):
@@ -215,3 +244,33 @@ def install_local_routes(app, credentials, authenticated_user, client):
                 return ContextChatResult(result=result, documents=refs, memory_ids=[row.id for row in mems],data_profile=profile)
         except (JobFailure, LocalUnavailable, TimeoutError, httpx.HTTPError, ValueError, TypeError, AttributeError, KeyError):
             raise HTTPException(503, "Local context execution unavailable") from None
+
+
+    async def execute_direct(command: DirectCommand, authorization):
+        origin, _ = credentials(authorization)
+        if not enabled() or not local_database(origin):
+            raise HTTPException(404, "Local execution unavailable")
+        if (command.use_documents or command.use_memories) and not semantic_enabled():
+            raise HTTPException(404, "Local context unavailable")
+        messages = [Message(role="user", content=command.prompt)]
+        if command.use_documents or command.use_memories or command.mode == "team" or command.task:
+            result = await local_context_chat(ContextChatRequest(
+                workspace_id=command.workspace_id, messages=messages,
+                max_output_tokens=command.max_output, mode=command.mode,
+                use_documents=command.use_documents, use_memories=command.use_memories,
+                task=command.task, data_csv=command.data_csv), authorization)
+        else:
+            result = ContextChatResult(result=await local_chat(LocalChatRequest(
+                workspace_id=command.workspace_id, messages=messages,
+                max_output_tokens=command.max_output), authorization), documents=[], memory_ids=[])
+        if ((result.data_profile is not None) != (command.task == "data")
+                or result.result.completion_tokens > command.max_output
+                or (result.documents and not command.use_documents)
+                or (result.memory_ids and not command.use_memories)
+                or (command.mode == "team" and (
+                    not isinstance(result.result, LocalPlanResult)
+                    or [step.role for step in result.result.steps] != ["draft", "review", "finalize"]))):
+            raise HTTPException(502, "Invalid local command result")
+        return result
+
+    return execute_direct

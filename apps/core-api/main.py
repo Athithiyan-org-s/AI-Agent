@@ -615,8 +615,8 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     install_approval_routes(app, credentials, authenticated_user, client)
     install_workflow_routes(app, credentials, authenticated_user, client)
     install_workflow_schedule_routes(app, credentials, authenticated_user, client)
-    install_local_routes(app, credentials, authenticated_user, client)
-    install_local_run_routes(app, credentials, authenticated_user, client)
+    local_direct = install_local_routes(app, credentials, authenticated_user, client)
+    install_local_run_routes(app, credentials, authenticated_user, client, local_direct)
     install_gemini_chat_routes(app, credentials, authenticated_user, client)
     return app
 

@@ -6,7 +6,7 @@ import { localMode } from '@/server/ai/python-local';
 import { relayRunEvents } from '@/server/ai/run-events';
 import {
   localCommand, localRun, localHistory, localCancel, localForget,
-  directResult, localResult, type LocalRun,
+  directResult, type LocalRun,
 } from '@/lib/local-ai';
 
 function error(status: number) {
@@ -37,39 +37,13 @@ export async function POST(request: Request) {
     const { data: { session }, error: sessionError } = await supabase.auth.getSession();
     if (sessionError || !session || session.user.id !== user.id) return error(401);
 
-    let path = '/v1/local/runs';
-    let body: object = command;
-    let timeout = 15000;
-    if (command.operation === 'direct') {
-      const context = command.use_documents || command.use_memories;
-      if (context && !mode.semantic) return error(404);
-      if (!command.prompt.trim() || new TextEncoder().encode(command.prompt).length >
-          (command.mode === 'team' ? 2000 : 8000)) return error(400);
-      if (command.task && (command.mode !== 'chat' || new TextEncoder().encode(command.prompt).length > 4000 ||
-          (command.task === 'data') !== (command.data_csv !== undefined) || (command.task === 'data' && context))) return error(400);
-      if (!command.task && command.data_csv !== undefined) return error(400);
-      const extended = context || command.mode === 'team' || Boolean(command.task);
-      path = extended ? '/v1/local/context-chat' : '/v1/local/chat';
-      timeout = extended ? 125000 : 75000;
-      body = {
-        workspace_id: command.workspace_id,
-        messages: [{ role: 'user', content: command.prompt }],
-        max_output_tokens: command.max_output,
-        ...(extended ? {
-          mode: command.mode, use_documents: command.use_documents,
-          use_memories: command.use_memories,
-          ...(command.task ? {task:command.task} : {}),
-          ...(command.data_csv !== undefined ? {data_csv:command.data_csv} : {}),
-        } : {}),
-      };
-    }
-    const response = await fetch(new URL(path, privateCoreOrigin(process.env.PYTHON_CORE_URL ?? '')), {
+    const response = await fetch(new URL('/internal/local/command', privateCoreOrigin(process.env.PYTHON_CORE_URL ?? '')), {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      body: JSON.stringify(command),
       cache: 'no-store',
       redirect: 'error',
-      signal: AbortSignal.any([request.signal, AbortSignal.timeout(timeout)]),
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(command.operation === 'direct' ? 130000 : 15000)]),
     });
     if (!response.ok) {
       await response.body?.cancel();
@@ -81,9 +55,7 @@ export async function POST(request: Request) {
       row.workspace_id === command.workspace_id.toLowerCase() && row.actor_id === user.id;
     let data: unknown;
     if (command.operation === 'direct') {
-      const result = path.endsWith('/context-chat') ? directResult.parse(raw) : {
-        result: localResult.parse(raw), documents: [], memory_ids: [],
-      };
+      const result = directResult.parse(raw);
       if ((command.task === 'data') !== ('data_profile' in result && result.data_profile !== undefined) ||
           result.result.completion_tokens > command.max_output ||
           (!command.use_documents && result.documents.length) ||

@@ -1,17 +1,23 @@
 """Bounded caller-scoped local job submission and history."""
 import asyncio
 from uuid import UUID
+from typing import Annotated
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse
 from fastapi import HTTPException, Request
 import httpx
-from pydantic import TypeAdapter, ValidationError
+from pydantic import Field, TypeAdapter, ValidationError
+from local_api import DirectCommand
+from local_inference import enabled as inference_enabled
 from offline_api import Bearer, rpc
 from local_run_contracts import Command, ListRuns, LocalRun, ReadCancel, Submit, enabled, local_database
 from run_events import DurableRunEvents
 
 COMMAND = TypeAdapter(Command)
+CLIENT_COMMAND = TypeAdapter(Annotated[Submit | ReadCancel | ListRuns | DirectCommand, Field(discriminator="operation")])
 
 
-def install_local_run_routes(app,credentials,authenticated_user,client):
+def install_local_run_routes(app,credentials,authenticated_user,client,execute_direct=None):
     streams = DurableRunEvents()
     @app.post("/v1/local/runs",response_model=LocalRun | list[LocalRun] | dict)
     async def local_runs(request: Request,authorization: Bearer):
@@ -28,6 +34,30 @@ def install_local_run_routes(app,credentials,authenticated_user,client):
         except (ValidationError,ValueError,TimeoutError):
             raise HTTPException(400,"Invalid local run command") from None
         return await execute(body, authorization)
+
+    @app.post("/internal/local/command", include_in_schema=False)
+    async def local_command(request: Request, authorization: Bearer):
+        if execute_direct is None or not inference_enabled():
+            raise HTTPException(404, "Local execution unavailable")
+        if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
+            raise HTTPException(400, "JSON required")
+        raw = bytearray()
+        try:
+            async with asyncio.timeout(5):
+                async for chunk in request.stream():
+                    if len(raw) + len(chunk) > 65536:
+                        raise HTTPException(413, "Request too large")
+                    raw.extend(chunk)
+            body = CLIENT_COMMAND.validate_json(bytes(raw))
+        except (ValidationError, ValueError, TimeoutError):
+            raise HTTPException(400, "Invalid local command") from None
+        if isinstance(body, DirectCommand):
+            data = (await execute_direct(body, authorization)).model_dump(mode="json", exclude_none=True)
+        else:
+            if not enabled():
+                raise HTTPException(404, "Local durable execution disabled")
+            data = jsonable_encoder(await execute(body, authorization))
+        return JSONResponse(data, headers={"Cache-Control": "no-store"})
 
     @app.get("/v1/local/runs/{run_id}/events", include_in_schema=False)
     async def local_events(run_id: UUID, workspace_id: UUID, request: Request, authorization: Bearer):
