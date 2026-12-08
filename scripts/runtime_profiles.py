@@ -211,8 +211,8 @@ def hosted_gemini_profiles(args, source):
                 AI_GEMINI_LIVE_USER_ID=scope["AI_GEMINI_LIVE_USER_ID"],
                 AI_GEMINI_LIVE_WORKSPACE_ID=scope["AI_GEMINI_LIVE_WORKSPACE_ID"])
     context_flag = "true" if source.get("THINKFRAME_GEMINI_CONTEXT_ENABLED") == "true" else "false"
-    for service in (core, web):
-        service.update(THINKFRAME_GEMINI_CHAT_ENABLED="true", THINKFRAME_GEMINI_CONTEXT_ENABLED=context_flag)
+    for caller_environment in (core, web):
+        caller_environment.update(THINKFRAME_GEMINI_CHAT_ENABLED="true", THINKFRAME_GEMINI_CONTEXT_ENABLED=context_flag)
     base = base_environment(source)
     worker = base | {name: "true" for name in flags}
     worker.update(scope)
