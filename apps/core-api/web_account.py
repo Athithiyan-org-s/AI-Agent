@@ -20,8 +20,8 @@ from fastapi.responses import Response
 
 from account_data import (AccountData, INVITE_ROLES, MAX_IMAGE, avatar_format,
                           detach_avatar, error, own_avatar, publish_avatar, uuid_value)
-from invitation_service import (delivery_settings, deliver_invitation, invite_token,
-                                issue_invitation, respond_invitation as respond_to_invitation,
+from invitation_service import (invite_token, issue_invitation,
+                                respond_invitation as respond_to_invitation,
                                 revoke_invitation, rotate_invitation)
 from web_auth import (CSRF_COOKIE, clear_cookie, https_enabled, public_key,
                       set_cookie, supabase_origin, valid_id, web_origin)
@@ -125,7 +125,7 @@ def theme_css(theme):
     return ''
 
 
-def install_account_routes(app, auth, visible, transport, *, render, form, hidden, csrf_value, read_form, redirect):
+def install_account_routes(app, auth, visible, transport, *, render, form, hidden, csrf_value, read_form, redirect, invoke=None):
     api = CallerAPI(transport)
 
     def ui(request, title, content):
@@ -146,6 +146,34 @@ def install_account_routes(app, auth, visible, transport, *, render, form, hidde
     def require_invitations():
         if os.getenv('PYTHON_WEB_INVITATIONS_ENABLED') != 'true':
             error(404, 'Invitations are disabled')
+
+    async def hosted_invitation(session, operation, **fields):
+        if not https_enabled() or invoke is None:
+            error(503, 'Hosted invitation service unavailable')
+        payload = {'operation': operation, **fields}
+        if operation in ('create', 'resend'):
+            payload['expectedOrigin'] = web_origin()
+        result = await invoke(session, 'POST', '/internal/invitations', payload)
+        if not isinstance(result, dict):
+            error(502, 'Invitation operation could not be confirmed')
+        return result
+
+    def sent_invitation(request, workspace_id, result, *, resend):
+        if (result.get('delivery') != 'sent'
+                or 'developmentPreviewUrl' in result
+                or (not resend and result.get('provider') != 'resend')):
+            error(502, 'Invitation email delivery could not be confirmed. Reload before retrying.')
+        if resend:
+            if not isinstance(result.get('expiresAt'), str):
+                error(502, 'Invitation rotation could not be confirmed')
+        else:
+            row = result.get('invitation')
+            if not isinstance(row, dict) or row.get('role') not in INVITE_ROLES:
+                error(502, 'Invitation creation could not be confirmed')
+            uuid_value(row.get('id'), upstream=True)
+        return ui(request, 'Invitation email accepted',
+                  '<p>The email provider accepted the invitation request. Delivery to the recipient inbox is not guaranteed.</p>'
+                  + link(f'/app/workspaces/{workspace_id}/invitations', 'Back to invitations'))
 
     @app.get('/app/account-settings')
     async def account_settings(request: Request):
@@ -212,7 +240,17 @@ def install_account_routes(app, auth, visible, transport, *, render, form, hidde
         require_invitations()
         session = await administrator(request, workspace_id)
         path = f'/app/workspaces/{workspace_id}/invitations'
-        rows = await api.invitations(session, str(workspace_id))
+        if https_enabled():
+            result = await hosted_invitation(session, 'list', workspaceId=str(workspace_id))
+            rows = result.get('invitations')
+            if not isinstance(rows, list) or len(rows) > 1000 or any(
+                    not isinstance(row, dict) or row.get('role') not in INVITE_ROLES
+                    or row.get('status') != 'pending'
+                    or not all(isinstance(row.get(key), str) for key in ('id','invited_email','expires_at'))
+                    for row in rows):
+                error(502, 'Invitation list unavailable')
+        else:
+            rows = await api.invitations(session, str(workspace_id))
         content = ('<p>Invitations are delivered by email; tokens are never displayed in HTTPS mode.</p>'
                    if https_enabled() else '<p>Local preview links only. No email is sent.</p>')
         content += action(request, path, '<label>Invitee email<input name="email" type="email" maxlength="254" required></label>' + select('Role', 'role', INVITE_ROLES, 'member'), 'Create invitation')
@@ -229,21 +267,6 @@ def install_account_routes(app, auth, visible, transport, *, render, form, hidde
         content = '<p>Invitation created or rotated. This one-time link is shown only in this response. Share it only with the intended invitee. No email was sent.</p><p>' + link(url, 'Open invitation link') + '</p><p><code>' + e(url) + '</code></p>'
         return ui(request, 'Invitation link', content + link(f'/app/workspaces/{workspace_id}/invitations', 'Back to invitations'))
 
-    def invitation_delivery():
-        if not https_enabled():
-            return None
-        delivery = delivery_settings(supabase_origin())
-        if delivery.mode != 'required' or delivery.origin != web_origin():
-            error(503, 'Configure invitation email delivery for this HTTPS origin')
-        return delivery
-
-    async def finish_invitation(request, session, workspace_id, issued, delivery, *, resend):
-        if delivery is None:
-            return show_invitation(request, workspace_id, issued.token)
-        await deliver_invitation(api, session, issued, delivery, resend=resend)
-        return ui(request, 'Invitation sent', '<p>Invitation sent to the intended recipient.</p>'
-                  + link(f'/app/workspaces/{workspace_id}/invitations', 'Back to invitations'))
-
     @app.post('/app/workspaces/{workspace_id}/invitations')
     async def create_invitation(request: Request, workspace_id: UUID):
         require_invitations()
@@ -251,9 +274,12 @@ def install_account_routes(app, auth, visible, transport, *, render, form, hidde
         session = await administrator(request, workspace_id)
         if set(values) != {'email', 'role'} or values['role'] not in INVITE_ROLES:
             error()
-        delivery = invitation_delivery()
+        if https_enabled():
+            result = await hosted_invitation(session, 'create', workspaceId=str(workspace_id),
+                                             email=values['email'], role=values['role'])
+            return sent_invitation(request, workspace_id, result, resend=False)
         issued = await issue_invitation(api, session, str(workspace_id), values['email'], values['role'])
-        return await finish_invitation(request, session, workspace_id, issued, delivery, resend=False)
+        return show_invitation(request, workspace_id, issued.token)
 
     @app.post('/app/workspaces/{workspace_id}/invitations/{invitation_id}/{operation}')
     async def change_invitation(request: Request, workspace_id: UUID, invitation_id: UUID, operation: str):
@@ -262,15 +288,23 @@ def install_account_routes(app, auth, visible, transport, *, render, form, hidde
         session = await administrator(request, workspace_id)
         if values != {'confirm': 'yes'} or operation not in ('resend', 'revoke'):
             error()
+        if https_enabled():
+            result = await hosted_invitation(session, operation, workspaceId=str(workspace_id),
+                                             invitationId=str(invitation_id))
+            if operation == 'resend':
+                return sent_invitation(request, workspace_id, result, resend=True)
+            row = result.get('invitation')
+            if not isinstance(row, dict) or row.get('id') != str(invitation_id) or row.get('status') != 'revoked':
+                error(502, 'Invitation revocation could not be confirmed')
+            return redirect(f'/app/workspaces/{workspace_id}/invitations')
         if operation == 'revoke':
             rows = await api.invitations(session, str(workspace_id), str(invitation_id))
             if not rows:
                 error(404, 'Invitation not found')
             await revoke_invitation(api, session, str(workspace_id), str(invitation_id))
             return redirect(f'/app/workspaces/{workspace_id}/invitations')
-        delivery = invitation_delivery()
         issued = await rotate_invitation(api, session, str(workspace_id), str(invitation_id))
-        return await finish_invitation(request, session, workspace_id, issued, delivery, resend=True)
+        return show_invitation(request, workspace_id, issued.token)
 
     @app.get('/invite/accept')
     async def invite_accept_page(request: Request):
@@ -303,7 +337,13 @@ def install_account_routes(app, auth, visible, transport, *, render, form, hidde
         if operation not in ('accept', 'reject') or values != ({} if operation == 'accept' else {'confirm': 'yes'}):
             error()
         token = invite_token(request.cookies.get(INVITE_COOKIE))
-        workspace = UUID(await respond_to_invitation(api, session, token, operation))
+        if https_enabled():
+            result = await hosted_invitation(session, operation, token=token)
+            if operation == 'reject' and result.get('rejected') is not True:
+                error(502, 'Invitation response could not be confirmed')
+            workspace = UUID(uuid_value(result.get('workspaceId'), upstream=True))
+        else:
+            workspace = UUID(await respond_to_invitation(api, session, token, operation))
         if operation == 'accept':
             # The RPC has returned successfully; do not repeat it if selection
             # refresh is temporarily unavailable. Dashboard revalidates scope.

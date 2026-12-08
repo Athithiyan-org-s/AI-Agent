@@ -167,3 +167,7 @@ without enabling hosted inference; the independently authorized Gemini
 profile is separate. No deployment or live data change was performed.
 Production verification and remaining product-roadmap capabilities are not
 part of the source migration closeout.
+
+### Remaining migration integration closure
+
+The retained Activity screen reads Python audit pages, with workspace-bound pagination; standalone Python web exposes Agent Teams and shares the private local command dispatcher with the retained client. Hosted invitation transport now shares the private core command and isolates email credentials there. Ordinary application runtime selection defaults to Python, with explicit rollback and preserved isolated unit-test compatibility. See the Python core runtime guide for the opt-in hosted invitation profile. These changes close the previously identified source-level integration gaps; independent runtime parity, deployment configuration and future product-roadmap features remain separate.

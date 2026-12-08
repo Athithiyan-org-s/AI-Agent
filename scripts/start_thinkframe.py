@@ -1,6 +1,7 @@
 """Start the independent ThinkFrame Python runtime on loopback, without pnpm."""
 
 import argparse
+import ipaddress
 import os
 import signal
 import socket
@@ -25,6 +26,18 @@ def port(value):
     return number
 
 
+def web_bind(value):
+    try:
+        address = ipaddress.IPv4Address(value)
+        if address.is_unspecified or address.is_multicast or address.is_reserved:
+            raise ValueError
+        if address.is_loopback and str(address) != "127.0.0.1":
+            raise ValueError
+        return str(address)
+    except ValueError:
+        raise argparse.ArgumentTypeError("Use one assigned IPv4 interface, never a wildcard") from None
+
+
 def arguments(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--landing-only", action="store_true", help="Public landing and assets only; no Auth or core")
@@ -38,6 +51,8 @@ def arguments(argv=None):
     parser.add_argument("--maintenance", action="store_true", help="Start the isolated maintenance API; does not invoke jobs")
     parser.add_argument("--maintenance-port", type=port, default=8020)
     parser.add_argument("--enable-invitations", action="store_true", help="Enable local manual invitation links; no email delivery")
+    parser.add_argument("--hosted-invitations", action="store_true", help="Enable configured HTTPS invitation email, only with the hosted web profile")
+    parser.add_argument("--web-bind", type=web_bind, default="127.0.0.1", help="Explicit assigned web interface; non-loopback only for the hosted invitation profile")
     parser.add_argument("--gemini-connection", action="store_true", help="Enable configured Gemini BYOK credential management; never grants inference")
     hosted = parser.add_mutually_exclusive_group()
     hosted.add_argument("--hosted-web", action="store_true", help="Operator-configured HTTPS web and private Python core; never starts inference")
@@ -54,6 +69,11 @@ def arguments(argv=None):
     parser.add_argument("--approvals", action="store_true", help="Enable exact-content knowledge sharing approvals")
     parser.add_argument("--redis-wakeup", action="store_true", help="Use the existing local Unix Redis wakeup socket")
     args = parser.parse_args(argv)
+    if args.hosted_invitations:
+        if not args.hosted_web or not args.enable_workspace_writes or args.web_bind == "127.0.0.1":
+            parser.error("--hosted-invitations requires --hosted-web, explicit workspace writes and a non-loopback --web-bind")
+    elif args.web_bind != "127.0.0.1":
+        parser.error("Non-loopback web binding requires the explicit hosted invitation profile")
     if not 1 <= args.web_workers <= 8:
         parser.error("--web-workers must be between 1 and 8")
     if args.hosted_gemini or args.hosted_web:
@@ -102,16 +122,16 @@ def environment(args, source=None):
     return profiles(args, source)["web"]
 
 
-def require_port(number):
+def require_port(number, *, host="127.0.0.1"):
     try:
         with socket.socket() as sock:
-            sock.bind(("127.0.0.1", number))
+            sock.bind((host, number))
     except OSError:
         raise RuntimeError(f"Local port {number} is already in use") from None
 
 
-def start(module, number, env, *, workers=1, tls=None):
-    command = [sys.executable, "-m", "uvicorn", module, "--host", "127.0.0.1", "--port", str(number),
+def start(module, number, env, *, workers=1, tls=None, host="127.0.0.1"):
+    command = [sys.executable, "-m", "uvicorn", module, "--host", host, "--port", str(number),
                "--workers", str(workers), "--no-access-log", "--no-proxy-headers"]
     if tls:
         certificate, key = tls
@@ -178,7 +198,7 @@ def main(argv=None):
     try:
         environments = profiles(args)
         for number in args.ports:
-            require_port(number)
+            require_port(number, host=args.web_bind if number == args.web_port else "127.0.0.1")
         if not args.landing_only:
             core = start("main:app", args.core_port, environments["core"])
             processes.append(core)
@@ -199,7 +219,7 @@ def main(argv=None):
         tls = (args.tls_cert, args.tls_key) if args.hosted_gemini or args.hosted_web else None
         trust = ssl.create_default_context(cafile=str(args.tls_ca)) if tls else True
         web = start("public_web:app" if args.landing_only else "python_web:app", args.web_port, environments["web"],
-                    workers=args.web_workers, tls=tls)
+                    workers=args.web_workers, tls=tls, host=args.web_bind)
         processes.append(web)
         ready(web, args.web_port, "/" if args.landing_only else "/health",
               lambda response: "ThinkFrame" in response.text if args.landing_only else response.json().get("service") == "python-web-preview",

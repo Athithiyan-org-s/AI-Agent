@@ -296,3 +296,7 @@ supported compatibility path for that deployment topology. For the
 new store, configure an isolated direct TLS listener with multiple
 workers only after owner acceptance; the default local launcher is
 unchanged. No runtime was started and no tests or validation were run.
+
+### Hosted invitation configuration update
+
+The standalone HTTPS web delegates hosted invitation operations to the private Python core. Configure the fixed email-provider key, sender, required delivery mode and exact HTTPS application origin on the core only, together with its existing write and invitation switches. Keep `PYTHON_WEB_INVITATIONS_ENABLED=true` on the web. Local manual preview remains unchanged. See [hosted invitation activation](README.md#hosted-invitation-activation-and-python-primary-deployment-configuration) for the explicitly authorized launcher profile; no automatic hosted email or network exposure is enabled.

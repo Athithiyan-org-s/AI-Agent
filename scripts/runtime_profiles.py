@@ -2,6 +2,7 @@
 import base64
 import binascii
 import json
+import ipaddress
 import os
 import re
 from pathlib import Path
@@ -120,8 +121,25 @@ def hosted_web_profiles(args, source):
     public = public_key(required_value(source, "SUPABASE_PUBLIC_KEY"))
     web_origin = https_origin(source.get("PYTHON_WEB_ORIGIN") or f"https://127.0.0.1:{args.web_port}")
     endpoint = urlsplit(web_origin)
-    if endpoint.hostname not in ("127.0.0.1", "localhost") or endpoint.port != args.web_port:
-        raise RuntimeError("Hosted launcher web must use the selected loopback HTTPS port")
+    bind = getattr(args, "web_bind", "127.0.0.1")
+    hosted_invitations = getattr(args, "hosted_invitations", False)
+    if endpoint.port != args.web_port:
+        raise RuntimeError("Hosted web origin must use the selected HTTPS port")
+    if bind == "127.0.0.1":
+        if endpoint.hostname not in ("127.0.0.1", "localhost") or hosted_invitations:
+            raise RuntimeError("Hosted invitation email requires an explicitly reachable HTTPS web origin")
+    else:
+        try:
+            address = ipaddress.IPv4Address(bind)
+            if address.is_loopback or address.is_unspecified or address.is_multicast or address.is_reserved:
+                raise ValueError
+        except ValueError:
+            raise RuntimeError("Configure one assigned IPv4 web interface") from None
+        host = endpoint.hostname or ""
+        if (not hosted_invitations or not getattr(args, "hosted_web", False)
+                or "." not in host or host.endswith((".localhost", ".invalid", ".example", ".test"))
+                or re.fullmatch(r"[0-9.]+", host)):
+            raise RuntimeError("An explicit hosted invitation profile and recipient-reachable DNS origin are required")
     path = source.get("PYTHON_WEB_SESSION_DB")
     shared = source.get("PYTHON_WEB_SESSION_SHARED_DB")
     postgres = source.get("PYTHON_WEB_SESSION_POSTGRES_DSN")
@@ -160,6 +178,20 @@ def hosted_web_profiles(args, source):
             raise RuntimeError("Hosted account writes require all existing explicit write switches")
         common.update({name: "true" for name in WRITE_FLAGS})
     core = common.copy()
+    if hosted_invitations:
+        if (not args.enable_workspace_writes
+                or source.get("PYTHON_WEB_INVITATIONS_ENABLED") != "true"
+                or source.get("PYTHON_INVITATIONS_ENABLED") != "true"
+                or source.get("PYTHON_INVITATION_EMAIL_MODE") != "required"
+                or https_origin(required_value(source, "PYTHON_INVITATION_APP_URL")) != web_origin):
+            raise RuntimeError("Hosted invitations require explicit write, invitation, and matching HTTPS delivery settings")
+        # Only the private core receives the fixed mail-provider credential.
+        core.update(PYTHON_INVITATIONS_ENABLED="true",
+                    PYTHON_INVITATION_EMAIL_MODE="required",
+                    PYTHON_INVITATION_APP_URL=web_origin,
+                    RESEND_API_KEY=required_value(source, "RESEND_API_KEY"),
+                    INVITATION_FROM_EMAIL=required_value(source, "INVITATION_FROM_EMAIL"))
+        common["PYTHON_WEB_INVITATIONS_ENABLED"] = "true"
     if args.gemini_connection:
         model = required_value(source, "AI_GEMINI_MODEL_ID")
         if not re.fullmatch(r"models/[A-Za-z0-9._-]{1,193}", model):

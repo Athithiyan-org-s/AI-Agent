@@ -729,3 +729,46 @@ runtime activation, testing, manual CI inspection, merge or deployment.
 ## Shared activity and agent-team views
 
 The retained Next.js Activity route now renders the Python workspace activity API, with caller-bound workspace selection, workspace-pinned cursor links and the existing owner/administrator authorization. The standalone Python web includes an Agent Teams route for explicitly selected local or receipt-gated Gemini plans, with direct and durable local team forms. No provider fallback is introduced. Both Python-rendered local AI and productivity task forms now use the same private Python command dispatcher as the retained client, preserving the versioned device endpoints and making the backend own request dispatch and result limits. Source implementation only; no tests, checks, hosted changes or deployment.
+
+## Hosted invitation activation and Python-primary deployment configuration
+
+All ordinary retained web runtimes default to the Python backend, including
+direct Next.js and production builds. Set `THINKFRAME_PYTHON_PRIMARY=false`
+only for deliberate rollback; the existing isolated unit-test environment
+retains its historical unset-switch behavior. An unavailable Python backend
+never triggers automatic legacy dispatch. Set the private core URL and
+the six caller-authorized read switches on both the core and the retained
+client. The environment template and local Compose services now select
+those read switches by default. Existing write, worker, inference and
+maintenance switches remain explicit; do not copy privileged credentials
+into either web client.
+
+For separately approved hosted email invitations, use the independent
+`--hosted-web --hosted-invitations --enable-workspace-writes` profile,
+with an explicit assigned non-loopback IPv4 `--web-bind`, selected
+`--web-port`, and the existing certificate, private key and CA options.
+Set `PYTHON_WEB_ORIGIN` and `PYTHON_INVITATION_APP_URL` to the same
+canonical, recipient-reachable HTTPS DNS origin including that port.
+Provide the existing HTTPS Auth and encrypted session configuration,
+all three write switches, `PYTHON_WEB_INVITATIONS_ENABLED=true`,
+`PYTHON_INVITATIONS_ENABLED=true`, `PYTHON_INVITATION_EMAIL_MODE=required`,
+and the configured `RESEND_API_KEY` and `INVITATION_FROM_EMAIL`.
+The operator provisions DNS, the assigned interface, network admission,
+certificates, Auth redirects and email sender authorization independently.
+The launcher never binds to a wildcard, configures a firewall, provisions
+hosted services or starts model inference in this profile.
+
+Hosted Python web invitation list/create/resend/revoke/accept/reject now
+delegates to the existing caller-bound private core invitation command.
+Only the core receives the mail credential. Create/resend additionally
+compare the canonical web origin against the configured delivery origin
+before creating or rotating a token. No token is rendered in hosted
+mode, no preview-mode fallback occurs, and a failed or ambiguous send
+preserves the existing revision-bound cleanup behavior. Provider
+acceptance is not proof of inbox delivery. Existing local manual links
+and retained-client invitation contracts remain available. For direct
+TLS setups previously configured with mail secrets on the web process,
+move those settings to the private core and enable its existing write
+and invitation gates; keep the web's invitation switch enabled.
+No provisioning, message delivery, runtime startup, tests, validation
+checks, merge or deployment was performed.

@@ -599,7 +599,7 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
         return await core(core_transport, session, method, path, body, array=array)
 
     install_account_routes(app, auth, visible, auth_transport, render=page, form=form, hidden=hidden,
-                           csrf_value=csrf_value, read_form=fields, redirect=redirect)
+                           csrf_value=csrf_value, read_form=fields, redirect=redirect, invoke=invoke)
     install_ai_routes(app, auth, invoke, visible, render=page, form=form, hidden=hidden,
                       csrf_value=csrf_value, read_form=fields, redirect=redirect)
     app.mount("/", landing_app)

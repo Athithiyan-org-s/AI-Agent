@@ -264,7 +264,13 @@ async def invitation_command(api, caller, body, supabase_origin):
         "accept": {"operation", "token"},
         "reject": {"operation", "token"},
     }
-    if not isinstance(operation, str) or operation not in fields or set(body) != fields[operation]:
+    if not isinstance(operation, str) or operation not in fields:
+        error(400, "Invalid invitation operation")
+    # Optional binding from the HTTPS web transport is a comparison only;
+    # it never supplies or overrides the configured destination.
+    origin_bound = operation in ("create", "resend") and "expectedOrigin" in body
+    expected_fields = fields[operation] | ({"expectedOrigin"} if origin_bound else set())
+    if set(body) != expected_fields:
         error(400, "Invalid invitation operation")
     if operation in ("accept", "reject"):
         workspace = await respond_invitation(api, caller, body["token"], operation)
@@ -275,6 +281,8 @@ async def invitation_command(api, caller, body, supabase_origin):
     if operation == "revoke":
         return 200, {"invitation": await revoke_invitation(api, caller, workspace, workspace_uuid(body["invitationId"]))}
     delivery = delivery_settings(supabase_origin)
+    if origin_bound and (delivery.mode != "required" or body["expectedOrigin"] != delivery.origin):
+        error(503, "Invitation HTTPS origin does not match the configured delivery origin")
     if operation == "create":
         issued = await issue_invitation(api, caller, workspace, body["email"], body["role"])
     else:
