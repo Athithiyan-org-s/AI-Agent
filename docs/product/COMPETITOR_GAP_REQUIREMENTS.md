@@ -11,6 +11,10 @@
 
 > **Reconciliation note (2026-12-06):** Sections 2.1 and 2.3 describe the original historical repository/market review, not a fresh competitor audit. Section 11 now maps the existing requirement IDs and issue owners to the approved 00–21 roadmap and Python-first boundaries. No feature or requirement is approved or verified by this documentation update.
 
+Phase execution policy: implement Phases 00–21 sequentially without mandatory phase-level testing. Do not require new test suites, test execution, coverage targets, regression runs, or CI test success before the next implementation phase. Record actual functional implementation, missing features, and limitations; defer formal QA and release verification to a separate, explicitly authorized activity. Existing tests, CI workflows, required merge/release checks, security controls, and historical evidence remain intact. Never report unperformed verification as passed.
+
+Acceptance-evidence columns and existing issue verification scopes are retained for separate QA/release work; they do not require phase-level testing before implementation can continue.
+
 ## 1. Executive decision
 
 Build a provider-agnostic AI workspace that does more than expose a catalogue of models. The product should help users select and coordinate models, delegate work to bounded specialist agents, ground outputs in evidence, execute approved tools and workflows, and evaluate the quality, cost, privacy and reliability of completed tasks.

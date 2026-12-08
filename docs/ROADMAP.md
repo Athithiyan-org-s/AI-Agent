@@ -3,7 +3,7 @@
 Status values: Not Started / Planning / In Progress / Implemented / Testing / Verified / Blocked.
 
 0. Planning and architecture — inspect repo, choose stack, MVP, risks, decisions.
-1. Project foundation — structure, tooling, environment validation, lint/test/build, logging, routing.
+1. Project foundation — structure, tooling, environment validation, lint/build, logging, routing.
 2. Supabase — migrations, types, initial schemas, RLS, storage policies.
 3. Auth/workspaces — auth, profile, personal/org workspace, members, roles.
 4. UI design system — responsive shell, components, accessibility, themes.
@@ -23,15 +23,19 @@ Status values: Not Started / Planning / In Progress / Implemented / Testing / Ve
 18. Integrations/marketplace — OAuth connectors, webhooks, package safety.
 19. Business/analytics — teams, budgets, usage, governance, billing.
 20. Desktop/mobile — clients and native features.
-21. Security/production — audit, threat tests, monitoring, recovery, release gates.
+21. Security/production — audit, threat mitigation, monitoring, recovery, release gates.
 
 ## MVP
 
-Phases 1–10 with limited tested providers and tools. Defer marketplace, media, mobile and complex workflow features until core reliability.
+Phases 1–10 with limited supported providers and tools. Defer marketplace, media, mobile and complex workflow features until core reliability.
 
 ## Definition of Done
 
-Real implementation, tests, relevant build/lint checks, verified functionality, docs updated, and limitations recorded.
+Real implementation of all phase functionality, relevant build/lint checks where available, documentation, and recorded limitations.
+
+Phase execution policy: implement Phases 00–21 sequentially without mandatory phase-level testing. Do not require new test suites, test execution, coverage targets, regression runs, or CI test success before the next implementation phase. Record actual functional implementation, missing features, and limitations; defer formal QA and release verification to a separate, explicitly authorized activity. Existing tests, CI workflows, required merge/release checks, security controls, and historical evidence remain intact. Never report unperformed verification as passed.
+
+Historical status entries below remain evidence of earlier work; outstanding verification is tracked separately from implementation.
 
 # Roadmap
 

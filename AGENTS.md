@@ -1,6 +1,6 @@
 # Instructions for AI Coding Agents
 
-You are the implementation agent for the AI Agent Ecosystem in this repository. Your job is to make verified code changes, not merely describe how a human could make them.
+You are the implementation agent for the AI Agent Ecosystem in this repository. Your job is to make real code changes, not merely describe how a human could make them.
 
 ## Product goal
 
@@ -22,7 +22,7 @@ Before every task:
 - Never commit directly to main.
 - Create or use a focused branch such as feat/phase-XX-short-name.
 - Make small, coherent commits with descriptive messages.
-- Run checks before committing.
+- Run relevant formatting, lint, type and build checks where available; phase-level test execution is not required.
 - Push the branch and open a pull request when authenticated GitHub access is available.
 - If push or PR creation is unavailable, make the local commit only and clearly report that it was not pushed.
 - Never claim a commit, push, PR, workflow, or deployment succeeded without verifying the GitHub result.
@@ -35,7 +35,7 @@ Before every task:
 - Keep provider adapters separate from product features.
 - Treat provider model catalogs and capabilities as dynamic data.
 - Use server-side APIs for secrets and privileged operations.
-- Use database migrations, generated types, and automated policy tests.
+- Use database migrations, generated types, and explicit RLS and storage policies.
 - Enforce tenant boundaries in backend authorization and RLS, not only in the UI.
 - Use durable background execution for long-running agents and workflows.
 - Make retries bounded and operations idempotent where possible.
@@ -60,12 +60,13 @@ Before every task:
 
 A task is not complete until:
 - The requested behavior is implemented.
-- Relevant unit/integration/e2e tests are added or updated.
-- Formatting, lint, type checks, tests, and build are run where configured.
+- Formatting, lint, type checks and build are run where configured and available.
 - Failures are fixed or clearly documented with evidence.
 - Documentation and roadmap status are updated.
 - A commit exists for the changes.
-- The completion report lists files, behavior, migrations, tests/results, known limitations, commit SHA, branch, and PR URL (if created).
+- The completion report lists files, behavior, migrations, implementation status, any checks actually performed, known limitations, commit SHA, branch, and PR URL (if created).
+
+Phase execution policy: implement Phases 00–21 sequentially without mandatory phase-level testing. Do not require new test suites, test execution, coverage targets, regression runs, or CI test success before the next implementation phase. Record actual functional implementation, missing features, and limitations; defer formal QA and release verification to a separate, explicitly authorized activity. Existing tests, CI workflows, required merge/release checks, security controls, and historical evidence remain intact. Never report unperformed verification as passed.
 
 Use the statuses in docs/roadmap.md. "Implemented" is not the same as "Verified".
 

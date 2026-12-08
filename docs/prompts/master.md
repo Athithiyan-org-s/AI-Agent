@@ -22,7 +22,9 @@ Tenant isolation, RLS, server-side secrets, least privilege, validation, rate li
 
 ## Process
 
-Inspect repository before edits. Preserve existing functionality. Document architecture and decision records. Implement incrementally. Every feature needs real UI/backend/database integration, validation, loading/empty/error states, tests and docs. No fake buttons or fake production data. Track progress/changelog. Ask for approvals only for credentials, destructive changes, costs, deployment, significant decisions, or unclear requirements.
+Inspect repository before edits. Preserve existing functionality. Document architecture and decision records. Implement incrementally. Every feature needs real UI/backend/database integration, validation, loading/empty/error states and docs. No fake buttons or fake production data. Track progress/changelog. Ask for approvals only for credentials, destructive changes, costs, deployment, significant decisions, or unclear requirements.
+
+Phase execution policy: implement Phases 00–21 sequentially without mandatory phase-level testing. Do not require new test suites, test execution, coverage targets, regression runs, or CI test success before the next implementation phase. Record actual functional implementation, missing features, and limitations; defer formal QA and release verification to a separate, explicitly authorized activity. Existing tests, CI workflows, required merge/release checks, security controls, and historical evidence remain intact. Never report unperformed verification as passed.
 
 ## First task
 

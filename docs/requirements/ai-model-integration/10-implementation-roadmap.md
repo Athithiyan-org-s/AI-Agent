@@ -4,6 +4,8 @@
 
 The repository roadmap identifies Phase 06 as the Production-grade AI Agent Runtime and the next planned backend phase after Phase 05 exit criteria. The 200+ model integration MUST be coordinated as part of the Phase 06 runtime/provider abstraction work or explicitly approved as a scoped sub-deliverable. This requirements package alone does not change roadmap status.
 
+Phase execution policy: implement Phases 00–21 sequentially without mandatory phase-level testing. Do not require new test suites, test execution, coverage targets, regression runs, or CI test success before the next implementation phase. Record actual functional implementation, missing features, and limitations; defer formal QA and release verification to a separate, explicitly authorized activity. Existing tests, CI workflows, required merge/release checks, security controls, and historical evidence remain intact. Never report unperformed verification as passed.
+
 ## Delivery stages
 
 ### Stage 0 — Repository discovery and design
@@ -21,7 +23,6 @@ The repository roadmap identifies Phase 06 as the Production-grade AI Agent Runt
 - Define typed provider adapter and normalized request/response/error contracts.
 - Implement strict-free eligibility evaluation and fail-closed behavior.
 - Add feature flags and safe disabled defaults.
-- Add adapter contract tests.
 
 **Exit:** No request can reach a provider without passing strict-free policy.
 
@@ -31,7 +32,7 @@ The repository roadmap identifies Phase 06 as the Production-grade AI Agent Runt
 - Validate auth, streaming, quota handling, usage and error normalization.
 - Prove that direct integrations cannot bypass the central policy.
 
-**Exit:** End-to-end smoke tests and contract tests pass for each enabled adapter.
+**Exit:** Each enabled adapter implements the normalized contracts and policy enforcement.
 
 ### Stage 3 — Registry and evidence-driven discovery
 
@@ -40,7 +41,7 @@ The repository roadmap identifies Phase 06 as the Production-grade AI Agent Runt
 - Populate 200+ normalized records only from traceable sources.
 - Report registered count and verified hosted-free count separately.
 
-**Exit:** Registry integrity, evidence, freshness and count tests pass.
+**Exit:** Registry implements integrity, evidence, freshness and count tracking.
 
 ### Stage 4 — Routing, quotas and fallback
 
@@ -48,7 +49,7 @@ The repository roadmap identifies Phase 06 as the Production-grade AI Agent Runt
 - Add user/provider/model limits, backoff, circuit breakers and compatible fallback.
 - Add stable no-capacity errors.
 
-**Exit:** Concurrency and failure-mode tests prove no paid fallback and no quota oversubscription.
+**Exit:** Atomic quota enforcement and compatible fallback prevent paid routing and oversubscription.
 
 ### Stage 5 — Multimodal capability integration
 
@@ -56,7 +57,7 @@ The repository roadmap identifies Phase 06 as the Production-grade AI Agent Runt
 - Add format validation, upload limits and modality-specific errors.
 - Offer local inference only as an explicitly distinct route.
 
-**Exit:** Capability-specific tests pass; unsupported free modalities are clearly reported.
+**Exit:** Supported capabilities are implemented; unsupported free modalities are clearly reported.
 
 ### Stage 6 — Security, administration and observability
 
@@ -64,16 +65,14 @@ The repository roadmap identifies Phase 06 as the Production-grade AI Agent Runt
 - Add provider/model status, quota, verification and fallback observability.
 - Document provider setup and operational response.
 
-**Exit:** Security tests and administrative workflows pass.
+**Exit:** Security controls and administrative workflows are implemented.
 
-### Stage 7 — CI, rollout and acceptance
+### Stage 7 — Rollout preparation and implementation handoff
 
-- Run all application and database checks.
-- Enable providers gradually behind flags.
-- Verify latest required CI runs and deployment smoke tests.
-- Update roadmap and close linked issue only after acceptance.
+- Implement feature flags for gradual provider rollout; enable only after authorized release verification.
+- Update roadmap with implementation status; close linked issue only under its existing acceptance rules.
 
-**Exit:** All mandatory acceptance criteria in [09-testing-and-acceptance.md](09-testing-and-acceptance.md) pass.
+**Exit:** Functional implementation is complete; [testing and acceptance](09-testing-and-acceptance.md) remain separate release verification.
 
 ## Operational constraints
 

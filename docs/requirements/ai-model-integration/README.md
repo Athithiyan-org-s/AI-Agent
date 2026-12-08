@@ -13,6 +13,8 @@ The broader multi-model workspace, agent collaboration, research, knowledge, MCP
 
 Define testable product, functional, security, data, provider, API, operational and acceptance requirements for a multi-provider AI integration supporting unified gateways and direct provider APIs, with a strict zero-paid-API-usage policy.
 
+Phase execution policy: implement Phases 00–21 sequentially without mandatory phase-level testing. Do not require new test suites, test execution, coverage targets, regression runs, or CI test success before the next implementation phase. Record actual functional implementation, missing features, and limitations; defer formal QA and release verification to a separate, explicitly authorized activity. Existing tests, CI workflows, required merge/release checks, security controls, and historical evidence remain intact. Never report unperformed verification as passed.
+
 ## Documents
 
 1. [Business requirements](01-business-requirements.md)

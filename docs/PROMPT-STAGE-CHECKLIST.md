@@ -1,6 +1,10 @@
 # Prompt Stage Checklist
 
-This is the source-of-truth checklist for the sequential implementation prompts in docs/prompts/. Update this file whenever a stage changes status or a new stage prompt is issued. Do not mark a stage complete merely because code exists: use CI, tests, target-environment verification, and the phase acceptance criteria.
+This is the source-of-truth checklist for the sequential implementation prompts in docs/prompts/. Update this file whenever a stage changes status or a new stage prompt is issued. Do not mark a stage complete merely because code exists: implement every functional requirement and record remaining implementation gaps.
+
+Phase execution policy: implement Phases 00–21 sequentially without mandatory phase-level testing. Do not require new test suites, test execution, coverage targets, regression runs, or CI test success before the next implementation phase. Record actual functional implementation, missing features, and limitations; defer formal QA and release verification to a separate, explicitly authorized activity. Existing tests, CI workflows, required merge/release checks, security controls, and historical evidence remain intact. Never report unperformed verification as passed.
+
+Previous status and evidence are retained; no status is automatically upgraded.
 
 **Current hand-off:** Phase 04 live hosted authentication/email acceptance remains outstanding. The owner explicitly authorized Phase 05 development as a sequencing exception; keep Phase 04 partially complete and track Phase 05 separately. Vercel deployment is explicitly deferred by the owner for a later hosting pass.
 
@@ -31,8 +35,8 @@ This is the source-of-truth checklist for the sequential implementation prompts 
 
 ## Status legend
 
-- [x] Complete: all acceptance criteria are implemented, tested, and verified.
-- [~] In progress / partially verified: work or one verification layer is complete, but one or more exit conditions remain open.
+- [x] Complete: all functional implementation criteria are implemented; separate QA and release verification status must be reported independently.
+- [~] In progress / partially implemented: one or more functional implementation requirements remain open.
 - [ ] Not started: no implementation work has been accepted for the stage.
 - [!] Blocked: a specific external dependency or approval prevents progress; describe the blocker.
 
@@ -43,7 +47,7 @@ This is the source-of-truth checklist for the sequential implementation prompts 
 3. Distinguish CI test databases from the connected hosted Supabase project.
 4. Do not require the owner to use a local terminal, CLI, or Docker. Use GitHub Actions and connected remote integrations where available.
 5. Never claim hosted deployment, external email delivery, or production readiness without direct verification.
-6. Do not start the next phase until the current phase's exit criteria are met or the owner explicitly accepts a documented deferral.
+6. Do not start the next phase until the current phase's functional implementation criteria are met or the owner explicitly accepts a documented deferral. Formal testing alone does not block the next implementation phase.
 
 Phase 05 follow-up: CI successfully initialized disposable Supabase and synthetic user, but formatting/parser failed before test execution. The TypeScript axe-test syntax was fixed in `f1f4b0a80bcd405d18732371861d6005e6eb3f91`; final CI evidence is pending.
 

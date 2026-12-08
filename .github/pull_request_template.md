@@ -15,17 +15,16 @@ Describe what changed and why.
 - [ ] Frontend completed (if applicable)
 - [ ] Backend/API completed (if applicable)
 - [ ] Database migration added (if applicable)
-- [ ] RLS/storage policies added and tested (if applicable)
+- [ ] RLS/storage policies implemented (if applicable)
 - [ ] Secrets are server-side and no credentials are committed
 - [ ] Loading, empty, error, and success states handled
-- [ ] Tests added or updated
-- [ ] Formatting/lint/typecheck/tests/build run
+- [ ] Formatting/lint/typecheck/build checked where available
 - [ ] Documentation and roadmap updated
 - [ ] No fake or inert production controls
 
 ## Verification
 
-List exact commands and results. Include limitations and credentials needed for external integration tests.
+List exact commands and results only for checks actually performed. Record limitations and deferred QA separately. Phase-level testing is not a mandatory implementation checklist item; existing required CI/merge/release checks remain unchanged.
 
 ## Database and deployment notes
 

@@ -2,6 +2,10 @@
 
 Status: Previous candidate verified in disposable CI; real cleanup worker integration acceptance pending.
 
+Phase execution policy: implement Phases 00–21 sequentially without mandatory phase-level testing. Do not require new test suites, test execution, coverage targets, regression runs, or CI test success before the next implementation phase. Record actual functional implementation, missing features, and limitations; defer formal QA and release verification to a separate, explicitly authorized activity. Existing tests, CI workflows, required merge/release checks, security controls, and historical evidence remain intact. Never report unperformed verification as passed.
+
+The earlier acceptance records below are retained for separate QA and release verification, not phase implementation gates.
+
 ## Scope and evidence
 
 Baseline Develop `7f1df3542115651fdc27170b9d5e96b0743b71ca`: Application CI
