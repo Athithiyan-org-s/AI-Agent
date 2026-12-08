@@ -86,3 +86,16 @@ workspace has no updater or secure-store capability. The release host must
 serve the manifest and packages directly over HTTPS. No updates are checked
 or installed automatically. Dependency resolution, platform packaging and
 signing acceptance remain separate; no build was run.
+
+### Direct native local token streams
+
+The SwiftUI and Jetpack Compose clients now also expose an explicit
+unsaved live local chat action using the versioned private HTTPS gateway
+stream endpoint. It is separate from saved run updates and the ordinary
+single-response local chat action. Native parsers bind each delta to the
+submitted request and workspace, enforce byte/frame limits, and require
+the complete result and token count to match the received text. The view
+cancels on leaving the foreground or explicit cancellation, discards
+incomplete output, and never retries a mutation or falls back to a hosted
+provider. A blocked socket/GPU operation can take time to unwind; these
+source changes are not native device or hardware acceptance.

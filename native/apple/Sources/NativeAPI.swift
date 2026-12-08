@@ -28,6 +28,14 @@ struct Membership: Codable, Identifiable, Hashable {
 }
 private struct WorkspaceReply: Decodable { let workspaces: [Membership] }
 struct ChatReply: Decodable { let text: String; let cost_status: String }
+struct LocalCompletion: Decodable {
+    let model: String
+    let text: String
+    let finish_reason: String
+    let prompt_tokens: Int
+    let completion_tokens: Int
+    let cost_status: String
+}
 
 struct LocalRun: Decodable, Identifiable {
     let id: UUID
@@ -431,6 +439,91 @@ actor NativeAPI {
             return !row.active && row.answer_state != "accounting_pending"
         }
     }
+    func streamLocalChat(workspace: UUID, requestID: UUID, prompt: String,
+                         onText: @MainActor @Sendable (String) -> Void) async throws -> LocalCompletion {
+        guard !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              prompt.utf8.count <= 4096 else { throw APIError.configuration }
+        let bearer = try await access()
+        var req = URLRequest(url: try endpoint("ThinkFrameAPIOrigin",path:"/v1/local/chat-stream"),
+                             cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:75)
+        req.httpMethod = "POST"
+        req.setValue("Bearer "+bearer,forHTTPHeaderField:"Authorization")
+        req.setValue("text/event-stream",forHTTPHeaderField:"Accept")
+        req.setValue("identity",forHTTPHeaderField:"Accept-Encoding")
+        req.setValue("application/json",forHTTPHeaderField:"Content-Type")
+        req.httpBody = try JSONSerialization.data(withJSONObject:[
+            "workspace_id":workspace.uuidString.lowercased(),"request_id":requestID.uuidString.lowercased(),
+            "messages":[["role":"user","content":prompt]],"max_output_tokens":256])
+        let (bytes,response) = try await http.bytes(for:req)
+        guard let response = response as? HTTPURLResponse,response.statusCode == 200,
+              response.mimeType?.lowercased() == "text/event-stream",
+              (response.value(forHTTPHeaderField:"Content-Encoding") ?? "identity").lowercased() == "identity"
+        else { throw APIError.unavailable }
+        struct Delta: Decodable {
+            let workspace_id: UUID; let request_id: UUID; let sequence: Int; let text: String
+        }
+        struct Complete: Decodable {
+            let workspace_id: UUID; let request_id: UUID; let sequence: Int; let result: LocalCompletion
+        }
+        var line=Data()
+        var event:String?
+        var data:Data?
+        var output=""
+        var outputBytes=0
+        var sequence=0
+        var total=0
+        let deadline=ContinuousClock.now.advanced(by:.seconds(78))
+        let decoder=JSONDecoder()
+        for try await byte in bytes {
+            try Task.checkCancellation()
+            guard current?.access == bearer else { throw APIError.denied }
+            total+=1
+            guard total<=1024*1024,ContinuousClock.now<deadline else { throw APIError.unavailable }
+            if byte != 10 {
+                guard line.count<256*1024 else { throw APIError.invalidResponse }
+                line.append(byte);continue
+            }
+            if line.last==13 {line.removeLast()}
+            if line.isEmpty {
+                guard let payload=data,let name=event else {throw APIError.invalidResponse}
+                sequence+=1
+                guard sequence<=2049 else {throw APIError.invalidResponse}
+                if name=="delta" {
+                    let value=try decoder.decode(Delta.self,from:payload)
+                    guard value.workspace_id==workspace,value.request_id==requestID,value.sequence==sequence,
+                          !value.text.isEmpty else {throw APIError.invalidResponse}
+                    outputBytes+=value.text.utf8.count
+                    guard outputBytes<=32768 else {throw APIError.invalidResponse}
+                    output+=value.text
+                    try Task.checkCancellation()
+                    await onText(output)
+                }else if name=="complete" {
+                    let value=try decoder.decode(Complete.self,from:payload)
+                    let result=value.result
+                    guard value.workspace_id==workspace,value.request_id==requestID,value.sequence==sequence,
+                          result.model=="thinkframe-local",result.cost_status=="local_no_provider_charge",
+                          ["stop","length"].contains(result.finish_reason),
+                          result.text==output,!output.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,
+                          (1...256).contains(result.completion_tokens),(1...4096).contains(result.prompt_tokens),
+                          result.prompt_tokens+result.completion_tokens<=4096
+                    else {throw APIError.invalidResponse}
+                    try Task.checkCancellation()
+                    return result
+                }else {throw APIError.unavailable}
+                data=nil;event=nil
+            }else if line.starts(with:Data("event: ".utf8)) {
+                guard event==nil,let value=String(data:line.dropFirst(7),encoding:.utf8),
+                      ["delta","complete","unavailable"].contains(value) else {throw APIError.invalidResponse}
+                event=value
+            }else if line.starts(with:Data("data: ".utf8)) {
+                guard data==nil else {throw APIError.invalidResponse}
+                data=Data(line.dropFirst(6))
+            }else {throw APIError.invalidResponse}
+            line.removeAll(keepingCapacity:true)
+        }
+        throw APIError.unavailable
+    }
+
     private func approvalRequest(workspace: UUID, values: [String: Any]) async throws -> Data {
         var body = values
         body["workspace_id"] = workspace.uuidString.lowercased()

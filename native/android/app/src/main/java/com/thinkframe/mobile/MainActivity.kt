@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
 
@@ -43,6 +44,10 @@ fun ThinkFrame(api: NativeApi,foreground:Boolean) {
     var gemini by remember { mutableStateOf(false) }
     var approvals by remember { mutableStateOf(false) }
     var draftOpen by remember { mutableStateOf(false) }
+    var liveID by remember { mutableStateOf<String?>(null) }
+    var liveJob by remember { mutableStateOf<Job?>(null) }
+    fun cancelLive(){liveID=null;liveJob?.cancel();liveJob=null;answer="";busy=false;message="Local stream cancelled. No automatic retry."}
+    LaunchedEffect(foreground){if(!foreground&&liveID!=null)cancelLive()}
 
     suspend fun load() {
         busy = true
@@ -107,7 +112,7 @@ fun ThinkFrame(api: NativeApi,foreground:Boolean) {
             OutlinedButton({ savedRuns = true }, enabled = !busy) { Text("Saved local AI and team runs") }
             if(workspace.role!="viewer")OutlinedButton({draftOpen=true},enabled=!busy){Text("Private device draft")}
             Text("Local AI (optional). No hosted provider is used.")
-            OutlinedTextField(prompt, { prompt = it }, label = { Text("Message") }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 6)
+            OutlinedTextField(prompt, { prompt = it }, label = { Text("Message") }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 6,enabled=!busy)
             Button({
                 scope.launch {
                     busy = true; answer = ""
@@ -116,6 +121,30 @@ fun ThinkFrame(api: NativeApi,foreground:Boolean) {
                     finally { busy = false }
                 }
             }, enabled = !busy && workspace.role != "viewer" && prompt.isNotBlank() && prompt.encodeToByteArray().size <= 4096) { Text("Send to local model") }
+            Button({
+                if(liveID==null&&!busy){
+                    val id=java.util.UUID.randomUUID().toString()
+                    val submitted=prompt
+                    liveID=id;busy=true;answer="";message="Receiving live local text."
+                    liveJob=scope.launch{
+                        try{
+                            val result=api.streamLocalChat(workspace.id,id,submitted){text->
+                                if(liveID==id&&foreground)answer=text
+                            }
+                            if(liveID==id){
+                                answer=result.text
+                                message="Complete. "+result.outputTokens+" output tokens. No hosted provider charge."
+                            }
+                        }catch(e:CancellationException){throw e}
+                        catch(_:Exception){
+                            if(liveID==id){answer="";message="Local stream interrupted. No automatic retry."}
+                        }finally{
+                            if(liveID==id){liveID=null;liveJob=null;busy=false}
+                        }
+                    }
+                }
+            },enabled=foreground&&!busy&&workspace.role!="viewer"&&prompt.isNotBlank()&&prompt.encodeToByteArray().size<=4096){Text("Start live local response")}
+            if(liveID!=null)OutlinedButton({cancelLive()}){Text("Cancel streaming")}
             if (answer.isNotEmpty()) LazyColumn { item { SelectionContainer { Text(answer) } } }
         }
     }

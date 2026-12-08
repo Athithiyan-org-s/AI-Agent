@@ -2,6 +2,10 @@ package com.thinkframe.mobile
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.ByteArrayOutputStream
@@ -17,6 +21,7 @@ import java.util.UUID
 import javax.net.ssl.HttpsURLConnection
 
 data class Workspace(val id: String, val name: String, val role: String, val kind: String = "")
+data class LocalCompletion(val text:String,val outputTokens:Int)
 
 data class LocalRun(val id: String,val mode: String,val state: String,val prompt: String,val answer: String?,val error: String?,val actor: String) {
     val active: Boolean get() = state == "queued" || state == "running"
@@ -360,6 +365,94 @@ class NativeApi(context: Context) {
             require(row.id==run.id&&row.actor==run.actor&&row.prompt==run.prompt&&row.model==run.model&&row.maxOutput==run.maxOutput)
             withContext(Dispatchers.Main.immediate){onSnapshot(row)}
             !row.active&&row.answerState!="accounting_pending"
+        }
+    }
+    suspend fun streamLocalChat(workspace:String,requestId:String,prompt:String,onText:(String)->Unit):LocalCompletion=coroutineScope {
+        val canonical=UUID.fromString(workspace).toString()
+        val id=UUID.fromString(requestId).toString()
+        require(prompt.isNotBlank()&&prompt.encodeToByteArray().size<=4096)
+        val bearer=withContext(Dispatchers.IO){mutex.withLock{access()}}
+        val url=endpoint(BuildConfig.API_ORIGIN,"/v1/local/chat-stream")
+        val connection=url.openConnection() as HttpsURLConnection
+        val requestBody=JSONObject().put("workspace_id",canonical).put("request_id",id)
+            .put("messages",JSONArray().put(JSONObject().put("role","user").put("content",prompt)))
+            .put("max_output_tokens",256).toString().encodeToByteArray()
+        suspendCancellableCoroutine<LocalCompletion>{ continuation->
+            val job=launch(Dispatchers.IO){
+                try {
+                    connection.requestMethod="POST"
+                    connection.instanceFollowRedirects=false
+                    connection.connectTimeout=5000
+                    connection.readTimeout=75000
+                    connection.useCaches=false
+                    connection.setRequestProperty("Authorization","Bearer $bearer")
+                    connection.setRequestProperty("Content-Type","application/json")
+                    connection.setRequestProperty("Accept","text/event-stream")
+                    connection.setRequestProperty("Accept-Encoding","identity")
+                    connection.doOutput=true
+                    connection.setFixedLengthStreamingMode(requestBody.size)
+                    connection.outputStream.use{it.write(requestBody)}
+                    require(connection.responseCode==200&&
+                        connection.contentType?.substringBefore(';')?.trim()?.lowercase()=="text/event-stream"&&
+                        (connection.contentEncoding?:"identity").lowercase()=="identity")
+                    var total=0;var sequence=0;var size=0
+                    var event:String?=null;var data:String?=null
+                    val line=ByteArrayOutputStream()
+                    val text=StringBuilder()
+                    val deadline=System.nanoTime()+78_000_000_000L
+                    val result=BufferedInputStream(connection.inputStream).use{input->
+                        var finished:LocalCompletion?=null
+                        while(finished==null){
+                            currentCoroutineContext().ensureActive()
+                            val byte=input.read()
+                            require(byte>=0&&++total<=1024*1024&&System.nanoTime()<deadline)
+                            if(byte!=10){require(line.size()<256*1024);line.write(byte);continue}
+                            val value=line.toByteArray().decodeToString(throwOnInvalidSequence=true).removeSuffix("\r")
+                            line.reset()
+                            when{
+                                value.isEmpty()->{
+                                    val row=JSONObject(checkNotNull(data))
+                                    require(row.getString("workspace_id")==canonical&&row.getString("request_id")==id&&
+                                        row.getInt("sequence")==++sequence&&sequence<=2049)
+                                    when(event){
+                                        "delta"->{
+                                            val delta=row.getString("text")
+                                            require(delta.isNotEmpty())
+                                            size+=delta.encodeToByteArray().size;require(size<=32768)
+                                            text.append(delta)
+                                            withContext(Dispatchers.Main.immediate){onText(text.toString())}
+                                        }
+                                        "complete"->{
+                                            val result=row.getJSONObject("result")
+                                            val output=result.getInt("completion_tokens")
+                                            val tokens=result.getInt("prompt_tokens")
+                                            require(result.getString("model")=="thinkframe-local"&&
+                                                result.getString("cost_status")=="local_no_provider_charge"&&
+                                                result.getString("finish_reason") in setOf("stop","length")&&
+                                                result.getString("text")==text.toString()&&text.isNotBlank()&&
+                                                output in 1..256&&tokens in 1..4096&&tokens+output<=4096)
+                                            finished=LocalCompletion(text.toString(),output)
+                                        }
+                                        else->error("Local stream interrupted")
+                                    }
+                                    event=null;data=null
+                                }
+                                value.startsWith("event: ")->{
+                                    require(event==null);event=value.substring(7)
+                                    require(event in setOf("delta","complete","unavailable"))
+                                }
+                                value.startsWith("data: ")->{require(data==null);data=value.substring(6)}
+                                else->error("Invalid local stream")
+                            }
+                        }
+                        checkNotNull(finished)
+                    }
+                    continuation.resumeWith(Result.success(result))
+                }catch(e:CancellationException){continuation.cancel(e)}
+                catch(_:Exception){continuation.resumeWith(Result.failure(IllegalStateException("Local stream unavailable")))}
+                finally{connection.disconnect()}
+            }
+            continuation.invokeOnCancellation { job.cancel();connection.disconnect() }
         }
     }
     private fun approvalRequest(workspace: String,body: JSONObject): String {

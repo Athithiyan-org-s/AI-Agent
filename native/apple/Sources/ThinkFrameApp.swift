@@ -73,11 +73,14 @@ struct RootView: View {
 }
 
 struct WorkspaceView: View {
+    @Environment(\.scenePhase) private var scenePhase
     let api: NativeAPI
     let membership: Membership
     @State private var prompt = ""
     @State private var answer = ""
     @State private var busy = false
+    @State private var liveID: UUID?
+    @State private var liveNotice = ""
     var body: some View {
         Form {
             Section("Workspace") {
@@ -102,19 +105,57 @@ struct WorkspaceView: View {
             }
             Section("Local AI (optional)") {
                 Text("Uses the approved local model only. Hosted Gemini is not invoked.").font(.footnote)
-                TextField("Message", text: $prompt, axis: .vertical).lineLimit(3...8)
+                TextField("Message", text: $prompt, axis: .vertical).lineLimit(3...8).disabled(busy)
                 Button("Send to local model") {
                     Task {
-                        busy = true; answer = ""
+                        busy = true; answer = ""; liveNotice = ""
                         defer { busy = false }
                         do { answer = try await api.localChat(workspace: membership.id, prompt: prompt).text }
                         catch { answer = "Local AI unavailable or access denied." }
                     }
                 }.disabled(busy || prompt.isEmpty || prompt.utf8.count > 4096 || membership.role == "viewer")
+                Button("Start live local response") {
+                    guard liveID == nil,!busy else { return }
+                    busy=true;answer="";liveNotice="Receiving live local text."
+                    liveID=UUID()
+                }.disabled(busy || scenePhase != .active || prompt.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || prompt.utf8.count>4096 || membership.role=="viewer")
+                if liveID != nil {
+                    Button("Cancel streaming",role:.destructive) { cancelStream() }
+                }
+                if !liveNotice.isEmpty {Text(liveNotice).font(.caption)}
                 if busy { ProgressView() }
                 if !answer.isEmpty { Text(answer).textSelection(.enabled) }
             }
         }.navigationTitle(membership.workspaces?.name ?? "Workspace")
+        .task(id:liveID) { await followLocalText() }
+        .onDisappear { if liveID != nil {cancelStream()} }
+        .onChange(of:scenePhase) { _,phase in if phase != .active && liveID != nil {cancelStream()} }
+    }
+
+    @MainActor private func cancelStream() {
+        liveID=nil;busy=false;answer=""
+        liveNotice="Live request cancelled. No automatic retry."
+    }
+    @MainActor private func followLocalText() async {
+        guard let id=liveID else {return}
+        let submitted=prompt
+        do {
+            let result=try await api.streamLocalChat(workspace:membership.id,requestID:id,prompt:submitted){text in
+                guard liveID==id,scenePhase == .active,!Task.isCancelled else {return}
+                answer=text
+            }
+            try Task.checkCancellation()
+            if liveID==id {
+                answer=result.text
+                liveNotice="Complete. "+String(result.completion_tokens)+" output tokens. No hosted provider charge."
+            }
+        }catch{
+            if liveID==id {
+                answer=""
+                liveNotice=Task.isCancelled ? "Stream cancelled." : "Local stream interrupted. No automatic retry."
+            }
+        }
+        if liveID==id {liveID=nil;busy=false}
     }
 }
 

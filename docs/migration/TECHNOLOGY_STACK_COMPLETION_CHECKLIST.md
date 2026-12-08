@@ -411,3 +411,4 @@ S2-01/S2-02/S2-07: consolidate hosted and configured local avatar mutations behi
 
 S2-01/S2-03/S8-01: align Terraform Python web/core read and write gates, including explicitly enabled avatar mutations and local-only invitation preview. Bound retained multipart request parsing and avatar response transport while keeping image validation in Python. No Terraform plan/apply, tests, checks, hosted activation or deployment performed.
 - S2-07/S3-04/S6-02: both web clients consume caller-bound local text deltas with byte/frame/sequence bounds, terminal text and token validation, explicit cancellation and no automatic replay. Saved/context/team/Gemini flows remain separate. No manual validation.
+- S6-02/S7-02/S7-03/S7-04: actual native local text stream submission, sequence/workspace/request and terminal-token validation, foreground cancellation, partial-output discard, preserved synchronous and durable modes. No native build or live inference.
