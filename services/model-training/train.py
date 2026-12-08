@@ -8,7 +8,9 @@ import hashlib
 import json
 import os
 import random
+import time
 from pathlib import Path
+from provenance import approved_model, approved_dataset, artifacts
 
 os.environ["HF_HUB_OFFLINE"] = "1"
 os.environ["TRANSFORMERS_OFFLINE"] = "1"
@@ -49,6 +51,14 @@ def main():
     p.add_argument("--dataset", type=Path, required=True)
     p.add_argument("--dataset-sha256", required=True)
     p.add_argument("--approved-data", action="store_true", required=True)
+    p.add_argument("--model-manifest", type=Path, required=True)
+    p.add_argument("--model-manifest-sha256", required=True)
+    p.add_argument("--dataset-manifest", type=Path, required=True)
+    p.add_argument("--dataset-manifest-sha256", required=True)
+    p.add_argument("--max-steps", type=int, default=5000)
+    p.add_argument("--max-seconds", type=int, default=1800)
+    p.add_argument("--gpu-memory-mib", type=int, default=0)
+    p.add_argument("--checkpoints", type=Path, help="Existing empty private checkpoint directory")
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--mode", choices=("classification", "causal-lm"), default="classification")
     p.add_argument("--labels", type=int, choices=range(2, 33), default=2)
@@ -58,11 +68,36 @@ def main():
     args = p.parse_args()
     if args.output.exists() or args.output.is_symlink() or args.model_dir.is_symlink() or not args.model_dir.is_dir():
         raise ValueError("Use a trusted model directory and a new output path")
+    if not 1<=args.max_steps<=15000 or not 30<=args.max_seconds<=7200:
+        raise ValueError("Invalid execution budget")
+    if args.checkpoints is not None and (args.checkpoints.is_symlink() or not args.checkpoints.is_dir() or any(args.checkpoints.iterdir())):
+        raise ValueError("Use an empty private checkpoint directory")
+    start=time.monotonic()
+    deadline=start+args.max_seconds
+    steps=0
+    def budget():
+        if time.monotonic()>=deadline:
+            raise RuntimeError("Training time budget exceeded")
+    model_source=approved_model(args.model_dir,args.model_manifest,args.model_manifest_sha256)
+    approved_dataset(args.dataset_manifest,args.dataset_manifest_sha256,args.dataset_sha256)
     rows = read_dataset(args.dataset, args.dataset_sha256, args.mode, args.labels)
+    budget()
     import torch
     from transformers import AutoTokenizer, AutoModelForSequenceClassification, AutoModelForCausalLM
-    if args.device == "cuda" and not torch.cuda.is_available():
-        raise RuntimeError("CUDA device unavailable")
+    if args.device == "cuda":
+        if not torch.cuda.is_available() or torch.cuda.device_count()!=1 or not 512<=args.gpu_memory_mib<=32768:
+            raise RuntimeError("Exactly one approved CUDA device and memory budget required")
+        free,total=torch.cuda.mem_get_info(0)
+        allowance=args.gpu_memory_mib*1024**2
+        if allowance+256*1024**2>free or allowance>total:
+            raise RuntimeError("CUDA memory budget unavailable")
+        # Bounds PyTorch's allocator, not all driver or third-party allocations.
+        torch.cuda.set_per_process_memory_fraction(allowance/total,0)
+        torch.cuda.manual_seed_all(42)
+    elif args.gpu_memory_mib:
+        raise ValueError("GPU memory budget requires CUDA")
+    torch.set_num_threads(4)
+    torch.set_num_interop_threads(1)
     torch.manual_seed(42)
     random.Random(42).shuffle(rows)
     split = max(1, len(rows) // 10)
@@ -101,10 +136,24 @@ def main():
                 inputs["labels"] = labels
             yield inputs
 
+    def publish_weights(target,epoch,complete=False):
+        target.mkdir(parents=False,exist_ok=False)
+        model.save_pretrained(target,safe_serialization=True)
+        tokenizer.save_pretrained(target)
+        return {"mode":args.mode,"dataset_sha256":args.dataset_sha256,
+                "dataset_manifest_sha256":args.dataset_manifest_sha256,
+                "base_model_manifest_sha256":args.model_manifest_sha256,
+                "base_model_id":model_source["model_id"],"base_revision":model_source["revision"],
+                "license":model_source["license"],"examples":len(rows),"epoch":epoch,
+                "steps":steps,"device":args.device,"complete":complete,"artifacts":artifacts(target)}
+
     model.train()
     for epoch in range(args.epochs):
         random.Random(42 + epoch).shuffle(train_rows)
         for inputs in batches(train_rows):
+            budget()
+            if steps>=args.max_steps:
+                raise RuntimeError("Training step budget exceeded")
             optimizer.zero_grad(set_to_none=True)
             loss = model(**inputs).loss
             if not bool(torch.isfinite(loss)):
@@ -112,26 +161,32 @@ def main():
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
             optimizer.step()
+            steps+=1
+        if args.checkpoints is not None:
+            budget()
+            checkpoint=args.checkpoints/f"epoch-{epoch+1}"
+            record=publish_weights(checkpoint,epoch+1)
+            # Weight checkpoints are safe warm-start artifacts, not a claim of
+            # exact optimizer-state resume. An operator must approve them anew.
+            (checkpoint/"checkpoint-manifest.json").write_text(json.dumps(record,indent=2),encoding="utf-8")
     model.eval()
     losses = []
     with torch.no_grad():
         for inputs in batches(val_rows):
+            budget()
             loss = model(**inputs).loss
             if not bool(torch.isfinite(loss)):
                 raise RuntimeError("Nonfinite validation loss")
             losses.append(float(loss))
-    args.output.mkdir(parents=False, exist_ok=False)
-    model.save_pretrained(args.output, safe_serialization=True)
-    tokenizer.save_pretrained(args.output)
-    # Record aggregate metrics and artifact hashes, not dataset contents.
-    manifest = {"mode": args.mode, "dataset_sha256": args.dataset_sha256, "examples": len(rows),
-                "epochs": args.epochs, "device": args.device, "mean_holdout_loss": sum(losses) / len(losses),
-                "artifacts": {}}
-    for artifact in sorted(args.output.iterdir()):
-        if artifact.is_file():
-            with artifact.open("rb") as stream:
-                manifest["artifacts"][artifact.name] = hashlib.file_digest(stream, "sha256").hexdigest()
-    (args.output / "training-manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    budget()
+    manifest=publish_weights(args.output,args.epochs,complete=True)
+    budget()
+    manifest["mean_holdout_loss"]=sum(losses)/len(losses)
+    manifest["elapsed_seconds"]=round(time.monotonic()-start,3)
+    # Manifest is the last publication step. Incomplete directories must not
+    # be promoted. No dataset records or credentials are included.
+    (args.output/"training-manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
+
 
 
 if __name__ == "__main__":
