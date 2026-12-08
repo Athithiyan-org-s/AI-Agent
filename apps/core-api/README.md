@@ -386,3 +386,20 @@ acceptance. Runtime startup probes are application lifecycle behavior;
 none were executed while making this migration change. No tests, builds,
 manual CI checks, hosted calls, model downloads or job invocations were
 performed.
+
+## Retained-client data-access consolidation
+
+When the existing active-workspace and workspace-read flags are enabled,
+the AI module page obtains its membership and role from the private
+Python module-membership endpoint. The original UUID-ordered fallback
+is retained for this view. The dashboard uses the Python selection and
+profile API in migrated mode. The Model Hub's Python path relies on
+its own existing caller-bound membership authorization rather than
+duplicating that query in Next.js. Browser authentication and rendering
+remain in the retained client. Explicit flag-off rollback remains
+available; no failed call switches backends.
+
+Synthetic agent submission and cancellation now enforce the returned
+resource and version binding in Python. These changes do not enable
+live agent execution or relax the free-only policy. Implementation only;
+no tests, validation builds or manual CI checks were executed.

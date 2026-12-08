@@ -71,3 +71,61 @@ export async function pythonActiveWorkspace(
     return { status: 503 };
   }
 }
+
+
+const moduleMembershipSchema = z.object({
+  membership: z
+    .object({
+      workspace_id: z.string().uuid(),
+      role: z.enum(['owner', 'admin', 'manager', 'member', 'viewer']),
+    })
+    .strict()
+    .nullable(),
+}).strict();
+
+export async function pythonModuleMembership(
+  client: Client,
+  userId: string,
+  requested: string | undefined,
+) {
+  if (process.env.PYTHON_ACTIVE_WORKSPACE_ENABLED !== 'true') return null;
+  const unavailable = { member: null, error: true } as const;
+  try {
+    if (process.env.PYTHON_WORKSPACE_READS_ENABLED !== 'true') return unavailable;
+    const origin = process.env.PYTHON_CORE_URL;
+    if (!origin) return unavailable;
+    const {
+      data: { session },
+      error,
+    } = await client.auth.getSession();
+    if (error || !session || session.user.id !== userId) return unavailable;
+    const response = await fetch(
+      new URL('/internal/workspaces/module-membership', privateCoreOrigin(origin)),
+      {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + session.access_token,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          workspaceId: z.string().uuid().safeParse(requested).success ? requested : null,
+        }),
+        cache: 'no-store',
+        redirect: 'error',
+        signal: AbortSignal.timeout(12_000),
+      },
+    );
+    if (response.status !== 200) {
+      await response.body?.cancel();
+      return unavailable;
+    }
+    const raw = await response.text();
+    if (raw.length > 1024) return unavailable;
+    const parsed = moduleMembershipSchema.safeParse(JSON.parse(raw));
+    return parsed.success
+      ? { member: parsed.data.membership, error: false }
+      : unavailable;
+  } catch {
+    return unavailable;
+  }
+}

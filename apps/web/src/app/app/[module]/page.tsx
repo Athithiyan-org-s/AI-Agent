@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { createSupabaseServerClient } from '@/server/supabase/server';
 import { offlineUiEnabled } from '@/server/ai/python-offline';
 import { knowledgeMode } from '@/server/ai/python-knowledge';
+import { pythonModuleMembership } from '@/server/workspaces/python-active-workspace';
 import KnowledgeWorkspace from '@/components/app-shell/knowledge-workspace';
 import AgentWorkspace from '@/components/app-shell/agent-workspace';
 import OfflineWorkspace from '@/components/app-shell/offline-workspace';
@@ -25,16 +26,21 @@ export default async function ModulePlaceholder({
       data: { user },
     } = await supabase.auth.getUser();
     if (!user?.email_confirmed_at) return null;
-    const { data: memberships, error } = await supabase
-      .from('workspace_members')
-      .select('workspace_id,role')
-      .eq('user_id', user.id)
-      .eq('status', 'active')
-      .order('workspace_id');
     const store = await cookies();
     const active = store.get('active-workspace')?.value;
-    const member =
-      memberships?.find((m) => m.workspace_id === active) ?? memberships?.[0];
+    const python = await pythonModuleMembership(supabase, user.id, active);
+    const { member, error } = python ?? (await (async () => {
+      const { data: memberships, error } = await supabase
+        .from('workspace_members')
+        .select('workspace_id,role')
+        .eq('user_id', user.id)
+        .eq('status', 'active')
+        .order('workspace_id');
+      return {
+        member: memberships?.find((m) => m.workspace_id === active) ?? memberships?.[0] ?? null,
+        error: Boolean(error),
+      };
+    })());
     if (
       error ||
       !member ||

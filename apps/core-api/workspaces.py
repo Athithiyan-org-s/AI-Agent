@@ -330,3 +330,35 @@ async def resolve_active_workspace(
     if select_only:
         raise HTTPException(403, "Access denied")
     return ActiveWorkspaceResponse(activeWorkspaceId=await read(None))
+
+
+class ModuleMembership(BaseModel):
+    workspace_id: UUID
+    role: Literal["owner", "admin", "manager", "member", "viewer"]
+
+
+class ModuleWorkspaceResponse(BaseModel):
+    membership: ModuleMembership | None
+
+
+async def resolve_module_membership(
+    upstream: httpx.AsyncClient, headers: dict[str, str], user_id: UUID,
+    requested: str | None,
+) -> ModuleWorkspaceResponse:
+    """Match the existing module-page selection: active hint or first UUID.
+
+    The response supplies UI context only. Every feature operation still
+    independently authorizes the current caller through its domain RPC.
+    """
+    rows = (await read_workspaces(upstream, headers, user_id)).workspaces
+    selected = None
+    if requested:
+        try:
+            identifier = workspace_uuid(requested, 400, "Invalid workspace hint")
+        except HTTPException:
+            identifier = None
+        selected = next((row for row in rows if row.workspace_id == identifier), None)
+    if selected is None and rows:
+        selected = min(rows, key=lambda row: row.workspace_id)
+    return ModuleWorkspaceResponse(membership=ModuleMembership(
+        workspace_id=selected.workspace_id, role=selected.role) if selected else None)

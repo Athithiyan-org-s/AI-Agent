@@ -35,7 +35,7 @@ from mutations import (MemberRemovalBody, MemberRemovedResponse, MemberRoleBody,
     read_object, remove_workspace_member, update_profile, update_workspace_settings)
 from organization_activity import read_organization_activity
 from provider_catalog import catalog_router
-from workspaces import (ActiveWorkspaceResponse, resolve_active_workspace, ActivityPage, MembersResponse, read_workspace_activity, WorkspaceDetailResponse, WorkspaceResponse, read_workspace_detail, read_workspace_members, read_workspaces, workspace_uuid)
+from workspaces import (ModuleWorkspaceResponse, resolve_module_membership, ActiveWorkspaceResponse, resolve_active_workspace, ActivityPage, MembersResponse, read_workspace_activity, WorkspaceDetailResponse, WorkspaceResponse, read_workspace_detail, read_workspace_members, read_workspaces, workspace_uuid)
 
 
 BearerHeader = Annotated[str | None, Security(APIKeyHeader(
@@ -212,6 +212,24 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                                                       select_only=action == "select")
         except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
             raise HTTPException(503, "Active workspace unavailable") from None
+
+    @app.post("/internal/workspaces/module-membership", response_model=ModuleWorkspaceResponse, include_in_schema=False)
+    async def module_membership(request: Request, authorization: BearerHeader):
+        require_workspace_reads()
+        if os.getenv("PYTHON_ACTIVE_WORKSPACE_ENABLED") != "true":
+            raise HTTPException(404, "NOT_FOUND")
+        origin, headers = credentials(authorization)
+        body = await read_object(request)
+        requested = body.get("workspaceId")
+        if (set(body) != {"workspaceId"} or
+                (requested is not None and (not isinstance(requested, str) or len(requested) > 128))):
+            raise HTTPException(400, "Invalid workspace hint")
+        try:
+            async with asyncio.timeout(10), client(origin) as upstream:
+                user_id = await authenticated_user(upstream, headers)
+                return await resolve_module_membership(upstream, headers, user_id, requested)
+        except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(503, "Workspace membership unavailable") from None
 
     @app.get("/v1/workspaces/{workspace_id}", response_model=WorkspaceDetailResponse)
     async def workspace_detail(workspace_id: str, authorization: BearerHeader):

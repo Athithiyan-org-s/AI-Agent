@@ -247,3 +247,10 @@ checklist count changes.
 ## Polyglot continuation (implementation-only)
 
 See [polyglot continuation ledger](POLYGLOT_COMPLETION_IMPLEMENTATION.md) for source delivery and remaining requirements, including S3-01 through S3-04. Checked acceptance counts remain unchanged.
+
+S2-01/S2-02/S2-07: migrate retained-client AI module membership,
+dashboard workspace selection and dashboard profile reads to Python.
+Remove redundant catalog membership access in Python mode. Preserve
+existing client response contracts and rollback paths. Bind synthetic
+agent submission and cancellation to workspace/resource/version in the
+Python API. No live execution enabled or verification performed.
