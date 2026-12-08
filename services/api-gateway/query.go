@@ -13,6 +13,16 @@ import (
 func boundedReadQuery(path, raw string) (string, error) {
 	allowed := map[string]int{}
 	switch {
+	case path == "/v1/models":
+		allowed = map[string]int{"provider": 20, "search": 160, "input_modality": 20, "output_modality": 20, "candidates_only": 5, "offset": 6, "limit": 3}
+	case path == "/v1/models/detail":
+		allowed = map[string]int{"provider": 20, "model_id": 200}
+	case path == "/v1/offline/threads":
+		allowed = map[string]int{"workspace_id": 36, "limit": 3}
+	case path == "/v1/offline/runs":
+		allowed = map[string]int{"workspace_id": 36, "thread_id": 36, "limit": 3}
+	case runRoute.MatchString(path) && !strings.HasSuffix(path,"/cancel"):
+		allowed = map[string]int{"workspace_id": 36}
 	case path == "/v1/dashboard/summary":
 		allowed = map[string]int{"workspace_id": 36}
 	case organizationRoute.MatchString(path):
