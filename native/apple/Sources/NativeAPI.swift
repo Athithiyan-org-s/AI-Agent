@@ -31,6 +31,7 @@ struct ChatReply: Decodable { let text: String; let cost_status: String }
 
 struct LocalRun: Decodable, Identifiable {
     let id: UUID
+    let actor_id: UUID
     let resource_id: UUID
     let workspace_id: UUID
     let kind: String
@@ -71,6 +72,7 @@ struct GeminiUsage: Decodable {
 }
 struct GeminiRun: Decodable, Identifiable {
     let id: UUID
+    let actor_id: UUID
     let workspace_id: UUID
     let kind: String
     let state: String
@@ -338,6 +340,94 @@ actor NativeAPI {
         let value = try JSONDecoder().decode(ForgetReply.self, from: await geminiRequest(workspace: workspace,
             values: ["operation":"forget","id":id.uuidString.lowercased()]))
         guard value.removed else { throw APIError.invalidResponse }
+    }
+    // This consumes the existing caller-bound snapshot stream. No token,
+    // prompt, event payload or native credential is written to disk or logs.
+    private func runEvents(path: String, workspace: UUID,
+                           snapshot: (Data) async throws -> Bool) async throws {
+        let url = try endpoint("ThinkFrameAPIOrigin", path: path,
+                               query: [URLQueryItem(name: "workspace_id", value: workspace.uuidString.lowercased())])
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 35)
+        req.setValue("Bearer " + (try await access()), forHTTPHeaderField: "Authorization")
+        req.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+        req.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
+        let (bytes, response) = try await http.bytes(for: req)
+        guard let response = response as? HTTPURLResponse else { throw APIError.invalidResponse }
+        if response.statusCode == 401 || response.statusCode == 403 { throw APIError.denied }
+        guard response.statusCode == 200,
+              response.mimeType?.lowercased() == "text/event-stream",
+              (response.value(forHTTPHeaderField: "Content-Encoding") ?? "identity").lowercased() == "identity"
+        else { throw APIError.unavailable }
+        var line = Data()
+        var data: Data?
+        var event: String?
+        var total = 0
+        var count = 0
+        var seen = false
+        let deadline = ContinuousClock.now.advanced(by: .seconds(35))
+        for try await byte in bytes {
+            try Task.checkCancellation()
+            total += 1
+            guard total <= 4*1024*1024, ContinuousClock.now < deadline else { throw APIError.unavailable }
+            if byte != 10 {
+                guard line.count < 256*1024 else { throw APIError.invalidResponse }
+                line.append(byte)
+                continue
+            }
+            if line.last == 13 { line.removeLast() }
+            if line.isEmpty {
+                if let payload = data {
+                    count += 1
+                    guard count <= 64 else { throw APIError.invalidResponse }
+                    switch event {
+                    case nil:
+                        seen = true
+                        if try await snapshot(payload) { return }
+                    case "reconnect":
+                        guard seen, payload == Data("{}".utf8) else { throw APIError.invalidResponse }
+                        return
+                    case "unavailable":
+                        throw APIError.denied
+                    default: throw APIError.invalidResponse
+                    }
+                } else if event != nil { throw APIError.invalidResponse }
+                data = nil; event = nil
+            } else if line.starts(with: Data("data: ".utf8)) {
+                guard data == nil else { throw APIError.invalidResponse }
+                data = Data(line.dropFirst(6))
+            } else if line.starts(with: Data("event: ".utf8)) {
+                guard event == nil, let name = String(data: line.dropFirst(7), encoding: .utf8),
+                      ["reconnect","unavailable"].contains(name) else { throw APIError.invalidResponse }
+                event = name
+            } else if line != Data(": heartbeat".utf8) { throw APIError.invalidResponse }
+            line.removeAll(keepingCapacity: true)
+        }
+        guard seen, line.isEmpty, data == nil, event == nil else { throw APIError.unavailable }
+    }
+
+    func watchLocalRun(workspace: UUID, run: LocalRun,
+                       onSnapshot: @MainActor @Sendable (LocalRun) -> Void) async throws {
+        try await runEvents(path: "/v1/local/runs/" + run.id.uuidString.lowercased() + "/events", workspace: workspace) { payload in
+            let row = try JSONDecoder().decode(LocalRun.self, from: payload)
+            try row.validate(workspace: workspace)
+            guard row.id == run.id, row.actor_id == run.actor_id, row.prompt == run.prompt,
+                  row.mode == run.mode, row.parent_id == run.parent_id else { throw APIError.invalidResponse }
+            try Task.checkCancellation()
+            await onSnapshot(row)
+            return !row.active
+        }
+    }
+    func watchGeminiRun(workspace: UUID, run: GeminiRun,
+                        onSnapshot: @MainActor @Sendable (GeminiRun) -> Void) async throws {
+        try await runEvents(path: "/v1/gemini/chats/" + run.id.uuidString.lowercased() + "/events", workspace: workspace) { payload in
+            let row = try JSONDecoder().decode(GeminiRun.self, from: payload)
+            try row.validate(workspace: workspace)
+            guard row.id == run.id, row.actor_id == run.actor_id, row.prompt == run.prompt,
+                  row.model_id == run.model_id, row.max_output == run.max_output else { throw APIError.invalidResponse }
+            try Task.checkCancellation()
+            await onSnapshot(row)
+            return !row.active && row.answer_state != "accounting_pending"
+        }
     }
     private func approvalRequest(workspace: UUID, values: [String: Any]) async throws -> Data {
         var body = values

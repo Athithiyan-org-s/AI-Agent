@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct GeminiView: View {
+    @Environment(\.scenePhase) private var scenePhase
     let api: NativeAPI
     let membership: Membership
     @State private var connection: GeminiConnection?
@@ -14,6 +15,10 @@ struct GeminiView: View {
     @State private var notice = ""
     @State private var disconnect = false
     @State private var remove: GeminiRun?
+    @State private var streamNotice = ""
+    private var watchedID: UUID? {
+        scenePhase == .active && !busy ? history.first(where: { $0.active || $0.answer_state == "accounting_pending" })?.id : nil
+    }
 
     var body: some View {
         Form {
@@ -36,6 +41,7 @@ struct GeminiView: View {
                 Button("Refresh connection and history") { Task { await reload() } }.disabled(busy)
                 if busy { ProgressView() }
                 if !notice.isEmpty { Text(notice).font(.footnote) }
+                if !streamNotice.isEmpty { Text(streamNotice).font(.caption) }
             }
             Section("Gemini chat") {
                 Text("One explicitly authorized model. Answers remain private until an independent zero-cost receipt permits release. No paid fallback.").font(.footnote)
@@ -72,6 +78,7 @@ struct GeminiView: View {
             }
         }.navigationTitle("Gemini")
         .task { await reload() }
+        .task(id: watchedID) { await followRun() }
         .onDisappear { key = "" }
         .alert("Disconnect this Gemini key?", isPresented: $disconnect) {
             Button("Cancel", role: .cancel) {}
@@ -85,8 +92,33 @@ struct GeminiView: View {
         }
     }
 
+    @MainActor private func followRun() async {
+        guard let id = watchedID, let run = history.first(where: { $0.id == id }) else { return }
+        streamNotice = "Following verified run snapshots."
+        do {
+            for _ in 0..<6 {
+                try Task.checkCancellation()
+                guard watchedID == id else { return }
+                try await api.watchGeminiRun(workspace: membership.id, run: run) { row in
+                    guard !busy, scenePhase == .active, !Task.isCancelled,
+                          let index = history.firstIndex(where: { $0.id == row.id }) else { return }
+                    history[index] = row
+                    if !row.active && row.answer_state != "accounting_pending" {
+                        streamNotice = "Run state updated: " + row.state
+                    }
+                }
+                if watchedID != id { return }
+                try await Task.sleep(for: .milliseconds(500))
+            }
+            streamNotice = "Live update window ended. Refresh to follow again."
+        } catch {
+            if !Task.isCancelled { streamNotice = "Live updates unavailable. Refresh history." }
+        }
+    }
+
     @MainActor private func reload() async {
         busy = true
+        streamNotice = ""
         defer { busy = false }
         connection = nil
         history = []

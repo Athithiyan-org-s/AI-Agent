@@ -114,6 +114,7 @@ struct WorkspaceView: View {
 }
 
 struct LocalRunsView: View {
+    @Environment(\.scenePhase) private var scenePhase
     let api: NativeAPI
     let membership: Membership
     @State private var history: [LocalRun] = []
@@ -125,6 +126,10 @@ struct LocalRunsView: View {
     @State private var notice = ""
     @State private var remove: LocalRun?
     @State private var available = false
+    @State private var streamNotice = ""
+    private var watchedID: UUID? {
+        scenePhase == .active && !busy ? history.first(where: { $0.active })?.id : nil
+    }
 
     var body: some View {
         Form {
@@ -132,6 +137,7 @@ struct LocalRunsView: View {
                 Text("Requires the approved local database and model. Chat continuation uses the previous turn; team runs draft, review and finalize.").font(.footnote)
                 Button("Refresh runs") { Task { await reload() } }.disabled(busy)
                 if !notice.isEmpty { Text(notice).font(.footnote) }
+                if !streamNotice.isEmpty { Text(streamNotice).font(.caption) }
                 if busy { ProgressView() }
                 if available && membership.role != "viewer" {
                     Picker("Mode", selection: $mode) { Text("Chat").tag("chat"); Text("Team").tag("team") }
@@ -165,6 +171,7 @@ struct LocalRunsView: View {
             }
         }.navigationTitle("Local runs")
         .task { await reload() }
+        .task(id: watchedID) { await followRun() }
         .alert("Forget this local run?", isPresented: Binding(get: { remove != nil }, set: { if !$0 { remove = nil } })) {
             Button("Cancel", role: .cancel) { remove = nil }
             Button("Forget", role: .destructive) {
@@ -173,8 +180,31 @@ struct LocalRunsView: View {
         } message: { Text("The saved prompt and result will be removed if the run has no active dependent work.") }
     }
 
+    @MainActor private func followRun() async {
+        guard let id = watchedID, let run = history.first(where: { $0.id == id }) else { return }
+        streamNotice = "Following saved run updates."
+        do {
+            for _ in 0..<6 {
+                try Task.checkCancellation()
+                guard watchedID == id else { return }
+                try await api.watchLocalRun(workspace: membership.id, run: run) { row in
+                    guard !busy, scenePhase == .active, !Task.isCancelled,
+                          let index = history.firstIndex(where: { $0.id == row.id }) else { return }
+                    history[index] = row
+                    if !row.active { streamNotice = "Run state updated: " + row.state }
+                }
+                if watchedID != id { return }
+                try await Task.sleep(for: .milliseconds(500))
+            }
+            streamNotice = "Live update window ended. Refresh to follow again."
+        } catch {
+            if !Task.isCancelled { streamNotice = "Live updates unavailable. Refresh runs." }
+        }
+    }
+
     @MainActor private func reload() async {
         busy = true
+        streamNotice = ""
         defer { busy = false }
         do { history = try await api.localRuns(workspace: membership.id); available = true; notice = "" }
         catch { history = []; available = false; notice = "Saved local AI is unavailable or access was denied." }
