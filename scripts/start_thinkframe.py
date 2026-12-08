@@ -5,6 +5,7 @@ import os
 import signal
 import socket
 import shutil
+import ssl
 import subprocess
 import sys
 import time
@@ -37,7 +38,12 @@ def arguments(argv=None):
     parser.add_argument("--maintenance", action="store_true", help="Start the isolated maintenance API; does not invoke jobs")
     parser.add_argument("--maintenance-port", type=port, default=8020)
     parser.add_argument("--enable-invitations", action="store_true", help="Enable local manual invitation links; no email delivery")
-    parser.add_argument("--gemini-connection", action="store_true", help="Enable configured Gemini BYOK credential management; never inference")
+    parser.add_argument("--gemini-connection", action="store_true", help="Enable configured Gemini BYOK credential management; never grants inference")
+    parser.add_argument("--hosted-gemini", action="store_true", help="Explicit operator-authorized hosted Gemini core, direct-TLS web and isolated queue worker")
+    parser.add_argument("--tls-cert", type=Path, help="Owner-provisioned loopback HTTPS certificate")
+    parser.add_argument("--tls-key", type=Path, help="Owner-provisioned loopback HTTPS private key")
+    parser.add_argument("--tls-ca", type=Path, help="CA used to verify the loopback HTTPS listener")
+    parser.add_argument("--web-workers", type=int, default=1, help="Hosted TLS web worker count; shared session store required above one")
     parser.add_argument("--local-model", action="store_true", help="Enable an operator-provisioned loopback model; no model download")
     parser.add_argument("--local-durable", action="store_true", help="Start the separate local chat/team worker")
     parser.add_argument("--langgraph", action="store_true", help="Use LangGraph scheduling for the local team worker")
@@ -46,6 +52,21 @@ def arguments(argv=None):
     parser.add_argument("--approvals", action="store_true", help="Enable exact-content knowledge sharing approvals")
     parser.add_argument("--redis-wakeup", action="store_true", help="Use the existing local Unix Redis wakeup socket")
     args = parser.parse_args(argv)
+    if not 1 <= args.web_workers <= 8:
+        parser.error("--web-workers must be between 1 and 8")
+    if args.hosted_gemini:
+        if (args.landing_only or args.client != "python" or args.semantic or args.maintenance
+                or args.local_model or args.local_durable or args.langgraph or args.workflows
+                or args.workflow_schedules or args.approvals or args.redis_wakeup
+                or args.enable_workspace_writes or args.enable_invitations):
+            parser.error("--hosted-gemini is isolated from local, disposable and workspace-mutation profiles")
+        for name in ("tls_cert", "tls_key", "tls_ca"):
+            value = getattr(args, name)
+            if value is None or not value.expanduser().is_file():
+                parser.error("--hosted-gemini requires --tls-cert, --tls-key and --tls-ca")
+            setattr(args, name, value.expanduser().resolve())
+    elif args.tls_cert or args.tls_key or args.tls_ca or args.web_workers != 1:
+        parser.error("TLS and multiple web workers require the explicit hosted profile")
     if args.workflow_schedules and not args.workflows:
         parser.error('--workflow-schedules requires --workflows')
     if args.local_durable and not args.local_model:
@@ -87,19 +108,24 @@ def require_port(number):
         raise RuntimeError(f"Local port {number} is already in use") from None
 
 
-def start(module, number, env):
-    return subprocess.Popen([sys.executable, "-m", "uvicorn", module, "--host", "127.0.0.1", "--port", str(number),
-                             "--workers", "1", "--no-access-log", "--no-proxy-headers"], cwd=CORE, env=env)
+def start(module, number, env, *, workers=1, tls=None):
+    command = [sys.executable, "-m", "uvicorn", module, "--host", "127.0.0.1", "--port", str(number),
+               "--workers", str(workers), "--no-access-log", "--no-proxy-headers"]
+    if tls:
+        certificate, key = tls
+        command += ["--ssl-certfile", str(certificate), "--ssl-keyfile", str(key)]
+    return subprocess.Popen(command, cwd=CORE, env=env)
 
 
-def ready(process, number, path, check, *, seconds=30):
+def ready(process, number, path, check, *, seconds=30, origin=None, verify=True):
     deadline = time.monotonic() + seconds
-    with httpx.Client(timeout=2, trust_env=False, follow_redirects=False) as client:
+    origin = origin or f"http://127.0.0.1:{number}"
+    with httpx.Client(timeout=2, trust_env=False, follow_redirects=False, verify=verify) as client:
         while time.monotonic() < deadline:
             if process.poll() is not None:
                 raise RuntimeError(f"Python service on port {number} stopped during startup")
             try:
-                response = client.get(f"http://127.0.0.1:{number}{path}")
+                response = client.get(origin + path)
                 if response.status_code == 200 and check(response):
                     return
             except (httpx.HTTPError, ValueError):
@@ -168,16 +194,25 @@ def main(argv=None):
             maintenance = start("maintenance_api:app", args.maintenance_port, environments["maintenance"])
             processes.append(maintenance)
             ready(maintenance, args.maintenance_port, "/health", lambda response: response.json().get("status") == "ready")
-        web = start("public_web:app" if args.landing_only else "python_web:app", args.web_port, environments["web"])
+        tls = (args.tls_cert, args.tls_key) if args.hosted_gemini else None
+        trust = ssl.create_default_context(cafile=str(args.tls_ca)) if tls else True
+        web = start("public_web:app" if args.landing_only else "python_web:app", args.web_port, environments["web"],
+                    workers=args.web_workers, tls=tls)
         processes.append(web)
         ready(web, args.web_port, "/" if args.landing_only else "/health",
-              lambda response: "ThinkFrame" in response.text if args.landing_only else response.json().get("service") == "python-web-preview")
+              lambda response: "ThinkFrame" in response.text if args.landing_only else response.json().get("service") == "python-web-preview",
+              origin=environments["web"].get("PYTHON_WEB_ORIGIN"), verify=trust)
+        if args.hosted_gemini:
+            # Start dispatch only after both caller-facing services are ready.
+            # The worker still enforces the existing scope, quota, lease,
+            # credential claim, evidence and independent receipt boundaries.
+            processes.append(start_worker("gemini_chat_worker", environments["gemini-worker"]))
         if args.client == "next":
             frontend = start_next(args.next_port, environments["next"])
             processes.append(frontend)
             ready(frontend, args.next_port, "/", lambda response: response.status_code == 200, seconds=120)
             print(f"ThinkFrame retained frontend, Python backend: http://127.0.0.1:{args.next_port}", flush=True)
-        print(f"ThinkFrame Python runtime: http://127.0.0.1:{args.web_port}", flush=True)
+        print("ThinkFrame Python runtime: " + environments["web"]["PYTHON_WEB_ORIGIN"], flush=True)
         while all(process.poll() is None for process in processes):
             time.sleep(0.5)
         raise RuntimeError("A Python service stopped unexpectedly")

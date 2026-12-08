@@ -6,6 +6,7 @@ import os
 import re
 from pathlib import Path
 from urllib.parse import urlsplit
+from uuid import UUID
 
 # Keep the OS process environment required for Python, Node and Windows.
 # In particular, do not inherit provider, database, cloud or operator secrets.
@@ -60,7 +61,7 @@ def public_key(value):
             return value
     except (ValueError, TypeError, UnicodeError, AttributeError, binascii.Error):
         pass
-    raise RuntimeError("Supply a local Supabase public/anon key, never a privileged key")
+    raise RuntimeError("Supply a Supabase public/anon key, never a privileged key")
 
 
 def service_key(value):
@@ -72,7 +73,7 @@ def service_key(value):
             return value
     except (ValueError, TypeError, UnicodeError, AttributeError, binascii.Error):
         pass
-    raise RuntimeError("The selected private worker requires its own local service-role JWT")
+    raise RuntimeError("The selected private worker requires its own service-role JWT")
 
 
 def base_environment(source):
@@ -88,8 +89,114 @@ def operator_secret(source, name):
     return value
 
 
+def https_origin(value: str) -> str:
+    value = value.rstrip("/")
+    try:
+        url = urlsplit(value)
+        host, port = url.hostname, url.port
+        if (url.scheme == "https" and host
+                and re.fullmatch(r"[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?", host)
+                and all(label and not label.startswith("-") and not label.endswith("-")
+                        and len(label) <= 63 for label in host.split("."))
+                and not (url.username or url.password or url.path or url.query or url.fragment)):
+            canonical = "https://" + host + (f":{port}" if port not in (None, 443) else "")
+            if value == canonical or (port == 443 and value == canonical + ":443"):
+                return canonical
+    except ValueError:
+        pass
+    raise RuntimeError("An explicit canonical HTTPS origin is required")
+
+
+def required_value(source, name):
+    value = source.get(name, "")
+    if not value or len(value) > 16384 or any(c in value for c in ("\0", "\r", "\n")):
+        raise RuntimeError("Configure the isolated hosted setting: " + name)
+    return value
+
+
+def hosted_gemini_profiles(args, source):
+    """Explicit owner-provisioned hosted execution; never a local fallback."""
+    flags = ("THINKFRAME_GEMINI_CHAT_ENABLED", "PYTHON_GEMINI_BYOK_ENABLED",
+             "PYTHON_GEMINI_LIVE_EXECUTION_ENABLED", "PYTHON_VAULT_RUNTIME_ENABLED")
+    if any(source.get(name) != "true" for name in flags):
+        raise RuntimeError("Hosted Gemini requires all four existing explicit execution switches")
+    if source.get("PYTHON_OFFLINE_EXECUTION_ENABLED") == "true":
+        raise RuntimeError("Hosted Gemini and disposable execution must remain separate")
+    origin = https_origin(required_value(source, "SUPABASE_URL"))
+    worker_origin = https_origin(required_value(source, "THINKFRAME_GEMINI_WORKER_SUPABASE_URL"))
+    if worker_origin != origin:
+        raise RuntimeError("Hosted worker and caller core must use the same Supabase origin")
+    public = public_key(required_value(source, "SUPABASE_PUBLIC_KEY"))
+    service = service_key(required_value(source, "THINKFRAME_GEMINI_WORKER_SERVICE_ROLE_KEY"))
+    model = required_value(source, "AI_GEMINI_MODEL_ID")
+    if not re.fullmatch(r"models/[A-Za-z0-9._-]{1,193}", model):
+        raise RuntimeError("Configure the existing authorized Gemini model")
+    scope = {}
+    for name in ("AI_GEMINI_LIVE_USER_ID", "AI_GEMINI_LIVE_WORKSPACE_ID",
+                 "AI_GEMINI_LIVE_ACCOUNT_ID", "AI_GEMINI_LIVE_CREDENTIAL_ID"):
+        try:
+            value = UUID(required_value(source, name))
+            if value.int == 0:
+                raise ValueError
+            scope[name] = str(value)
+        except ValueError:
+            raise RuntimeError("Configure the existing authorized Gemini scope: " + name) from None
+    profile = Path(required_value(source, "THINKFRAME_GEMINI_TOKEN_PROFILE_FILE")).expanduser().resolve()
+    if not profile.is_file():
+        raise RuntimeError("Supply the operator-owned Gemini token evidence file")
+    web_origin = https_origin(source.get("PYTHON_WEB_ORIGIN") or f"https://127.0.0.1:{args.web_port}")
+    endpoint = urlsplit(web_origin)
+    if endpoint.hostname not in ("127.0.0.1", "localhost") or endpoint.port != args.web_port:
+        raise RuntimeError("Hosted launcher web must use the selected loopback HTTPS port")
+    path = source.get("PYTHON_WEB_SESSION_DB")
+    shared = source.get("PYTHON_WEB_SESSION_SHARED_DB")
+    key = required_value(source, "PYTHON_WEB_SESSION_KEY")
+    if bool(path) == bool(shared) or not re.fullmatch(r"[0-9a-fA-F]{64}", key):
+        raise RuntimeError("Configure one private encrypted session database and its 256-bit key")
+    if args.web_workers > 1 and not shared:
+        raise RuntimeError("Multiple web workers require the existing shared session store")
+    session_path = Path(shared or path).expanduser()
+    if not session_path.is_absolute():
+        raise RuntimeError("Session storage must be an absolute private path")
+    session_name = "PYTHON_WEB_SESSION_SHARED_DB" if shared else "PYTHON_WEB_SESSION_DB"
+    base = base_environment(source)
+    common = base | {"SUPABASE_URL": origin, "SUPABASE_PUBLIC_KEY": public}
+    common.update({name: "true" for name in READ_FLAGS})
+    common.update({name: "false" for name in WRITE_FLAGS + DISABLED_FLAGS})
+    common.update(PYTHON_GEMINI_BYOK_ENABLED="true", THINKFRAME_GEMINI_CHAT_ENABLED="true",
+                  PYTHON_SEMANTIC_KNOWLEDGE_ENABLED="false", PYTHON_WEB_INVITATIONS_ENABLED="false",
+                  PYTHON_INVITATIONS_ENABLED="false", THINKFRAME_LOCAL_INFERENCE_ENABLED="false",
+                  THINKFRAME_LOCAL_DURABLE_ENABLED="false", THINKFRAME_WORKFLOWS_ENABLED="false",
+                  THINKFRAME_APPROVALS_ENABLED="false")
+    core = common | {"AI_GEMINI_MODEL_ID": model,
+                     "AI_GEMINI_LIVE_USER_ID": scope["AI_GEMINI_LIVE_USER_ID"],
+                     "AI_GEMINI_LIVE_WORKSPACE_ID": scope["AI_GEMINI_LIVE_WORKSPACE_ID"]}
+    if args.gemini_connection:
+        core["AI_GEMINI_BYOK_DSN"] = required_value(source, "AI_GEMINI_BYOK_DSN")
+    web = common | {
+        "PYTHON_WEB_HTTPS_ENABLED": "true",
+        "PYTHON_WEB_ORIGIN": web_origin,
+        "PYTHON_WEB_CORE_URL": f"http://127.0.0.1:{args.core_port}",
+        session_name: str(session_path),
+        "PYTHON_WEB_SESSION_KEY": key,
+    }
+    worker = base | {name: "true" for name in flags}
+    worker.update(scope)
+    worker.update(
+        PYTHON_OFFLINE_EXECUTION_ENABLED="false",
+        THINKFRAME_GEMINI_WORKER_SUPABASE_URL=worker_origin,
+        THINKFRAME_GEMINI_WORKER_SERVICE_ROLE_KEY=service,
+        AI_RUNTIME_BROKER_DSN=required_value(source, "AI_RUNTIME_BROKER_DSN"),
+        AI_GEMINI_MODEL_ID=model,
+        THINKFRAME_GEMINI_TOKEN_PROFILE_FILE=str(profile),
+    )
+    return {"core": core, "web": web, "gemini-worker": worker}
+
+
 def profiles(args, source=None):
     source = dict(os.environ if source is None else source)
+    if getattr(args, "hosted_gemini", False):
+        return hosted_gemini_profiles(args, source)
     base = base_environment(source)
     web_origin = f"http://127.0.0.1:{args.web_port}"
     core_origin = f"http://127.0.0.1:{args.core_port}"

@@ -624,3 +624,47 @@ path remains the context-assisted execution path.
 
 Implementation only; no tests, build, CI inspection, migration
 application, provider calls, hosted operations, merge or deployment.
+
+## Explicit hosted Gemini native runtime
+
+The default local launcher remains unchanged and never enables hosted
+execution. A separately operator-provisioned profile uses the same
+Python launcher and supervises the private FastAPI core, the direct-TLS
+Python web and the existing isolated Gemini queue worker.
+
+To select that profile after the existing hosted prerequisites and
+owner approval are in place, run:
+
+```sh
+python scripts/start_thinkframe.py --hosted-gemini --tls-cert /private/web-cert.pem --tls-key /private/web-key.pem --tls-ca /private/ca.pem
+```
+
+This is an explicit execution command: once running, the worker can
+claim eligible queued Gemini jobs. It is not a provisioning command.
+The owner must provide all four existing switches
+(`THINKFRAME_GEMINI_CHAT_ENABLED`, `PYTHON_GEMINI_BYOK_ENABLED`,
+`PYTHON_GEMINI_LIVE_EXECUTION_ENABLED`, `PYTHON_VAULT_RUNTIME_ENABLED`),
+matching HTTPS caller and worker Supabase origins, public Auth key,
+worker service-role credential, dedicated runtime broker DSN, exact
+authorized user/workspace/account/credential IDs, model ID and approved
+token profile file. These settings do not replace the database's
+authorization, free-only evidence and independent cost receipt gates.
+
+The listener is loopback only. Its HTTPS origin must match the provided
+certificate and the Auth redirect configuration. The launcher verifies
+its TLS connection with the supplied CA, never disables certificate
+verification, and requires an absolute private encrypted session
+database and its existing 256-bit key. Optional `--web-workers 2` uses
+the existing same-host shared session store, not a network filesystem.
+Only the core may receive the optional BYOK writer DSN when
+`--gemini-connection` is explicitly selected. The web receives only the
+caller Auth configuration and its own session key; the worker receives
+the privileged dispatch settings. The profile rejects local inference,
+semantic knowledge, workflows, maintenance and workspace-mutation
+options. The retained interactive client's existing independent
+configuration remains supported; the native hosted launcher deliberately
+uses direct-TLS Python web.
+
+This is implementation only. No hosted configuration was provisioned,
+no service was started and no inference, migration, validation, CI
+inspection, merge or deployment was performed.

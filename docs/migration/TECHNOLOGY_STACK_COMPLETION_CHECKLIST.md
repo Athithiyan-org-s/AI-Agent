@@ -360,3 +360,10 @@ agent execution in Python and both web clients. Three fixed stages,
 deterministic IDs, separate consent and receipt-gated dependency
 release. No new database grants or automatic hosted dispatch.
 No production verification or acceptance counts changed.
+
+S2-02/S2-05/S5-01/S5-07: explicit native hosted Gemini profile
+supervises the existing private Python core, direct-TLS web and
+receipt-gated queue worker using isolated allowlisted environments.
+Local runtime defaults remain unchanged; encrypted single-process
+or same-host shared sessions are supported. No hosted provisioning,
+runtime start, testing, validation or release acceptance performed.

@@ -93,7 +93,7 @@ def root_manifest(row):
         if expected != row.prompt:
             return None
         return data["task"], data["max_output"]
-    except (ValueError, TypeError, KeyError, HTTPException):
+    except (ValueError, TypeError, KeyError, RecursionError, HTTPException):
         return None
 
 

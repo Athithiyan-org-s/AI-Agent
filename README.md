@@ -169,3 +169,9 @@ The former root development command is retained as `pnpm dev:legacy`.
 The default cutover concerns local development, not hosted deployment.
 No services, tests, builds, manual CI checks, database mutations or
 provider requests were executed while implementing this change.
+
+The optional native hosted Gemini profile is documented in
+[the Python runtime guide](apps/core-api/README.md#explicit-hosted-gemini-native-runtime).
+It is separate from the default local Python runtime, requires the
+existing owner-approved free-only configuration, and starts no hosted
+service unless explicitly selected by the operator.
