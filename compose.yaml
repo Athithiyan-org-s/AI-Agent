@@ -58,7 +58,69 @@ services:
     environment:
       THINKFRAME_GATEWAY_UPSTREAM: http://127.0.0.1:8000
       THINKFRAME_GATEWAY_LISTEN: 127.0.0.1:8080
+      THINKFRAME_GATEWAY_WRITES_ENABLED: ${THINKFRAME_GATEWAY_WRITES_ENABLED:-false}
+      THINKFRAME_GATEWAY_STREAMS_ENABLED: ${THINKFRAME_GATEWAY_STREAMS_ENABLED:-false}
     read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+
+  embeddings:
+    profiles: ["semantic"]
+    build:
+      context: ./apps/core-api
+      dockerfile: Dockerfile.semantic
+    network_mode: host
+    environment:
+      AI_EMBEDDING_MODEL_REVISION: ${AI_EMBEDDING_MODEL_REVISION:-}
+      AI_EMBEDDING_MODEL_DIR: /models/${AI_EMBEDDING_MODEL_REVISION:-unconfigured}
+    volumes:
+      - type: bind
+        source: ${AI_EMBEDDING_MODEL_DIR:-./.local-models/unconfigured}
+        target: /models/${AI_EMBEDDING_MODEL_REVISION:-unconfigured}
+        read_only: true
+        bind:
+          create_host_path: false
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+  knowledge-worker:
+    profiles: ["semantic"]
+    build:
+      context: ./apps/core-api
+      dockerfile: Dockerfile
+    command: ["python", "-m", "semantic_worker"]
+    network_mode: host
+    depends_on: [embeddings, core]
+    environment:
+      PYTHON_SEMANTIC_KNOWLEDGE_ENABLED: "true"
+      PYTHON_OFFLINE_EXECUTION_ENABLED: "false"
+      AI_EMBEDDING_MODEL_REVISION: ${AI_EMBEDDING_MODEL_REVISION:-}
+      THINKFRAME_KNOWLEDGE_WORKER_SUPABASE_URL: ${THINKFRAME_KNOWLEDGE_WORKER_SUPABASE_URL:-}
+      THINKFRAME_KNOWLEDGE_WORKER_SERVICE_ROLE_KEY: ${THINKFRAME_KNOWLEDGE_WORKER_SERVICE_ROLE_KEY:-}
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+  maintenance:
+    profiles: ["maintenance"]
+    build:
+      context: ./apps/core-api
+      dockerfile: Dockerfile.maintenance
+    command: ["python", "-m", "uvicorn", "maintenance_api:app", "--host", "127.0.0.1", "--port", "8020", "--no-access-log", "--no-proxy-headers"]
+    network_mode: host
+    environment:
+      PYTHON_MAINTENANCE_SUPABASE_URL: ${PYTHON_MAINTENANCE_SUPABASE_URL:-}
+      PYTHON_MAINTENANCE_SERVICE_ROLE_KEY: ${PYTHON_MAINTENANCE_SERVICE_ROLE_KEY:-}
+      PYTHON_AVATAR_CLEANUP_ENABLED: "false"
+      PYTHON_AI_RECOVERY_ENABLED: "false"
+      PYTHON_DURABLE_REAPER_ENABLED: "false"
+      PYTHON_CATALOG_MAINTENANCE_ENABLED: "false"
+    read_only: true
+    tmpfs: ["/tmp"]
     cap_drop: ["ALL"]
     security_opt: ["no-new-privileges:true"]
     restart: "no"

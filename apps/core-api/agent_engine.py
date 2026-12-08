@@ -40,7 +40,8 @@ async def run_plan(plan: Plan, budget: EngineBudget, gateway: TextGateway, *,
                    allowed_actions: frozenset[str],
                    build_request: Callable[[Task, Mapping[str, str]], ExecutionRequest],
                    reauthorize: Callable[[], Awaitable[None]],
-                   record: Callable[[Task, int, str, int, int], Awaitable[None]]) -> EngineResult:
+                   record: Callable[[Task, int, str, int, int], Awaitable[None]],
+                   initial_units: int = 0, planner_request: ExecutionRequest | None = None) -> EngineResult:
     """Executor, not an authorization grant. Each step uses the governed gateway.
 
     Durable callers must reauthorize from the current lease/identity before every
@@ -54,9 +55,12 @@ async def run_plan(plan: Plan, budget: EngineBudget, gateway: TextGateway, *,
         raise JobFailure("INVALID_AGENT_PLAN")
     outputs: dict[str, str] = {}
     last = ""
-    total = 0
-    binding = None
-    seen_requests = set()
+    if type(initial_units) is not int or not 0 <= initial_units < budget.unit_limit:
+        raise JobFailure("AGENT_BUDGET_EXHAUSTED")
+    total = initial_units
+    binding = ((planner_request.workspace_id, planner_request.user_id, planner_request.model, planner_request.credential)
+               if planner_request is not None else None)
+    seen_requests = {planner_request.request_id} if planner_request is not None else set()
     try:
         async with asyncio.timeout(budget.timeout_seconds):
             while len(outputs) < len(plan.tasks):
@@ -111,3 +115,44 @@ def parse_model_plan(text: str, *, step_limit: int, allowed_actions: frozenset[s
     except (ValueError, TypeError, RecursionError):
         raise JobFailure("INVALID_AGENT_PLAN") from None
     return plan
+
+
+async def run_model_planned_agent(
+    planner_request: ExecutionRequest, budget: EngineBudget, gateway: TextGateway, *,
+    allowed_actions: frozenset[str],
+    build_request: Callable[[Task, Mapping[str, str]], ExecutionRequest],
+    reauthorize: Callable[[], Awaitable[None]],
+    record_plan: Callable[[Plan, int], Awaitable[None]],
+    record: Callable[[Task, int, str, int, int], Awaitable[None]],
+) -> EngineResult:
+    """Model-proposed planning with a mandatory durable plan-record callback.
+
+    A planner request counts against the total step and byte budgets.
+    The request is server-built, not a model-selected provider or credential.
+    Callers must supply a gateway enforcing provider token and cost policy.
+    Only after fencing the plan can its allowlisted text steps run.
+    """
+    if budget.step_limit < 2:
+        raise JobFailure("AGENT_BUDGET_EXHAUSTED")
+    planner_request = ExecutionRequest.model_validate(planner_request.model_dump())
+    input_units = sum(len(m.content.encode("utf-8")) for m in planner_request.messages)
+    planner_bound = min(16384, budget.output_bytes_per_step)
+    if input_units + planner_bound + budget.output_bytes_per_step >= budget.unit_limit:
+        raise JobFailure("AGENT_BUDGET_EXHAUSTED")
+    try:
+        async with asyncio.timeout(budget.timeout_seconds):
+            await reauthorize()
+            response = await gateway.execute(planner_request)
+            output_units = len(response.text.encode("utf-8"))
+            if not 1 <= output_units <= planner_bound or response.finish.reason != "stop":
+                raise JobFailure("INVALID_AGENT_PLAN")
+            plan = parse_model_plan(response.text, step_limit=budget.step_limit-1, allowed_actions=allowed_actions)
+            used = input_units + output_units
+            await reauthorize()
+            await record_plan(plan, used)
+            return await run_plan(plan, EngineBudget(budget.step_limit-1, budget.unit_limit,
+                budget.timeout_seconds, budget.output_bytes_per_step), gateway,
+                allowed_actions=allowed_actions, build_request=build_request,
+                reauthorize=reauthorize, record=record, initial_units=used, planner_request=planner_request)
+    except TimeoutError:
+        raise JobFailure("AGENT_DEADLINE_EXCEEDED") from None
