@@ -22,7 +22,7 @@ from web_auth import (CSRF_COOKIE, FLOW_COOKIE, FLOW_SECONDS, SESSION_COOKIE,
                       random_id, set_cookie, valid_id, web_origin)
 
 LINKS = (("/app", "Dashboard"), ("/app/chat", "Chat"), ("/app/models", "Models"),
-         ("/app/compare", "Compare"), ("/app/agents", "Agents"), ("/app/knowledge", "Knowledge"),
+         ("/app/compare", "Compare"), ("/app/agents", "Agents"), ("/app/knowledge", "Knowledge"), ("/app/workflows", "Workflows"), ("/app/local-ai", "Local AI"),
          ("/app/workspaces", "Workspaces"), ("/app/activity", "Activity"), ("/app/usage", "Usage"),
          ("/app/profile", "Profile"), ("/app/ai-settings", "AI settings"),
          ("/app/account-settings", "Account settings"), ("/app/help", "Help"))
@@ -119,7 +119,7 @@ def session_response(request: Request, auth: Auth, identifier: str, path: str) -
 async def core(transport, session, method: str, path: str, body=None, *, array=False) -> dict | list:
     origin = local_origin(os.getenv("PYTHON_WEB_CORE_URL", "http://127.0.0.1:8000"))
     try:
-        async with httpx.AsyncClient(base_url=origin, transport=transport, follow_redirects=False, timeout=12, trust_env=False) as client:
+        async with httpx.AsyncClient(base_url=origin, transport=transport, follow_redirects=False, timeout=75 if path == '/v1/local/chat' else 12, trust_env=False) as client:
             async with client.stream(method, path, headers={"Authorization": "Bearer " + session.access}, json=body) as response:
                 if response.status_code in (400, 401, 403, 404, 409, 429):
                     raise HTTPException(response.status_code, "Core request rejected")

@@ -4,6 +4,10 @@ services:
   core:
     environment:
       THINKFRAME_WORKFLOWS_ENABLED: ${THINKFRAME_WORKFLOWS_ENABLED:-false}
+  web:
+    environment:
+      THINKFRAME_WORKFLOWS_ENABLED: ${THINKFRAME_WORKFLOWS_ENABLED:-false}
+      THINKFRAME_RUST_TOOLS_ENABLED: ${THINKFRAME_RUST_TOOLS_ENABLED:-false}
   workflow-worker:
     profiles: ["workflows"]
     build:

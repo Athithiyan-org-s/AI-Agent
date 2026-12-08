@@ -281,3 +281,5 @@ configuration are preserved. Implementation only; no verification counts
 change, no tests/checks/hosted operations performed.
 
 - S5-03/S5-05/S5-06: caller-owned semantic reindex and durable pure Rust tool DAG execution, cancellation, bounded replay and isolated worker packaging. Implementation only; acceptance boxes unchanged.
+
+- S5-03/S5-06/S6-04: Python web controls for semantic reindex, pure workflow composition/history/cancellation and explicit local inference. No verified acceptance change.
