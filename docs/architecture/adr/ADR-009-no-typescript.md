@@ -146,3 +146,21 @@ must remain disabled in the loopback preview. No invitation emails are sent.
 real disposable storage/invitation acceptance, hosted email, production
 sessions, full UI and streaming parity, and zero-TypeScript cutover remain
 outstanding. No TypeScript files are removed by this checkpoint.
+
+## Sixth implementation checkpoint (2026-12-08)
+
+All five PR workflows passed at `731746b9f71534b3e6fbe96fac2d37ba1265936c`. The next
+candidate implements optional encrypted, single-process SQLite session
+and PKCE persistence, atomic snapshots, exclusive writer ownership and
+fail-closed refresh rotation. It preserves the loopback-only trust
+boundary. Native browser SSE snapshots support Chat/Compare and agent
+run updates, bounded reconnection and online identity/workspace
+reauthorization. The new Python launcher starts the web and private core
+with readiness checks; its landing-only startup/shutdown passed locally.
+A separate Python Playwright browser check is wired into Python CI.
+Thirty-two isolated HTTP tests passed locally; local Chromium navigation
+was blocked by administrator policy, and exact-head CI is pending.
+No production HTTPS, multi-worker sessions, live inference, hosted
+changes, merge, or TypeScript deletion is claimed. Existing application
+and shared TypeScript packages are preserved until their replacements
+have verified parity.

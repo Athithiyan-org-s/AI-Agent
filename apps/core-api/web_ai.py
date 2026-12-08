@@ -14,6 +14,8 @@ from uuid import UUID, uuid4
 
 from fastapi import HTTPException, Request
 
+from web_stream import RunStreams, panel
+
 MODELS = ("fixture/alpha", "fixture/beta", "fixture/slow")
 TERMINAL = {"succeeded", "failed", "cancelled", "reconciliation_required"}
 STATES = TERMINAL | {"queued", "running"}
@@ -139,6 +141,8 @@ def gemini_status(value):
 
 
 def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_value, read_form, redirect):
+    streams = RunStreams()
+
     async def access(request, workspace_id, *, admin=False):
         session = await auth.current(request)
         row = (await visible(session)).get(workspace_id)
@@ -283,6 +287,7 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
         if run.get('error_code'):
             content += '<p role="alert">' + e(run['error_code']) + '</p>'
         if run['state'] not in TERMINAL:
+            content += panel(path)
             content += '<p>' + link(path, 'Refresh durable result') + '</p>' + action(request, path + '/cancel', confirm('Cancel this run'), 'Cancel run')
             if run['kind'] == 'comparison':
                 for model in run.get('models', []):
@@ -296,6 +301,24 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
         else:
             content += link(workspace_path(workspace, 'compare'), 'Back to comparisons')
         return ui(request, 'Run details', content, row=row)
+
+    @app.get('/app/workspaces/{workspace_id}/runs/{run_id}/events')
+    async def offline_events(request: Request, workspace_id: UUID, run_id: UUID):
+        async def load():
+            require_offline()
+            session, _ = await access(request, workspace_id)
+            return await run_data(session, str(workspace_id), str(run_id))
+
+        return await streams.response(request, load)
+
+    @app.get('/app/workspaces/{workspace_id}/agent-runs/{run_id}/events')
+    async def agent_events(request: Request, workspace_id: UUID, run_id: UUID):
+        async def load():
+            require_offline()
+            session, _ = await access(request, workspace_id)
+            return bound(await command(session, '/v1/agents', str(workspace_id), 'read', id=str(run_id)), str(workspace_id), str(run_id))
+
+        return await streams.response(request, load, agent=True)
 
     @app.post('/app/workspaces/{workspace_id}/runs/{run_id}/cancel')
     async def cancel_run(request: Request, workspace_id: UUID, run_id: UUID):
@@ -420,6 +443,7 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
             content += '<p role="alert">' + e(run['error_code']) + '</p>'
         path = workspace_path(workspace, 'agent-runs/' + identifier)
         if run['state'] not in TERMINAL:
+            content += panel(path)
             content += link(path, 'Refresh durable result') + action(request, path + '/cancel', confirm('Cancel this agent run'), 'Cancel run')
         content += '<p>' + link(workspace_path(workspace, 'agents/' + uid(run.get('agent_id'), upstream=True)), 'Back to agent') + '</p>'
         return ui(request, 'Agent run', content, row=row)
@@ -674,7 +698,7 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
         session = await auth.current(request)
         memberships = await visible(session)
         if session.active_workspace not in memberships:
-            session.active_workspace = next(iter(memberships), None)
+            auth.select_workspace(session, next(iter(memberships), None))
         if session.active_workspace is None:
             return ui(request, FEATURES[module], '<p>No accessible workspace.</p>' + link('/app/workspaces', 'Manage workspaces'))
         return redirect(workspace_path(session.active_workspace, module))

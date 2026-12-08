@@ -17,7 +17,7 @@ the pinned requirements:
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements-web.txt
 ```
 
 In the first terminal:
@@ -114,7 +114,8 @@ script now checks selection plus settings/team reads. Fresh pinned CI
 and real browser visual parity remain unverified for the new checkpoint.
 No hosted account, email, or database was accessed.
 
-Session storage is bounded in-process memory; restart signs users out.
+By default session storage is bounded in-process memory. Optional encrypted
+restart persistence is described below.
 This preview intentionally accepts only explicit loopback HTTP origins.
 Cookies are HttpOnly and SameSite=Lax, but the preview is not an HTTPS
 production session design. PKCE requires the originating browser and
@@ -123,7 +124,7 @@ confirmation/recovery/resend behavior require separate acceptance.
 
 Remaining: real invitation email and hosted acceptance, avatar lifecycle
 acceptance with real disposable storage, full team, settings and AI UI
-parity, browser-native streaming/reconnection, full
+parity, full browser parity and production streaming acceptance, full
 organization activity/usage pagination, durable production sessions,
 tooling replacement and TypeScript removal. The legacy web
 remains available and is not removed or silently used by the preview.
@@ -141,8 +142,7 @@ The new Python web AI route module passed 19 isolated HTTP test functions
 (including the existing 12). The code and tests were compiled locally under
 Python 3.13.5 with FastAPI 0.128.2, HTTPX 0.28.1, and pytest 9.0.2; source
 blob hashes match the local files. Fresh pinned CI and real disposable
-integration still need verification. The Python UI supports explicit
-refresh of durable run results, not automatic browser streaming yet.
+integration still need verification. At that checkpoint the Python UI supported explicit refresh only.
 No hosted data or provider call was made. No TypeScript sources removed.
 
 ## Account checkpoint
@@ -152,3 +152,69 @@ theme controls, scoped invitation creation and rotation, token acceptance,
 revocation, and avatar lifecycle, uncertain outcomes and conflict handling.
 The tests use synthetic transports, not hosted data. This remains a loopback
 candidate; live email, storage acceptance and durable sessions are outstanding.
+
+## Python launcher and optional persistent sessions
+
+Run from the repository root after installing the Python web requirements
+into your existing apps/core-api virtual environment:
+
+```powershell
+.\apps\core-api\.venv\Scripts\python.exe -m pip install -r apps/core-api/requirements-web.txt
+.\apps\core-api\.venv\Scripts\python.exe scripts/start_thinkframe.py --landing-only
+```
+
+The landing-only mode needs no Supabase service. For the authenticated local
+candidate, first start disposable local Supabase and set the local public
+key and URL as shown earlier, then run:
+
+```powershell
+.\apps\core-api\.venv\Scripts\python.exe scripts/start_thinkframe.py
+```
+
+This starts the private core on 8000 and the independent web on 8010, with
+readiness checks and supervised child shutdown. Explicitly use
+`--enable-workspace-writes` only with disposable local data. The launcher
+keeps hosted inference, legacy catalog, synthetic execution and manual
+invitations disabled. Auth/account operations remain caller-scoped local
+operations. Existing direct development commands retain their feature flags.
+No Node project process or TypeScript compilation is needed for this path.
+
+Optional session persistence uses AES-256-GCM and an atomic SQLite snapshot.
+Configure BOTH `PYTHON_WEB_SESSION_DB` (absolute file path in a private
+directory outside the repository) and `PYTHON_WEB_SESSION_KEY` (32 random
+bytes encoded as 64 hexadecimal characters, supplied from your secret
+store). Never put the key in Git, a command-line argument, or logs. Keep
+the private directory mode 0700 on POSIX; on Windows restrict its NTFS
+ACL to the service account. Never use a shared or network filesystem.
+Keep the key across restarts. A second writer, bad key, or corrupt
+snapshot prevents startup. Without both settings, persistence is off
+(or startup fails if only one is configured).
+
+The encrypted snapshot includes session/refresh credentials, workspace
+selection and one-time PKCE flow state. Browser cookies remain opaque.
+Identity and workspace authorization are still verified online. Refresh
+failures with uncertain token rotation invalidate the local session.
+Logout removes the persisted session. Do not restore old snapshots;
+after a storage failure, invalidate old sessions and use a fresh store.
+This is a single-process loopback implementation, not an HTTPS production
+or horizontally scaled session service.
+
+Native browser EventSource updates read bounded durable snapshots through
+fixed workspace/run endpoints. Every subsequent poll rechecks identity
+and membership. On disconnect the client reconnects to current state,
+not a mutation. Refresh remains available without JavaScript. This uses
+the existing disposable-only offline guard and does not enable live AI.
+
+## Session and streaming checkpoint
+
+All five PR workflows passed on the preceding account checkpoint
+`731746b9f71534b3e6fbe96fac2d37ba1265936c`. The new changes passed 32 isolated HTTP tests, including
+restart/refresh/logout, wrong-key/tamper rejection, PKCE single use,
+streaming and revocation. The landing-only launcher and child shutdown
+passed a live loopback HTTP smoke. The local Chromium browser acceptance
+attempt was blocked by the environment policy (ERR_BLOCKED_BY_ADMINISTRATOR);
+a dedicated Python Playwright browser CI job is added and must pass.
+Local package versions differ from the pinned candidate. Fresh CI,
+real storage/email acceptance, production HTTPS/distributed session
+coordination, remaining UI/contract parity, and TypeScript elimination
+remain outstanding.

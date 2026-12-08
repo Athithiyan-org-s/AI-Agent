@@ -3,16 +3,17 @@
 import hmac
 import json
 import os
+from contextlib import asynccontextmanager
 from html import escape
 from urllib.parse import parse_qs, urlencode, urlsplit
 from uuid import UUID
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from public_web import HEADERS, app as landing_app
+from public_web import ASSETS, HEADERS, app as landing_app
 from web_ai import install_ai_routes
 from web_account import (INVITE_COOKIE, THEME_COOKIE, install_account_routes,
                          own_avatar, profile_preferences, theme_css)
@@ -25,7 +26,7 @@ LINKS = (("/app", "Dashboard"), ("/app/chat", "Chat"), ("/app/models", "Models")
          ("/app/workspaces", "Workspaces"), ("/app/activity", "Activity"), ("/app/usage", "Usage"),
          ("/app/profile", "Profile"), ("/app/ai-settings", "AI settings"),
          ("/app/account-settings", "Account settings"), ("/app/help", "Help"))
-WEB_HEADERS = {**HEADERS, "Content-Security-Policy": HEADERS["Content-Security-Policy"].replace("form-action 'none'", "form-action 'self'")}
+WEB_HEADERS = {**HEADERS, "Content-Security-Policy": HEADERS["Content-Security-Policy"].replace("form-action 'none'", "form-action 'self'; script-src 'self'; connect-src 'self'")}
 
 
 def continuation(value: str | None) -> str:
@@ -54,7 +55,8 @@ def page(title: str, content: str, *, csrf: str | None = None, private=False, st
     if private:
         nav = '<nav aria-label="Application navigation">' + " ".join(f'<a class="button secondary" href="{path}">{label}</a>' for path, label in LINKS) + '</nav>'
         nav += form("/auth/signout", csrf or "", "", "Sign out")
-    response = HTMLResponse(f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)} | ThinkFrame</title><link rel="icon" href="/brand/thinkframe.svg"><link rel="stylesheet" href="/assets/thinkframe-landing.css"><link rel="stylesheet" href="/assets/python-web.css"></head><body><div class="frame"><header><a class="brand" href="/" aria-label="ThinkFrame home"><img src="/brand/thinkframe.svg" width="36" height="36" alt="">ThinkFrame</a>{nav}</header><main class="web-main"><h1>{escape(title)}</h1>{content}</main><footer>Python local preview</footer></div></body></html>''', status_code=status, headers=WEB_HEADERS)
+    script = '<script defer src="/assets/run-stream.js"></script>' if "data-run-stream=" in content and private else ""
+    response = HTMLResponse(f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)} | ThinkFrame</title><link rel="icon" href="/brand/thinkframe.svg"><link rel="stylesheet" href="/assets/thinkframe-landing.css"><link rel="stylesheet" href="/assets/python-web.css">{script}</head><body><div class="frame"><header><a class="brand" href="/" aria-label="ThinkFrame home"><img src="/brand/thinkframe.svg" width="36" height="36" alt="">ThinkFrame</a>{nav}</header><main class="web-main"><h1>{escape(title)}</h1>{content}</main><footer>Python local preview</footer></div></body></html>''', status_code=status, headers=WEB_HEADERS)
     if csrf:
         set_cookie(response, CSRF_COOKIE, csrf, SESSION_SECONDS)
     return response
@@ -102,7 +104,7 @@ def redirect(path: str, status=303) -> RedirectResponse:
 
 
 def session_response(request: Request, auth: Auth, identifier: str, path: str) -> RedirectResponse:
-    auth.sessions.pop(request.cookies.get(SESSION_COOKIE, ""), None)
+    auth.drop_session(request.cookies.get(SESSION_COOKIE, ""))
     response = redirect(path)
     set_cookie(response, SESSION_COOKIE, identifier, SESSION_SECONDS)
     set_cookie(response, CSRF_COOKIE, random_id(), SESSION_SECONDS)
@@ -184,9 +186,18 @@ def submitted_uuid(value: str) -> UUID:
 
 
 def create_app(auth_transport=None, core_transport=None) -> FastAPI:
-    app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
     auth = Auth(auth_transport)
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        auth.open_store()
+        try:
+            yield
+        finally:
+            auth.close_store()
+
+    app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None, lifespan=lifespan)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
     app.state.auth = auth
 
     async def visible(session):
@@ -252,6 +263,10 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
     async def health():
         return {"status": "ok", "service": "python-web-preview"}
 
+    @app.get("/assets/run-stream.js")
+    async def run_stream_script():
+        return FileResponse(ASSETS / "run-stream.js", media_type="text/javascript")
+
     @app.get("/assets/python-web.css")
     async def web_css(request: Request):
         return Response(".web-main{text-align:left;max-width:52rem;justify-content:flex-start}.web-main h1{font-size:2rem}.web-form{display:grid;gap:.8rem;max-width:30rem;margin:1rem 0}.web-form label{display:grid;gap:.3rem}.web-form input,.web-form select,.web-form textarea{font:inherit;padding:.65rem;background:var(--surface);color:var(--fg);border:1px solid var(--border);border-radius:.5rem}.web-form button{font:inherit;cursor:pointer}.web-main a{text-decoration:underline}.web-main li{margin:.5rem 0;overflow-wrap:anywhere}.web-main pre{white-space:pre-wrap;overflow-wrap:anywhere}" + theme_css(request.cookies.get(THEME_COOKIE)), media_type="text/css")
@@ -288,10 +303,10 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
             data = await auth.call("POST", "/signup", params={"redirect_to": web_origin() + "/auth/callback"}, body={"email": email, "password": secret, "data": {"display_name": name}, **challenge})
             if data.get("access_token"):
                 session = await auth.start(data)
-                auth.flows.pop(identifier, None)
+                auth.drop_flow(identifier)
                 return session_response(request, auth, session, "/invite/accept" if request.cookies.get(INVITE_COOKIE) and os.getenv("PYTHON_WEB_INVITATIONS_ENABLED") == "true" else "/app")
         except HTTPException:
-            auth.flows.pop(identifier, None)
+            auth.drop_flow(identifier)
             raise
         response = page("Check your email", "<p>Check your inbox for a verification link. Open it in this browser.</p>")
         set_cookie(response, FLOW_COOKIE, identifier, FLOW_SECONDS)
@@ -311,7 +326,7 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
             await auth.call("POST", "/recover", params={"redirect_to": web_origin() + "/auth/callback"}, body={"email": email, **challenge})
         except HTTPException as exc:
             if exc.status_code != 401:
-                auth.flows.pop(identifier, None)
+                auth.drop_flow(identifier)
                 raise
         response = page("Check your email", "<p>If the account exists, a recovery email has been requested. Open the link in this browser.</p>")
         set_cookie(response, FLOW_COOKIE, identifier, FLOW_SECONDS)
@@ -334,7 +349,7 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
         values = await fields(request)
         session = await auth.current(request, recovery=True)
         await auth.call("PUT", "/user", bearer=session.access, body={"password": password(values, new=True)})
-        auth.sessions.pop(request.cookies.get(SESSION_COOKIE, ""), None)
+        auth.drop_session(request.cookies.get(SESSION_COOKIE, ""))
         response = page("Password updated", '<p>Sign in with your new password.</p><a href="/login">Sign in</a>')
         clear_cookie(response, SESSION_COOKIE)
         return response
@@ -342,7 +357,7 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
     @app.post("/auth/signout")
     async def signout(request: Request):
         await fields(request)
-        session = auth.sessions.pop(request.cookies.get(SESSION_COOKIE, ""), None)
+        session = auth.drop_session(request.cookies.get(SESSION_COOKIE, ""))
         response = redirect("/login")
         if session:
             try:
@@ -359,7 +374,7 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
         rows = await visible(session)
         previous = session.active_workspace
         selected = previous if previous in rows else next(iter(rows), None)
-        session.active_workspace = selected
+        auth.select_workspace(session, selected)
         query = "?" + urlencode({"workspace_id": str(selected)}) if selected else ""
         data = await core(core_transport, session, "GET", "/v1/dashboard/summary" + query)
         workspace = data.get("workspace")
@@ -386,7 +401,7 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
         session = await auth.current(request)
         selected = submitted_uuid(values.get("workspace_id", ""))
         await scoped(session, selected)
-        session.active_workspace = selected
+        auth.select_workspace(session, selected)
         return redirect("/app")
 
     @app.get("/app/profile")

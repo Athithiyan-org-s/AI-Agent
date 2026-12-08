@@ -1,0 +1,57 @@
+/* Native browser updates: no build step, credentials, HTML injection or mutation. */
+(() => {
+  const terminal = new Set(['succeeded', 'failed', 'cancelled', 'reconciliation_required']);
+  const allowed = new Set(['queued', 'running', ...terminal]);
+  for (const panel of document.querySelectorAll('[data-run-stream]')) {
+    const status = panel.querySelector('[data-run-status]');
+    const output = panel.querySelector('[data-run-output]');
+    const path = panel.dataset.runStream;
+    if (!status || !output || !/^\/app\/workspaces\/[0-9a-f-]{36}\/(?:runs|agent-runs)\/[0-9a-f-]{36}\/events$/.test(path)) continue;
+    if (!window.EventSource) {
+      status.textContent = 'Live updates unavailable. Refresh the result.';
+      continue;
+    }
+    let connection;
+    let failures = 0;
+    let stopped = false;
+    let timer;
+    const stop = (message) => {
+      stopped = true;
+      clearTimeout(timer);
+      if (connection) connection.close();
+      if (message) status.textContent = message;
+    };
+    const reconnect = () => {
+      if (connection) connection.close();
+      if (stopped) return;
+      if (++failures > 4) {
+        stop('Live updates interrupted. Refresh the complete result.');
+        return;
+      }
+      status.textContent = 'Reconnecting to durable run state...';
+      clearTimeout(timer);
+      timer = setTimeout(connect, Math.min(8000, 1000 * 2 ** (failures - 1)));
+    };
+    function connect() {
+      if (stopped) return;
+      connection = new EventSource(path);
+      connection.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (!allowed.has(data.state) || typeof data.output !== 'string' || data.output.length > 131072) throw new Error();
+          failures = 0;
+          status.textContent = 'State: ' + data.state;
+          output.textContent = data.output;
+          if (terminal.has(data.state)) stop('State: ' + data.state + '. Refresh to see complete result and actions.');
+        } catch {
+          stop('Live update rejected. Refresh the result.');
+        }
+      };
+      connection.addEventListener('reconnect', reconnect);
+      connection.addEventListener('unavailable', () => stop('Run updates unavailable. Refresh to check access.'));
+      connection.onerror = reconnect;
+    }
+    window.addEventListener('pagehide', () => stop(), { once: true });
+    connect();
+  }
+})();

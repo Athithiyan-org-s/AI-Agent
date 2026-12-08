@@ -47,3 +47,7 @@
 !public_web_assets/thinkframe.svg
 !web_ai.py
 !web_account.py
+!requirements-web.txt
+!web_session_store.py
+!web_stream.py
+!public_web_assets/run-stream.js

@@ -25,8 +25,13 @@ committed in `928c04d7c07581357c8ee60bdad68cae702d6efc`. The workspace checkpoin
 The AI web extension advances S2-01/S2-02/S2-04/S2-07 using fixed core
 contracts for synthetic Chat/Compare/Agent/Knowledge, legacy read-only
 Model Hub, Gemini credential status/save/disconnect, and scoped usage.
-Nineteen isolated HTTP tests passed; fresh pinned CI, durable sessions,
-streaming and actual UI parity are outstanding. The final acceptance
+Nineteen isolated HTTP tests passed at the AI UI checkpoint. The subsequent
+account checkpoint passed all five PR workflows. The next candidate adds
+optional encrypted restart persistence, native SSE run snapshots, a
+Python-only launcher and a Python browser CI job (S2-01/S2-02/S2-07).
+Thirty-two isolated HTTP tests passed and landing startup/shutdown worked.
+Local Chromium was blocked by policy; exact-head CI and production session,
+full browser, contract and tooling parity remain outstanding. The final acceptance
 requires zero tracked TypeScript files without language-statistics
 overrides. No checklist completion counts change.
 

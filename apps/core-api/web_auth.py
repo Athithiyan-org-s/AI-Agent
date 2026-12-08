@@ -1,10 +1,11 @@
-"""Single-process, loopback-only preview sessions; Supabase owns identity."""
+"""Single-process, loopback-only sessions with optional encrypted persistence."""
 
 import asyncio
 import base64
 import binascii
 import hashlib
 import json
+import math
 import os
 import secrets
 import time
@@ -15,6 +16,8 @@ from uuid import UUID
 import httpx
 from fastapi import HTTPException, Request
 from fastapi.responses import Response
+
+from web_session_store import SessionStore
 
 SESSION_COOKIE = "tf-preview-session"
 CSRF_COOKIE = "tf-preview-csrf"
@@ -98,12 +101,95 @@ class Auth:
         self.transport = transport
         self.sessions: dict[str, Session] = {}
         self.flows: dict[str, Flow] = {}
+        self.store: SessionStore | None = None
 
-    @staticmethod
-    def prune(records: dict) -> None:
-        now = time.monotonic()
-        for key in [key for key, row in records.items() if row.expires <= now]:
+    def open_store(self) -> None:
+        path, key = os.getenv("PYTHON_WEB_SESSION_DB"), os.getenv("PYTHON_WEB_SESSION_KEY")
+        if not path and not key:
+            return
+        if not path or not key:
+            raise RuntimeError("Both session database and key must be configured")
+        try:
+            self.store = SessionStore(path, key, web_origin() + "|" + local_origin(os.getenv("SUPABASE_URL", "")))
+            saved = self.store.load()
+            for name in ("sessions", "flows"):
+                if not isinstance(saved[name], dict) or len(saved[name]) > MAX_SESSIONS:
+                    raise ValueError("Invalid session snapshot")
+                for identifier, row in saved[name].items():
+                    if not valid_id(identifier) or not isinstance(row, dict) or type(row.get("expires")) not in (int, float) or not math.isfinite(row["expires"]):
+                        raise ValueError("Invalid session snapshot")
+                    if row["expires"] <= time.time():
+                        continue
+                    if type(row.get("recovery")) is not bool:
+                        raise ValueError("Invalid session snapshot")
+                    if name == "flows":
+                        if not valid_id(row.get("verifier")) or row["expires"] > time.time() + FLOW_SECONDS:
+                            raise ValueError("Invalid verification flow")
+                        self.flows[identifier] = Flow(row["verifier"], row["recovery"], row["expires"])
+                    else:
+                        if type(row.get("refresh_at")) not in (int, float) or not math.isfinite(row["refresh_at"]) or row["expires"] > time.time() + SESSION_SECONDS:
+                            raise ValueError("Invalid session expiry")
+                        self.sessions[identifier] = Session(token(row["access"]), token(row["refresh"]), row["refresh_at"], row["expires"], UUID(row["user_id"]), row["recovery"], UUID(row["active_workspace"]) if row["active_workspace"] else None)
+            self.persist()
+        except Exception:
+            self.close_store()
+            raise RuntimeError("Encrypted session storage could not be opened") from None
+
+    def close_store(self) -> None:
+        if self.store is not None:
+            self.store.close()
+            self.store = None
+        self.sessions.clear()
+        self.flows.clear()
+
+    def require_store(self) -> None:
+        if self.store is not None and self.store.failed:
+            raise HTTPException(503, "Session storage unavailable")
+
+    def persist(self) -> None:
+        self.require_store()
+        if self.store is None:
+            return
+        try:
+            self.store.save({"sessions": {key: {"access": row.access, "refresh": row.refresh, "refresh_at": row.refresh_at,
+                "expires": row.expires, "user_id": str(row.user_id), "recovery": row.recovery,
+                "active_workspace": str(row.active_workspace) if row.active_workspace else None} for key, row in self.sessions.items()},
+                "flows": {key: {"verifier": row.verifier, "recovery": row.recovery, "expires": row.expires} for key, row in self.flows.items()}})
+        except RuntimeError:
+            self.sessions.clear()
+            self.flows.clear()
+            raise HTTPException(503, "Session storage unavailable") from None
+
+    def drop_session(self, identifier: str):
+        self.require_store()
+        session = self.sessions.pop(identifier, None)
+        if session is not None:
+            self.persist()
+        return session
+
+    def drop_flow(self, identifier: str):
+        self.require_store()
+        flow = self.flows.pop(identifier, None)
+        if flow is not None:
+            self.persist()
+        return flow
+
+    def select_workspace(self, session: Session, workspace: UUID | None) -> None:
+        self.require_store()
+        if not any(row is session for row in self.sessions.values()):
+            raise HTTPException(401, "Sign in required")
+        if session.active_workspace != workspace:
+            session.active_workspace = workspace
+            self.persist()
+
+    def prune(self, records: dict) -> None:
+        self.require_store()
+        now = time.time()
+        expired = [key for key, row in records.items() if row.expires <= now]
+        for key in expired:
             records.pop(key, None)
+        if expired:
+            self.persist()
 
     async def call(self, method: str, path: str, *, body=None, bearer=None, params=None) -> dict:
         origin = local_origin(os.getenv("SUPABASE_URL", ""))
@@ -148,7 +234,7 @@ class Auth:
         expiry = data.get("expires_in")
         if type(expiry) is not int or not 1 <= expiry <= 86400:
             raise HTTPException(502, "Invalid authentication response")
-        return access, refresh, time.monotonic() + max(0, expiry - 30)
+        return access, refresh, time.time() + max(0, expiry - 30)
 
     async def start(self, data: dict, *, recovery: bool = False) -> str:
         access, refresh, refresh_at = self.credentials(data)
@@ -157,7 +243,8 @@ class Auth:
         if len(self.sessions) >= MAX_SESSIONS:
             raise HTTPException(503, "Preview session capacity reached")
         identifier = random_id()
-        self.sessions[identifier] = Session(access, refresh, refresh_at, time.monotonic() + SESSION_SECONDS, user, recovery)
+        self.sessions[identifier] = Session(access, refresh, refresh_at, time.time() + SESSION_SECONDS, user, recovery)
+        self.persist()
         return identifier
 
     async def current(self, request: Request, *, recovery: bool = False) -> Session:
@@ -167,17 +254,21 @@ class Auth:
         if session is None or session.recovery != recovery:
             raise HTTPException(401, "Sign in required")
         async with session.lock:
-            if self.sessions.get(identifier) is not session or session.expires <= time.monotonic():
+            if self.sessions.get(identifier) is not session or session.expires <= time.time():
                 raise HTTPException(401, "Sign in required")
+            refreshing = time.time() >= session.refresh_at
             try:
-                if time.monotonic() >= session.refresh_at:
+                if refreshing:
                     refreshed = await self.call("POST", "/token", params={"grant_type": "refresh_token"}, body={"refresh_token": session.refresh})
+                    if self.sessions.get(identifier) is not session:
+                        raise HTTPException(401, "Sign in required")
                     session.access, session.refresh, session.refresh_at = self.credentials(refreshed)
-                if await self.identity(session.access) != session.user_id:
+                    self.persist()
+                if await self.identity(session.access) != session.user_id or self.sessions.get(identifier) is not session:
                     raise HTTPException(401, "Session identity changed")
             except HTTPException as exc:
-                if exc.status_code in (401, 502):
-                    self.sessions.pop(identifier, None)
+                if refreshing or exc.status_code in (401, 502):
+                    self.drop_session(identifier)
                 raise
         return session
 
@@ -186,13 +277,14 @@ class Auth:
         if len(self.flows) >= MAX_SESSIONS:
             raise HTTPException(503, "Preview verification capacity reached")
         identifier, verifier = random_id(), random_id()
-        self.flows[identifier] = Flow(verifier, recovery, time.monotonic() + FLOW_SECONDS)
+        self.flows[identifier] = Flow(verifier, recovery, time.time() + FLOW_SECONDS)
+        self.persist()
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
         return identifier, {"code_challenge": challenge, "code_challenge_method": "s256"}
 
     async def exchange(self, request: Request, code: str) -> tuple[str, bool]:
         self.prune(self.flows)
-        flow = self.flows.pop(request.cookies.get(FLOW_COOKIE, ""), None)
+        flow = self.drop_flow(request.cookies.get(FLOW_COOKIE, ""))
         if flow is None or not 1 <= len(code) <= 1024:
             raise HTTPException(401, "Verification expired; request a new link")
         data = await self.call("POST", "/token", params={"grant_type": "pkce"}, body={"auth_code": code, "code_verifier": flow.verifier})

@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from python_web import create_app
 from web_auth import CSRF_COOKIE
+import web_stream
 
 ORIGIN = "http://127.0.0.1:8010"
 USER = "10000000-0000-4000-8000-000000000001"
@@ -77,6 +78,10 @@ def web(monkeypatch):
             row = runs.get(identifier)
             if row is None:
                 return httpx.Response(404)
+            if state.get('stream_sequence'):
+                row.update(state['stream_sequence'].pop(0))
+            if state.get('revoke_on_stream'):
+                state['workspace'] = FOREIGN
             return httpx.Response(200, json={**row, 'workspace_id': FOREIGN if state['foreign_result'] else WORKSPACE})
         if path == '/v1/agents':
             operation = body['operation']
@@ -272,3 +277,37 @@ def test_scope_origin_and_offline_guard(web, monkeypatch):
     assert client.get(BASE + '/activity').status_code == 403
     assert client.get(BASE + '/usage').status_code == 403
     assert UUID(WORKSPACE)
+
+
+def test_durable_stream_reauth_and_reconnect(web, monkeypatch):
+    client, calls, state = web
+    monkeypatch.setattr(web_stream, "POLL_SECONDS", 0.01)
+    login(client)
+    assert post(client, BASE + '/chat/new', id=THREAD, title='Stream').status_code == 303
+    assert post(client, BASE + '/chat/' + THREAD, id=RUN, model='fixture/alpha', prompt='Synthetic').status_code == 303
+    route = BASE + '/runs/' + RUN
+    page = client.get(route)
+    assert 'data-run-stream=' in page.text and '/assets/run-stream.js' in page.text
+    assert "script-src 'self'" in page.headers['content-security-policy']
+    assert client.get('/assets/run-stream.js').status_code == 200
+    state['stream_sequence'] = [{'state': 'running', 'deltas': [{'text': '<script>text</script>'}]},
+                                {'state': 'succeeded', 'result': {'lanes': [{'model_id': 'fixture/alpha', 'text': 'Done'}]}}]
+    start = len(calls)
+    response = client.get(route + '/events')
+    assert response.status_code == 200 and response.headers['content-type'].startswith('text/event-stream')
+    frames = [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith('data: ')]
+    assert [frame['state'] for frame in frames] == ['running', 'succeeded']
+    assert frames[0]['output'] == '<script>text</script>'
+    assert frames[1]['output'] == 'fixture/alpha: Done'
+    assert all(method == 'GET' for method, _, _, _ in calls[start:])
+    assert sum(path == '/v1/workspaces' for _, path, _, _ in calls[start:]) == 2
+    assert client.get(route + '/events', headers={'Sec-Fetch-Site': 'cross-site'}).status_code == 403
+    state['foreign_result'] = True
+    assert client.get(route + '/events').status_code == 502
+    state['foreign_result'] = False
+    state['stream_sequence'] = [{'state': 'running', 'result': None, 'deltas': []}]
+    state['revoke_on_stream'] = True
+    response = client.get(route + '/events')
+    assert 'event: unavailable' in response.text
+    assert 'Done' not in response.text
+    assert client.get(route + '/events').status_code == 404

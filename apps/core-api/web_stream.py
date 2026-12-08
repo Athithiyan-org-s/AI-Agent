@@ -1,0 +1,102 @@
+"""Bounded SSE snapshots from the existing caller-authorized durable run API."""
+
+import asyncio
+import json
+
+from fastapi import HTTPException, Request
+from fastapi.responses import StreamingResponse
+
+POLL_SECONDS = 1
+STREAM_SECONDS = 20
+MAX_STREAMS = 16
+TERMINAL = {"succeeded", "failed", "cancelled", "reconciliation_required"}
+STATES = TERMINAL | {"queued", "running"}
+
+
+def bounded_text(value, limit=8192):
+    if not isinstance(value, str) or len(value.encode("utf-8")) > limit:
+        raise HTTPException(502, "Invalid run snapshot")
+    return value
+
+
+def records(value, maximum):
+    if not isinstance(value, list) or len(value) > maximum or any(not isinstance(row, dict) for row in value):
+        raise HTTPException(502, "Invalid run snapshot")
+    return value
+
+
+def snapshot(run, *, agent=False):
+    state = run.get("state")
+    if state not in STATES:
+        raise HTTPException(502, "Invalid run state")
+    lines = []
+    result = run.get("result")
+    if result is not None and not isinstance(result, dict):
+        raise HTTPException(502, "Invalid run snapshot")
+    if agent:
+        for step in records(run.get("steps"), 3):
+            lines.append(bounded_text(step.get("action"), 64) + ": " + bounded_text(step.get("text"), 4096))
+        if result:
+            lines.append("Result: " + bounded_text(result.get("text"), 4096))
+    elif result is not None:
+        for lane in records(result.get("lanes"), 3):
+            lines.append(bounded_text(lane.get("model_id"), 200) + ": " + bounded_text(lane.get("text") or lane.get("error_code") or ""))
+    else:
+        lines.append("".join(bounded_text(delta.get("text"), 2048) for delta in records(run.get("deltas"), 128)))
+    if run.get("error_code"):
+        lines.append(bounded_text(run["error_code"], 64))
+    output = bounded_text("\n".join(lines), 128 * 1024)
+    return {"state": state, "output": output}
+
+
+def panel(path):
+    # path is built exclusively from validated UUIDs and fixed route names.
+    return f'<section data-run-stream="{path}/events" aria-label="Live run updates"><p data-run-status role="status">Connecting to run updates...</p><pre data-run-output></pre><p><a href="{path}">Refresh complete result</a></p></section>'
+
+
+class RunStreams:
+    def __init__(self):
+        self.active = 0
+
+    async def response(self, request: Request, load, *, agent=False):
+        if request.headers.get("sec-fetch-site") not in (None, "same-origin", "none") or request.query_params:
+            raise HTTPException(403, "Invalid stream request")
+        if self.active >= MAX_STREAMS:
+            raise HTTPException(429, "Too many run streams")
+        # Verify resource access before committing an SSE response. The loader
+        # repeats identity and workspace authorization on every subsequent read.
+        try:
+            async with asyncio.timeout(12):
+                initial = snapshot(await load(), agent=agent)
+        except TimeoutError:
+            raise HTTPException(503, "Run state unavailable") from None
+
+        async def events():
+            if self.active >= MAX_STREAMS:
+                yield 'event: unavailable\ndata: {}\n\n'
+                return
+            self.active += 1
+            try:
+                async with asyncio.timeout(STREAM_SECONDS):
+                    value = initial
+                    previous = None
+                    while not await request.is_disconnected():
+                        encoded = json.dumps(value, ensure_ascii=True, separators=(",", ":"))
+                        if encoded != previous:
+                            yield "data: " + encoded + "\n\n"
+                            previous = encoded
+                        else:
+                            yield ": heartbeat\n\n"
+                        if value["state"] in TERMINAL:
+                            return
+                        await asyncio.sleep(POLL_SECONDS)
+                        value = snapshot(await load(), agent=agent)
+            except TimeoutError:
+                # A new connection reads a fresh durable snapshot, never replays a mutation.
+                yield 'event: reconnect\ndata: {}\n\n'
+            except HTTPException:
+                yield 'event: unavailable\ndata: {}\n\n'
+            finally:
+                self.active -= 1
+
+        return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
