@@ -339,6 +339,42 @@ actor NativeAPI {
             values: ["operation":"forget","id":id.uuidString.lowercased()]))
         guard value.removed else { throw APIError.invalidResponse }
     }
+    private func approvalRequest(workspace: UUID, values: [String: Any]) async throws -> Data {
+        var body = values
+        body["workspace_id"] = workspace.uuidString.lowercased()
+        return try await request(endpoint("ThinkFrameAPIOrigin", path: "/v1/approvals"),
+                                 method: "POST", bearer: access(), body: body)
+    }
+    func approvalIdentity() async throws -> UUID {
+        struct Identity: Decodable { let id: UUID }
+        return try JSONDecoder().decode(Identity.self, from: await request(
+            endpoint("ThinkFrameSupabaseOrigin", path: "/auth/v1/user"), bearer: access(), key: publicKey())).id
+    }
+    func approvals(workspace: UUID) async throws -> [ShareApproval] {
+        let rows = try JSONDecoder().decode([ShareApproval].self, from: await approvalRequest(workspace: workspace, values: ["operation":"list"]))
+        guard rows.count <= 50, Set(rows.map(\.id)).count == rows.count else { throw APIError.invalidResponse }
+        for row in rows { try row.validate(workspace: workspace) }
+        return rows
+    }
+    func requestShare(workspace: UUID, id: UUID, document: UUID, actor: UUID) async throws -> ShareApproval {
+        let row = try JSONDecoder().decode(ShareApproval.self, from: await approvalRequest(workspace: workspace, values: [
+            "operation":"request","id":id.uuidString.lowercased(),"document_id":document.uuidString.lowercased()]))
+        try row.validate(workspace: workspace)
+        guard row.id == id, row.document_id == document, row.requester_id == actor else { throw APIError.invalidResponse }
+        return row
+    }
+    func changeShare(workspace: UUID, item: ShareApproval, action: String, actor: UUID) async throws -> ShareApproval {
+        try item.validate(workspace: workspace)
+        guard ["approve","reject","revoke","execute"].contains(action) else { throw APIError.configuration }
+        let row = try JSONDecoder().decode(ShareApproval.self, from: await approvalRequest(workspace: workspace, values: [
+            "operation":action,"id":item.id.uuidString.lowercased(),"content_digest":item.content_digest]))
+        try row.validate(workspace: workspace)
+        guard row.id == item.id, row.content_digest == item.content_digest, row.document_id == item.document_id,
+            row.requester_id == item.requester_id,
+            (["approve","reject"].contains(action) ? row.reviewer_id == actor && row.requester_id != actor : row.requester_id == actor)
+        else { throw APIError.invalidResponse }
+        return row
+    }
     func signOut() async throws {
         let old = current
         current = nil

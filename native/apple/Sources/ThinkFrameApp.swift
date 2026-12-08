@@ -84,6 +84,11 @@ struct WorkspaceView: View {
                 Text(membership.workspaces?.name ?? "Workspace")
                 Text("Role: " + membership.role)
             }
+            if membership.workspaces?.kind == "organization" {
+                Section("Organization sharing") {
+                    NavigationLink("Approvals") { ApprovalView(api: api, membership: membership) }
+                }
+            }
             Section("Gemini") {
                 NavigationLink("Connection and chat") { GeminiView(api: api, membership: membership) }
             }
