@@ -218,7 +218,22 @@ locals {
       }
     } : {}
   )
-  services = merge(local.base_services, local.optional_services, local.ai_services)
+  dispatch_services = var.enable_dispatch ? {
+    "dispatch-worker" = {
+      network = "host"
+      command = []
+      env = {
+        THINKFRAME_DISPATCH_ENABLED = "true"
+        THINKFRAME_DISPATCH_SUPABASE_URL = var.supabase_origin
+        THINKFRAME_REDIS_NAMESPACE = var.environment
+      }
+      mounts = concat(local.redis_mount,[
+        {source=lookup(var.worker_secret_files,"dispatch-worker",""),target="/run/secrets/dispatch-role",ro=true}
+      ])
+      memory = 64
+    }
+  } : {}
+  services = merge(local.base_services, local.optional_services, local.ai_services, local.dispatch_services)
 }
 
 resource "docker_image" "service" {
@@ -233,7 +248,8 @@ resource "docker_image" "service" {
       condition = (!var.enable_workflows || var.enable_tools) && (!var.enable_workflow_schedules || var.enable_workflows) &&
         (!local.durable_enabled || contains(keys(var.worker_secret_files),"local-worker")) &&
         (!var.enable_workflows || contains(keys(var.worker_secret_files),"workflow-worker")) &&
-        (!local.semantic_enabled || contains(keys(var.worker_secret_files),"knowledge-worker"))
+        (!local.semantic_enabled || contains(keys(var.worker_secret_files),"knowledge-worker")) &&
+        (!var.enable_dispatch || (var.enable_coordination && contains(keys(var.worker_secret_files),"dispatch-worker")))
       error_message = "Select the required tool profile and worker-only secret file for each enabled workload."
     }
   }

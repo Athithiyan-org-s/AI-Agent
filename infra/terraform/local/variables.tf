@@ -126,7 +126,7 @@ variable "worker_secret_files" {
   default     = {}
   validation {
     condition = alltrue([for key, path in var.worker_secret_files :
-      contains(["workflow-worker", "local-worker", "knowledge-worker"], key) && startswith(path, "/")
+      contains(["workflow-worker", "local-worker", "knowledge-worker", "dispatch-worker"], key) && startswith(path, "/")
     ])
     error_message = "Only designated worker secret file paths are accepted."
   }
@@ -146,4 +146,10 @@ variable "grpc_tls" {
     ])
     error_message = "Supply absolute operator-provisioned mTLS file paths."
   }
+}
+
+variable "enable_dispatch" {
+  type = bool
+  default = false
+  description = "Enable the local transactional outbox relay after the generated schema migration is installed."
 }
