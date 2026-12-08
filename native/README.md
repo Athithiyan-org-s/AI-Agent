@@ -13,3 +13,15 @@ Both mobile clients now provide explicit saved-local-chat and team-run submissio
 ### Gemini native integration
 
 SwiftUI and Jetpack Compose expose masked owner-only key submission/rotation and confirmed disconnect, caller-scoped Gemini submission with explicit prompt consent, history, cancellation, held-answer status and independently verified answer display. Key text is cleared from the form when submitted; never saved in local session storage. Uncertain submissions retain the same request ID while the screen is open. No automatic replay or local/paid fallback. Use the explicitly approved private HTTPS device gateway and a trusted device certificate. Connection and chat flags default off. Builds, device acceptance and hosted provisioning remain separate.
+
+### Desktop local draft file chooser
+
+The bundled TypeScript launcher now exposes a user-selected system file
+chooser for bounded UTF-8 plain text, Markdown and CSV. It checks type, byte
+limit and decoding, renders text without HTML interpretation, and supports
+local editing, selection and clearing. No path is passed to the Rust bridge;
+the draft stays in the launcher's memory, with no automatic clipboard,
+network, remote IPC, persistence or workspace transfer. The user decides
+whether to copy and paste into a workspace. OS/WebView file-dialog behavior
+and packaging remain unverified. Signed updates and secure persistent
+settings are not enabled; the approved origin remains operator-configured.

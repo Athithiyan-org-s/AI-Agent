@@ -1,5 +1,25 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ThinkFrame</title></head>
-<body><main><h1>ThinkFrame</h1><p>Your AI workspace</p><p id="status" role="status">Checking workspace configuration…</p><button id="open" disabled>Open workspace</button><p class="hint">The workspace opens in a restricted webview. It has no native filesystem or shell permissions.</p></main><script type="module" src="/src/main.ts"></script></body>
+<body>
+<main>
+  <h1>ThinkFrame</h1>
+  <p>Your AI workspace</p>
+  <p id="status" role="status">Checking workspace configuration…</p>
+  <button id="open" disabled>Open workspace</button>
+  <p class="hint">The workspace opens in a restricted webview. It has no native filesystem or shell bridge.</p>
+  <section aria-labelledby="draft-title">
+    <h2 id="draft-title">Local text draft</h2>
+    <p class="hint">Open a text, Markdown or CSV file up to 32 KiB with the system file chooser. Its contents stay in this launcher until you manually copy them. Nothing is uploaded, executed or stored.</p>
+    <label for="file">Choose a local file</label>
+    <input id="file" type="file" accept=".txt,.md,.markdown,.csv,text/plain,text/markdown,text/csv">
+    <p id="file-status" role="status">No file selected.</p>
+    <label for="draft">Local draft text</label>
+    <textarea id="draft" rows="8" maxlength="32768" spellcheck="false" autocomplete="off"></textarea>
+    <div class="actions"><button id="select-draft" disabled>Select text</button><button id="clear-draft">Clear draft</button></div>
+    <p class="hint">Select and copy text using your operating system's normal clipboard controls. Review the contents before pasting into any workspace or hosted model.</p>
+  </section>
+</main>
+<script type="module" src="/src/main.ts"></script>
+</body>
 </html>
