@@ -72,3 +72,8 @@
 !requirements-grpc.txt
 !grpc_bridge.py
 !Dockerfile.grpc
+
+!requirements-redis.txt
+!redis_coordination.py
+!tool_registry.py
+!tool_api.py

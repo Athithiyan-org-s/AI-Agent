@@ -254,3 +254,5 @@ Remove redundant catalog membership access in Python mode. Preserve
 existing client response contracts and rollback paths. Bind synthetic
 agent submission and cancellation to workspace/resource/version in the
 Python API. No live execution enabled or verification performed.
+
+- S4-01 through S4-05 and S5-02: optional Redis wake hints and isolated typed Rust tools, see continuation ledger. No acceptance boxes changed.

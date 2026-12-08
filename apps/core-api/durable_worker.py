@@ -211,11 +211,11 @@ class DurableWorker:
     async def serve(self, stop: asyncio.Event, *, poll_seconds: float = 0.5):
         if not 0.1 <= poll_seconds <= 5:
             raise ValueError("Invalid polling bound")
+        from redis_coordination import wait_for_job
         while not stop.is_set():
             try:
                 worked = await self.run_once()
             except WorkerUnavailable:
                 worked = False
             if not worked:
-                with suppress(TimeoutError):
-                    await asyncio.wait_for(stop.wait(), timeout=poll_seconds)
+                await wait_for_job(stop, poll_seconds)

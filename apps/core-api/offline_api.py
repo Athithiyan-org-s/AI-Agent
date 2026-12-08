@@ -47,7 +47,11 @@ async def rpc(upstream,headers,name,params,shape):
                 if len(body)+len(chunk)>2*1024*1024:
                     raise HTTPException(502,"Offline response too large")
                 body.extend(chunk)
-        return TypeAdapter(shape).validate_json(bytes(body))
+        value = TypeAdapter(shape).validate_json(bytes(body))
+        if name in {"submit_offline_run", "submit_offline_agent_run", "queue_knowledge_ingest"}:
+            from redis_coordination import signal_job
+            await signal_job()
+        return value
     except (httpx.HTTPError,ValidationError,ValueError):
         raise HTTPException(503,"Offline service unavailable") from None
 
