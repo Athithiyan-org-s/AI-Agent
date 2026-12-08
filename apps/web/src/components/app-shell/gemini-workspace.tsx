@@ -48,6 +48,7 @@ export default function GeminiWorkspace({ workspaceId, compare }: {
 }) {
   const [runs, setRuns] = useState<GeminiRun[]>([]);
   const [prompt, setPrompt] = useState('');
+  const [source, setSource] = useState<string | null>(null);
   const [maximum, setMaximum] = useState(256);
   const [consent, setConsent] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -72,6 +73,7 @@ export default function GeminiWorkspace({ workspaceId, compare }: {
         if (abort.signal.aborted) return;
         setRuns(next);
         const released = new Set(next.filter((row) => row.answer_state === 'available').map((row) => row.id));
+        setSource((previous) => previous && released.has(previous) ? previous : null);
         setSelected((previous) => previous.filter((id) => released.has(id)));
         setComparison((previous) => previous.length && previous.every((row) => released.has(row.id)) ? previous : []);
         if (next.some(waiting) && Date.now() < deadline)
@@ -109,7 +111,7 @@ export default function GeminiWorkspace({ workspaceId, compare }: {
       } else {
         const row = geminiRun.parse(raw);
         setRuns((previous) => [row, ...previous.filter((entry) => entry.id !== row.id)].slice(0, 10));
-        if (input.operation === 'submit') { setPrompt(''); setConsent(false); }
+        if (input.operation === 'submit' || input.operation === 'continue') { setPrompt(''); setConsent(false); setSource(null); }
       }
     } catch {
       if (!abort.signal.aborted)
@@ -132,10 +134,12 @@ export default function GeminiWorkspace({ workspaceId, compare }: {
       {!compare && (
         <form onSubmit={(event) => {
           event.preventDefault();
-          if (!consent || !prompt.trim() || new TextEncoder().encode(prompt).length > 4000) return;
-          void send({ operation: 'submit', workspace_id: workspaceId, id: crypto.randomUUID(), prompt, max_output: maximum, consent: true });
+          if (!consent || !prompt.trim() || new TextEncoder().encode(prompt).length > (source ? 2000 : 4000)) return;
+          if (source) void send({ operation: 'continue', workspace_id: workspaceId, id: crypto.randomUUID(), source_id: source, prompt, max_output: maximum, consent: true });
+          else void send({ operation: 'submit', workspace_id: workspaceId, id: crypto.randomUUID(), prompt, max_output: maximum, consent: true });
         }}>
-          <label>Message<textarea required maxLength={4000} value={prompt} onChange={(event) => setPrompt(event.target.value)} /></label>
+          {source && <p>Continuing a released turn. Prior prompt and answer excerpts will be included in the new saved request and sent to Gemini. <button type="button" onClick={() => { setSource(null); setConsent(false); }} disabled={busy}>Start new chat</button></p>}
+          <label>Message<textarea required maxLength={source ? 2000 : 4000} value={prompt} onChange={(event) => setPrompt(event.target.value)} /></label>
           <label>Maximum output tokens<input type="number" required min={1} max={512} value={maximum} onChange={(event) => setMaximum(Number(event.target.value))} /></label>
           <label><input type="checkbox" required checked={consent} onChange={(event) => setConsent(event.target.checked)} /> Send this message to Google Gemini using my authorized connection.</label>
           <button className="button-primary" disabled={busy || !consent || !prompt.trim()}>Send message</button>
@@ -155,6 +159,7 @@ export default function GeminiWorkspace({ workspaceId, compare }: {
           ) : (
             <>
               <Answer row={row} />
+              {row.answer_state === 'available' && <button type="button" disabled={busy} onClick={() => { setSource(row.id); setConsent(false); }}>Continue from this answer</button>}
               {(row.state === 'queued' || row.state === 'running') && (
                 <button type="button" disabled={busy} onClick={() => {
                   if (window.confirm('Cancel this run?')) void send({ operation: 'cancel', workspace_id: workspaceId, id: row.id });

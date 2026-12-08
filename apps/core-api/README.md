@@ -596,3 +596,31 @@ Python binds the durable terminal result to its mode, step order,
 output limit and usage totals before returning it. This is an additive
 client integration, without database schema changes or provider
 requests. No tests, verification builds, manual CI or deployment.
+
+## Receipt-gated hosted agent stages and conversation continuation
+
+The existing Gemini queue now supports explicit continuation of a
+released answer and caller-driven draft/review/finalize plans. Python
+owns the canonical prompt, 4 KiB input bounds, stage IDs, allowed
+dependency graph, per-stage token caps and released-answer checks.
+Both Python web and the retained client expose these operations.
+
+An agent root and each stage are existing durable Gemini run records;
+no schema change or new service privilege is needed. Subsequent stages
+use deterministic request IDs and the existing reservation and quota
+idempotency boundary. Each stage requires a separate explicit user
+confirmation and independently verified zero-cost prerequisite answers.
+No background provider calls, autonomous tool execution, alternate
+provider, or unverified result release is introduced. A stage is not
+automatically retried; inaccessible or deleted dependencies can make
+a plan nonresumable. Recent plans use the existing bounded history.
+
+Continuation and later stages include bounded excerpts of previously
+released prompts/answers in the next saved request. This is not a
+separate conversation-tree schema: removing a prior run does not
+remove excerpts stored with a later one. Private local knowledge is
+not automatically sent to Gemini. The explicitly enabled local agent
+path remains the context-assisted execution path.
+
+Implementation only; no tests, build, CI inspection, migration
+application, provider calls, hosted operations, merge or deployment.

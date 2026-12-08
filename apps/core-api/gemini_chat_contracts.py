@@ -61,7 +61,68 @@ class Compare(Strict):
         return self
 
 
-Command = Annotated[Union[ListRuns, Submit, RunAction, Regenerate, Compare],
+class Continue(Strict):
+    operation: Literal["continue"]
+    workspace_id: UUID
+    id: UUID
+    source_id: UUID
+    prompt: str = Field(min_length=1, max_length=2000, repr=False)
+    max_output: int = Field(ge=1, le=512)
+    consent: Literal[True]
+
+    @model_validator(mode="after")
+    def bounded(self):
+        if (self.source_id == self.id or self.consent is not True
+                or not self.prompt.strip() or len(self.prompt.encode("utf-8")) > 2000):
+            raise ValueError("Invalid continuation")
+        return self
+
+
+StageName = Literal["draft", "review", "finalize"]
+
+
+class AgentStart(Strict):
+    operation: Literal["agent_start"]
+    workspace_id: UUID
+    id: UUID
+    task: str = Field(min_length=1, max_length=1200, repr=False)
+    max_output: int = Field(ge=1, le=512)
+    consent: Literal[True]
+
+    @model_validator(mode="after")
+    def bounded(self):
+        if not self.task.strip() or len(self.task.encode("utf-8")) > 1200 or self.consent is not True:
+            raise ValueError("Invalid agent task")
+        return self
+
+
+class AgentList(Strict):
+    operation: Literal["agent_list"]
+    workspace_id: UUID
+
+
+class AgentRead(Strict):
+    operation: Literal["agent_read"]
+    workspace_id: UUID
+    root_id: UUID
+
+
+class AgentAdvance(Strict):
+    operation: Literal["agent_advance"]
+    workspace_id: UUID
+    root_id: UUID
+    stage: Literal["review", "finalize"]
+    consent: Literal[True]
+
+    @model_validator(mode="after")
+    def confirmed(self):
+        if self.consent is not True:
+            raise ValueError("Explicit consent required")
+        return self
+
+
+Command = Annotated[Union[ListRuns, Submit, RunAction, Regenerate, Compare, Continue,
+                          AgentStart, AgentList, AgentRead, AgentAdvance],
                     Field(discriminator="operation")]
 
 class VerifiedUsage(Strict):
@@ -105,6 +166,22 @@ class GeminiRun(Strict):
                 or self.state=="succeeded" and self.answer_state=="not_available"):
             raise ValueError("Invalid accounting state")
         return self
+
+class AgentStage(Strict):
+    role: StageName
+    id: UUID
+    run: GeminiRun | None
+
+
+class GeminiAgentView(Strict):
+    root_id: UUID
+    workspace_id: UUID
+    actor_id: UUID
+    task: str = Field(min_length=1, max_length=1200, repr=False)
+    max_output: int = Field(ge=1, le=512)
+    stages: list[AgentStage] = Field(min_length=3, max_length=3)
+    next_stage: Literal["review", "finalize"] | None
+
 
 class Context(Strict):
     id: UUID

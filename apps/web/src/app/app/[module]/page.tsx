@@ -7,6 +7,7 @@ import { offlineUiEnabled } from '@/server/ai/python-offline';
 import { knowledgeMode } from '@/server/ai/python-knowledge';
 import { geminiChatAvailable } from '@/server/ai/python-gemini-chat';
 import GeminiWorkspace from '@/components/app-shell/gemini-workspace';
+import GeminiAgentWorkspace from '@/components/app-shell/gemini-agent-workspace';
 import { localMode } from '@/server/ai/python-local';
 import LocalWorkspace from '@/components/app-shell/local-workspace';
 import { pythonModuleMembership } from '@/server/workspaces/python-active-workspace';
@@ -23,11 +24,12 @@ export default async function ModulePlaceholder({
   const { module } = await params;
   const mode = module === 'knowledge' ? knowledgeMode() : null;
   const gemini = (module === 'chat' || module === 'compare') && geminiChatAvailable();
+  const geminiAgent = ['agents', 'agent-teams', 'gemini-agents'].includes(module) && geminiChatAvailable();
   const local = ['chat', 'agents', 'agent-teams', 'local-ai'].includes(module)
     ? localMode() : null;
   const workflow=module==='workflows'&&workflowsAvailable();
   if (
-    mode || gemini || workflow || local ||
+    mode || gemini || geminiAgent || workflow || local ||
     ((module === 'chat' || module === 'compare' || module === 'agents') &&
       offlineUiEnabled())
   ) {
@@ -58,6 +60,11 @@ export default async function ModulePlaceholder({
     )
       return <p role="alert">An active writable workspace is required.</p>;
     if(workflow)return <WorkflowWorkspace key={member.workspace_id} workspaceId={member.workspace_id} schedules={schedulesAvailable()}/>;
+    if (geminiAgent)
+      return <>
+        <GeminiAgentWorkspace key={member.workspace_id} workspaceId={member.workspace_id} />
+        {local && <Link href="/app/local-ai">Open local AI separately</Link>}
+      </>;
     if (gemini)
       return <>
         <GeminiWorkspace key={member.workspace_id + module} workspaceId={member.workspace_id} compare={module === 'compare'} />

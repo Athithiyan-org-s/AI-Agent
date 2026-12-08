@@ -5,6 +5,22 @@ const id = z.string().uuid();
 const scope = { workspace_id: id };
 export const geminiCommand = z.discriminatedUnion('operation', [
   z.object({ ...scope, operation: z.literal('list') }).strict(),
+  z.object({ ...scope, operation: z.literal('agent_list') }).strict(),
+  z.object({ ...scope, operation: z.literal('agent_read'), root_id: id }).strict(),
+  z.object({
+    ...scope, operation: z.literal('agent_start'), id,
+    task: z.string().min(1).max(1200), max_output: z.number().int().min(1).max(512),
+    consent: z.literal(true),
+  }).strict(),
+  z.object({
+    ...scope, operation: z.literal('agent_advance'), root_id: id,
+    stage: z.enum(['review','finalize']), consent: z.literal(true),
+  }).strict(),
+  z.object({
+    ...scope, operation: z.literal('continue'), id, source_id: id,
+    prompt: z.string().min(1).max(2000), max_output: z.number().int().min(1).max(512),
+    consent: z.literal(true),
+  }).strict(),
   z.object({
     ...scope,
     operation: z.literal('submit'),
@@ -83,3 +99,21 @@ export const geminiCancel = z.object({
 }).strict();
 export const geminiForget = z.object({ removed: z.boolean() }).strict();
 export type GeminiRun = z.infer<typeof geminiRun>;
+
+export const geminiAgent = z.object({
+  root_id: id, workspace_id: id, actor_id: id,
+  task: z.string().min(1).max(1200),
+  max_output: z.number().int().min(1).max(512),
+  stages: z.array(z.object({
+    role: z.enum(['draft','review','finalize']), id, run: geminiRun.nullable(),
+  }).strict()).length(3),
+  next_stage: z.enum(['review','finalize']).nullable(),
+}).strict().superRefine((view, ctx) => {
+  if (view.stages.map((stage) => stage.role).join(',') !== 'draft,review,finalize' ||
+      view.stages[0].id !== view.root_id || !view.stages[0].run ||
+      new Set(view.stages.map((stage) => stage.id)).size !== 3 ||
+      view.stages.some((stage) => stage.run && (stage.run.id !== stage.id ||
+        stage.run.actor_id !== view.actor_id || stage.run.workspace_id !== view.workspace_id)))
+    ctx.addIssue({ code: 'custom', message: 'Invalid agent view' });
+});
+export type GeminiAgent = z.infer<typeof geminiAgent>;

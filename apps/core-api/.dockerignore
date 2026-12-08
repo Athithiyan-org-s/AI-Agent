@@ -102,3 +102,5 @@
 !workflow_schedule_api.py
 
 !local_agent.py
+
+!gemini_agent.py

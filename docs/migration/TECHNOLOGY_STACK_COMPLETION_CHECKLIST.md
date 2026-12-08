@@ -353,3 +353,10 @@ enabled. Caller-scoped same-origin transport, saved run controls,
 bounded durable updates and optional nonpersisted knowledge-context
 team execution. Python validates terminal local result binding. No
 new credential exposure, hosted execution or verification.
+
+S2-02/S5-01/S5-05/S5-07: existing governed Gemini durable queue
+supports explicit released-answer continuation and bounded staged
+agent execution in Python and both web clients. Three fixed stages,
+deterministic IDs, separate consent and receipt-gated dependency
+release. No new database grants or automatic hosted dispatch.
+No production verification or acceptance counts changed.

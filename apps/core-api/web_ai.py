@@ -22,7 +22,7 @@ TERMINAL = {"succeeded", "failed", "cancelled", "reconciliation_required"}
 STATES = TERMINAL | {"queued", "running"}
 PROVIDERS = ("gemini", "openrouter", "groq", "deepseek")
 MODALITIES = ("text", "image", "audio", "video", "file", "embeddings", "rerank", "speech", "transcription", "decisions")
-FEATURES = {"chat": "Chat", "compare": "Compare", "agents": "Agent Studio", "workflows": "Workflows", "approvals": "Approvals", "local-ai": "Local AI", "gemini-chat": "Gemini chat", "gemini-compare": "Gemini comparison", "knowledge": "Knowledge and memory", "ai-settings": "Gemini connection", "activity": "Workspace activity", "usage": "Workspace usage", "team": "Workspace team", "settings": "Workspace settings"}
+FEATURES = {"chat": "Chat", "compare": "Compare", "agents": "Agent Studio", "workflows": "Workflows", "approvals": "Approvals", "local-ai": "Local AI", "gemini-chat": "Gemini chat", "gemini-compare": "Gemini comparison", "gemini-agents": "Gemini Agent Studio", "knowledge": "Knowledge and memory", "ai-settings": "Gemini connection", "activity": "Workspace activity", "usage": "Workspace usage", "team": "Workspace team", "settings": "Workspace settings"}
 
 
 def e(value: object) -> str:
@@ -387,6 +387,8 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
     async def agents(request: Request, workspace_id: UUID):
         session, row = await access(request, workspace_id)
         if not offline_available():
+            if gemini_chat_enabled():
+                return redirect(workspace_path(workspace_id, 'gemini-agents'))
             return offline_notice(request, 'Agent Studio', row)
         workspace = str(workspace_id)
         path = workspace_path(workspace, 'agents')
@@ -1241,6 +1243,11 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
         content+='<p>Model: '+e(result['model_id'])+'</p><h2>Prompt</h2><pre>'+e(result['prompt'])+'</pre>'
         if result['answer_state']=='available':
             content+='<h2>Verified response</h2><pre>'+e(result['answer'])+'</pre><p>Output tokens: '+e(result['usage']['output_tokens'])+' · Independently verified zero cost</p>'
+            if gemini_chat_enabled() and row['role']!='viewer':
+                content+='<p>Continue this turn with bounded prior prompt and answer excerpts saved in the new request.</p>'
+                content+=action(request,path+'/continue',hidden('id',str(uuid4()))+area('New message','prompt',2000)
+                    +input_box('Maximum output tokens','max_output',256,kind='number',min_value=1,max_value=512)
+                    +confirm('Send the new message and prior excerpts to Gemini'),'Continue conversation')
         elif result['answer_state']=='accounting_pending':
             content+='<p>The response is held privately until an independent cost receipt is recorded. Refresh this page to check release status.</p>'
         if result.get('error_code'):
@@ -1267,21 +1274,28 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
 
     @app.post('/app/workspaces/{workspace_id}/gemini-chat/{run_id}/{operation}')
     async def gemini_chat_action(request: Request,workspace_id: UUID,run_id: UUID,operation: str):
-        operation=choice(operation,('cancel','forget','regenerate'))
+        operation=choice(operation,('cancel','forget','regenerate','continue'))
         values=await read_form(request)
-        exact(values,'confirm','id') if operation=='regenerate' else exact(values,'confirm')
+        if operation=='continue':
+            exact(values,'confirm','id','prompt','max_output')
+        elif operation=='regenerate':
+            exact(values,'confirm','id')
+        else:
+            exact(values,'confirm')
         if values['confirm']!='yes':
             invalid()
         session,row=await access(request,workspace_id)
         workspace,identifier=str(workspace_id),str(run_id)
-        if operation=='regenerate':
+        if operation in ('regenerate','continue'):
             if not gemini_chat_enabled():
                 raise HTTPException(404,'Gemini chat disabled')
             if row['role']=='viewer':
                 raise HTTPException(403,'Forbidden')
             next_id=uid(values['id'])
-            result=await invoke(session,'POST','/v1/gemini/chats',{'operation':'regenerate',
-                'workspace_id':workspace,'id':next_id,'source_id':identifier,'consent':True})
+            payload={'operation':operation,'workspace_id':workspace,'id':next_id,'source_id':identifier,'consent':True}
+            if operation=='continue':
+                payload.update(prompt=text(values['prompt'],2000),max_output=integer(values['max_output'],1,512))
+            result=await invoke(session,'POST','/v1/gemini/chats',payload)
             check_gemini_run(result,workspace,session,next_id)
             return redirect(workspace_path(workspace,'gemini-chat/'+next_id))
         await gemini_chat_read(session,workspace,identifier)
@@ -1343,6 +1357,103 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
                 bad_core()
             content+='<section><h2>'+e(entry['model_id'])+'</h2><h3>Prompt</h3><pre>'+e(entry['prompt'])+'</pre><h3>Verified answer</h3><pre>'+e(entry['answer'])+'</pre><p>Output tokens: '+e(entry['usage']['output_tokens'])+'</p></section>'
         return ui(request,'Gemini comparison',content+link(workspace_path(workspace,'gemini-compare'),'Choose other answers'),row=row)
+
+    def check_agent_view(value, workspace, session, root_id):
+        view=record(value)
+        if (view.get('root_id')!=root_id or view.get('workspace_id')!=workspace
+                or view.get('actor_id')!=str(session.user_id) or not isinstance(view.get('task'),str)
+                or len(view['task'].encode())>1200 or view.get('next_stage') not in (None,'review','finalize')):
+            bad_core()
+        stages=rows(view.get('stages'),3)
+        if [stage.get('role') for stage in stages]!=['draft','review','finalize']:
+            bad_core()
+        identifiers=[uid(stage.get('id'),upstream=True) for stage in stages]
+        if identifiers[0]!=root_id or len(set(identifiers))!=3 or stages[0].get('run') is None:
+            bad_core()
+        for stage in stages:
+            if stage.get('run') is not None:
+                check_gemini_run(stage['run'],workspace,session,stage['id'])
+        return view
+
+    @app.get('/app/workspaces/{workspace_id}/gemini-agents')
+    async def gemini_agents(request: Request,workspace_id: UUID):
+        session,row=await access(request,workspace_id)
+        workspace=str(workspace_id)
+        if not gemini_chat_enabled():
+            raise HTTPException(404,'Gemini agents disabled')
+        path=workspace_path(workspace,'gemini-agents')
+        records=rows(await invoke(session,'POST','/v1/gemini/chats',
+            {'operation':'agent_list','workspace_id':workspace},array=True),10)
+        content='<p>Draft, review and finalize with your authorized Gemini model. Each stage requires explicit consent and independently verified zero-cost prerequisites. No tools or automatic retries.</p>'
+        if row['role']!='viewer':
+            content+=action(request,path,hidden('id',str(uuid4()))+area('Agent task','task',1200)
+                +input_box('Final output tokens','max_output',256,kind='number',min_value=1,max_value=512)
+                +confirm('Send the task to Gemini for drafting'),'Queue draft')
+        items=[]
+        for raw in records:
+            entry=check_gemini_run(raw,workspace,session)
+            items.append(link(path+'/'+entry['id'],entry['id'][:8]+' · '+entry['state']))
+        return ui(request,'Gemini Agent Studio',content+'<h2>Recent plans</h2>'+listing(items),row=row)
+
+    @app.post('/app/workspaces/{workspace_id}/gemini-agents')
+    async def gemini_agent_start(request: Request,workspace_id: UUID):
+        if not gemini_chat_enabled():
+            raise HTTPException(404,'Gemini agents disabled')
+        values=await read_form(request,max_bytes=16384)
+        exact(values,'id','task','max_output','confirm')
+        if values['confirm']!='yes':
+            invalid()
+        session,row=await access(request,workspace_id)
+        if row['role']=='viewer':
+            raise HTTPException(403,'Forbidden')
+        workspace,identifier=str(workspace_id),uid(values['id'])
+        result=await invoke(session,'POST','/v1/gemini/chats',{'operation':'agent_start',
+            'workspace_id':workspace,'id':identifier,'task':text(values['task'],1200),
+            'max_output':integer(values['max_output'],1,512),'consent':True})
+        check_agent_view(result,workspace,session,identifier)
+        return redirect(workspace_path(workspace,'gemini-agents/'+identifier))
+
+    @app.get('/app/workspaces/{workspace_id}/gemini-agents/{root_id}')
+    async def gemini_agent_detail(request: Request,workspace_id: UUID,root_id: UUID):
+        session,row=await access(request,workspace_id)
+        workspace,identifier=str(workspace_id),str(root_id)
+        view=check_agent_view(await invoke(session,'POST','/v1/gemini/chats',
+            {'operation':'agent_read','workspace_id':workspace,'root_id':identifier}),workspace,session,identifier)
+        path=workspace_path(workspace,'gemini-agents/'+identifier)
+        content='<h2>Task</h2><pre>'+e(view['task'])+'</pre>'
+        for stage in view['stages']:
+            content+='<section><h2>'+e(stage['role'])+'</h2>'
+            run=stage.get('run')
+            if run is not None:
+                content+='<p role="status">'+e(run['state'])+' · '+e(run['answer_state'])+'</p>'
+                if run['answer_state']=='available':
+                    content+='<pre>'+e(run['answer'])+'</pre>'
+                content+='<p>'+link(workspace_path(workspace,'gemini-chat/'+stage['id']),'Open individual run and cancellation controls')+'</p>'
+            else:
+                content+='<p>No accessible stage result.</p>'
+            content+='</section>'
+        if view['next_stage'] and gemini_chat_enabled() and row['role']!='viewer':
+            content+=action(request,path,hidden('stage',view['next_stage'])
+                +confirm('Send task and bounded released-answer excerpts to Gemini and save them with the next request'),
+                'Queue or recover '+view['next_stage'])
+        return ui(request,'Gemini agent plan',content+'<p>'+link(path,'Refresh plan')+'</p>'+link(workspace_path(workspace,'gemini-agents'),'Back to plans'),row=row)
+
+    @app.post('/app/workspaces/{workspace_id}/gemini-agents/{root_id}')
+    async def gemini_agent_advance(request: Request,workspace_id: UUID,root_id: UUID):
+        if not gemini_chat_enabled():
+            raise HTTPException(404,'Gemini agents disabled')
+        values=await read_form(request)
+        exact(values,'confirm','stage')
+        if values['confirm']!='yes':
+            invalid()
+        session,row=await access(request,workspace_id)
+        if row['role']=='viewer':
+            raise HTTPException(403,'Forbidden')
+        workspace,identifier=str(workspace_id),str(root_id)
+        view=await invoke(session,'POST','/v1/gemini/chats',{'operation':'agent_advance',
+            'workspace_id':workspace,'root_id':identifier,'stage':choice(values['stage'],('review','finalize')),'consent':True})
+        check_agent_view(view,workspace,session,identifier)
+        return redirect(workspace_path(workspace,'gemini-agents/'+identifier))
 
     # The familiar top-level URLs resolve to an explicit workspace. Mutations
     # are always scoped by their path, never silently retargeted by another tab.

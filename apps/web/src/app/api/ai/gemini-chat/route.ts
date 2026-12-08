@@ -4,7 +4,7 @@ import { configuredSameOrigin } from '@/server/request-origin';
 import { boundedText } from '@/server/ai/python-offline';
 import { geminiChatAvailable } from '@/server/ai/python-gemini-chat';
 import {
-  geminiCommand, geminiRun, geminiHistory, geminiCancel, geminiForget,
+  geminiCommand, geminiRun, geminiHistory, geminiCancel, geminiForget, geminiAgent,
   type GeminiRun,
 } from '@/lib/gemini-chat';
 
@@ -56,7 +56,13 @@ export async function POST(request: Request) {
     const bound = (row: GeminiRun) =>
       row.workspace_id === command.workspace_id.toLowerCase() && row.actor_id === user.id;
     let data: unknown;
-    if (command.operation === 'list' || command.operation === 'compare') {
+    if (command.operation === 'agent_start' || command.operation === 'agent_read' || command.operation === 'agent_advance') {
+      const view = geminiAgent.parse(raw);
+      const expected = command.operation === 'agent_start' ? command.id : command.root_id;
+      if (view.root_id !== expected.toLowerCase() || view.workspace_id !== command.workspace_id.toLowerCase() ||
+          view.actor_id !== user.id) return error(502);
+      data = view;
+    } else if (command.operation === 'list' || command.operation === 'compare' || command.operation === 'agent_list') {
       const rows = geminiHistory.parse(raw);
       if (!rows.every(bound) || new Set(rows.map((row) => row.id)).size !== rows.length)
         return error(502);
