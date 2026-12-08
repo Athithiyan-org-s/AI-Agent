@@ -61,35 +61,38 @@ async def run_plan(plan: Plan, budget: EngineBudget, gateway: TextGateway, *,
     binding = ((planner_request.workspace_id, planner_request.user_id, planner_request.model, planner_request.credential)
                if planner_request is not None else None)
     seen_requests = {planner_request.request_id} if planner_request is not None else set()
+    async def execute_step():
+        nonlocal binding, total, last
+        await reauthorize()
+        ready = plan.ready(completed=frozenset(outputs), running=frozenset(), concurrency=1)
+        if not ready:
+            raise JobFailure("INVALID_AGENT_PLAN")
+        task = ready[0]
+        request = build_request(task, {k: outputs[k] for k in sorted(task.dependencies)})
+        request = ExecutionRequest.model_validate(request.model_dump())
+        scope = (request.workspace_id, request.user_id, request.model, request.credential)
+        if binding is None:
+            binding = scope
+        if scope != binding or request.request_id in seen_requests:
+            raise JobFailure("INVALID_AGENT_SCOPE")
+        seen_requests.add(request.request_id)
+        units = sum(len(m.content.encode("utf-8")) for m in request.messages)
+        if total + units + budget.output_bytes_per_step > budget.unit_limit:
+            raise JobFailure("AGENT_BUDGET_EXHAUSTED")
+        response = await gateway.execute(request)
+        text = response.text
+        output = len(text.encode("utf-8"))
+        if not 1 <= output <= budget.output_bytes_per_step or response.finish.reason != "stop":
+            raise JobFailure("INVALID_AGENT_OUTPUT")
+        await reauthorize()
+        await record(task, len(outputs) + 1, text, units, output)
+        outputs[task.task_id] = text
+        total += units + output
+        last = text
     try:
+        from agent_graph import drive_steps
         async with asyncio.timeout(budget.timeout_seconds):
-            while len(outputs) < len(plan.tasks):
-                await reauthorize()
-                ready = plan.ready(completed=frozenset(outputs), running=frozenset(), concurrency=1)
-                if not ready:
-                    raise JobFailure("INVALID_AGENT_PLAN")
-                task = ready[0]
-                request = build_request(task, {k: outputs[k] for k in sorted(task.dependencies)})
-                request = ExecutionRequest.model_validate(request.model_dump())
-                scope = (request.workspace_id, request.user_id, request.model, request.credential)
-                if binding is None:
-                    binding = scope
-                if scope != binding or request.request_id in seen_requests:
-                    raise JobFailure("INVALID_AGENT_SCOPE")
-                seen_requests.add(request.request_id)
-                units = sum(len(m.content.encode("utf-8")) for m in request.messages)
-                if total + units + budget.output_bytes_per_step > budget.unit_limit:
-                    raise JobFailure("AGENT_BUDGET_EXHAUSTED")
-                response = await gateway.execute(request)
-                text = response.text
-                output = len(text.encode("utf-8"))
-                if not 1 <= output <= budget.output_bytes_per_step or response.finish.reason != "stop":
-                    raise JobFailure("INVALID_AGENT_OUTPUT")
-                await reauthorize()
-                await record(task, len(outputs) + 1, text, units, output)
-                outputs[task.task_id] = text
-                total += units + output
-                last = text
+            await drive_steps(len(plan.tasks), execute_step)
     except TimeoutError:
         raise JobFailure("AGENT_DEADLINE_EXCEEDED") from None
     return EngineResult(dict(outputs), total, last)

@@ -256,3 +256,5 @@ agent submission and cancellation to workspace/resource/version in the
 Python API. No live execution enabled or verification performed.
 
 - S4-01 through S4-05 and S5-02: optional Redis wake hints and isolated typed Rust tools, see continuation ledger. No acceptance boxes changed.
+
+- S5-05 and S6-01 through S6-05: LangGraph scheduling, local C++/llama.cpp CPU and CUDA build, local Python API and PyTorch/Transformers training source delivered; see continuation ledger. Acceptance unchanged.

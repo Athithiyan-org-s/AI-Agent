@@ -1,0 +1,28 @@
+# Optional, explicit local model profile. Requires operator-provisioned
+# read-only GGUF and token files, readable by UID 65532. No hosted fallback.
+services:
+  core:
+    environment:
+      THINKFRAME_LOCAL_INFERENCE_ENABLED: ${THINKFRAME_LOCAL_INFERENCE_ENABLED:-false}
+      THINKFRAME_LOCAL_MODEL_TOKEN_FILE: /run/secrets/local-model-token
+    volumes:
+      - ${THINKFRAME_LOCAL_MODEL_TOKEN_PATH:-./.local-runtime/model-token}:/run/secrets/local-model-token:ro
+  local-model:
+    profiles: ["local-ai"]
+    build:
+      context: ./services/local-inference
+      dockerfile: Dockerfile
+    network_mode: host
+    environment:
+      THINKFRAME_LOCAL_MODEL_SHA256: ${THINKFRAME_LOCAL_MODEL_SHA256:-}
+      THINKFRAME_LOCAL_GPU_LAYERS: "0"
+    volumes:
+      - ${THINKFRAME_LOCAL_GGUF_PATH:-./.local-models/model.gguf}:/models/model.gguf:ro
+      - ${THINKFRAME_LOCAL_MODEL_TOKEN_PATH:-./.local-runtime/model-token}:/run/secrets/local-model-token:ro
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 8g
+    cpus: 4
+    pids_limit: 128

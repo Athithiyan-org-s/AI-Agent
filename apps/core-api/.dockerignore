@@ -77,3 +77,8 @@
 !redis_coordination.py
 !tool_registry.py
 !tool_api.py
+
+!agent_graph.py
+!requirements-langgraph.txt
+!local_inference.py
+!local_api.py
