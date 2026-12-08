@@ -428,3 +428,4 @@ are untouched. No execution, explicit test suite, CI inspection, signing,
 publication, hardware verification or production activation was performed.
 The source/checksum artifacts do not substitute for signed provenance,
 security scanning or platform acceptance.
+- S6-01/S6-02/S6-04/S8-01: isolated approved training-to-Transformers inference promotion, digest-bound license/data review, safe artifact copying, serving metadata checks, manifest-last publication and separate no-network container. No training, promotion, activation or acceptance performed.

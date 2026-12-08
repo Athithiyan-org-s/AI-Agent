@@ -97,3 +97,40 @@ A running accelerator kernel cannot be forcibly interrupted by HTTP
 disconnect. The Python core normalizes the two backends to caller-bound
 delta/complete events and denies unsupported output modalities. No
 external inference or GPU execution was performed.
+
+### Approved training-to-inference handoff
+
+Use the isolated `compose.model-promotion.yaml` workload or the standard
+library `promote.py` utility to produce a new local inference bundle from
+completed causal-LM training. The operator independently reviews model
+quality, license, dataset rights and intended local use, and supplies an
+approval JSON with exactly:
+
+- training_manifest_sha256
+- dataset_manifest_sha256
+- model_id
+- revision
+- license (must match training record)
+- license_review (reference to the independent review)
+- approved_for_local_inference (true)
+
+Pin the approval file digest and the completed training manifest digest.
+Set the three THINKFRAME_PROMOTE_* mount paths to private local locations.
+Run the promotion container explicitly with
+`--training-dir /inputs/training --training-manifest-sha256 <digest>
+--approval /inputs/approval.json --approval-sha256 <digest>
+--output /outputs/new-model`. The output root must be writable by UID 65532.
+
+The utility refuses checkpoints, incomplete training, classification output,
+unexpected files, unsafe artifact types, remote-code metadata and mismatched
+digests. It copies only the approved artifact set under a new model directory,
+checks the basic causal/chat serving metadata, and publishes the serving
+manifest last. The receipt binds the original training, dataset, base-model
+and approval digests. Incomplete output must never be activated or reused.
+
+For the separately authorized Transformers runtime, use the new
+`model/` directory as THINKFRAME_TORCH_MODEL_DIR, the sibling
+`model-manifest.json` as THINKFRAME_TORCH_MODEL_MANIFEST_PATH, and its printed
+SHA-256 as THINKFRAME_TORCH_MODEL_MANIFEST_SHA256. Mount them read-only.
+This is a source-level handoff, not automatic quality approval, GPU
+compatibility proof, conversion to GGUF, model activation or deployment.

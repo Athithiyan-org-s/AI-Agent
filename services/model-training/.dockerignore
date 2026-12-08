@@ -6,3 +6,5 @@
 !Dockerfile.inference
 !serve.py
 !checkpoint.py
+!promote.py
+!Dockerfile.promotion
