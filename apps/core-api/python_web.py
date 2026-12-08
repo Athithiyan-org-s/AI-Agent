@@ -294,7 +294,7 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
         csrf = csrf_value(request)
         destination = continuation(request.query_params.get("next"))
         inputs = hidden("next", destination) + field("Email", "email", "email", extra='autocomplete="email"') + field("Password", "password", "password", extra='autocomplete="current-password"')
-        return page("Sign in", form("/login", csrf, inputs, "Sign in") + '<p><a href="/signup">Create account</a> · <a href="/forgot-password">Forgot password?</a></p>', csrf=csrf)
+        return page("Sign in", form("/login", csrf, inputs, "Sign in") + '<p><a href="/signup">Create account</a> · <a href="/forgot-password">Forgot password?</a> · <a href="/auth/resend">Resend verification email</a></p>', csrf=csrf)
 
     @app.post("/login")
     async def login(request: Request):
@@ -326,7 +326,39 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
         except HTTPException:
             await auth.drop_flow_async(identifier)
             raise
-        response = page("Check your email", "<p>Check your inbox for a verification link. Open it in this browser.</p>")
+        response = page("Check your email", '<p>Check your inbox for a verification link. Open it in this browser.</p><p><a href="/auth/resend">Request another verification email</a></p>')
+        set_cookie(response, FLOW_COOKIE, identifier, FLOW_SECONDS)
+        return response
+
+    @app.get("/auth/resend")
+    async def resend_page(request: Request):
+        csrf = csrf_value(request)
+        return page("Resend verification email", form("/auth/resend", csrf,
+            field("Email", "email", "email", extra='autocomplete="email"'),
+            "Request verification email") + '<p><a href="/login">Return to sign in</a></p>', csrf=csrf)
+
+    @app.post("/auth/resend")
+    async def resend(request: Request):
+        values = await fields(request)
+        email = email_address(values)
+        identifier, challenge = await auth.begin_flow_async(False)
+        try:
+            # Use a fresh, one-time verifier for the new email. Do not fall
+            # back to an implicit token-bearing redirect if PKCE is rejected.
+            await auth.call("POST", "/resend",
+                params={"redirect_to": web_origin() + "/auth/callback"},
+                body={"type": "signup", "email": email, **challenge})
+        except HTTPException as exc:
+            if exc.status_code != 401:
+                await auth.drop_flow_async(identifier)
+                raise
+            # Same public result for an unavailable or unknown address.
+        previous = request.cookies.get(FLOW_COOKIE, "")
+        if valid_id(previous) and previous != identifier:
+            await auth.drop_flow_async(previous)
+        response = page("Check your email",
+            '<p>If a verification email is available for this address, a new link has been requested. Open it in this browser.</p>'
+            '<p><a href="/login">Return to sign in</a></p>')
         set_cookie(response, FLOW_COOKIE, identifier, FLOW_SECONDS)
         return response
 

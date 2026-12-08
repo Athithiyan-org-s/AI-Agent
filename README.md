@@ -175,3 +175,19 @@ The optional native hosted Gemini profile is documented in
 It is separate from the default local Python runtime, requires the
 existing owner-approved free-only configuration, and starts no hosted
 service unless explicitly selected by the operator.
+
+
+## Python-first migration branch
+
+The functional migration branch is tracked by [PR #87](https://github.com/Athithiyan-org-s/ThinkFrame/pull/87).
+Use the existing `pnpm dev` Python-primary launcher, or `pnpm dev:python`
+for the standalone Python web. `pnpm dev:legacy` is the explicit compatibility
+launcher. See the [Python core instructions](apps/core-api/README.md)
+for local, hosted HTTPS, and separately authorized Gemini runtime profiles,
+and [distributed web sessions](infra/session-store/README.md) for the optional
+encrypted multi-host session backend.
+
+The source migration retains the approved interactive TypeScript client,
+generated contracts, and rollback paths. It is not a zero-TypeScript
+rewrite, production deployment, or verification claim. Hosted setup,
+free-only accounting evidence, and existing acceptance gates remain separate.

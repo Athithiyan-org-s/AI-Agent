@@ -140,3 +140,30 @@ request-size parity, live email/SMTP, hosted acceptance and strict-free
 provider entitlement remain open. Python writes remain disabled by default;
 no new executable provider, production deployment or hosted mutation is
 approved. No code or workflow changed in this documentation update.
+
+
+## ADR-010 implementation boundary
+
+PR #87 is the functional migration branch. The earlier slices above are
+historical evidence, not the current routing configuration. In the default
+launcher Python owns profile/avatar, workspace/member/organization, invitation,
+dashboard/activity/usage, model registry/connection, offline and local
+execution, governed Gemini, agent plans, knowledge/memory, approval and workflow
+domain operations and maintenance. The retained interactive client transports
+caller tokens, validates response contracts, manages browser cookies and renders
+the interface. Legacy implementations remain deliberate compatibility paths;
+Python-primary mode denies legacy administrative client creation.
+
+The Python web supports signup, verification resend and PKCE callback,
+password recovery, sign-out, account/workspace management, and the implemented
+AI modules. Authentication records may be held in memory for the local
+preview, encrypted single-process or same-host SQLite, or an explicitly
+provisioned encrypted PostgreSQL store for HTTPS replicas. The operator must
+install the separate session schema before using the distributed mode.
+
+The native launcher selects Python-primary development by default. An
+independent hosted-web profile can run authenticated direct-TLS Python web
+without enabling hosted inference; the independently authorized Gemini
+profile is separate. No deployment or live data change was performed.
+Production verification and remaining product-roadmap capabilities are not
+part of the source migration closeout.
