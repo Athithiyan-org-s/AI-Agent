@@ -30,7 +30,7 @@ def arguments(argv=None):
     parser.add_argument("--landing-only", action="store_true", help="Public landing and assets only; no Auth or core")
     parser.add_argument("--web-port", type=port, default=8010)
     parser.add_argument("--core-port", type=port, default=8000)
-    parser.add_argument("--enable-workspace-writes", action="store_true", help="Enable private core profile/workspace mutations against disposable local data")
+    parser.add_argument("--enable-workspace-writes", action="store_true", help="Enable profile/workspace mutations (hosted web additionally requires existing explicit write switches)")
     parser.add_argument("--client", choices=("python", "next"), default="python",
                         help="Python-rendered UI or retained interactive Next.js client")
     parser.add_argument("--next-port", type=port, default=3000)
@@ -39,7 +39,9 @@ def arguments(argv=None):
     parser.add_argument("--maintenance-port", type=port, default=8020)
     parser.add_argument("--enable-invitations", action="store_true", help="Enable local manual invitation links; no email delivery")
     parser.add_argument("--gemini-connection", action="store_true", help="Enable configured Gemini BYOK credential management; never grants inference")
-    parser.add_argument("--hosted-gemini", action="store_true", help="Explicit operator-authorized hosted Gemini core, direct-TLS web and isolated queue worker")
+    hosted = parser.add_mutually_exclusive_group()
+    hosted.add_argument("--hosted-web", action="store_true", help="Operator-configured HTTPS web and private Python core; never starts inference")
+    hosted.add_argument("--hosted-gemini", action="store_true", help="Explicit operator-authorized hosted Gemini core, direct-TLS web and isolated queue worker")
     parser.add_argument("--tls-cert", type=Path, help="Owner-provisioned loopback HTTPS certificate")
     parser.add_argument("--tls-key", type=Path, help="Owner-provisioned loopback HTTPS private key")
     parser.add_argument("--tls-ca", type=Path, help="CA used to verify the loopback HTTPS listener")
@@ -54,16 +56,16 @@ def arguments(argv=None):
     args = parser.parse_args(argv)
     if not 1 <= args.web_workers <= 8:
         parser.error("--web-workers must be between 1 and 8")
-    if args.hosted_gemini:
+    if args.hosted_gemini or args.hosted_web:
         if (args.landing_only or args.client != "python" or args.semantic or args.maintenance
                 or args.local_model or args.local_durable or args.langgraph or args.workflows
                 or args.workflow_schedules or args.approvals or args.redis_wakeup
-                or args.enable_workspace_writes or args.enable_invitations):
-            parser.error("--hosted-gemini is isolated from local, disposable and workspace-mutation profiles")
+                or args.enable_invitations or (args.hosted_gemini and args.enable_workspace_writes)):
+            parser.error("Hosted profiles are isolated from local workers and loopback invitation preview")
         for name in ("tls_cert", "tls_key", "tls_ca"):
             value = getattr(args, name)
             if value is None or not value.expanduser().is_file():
-                parser.error("--hosted-gemini requires --tls-cert, --tls-key and --tls-ca")
+                parser.error("Hosted HTTPS requires --tls-cert, --tls-key and --tls-ca")
             setattr(args, name, value.expanduser().resolve())
     elif args.tls_cert or args.tls_key or args.tls_ca or args.web_workers != 1:
         parser.error("TLS and multiple web workers require the explicit hosted profile")
@@ -194,7 +196,7 @@ def main(argv=None):
             maintenance = start("maintenance_api:app", args.maintenance_port, environments["maintenance"])
             processes.append(maintenance)
             ready(maintenance, args.maintenance_port, "/health", lambda response: response.json().get("status") == "ready")
-        tls = (args.tls_cert, args.tls_key) if args.hosted_gemini else None
+        tls = (args.tls_cert, args.tls_key) if args.hosted_gemini or args.hosted_web else None
         trust = ssl.create_default_context(cafile=str(args.tls_ca)) if tls else True
         web = start("public_web:app" if args.landing_only else "python_web:app", args.web_port, environments["web"],
                     workers=args.web_workers, tls=tls)

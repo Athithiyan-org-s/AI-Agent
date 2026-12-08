@@ -3,7 +3,11 @@ import { NextResponse } from 'next/server';
 
 // A deployment chooses its backend before requests, not after failure.
 export function pythonPrimary() {
-  return process.env.THINKFRAME_PYTHON_PRIMARY === 'true';
+  const selection = process.env.THINKFRAME_PYTHON_PRIMARY;
+  // Unconfigured historical clients retain compatibility. The default
+  // launcher and environment template explicitly select Python. Treat
+  // malformed nonempty selections as primary, not implicit rollback.
+  return selection !== undefined && selection !== '' && selection !== 'false';
 }
 
 export function pythonUnavailable() {

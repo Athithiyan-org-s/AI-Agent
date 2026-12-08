@@ -114,6 +114,67 @@ def required_value(source, name):
     return value
 
 
+def hosted_web_profiles(args, source):
+    """Independent direct-TLS Python web; no model worker or inference permission."""
+    origin = https_origin(required_value(source, "SUPABASE_URL"))
+    public = public_key(required_value(source, "SUPABASE_PUBLIC_KEY"))
+    web_origin = https_origin(source.get("PYTHON_WEB_ORIGIN") or f"https://127.0.0.1:{args.web_port}")
+    endpoint = urlsplit(web_origin)
+    if endpoint.hostname not in ("127.0.0.1", "localhost") or endpoint.port != args.web_port:
+        raise RuntimeError("Hosted launcher web must use the selected loopback HTTPS port")
+    path = source.get("PYTHON_WEB_SESSION_DB")
+    shared = source.get("PYTHON_WEB_SESSION_SHARED_DB")
+    postgres = source.get("PYTHON_WEB_SESSION_POSTGRES_DSN")
+    key = required_value(source, "PYTHON_WEB_SESSION_KEY")
+    if sum(map(bool, (path, shared, postgres))) != 1 or not re.fullmatch(r"[0-9a-fA-F]{64}", key):
+        raise RuntimeError("Configure one private encrypted session database and its 256-bit key")
+    if args.web_workers > 1 and not (shared or postgres):
+        raise RuntimeError("Multiple web workers require coordinated session storage")
+    if postgres:
+        session_env = {"PYTHON_WEB_SESSION_POSTGRES_DSN": postgres}
+        if source.get("PYTHON_WEB_SESSION_POSTGRES_CA_FILE"):
+            ca = Path(source["PYTHON_WEB_SESSION_POSTGRES_CA_FILE"]).expanduser().resolve()
+            if not ca.is_file():
+                raise RuntimeError("Configure the session database CA file")
+            session_env["PYTHON_WEB_SESSION_POSTGRES_CA_FILE"] = str(ca)
+    else:
+        session_path = Path(shared or path).expanduser()
+        if not session_path.is_absolute():
+            raise RuntimeError("Session storage must be an absolute private path")
+        session_name = "PYTHON_WEB_SESSION_SHARED_DB" if shared else "PYTHON_WEB_SESSION_DB"
+        session_env = {session_name: str(session_path)}
+    base = base_environment(source)
+    common = base | {"SUPABASE_URL": origin, "SUPABASE_PUBLIC_KEY": public}
+    common.update({name: "true" for name in READ_FLAGS})
+    common.update({name: "false" for name in WRITE_FLAGS + DISABLED_FLAGS})
+    common.update(PYTHON_GEMINI_BYOK_ENABLED="true", THINKFRAME_GEMINI_CHAT_ENABLED="false",
+                  THINKFRAME_GEMINI_CONTEXT_ENABLED="false",
+                  PYTHON_SEMANTIC_KNOWLEDGE_ENABLED="false", PYTHON_WEB_INVITATIONS_ENABLED="false",
+                  PYTHON_INVITATIONS_ENABLED="false", THINKFRAME_LOCAL_INFERENCE_ENABLED="false",
+                  THINKFRAME_LOCAL_DURABLE_ENABLED="false", THINKFRAME_WORKFLOWS_ENABLED="false",
+                  THINKFRAME_APPROVALS_ENABLED="false")
+    if args.enable_workspace_writes:
+        # Explicit CLI selection plus existing operator write gates. Never
+        # enable hosted data writes merely because the HTTPS profile is used.
+        if any(source.get(name) != "true" for name in WRITE_FLAGS):
+            raise RuntimeError("Hosted account writes require all existing explicit write switches")
+        common.update({name: "true" for name in WRITE_FLAGS})
+    core = common.copy()
+    if args.gemini_connection:
+        model = required_value(source, "AI_GEMINI_MODEL_ID")
+        if not re.fullmatch(r"models/[A-Za-z0-9._-]{1,193}", model):
+            raise RuntimeError("Configure the dedicated Gemini connection model")
+        core.update(AI_GEMINI_BYOK_DSN=required_value(source, "AI_GEMINI_BYOK_DSN"), AI_GEMINI_MODEL_ID=model)
+    web = common | {
+        "PYTHON_WEB_HTTPS_ENABLED": "true",
+        "PYTHON_WEB_ORIGIN": web_origin,
+        "PYTHON_WEB_CORE_URL": f"http://127.0.0.1:{args.core_port}",
+        **session_env,
+        "PYTHON_WEB_SESSION_KEY": key,
+    }
+    return {"core": core, "web": web}
+
+
 def hosted_gemini_profiles(args, source):
     """Explicit owner-provisioned hosted execution; never a local fallback."""
     flags = ("THINKFRAME_GEMINI_CHAT_ENABLED", "PYTHON_GEMINI_BYOK_ENABLED",
@@ -144,55 +205,15 @@ def hosted_gemini_profiles(args, source):
     profile = Path(required_value(source, "THINKFRAME_GEMINI_TOKEN_PROFILE_FILE")).expanduser().resolve()
     if not profile.is_file():
         raise RuntimeError("Supply the operator-owned Gemini token evidence file")
-    web_origin = https_origin(source.get("PYTHON_WEB_ORIGIN") or f"https://127.0.0.1:{args.web_port}")
-    endpoint = urlsplit(web_origin)
-    if endpoint.hostname not in ("127.0.0.1", "localhost") or endpoint.port != args.web_port:
-        raise RuntimeError("Hosted launcher web must use the selected loopback HTTPS port")
-    path = source.get("PYTHON_WEB_SESSION_DB")
-    shared = source.get("PYTHON_WEB_SESSION_SHARED_DB")
-    postgres = source.get("PYTHON_WEB_SESSION_POSTGRES_DSN")
-    key = required_value(source, "PYTHON_WEB_SESSION_KEY")
-    if sum(map(bool, (path, shared, postgres))) != 1 or not re.fullmatch(r"[0-9a-fA-F]{64}", key):
-        raise RuntimeError("Configure one private encrypted session database and its 256-bit key")
-    if args.web_workers > 1 and not (shared or postgres):
-        raise RuntimeError("Multiple web workers require coordinated session storage")
-    if postgres:
-        session_env = {"PYTHON_WEB_SESSION_POSTGRES_DSN": postgres}
-        if source.get("PYTHON_WEB_SESSION_POSTGRES_CA_FILE"):
-            ca = Path(source["PYTHON_WEB_SESSION_POSTGRES_CA_FILE"]).expanduser().resolve()
-            if not ca.is_file():
-                raise RuntimeError("Configure the session database CA file")
-            session_env["PYTHON_WEB_SESSION_POSTGRES_CA_FILE"] = str(ca)
-    else:
-        session_path = Path(shared or path).expanduser()
-        if not session_path.is_absolute():
-            raise RuntimeError("Session storage must be an absolute private path")
-        session_name = "PYTHON_WEB_SESSION_SHARED_DB" if shared else "PYTHON_WEB_SESSION_DB"
-        session_env = {session_name: str(session_path)}
-    base = base_environment(source)
-    common = base | {"SUPABASE_URL": origin, "SUPABASE_PUBLIC_KEY": public}
-    common.update({name: "true" for name in READ_FLAGS})
-    common.update({name: "false" for name in WRITE_FLAGS + DISABLED_FLAGS})
-    common.update(PYTHON_GEMINI_BYOK_ENABLED="true", THINKFRAME_GEMINI_CHAT_ENABLED="true",
-                  PYTHON_SEMANTIC_KNOWLEDGE_ENABLED="false", PYTHON_WEB_INVITATIONS_ENABLED="false",
-                  PYTHON_INVITATIONS_ENABLED="false", THINKFRAME_LOCAL_INFERENCE_ENABLED="false",
-                  THINKFRAME_LOCAL_DURABLE_ENABLED="false", THINKFRAME_WORKFLOWS_ENABLED="false",
-                  THINKFRAME_APPROVALS_ENABLED="false")
-    core = common | {"AI_GEMINI_MODEL_ID": model,
-                     "AI_GEMINI_LIVE_USER_ID": scope["AI_GEMINI_LIVE_USER_ID"],
-                     "AI_GEMINI_LIVE_WORKSPACE_ID": scope["AI_GEMINI_LIVE_WORKSPACE_ID"]}
-    if args.gemini_connection:
-        core["AI_GEMINI_BYOK_DSN"] = required_value(source, "AI_GEMINI_BYOK_DSN")
+    result = hosted_web_profiles(args, source)
+    core, web = result["core"], result["web"]
+    core.update(AI_GEMINI_MODEL_ID=model,
+                AI_GEMINI_LIVE_USER_ID=scope["AI_GEMINI_LIVE_USER_ID"],
+                AI_GEMINI_LIVE_WORKSPACE_ID=scope["AI_GEMINI_LIVE_WORKSPACE_ID"])
     context_flag = "true" if source.get("THINKFRAME_GEMINI_CONTEXT_ENABLED") == "true" else "false"
-    core["THINKFRAME_GEMINI_CONTEXT_ENABLED"] = context_flag
-    web = common | {
-        "PYTHON_WEB_HTTPS_ENABLED": "true",
-        "THINKFRAME_GEMINI_CONTEXT_ENABLED": context_flag,
-        "PYTHON_WEB_ORIGIN": web_origin,
-        "PYTHON_WEB_CORE_URL": f"http://127.0.0.1:{args.core_port}",
-        **session_env,
-        "PYTHON_WEB_SESSION_KEY": key,
-    }
+    for service in (core, web):
+        service.update(THINKFRAME_GEMINI_CHAT_ENABLED="true", THINKFRAME_GEMINI_CONTEXT_ENABLED=context_flag)
+    base = base_environment(source)
     worker = base | {name: "true" for name in flags}
     worker.update(scope)
     worker.update(
@@ -210,6 +231,8 @@ def profiles(args, source=None):
     source = dict(os.environ if source is None else source)
     if getattr(args, "hosted_gemini", False):
         return hosted_gemini_profiles(args, source)
+    if getattr(args, "hosted_web", False):
+        return hosted_web_profiles(args, source)
     base = base_environment(source)
     web_origin = f"http://127.0.0.1:{args.web_port}"
     core_origin = f"http://127.0.0.1:{args.core_port}"

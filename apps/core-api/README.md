@@ -690,3 +690,38 @@ The retained web clients now consume these event streams through their authentic
 The Python Gemini command endpoint now supports `context_preview` and `context_submit` for chat or a fixed agent draft. Both require the existing authorized caller/workspace and the additional `THINKFRAME_GEMINI_CONTEXT_ENABLED=true` switch. A preview performs caller-scoped text search and private memory reads only; it selects bounded excerpts from private author-owned records. Shared workspace content is excluded. The exact provider prompt, source revisions, model and output limit are returned with a SHA-256 binding to the caller, workspace and fresh request ID. Confirmation requires that digest and explicit consent, recomputes the preview and rejects changed content before using the existing durable Gemini queue. The same Python knowledge visibility helpers serve local context execution. No provider or embedding call occurs during preview. Confirmed excerpts become copies in the saved Gemini prompt; deleting the original source does not erase the copied prompt or any provider-side data. Each later agent stage retains its existing separate consent and independently verified cost release. No hosted activation, schema changes, testing or deployment were performed.
 
 Both web clients expose the opt-in private-context page. The first operation previews the exact prompt; confirmation is separate, and a changed digest is rejected. An uncertain retained-client submission displays its original request ID and prevents automatic retry. Previewed private records are rechecked for private visibility as well as revision before copying.
+
+
+## Independent hosted HTTPS web profile and distributed sessions
+
+The default development command remains Python-primary with the retained
+interactive client. The environment template also explicitly selects
+Python; legacy startup is a separate `pnpm dev:legacy` command, which
+permits the historical compatibility paths for operations not separately
+configured to use Python. It does not retry a failed Python request.
+
+For an operator-configured HTTPS staging listener that does not enable
+hosted AI dispatch, select `--hosted-web` instead of `--hosted-gemini`.
+It starts the private Python core and Python-rendered web over direct
+TLS on loopback; it requires HTTPS Supabase/public Auth configuration,
+certificate/key/CA files, and exactly one encrypted session backend.
+It does not start the Gemini worker or local workers. Account data
+writes are disabled unless the operator explicitly selects
+`--enable-workspace-writes` and provides all existing write switches.
+Loopback invitation preview remains disabled in hosted modes.
+
+The optional PostgreSQL session implementation uses encrypted records,
+database-clock expiry, fenced refresh leases and atomic one-time PKCE
+consumption across hosts. For operator installation and security
+configuration, see [distributed sessions](../../infra/session-store/README.md).
+SQLite remains the default local and same-host option. The dedicated
+session DSN and key reach only the Python web process.
+
+The retained local inference command transport now delegates chat,
+team and productivity-task selection, input bounds, context selection,
+and result binding to Python's private `/internal/local/command`.
+Existing versioned core and device routes stay compatible. Browser
+schemas remain defensive transport contracts.
+
+Source implementation only: no hosted setup, migration application,
+runtime activation, testing, manual CI inspection, merge or deployment.
