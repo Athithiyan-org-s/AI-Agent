@@ -6,6 +6,10 @@ test -r /run/secrets/local-model-token
 layers="${THINKFRAME_LOCAL_GPU_LAYERS:-0}"
 case "$layers" in ''|*[!0-9]*) exit 2 ;; esac
 test "${#layers}" -le 3
+if [ "$layers" -gt 0 ]; then
+  : "${THINKFRAME_LOCAL_GPU_MEMORY_MIB:?Specify the approved GPU memory admission budget}"
+  /opt/thinkframe/gpu-tools/gpu-guard "$THINKFRAME_LOCAL_GPU_MEMORY_MIB"
+fi
 # Clear inherited LLAMA_ARG_* and provider keys. Fixed local file, no download,
 # no tools or browser UI. Runtime GPU visibility is controlled by the operator.
 exec env -i PATH=/usr/bin:/bin LD_LIBRARY_PATH=/opt/llama/bin:/usr/local/cuda/lib64 \

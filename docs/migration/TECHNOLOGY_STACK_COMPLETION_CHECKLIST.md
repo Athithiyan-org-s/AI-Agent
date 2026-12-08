@@ -327,3 +327,5 @@ functionality is removed. No test or verification count changes.
 - S2-04/S2-05/S7-03/S7-04: native SwiftUI and Compose Gemini connection, explicit prompt consent, durable chat/history/cancel/forget, verified answer boundary and same-ID uncertainty handling. Source only; no acceptance boxes changed.
 
 - S6-01/S6-03/S8-01: digest-pinned training provenance and consent, bounded steps/time and PyTorch allocator, safe epoch weights, isolated CPU/cu128 training image/profile. Runtime hardware, licensing evidence, exact optimizer resume and build acceptance remain separate; no acceptance boxes changed.
+
+- S6-03: native C++ CUDA admission guard, one-device reservation, explicit GPU layer/memory budget, fail-closed startup and isolated CPU path. Actual GPU capacity/driver/inference acceptance remains pending; no acceptance boxes changed.
