@@ -1,5 +1,6 @@
 """Independent Python web candidate. No private API mounting or legacy fallback."""
 
+import asyncio
 import hmac
 import json
 import os
@@ -10,7 +11,7 @@ from uuid import UUID
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response, StreamingResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from public_web import ASSETS, HEADERS, app as landing_app
@@ -60,6 +61,8 @@ def page(title: str, content: str, *, csrf: str | None = None, private=False, st
         nav = '<nav aria-label="Application navigation">' + " ".join(f'<a class="button secondary" href="{path}">{label}</a>' for path, label in LINKS) + '</nav>'
         nav += form("/auth/signout", csrf or "", "", "Sign out")
     script = '<script defer src="/assets/run-stream.js"></script>' if "data-run-stream=" in content and private else ""
+    if private and "data-local-token-stream=" in content:
+        script += '<script defer src="/assets/local-token-stream.js"></script>'
     response = HTMLResponse(f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)} | ThinkFrame</title><link rel="icon" href="/brand/thinkframe.svg"><link rel="stylesheet" href="/assets/thinkframe-landing.css"><link rel="stylesheet" href="/assets/python-web.css">{script}</head><body><div class="frame"><header><a class="brand" href="/" aria-label="ThinkFrame home"><img src="/brand/thinkframe.svg" width="36" height="36" alt="">ThinkFrame</a>{nav}</header><main class="web-main"><h1>{escape(title)}</h1>{content}</main><footer>{'Python secure web' if https_enabled() else 'Python local preview'}</footer></div></body></html>''', status_code=status, headers=FORM_HEADERS if csrf else WEB_HEADERS)
     if csrf:
         set_cookie(response, CSRF_COOKIE, csrf, SESSION_SECONDS)
@@ -325,6 +328,10 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
     @app.get("/assets/run-stream.js")
     async def run_stream_script():
         return FileResponse(ASSETS / "run-stream.js", media_type="text/javascript")
+
+    @app.get("/assets/local-token-stream.js")
+    async def local_token_script():
+        return FileResponse(ASSETS / "local-token-stream.js", media_type="text/javascript")
 
     @app.get("/assets/python-web.css")
     async def web_css(request: Request):
@@ -638,10 +645,38 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
     async def invoke(session, method, path, body=None, *, array=False):
         return await core(core_transport, session, method, path, body, array=array)
 
+    async def invoke_local_stream(request, session, body):
+        origin=local_origin(os.getenv("PYTHON_WEB_CORE_URL","http://127.0.0.1:8000"))
+        async def events():
+            try:
+                async with asyncio.timeout(82),httpx.AsyncClient(base_url=origin,transport=core_transport,
+                    trust_env=False,follow_redirects=False,timeout=80) as upstream:
+                    async with upstream.stream("POST","/v1/local/chat-stream",json=body,headers={
+                        "Authorization":"Bearer "+session.access,"Accept":"text/event-stream","Accept-Encoding":"identity",
+                    }) as response:
+                        if (response.status_code!=200 or response.headers.get("content-encoding","identity")!="identity"
+                            or response.headers.get("content-type","").split(";",1)[0]!="text/event-stream"):
+                            raise ValueError("Local stream unavailable")
+                        total=0
+                        async for chunk in response.aiter_raw():
+                            if await request.is_disconnected():
+                                return
+                            total+=len(chunk)
+                            if total>1024*1024:
+                                raise ValueError("Local stream exceeds bound")
+                            yield chunk
+            except (TimeoutError,httpx.HTTPError,ValueError):
+                # A truncated response never becomes a completed result. Do
+                # not start another local generation or return raw diagnostics.
+                return
+        return StreamingResponse(events(),media_type="text/event-stream",headers={
+            "Cache-Control":"no-store, no-transform","X-Accel-Buffering":"no","X-Content-Type-Options":"nosniff",
+        })
+
     install_account_routes(app, auth, visible, auth_transport, render=page, form=form, hidden=hidden,
                            csrf_value=csrf_value, read_form=fields, redirect=redirect, invoke=invoke)
     install_ai_routes(app, auth, invoke, visible, render=page, form=form, hidden=hidden,
-                      csrf_value=csrf_value, read_form=fields, redirect=redirect)
+                      csrf_value=csrf_value, read_form=fields, redirect=redirect,invoke_local_stream=invoke_local_stream)
     app.mount("/", landing_app)
     return app
 

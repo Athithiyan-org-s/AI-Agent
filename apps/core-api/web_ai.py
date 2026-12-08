@@ -146,7 +146,7 @@ def gemini_status(value):
     return row
 
 
-def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_value, read_form, redirect):
+def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_value, read_form, redirect, invoke_local_stream=None):
     streams = RunStreams()
 
     async def access(request, workspace_id, *, admin=False):
@@ -1170,9 +1170,29 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
             content = '<p>Uses the configured local model only. Nothing is sent to a hosted provider by this operation.</p>'
             if row['role'] != 'viewer':
                 content += direct_local_form(request,workspace_id)
+                if invoke_local_stream is not None and not offline_available():
+                    path=workspace_path(workspace_id,'local-ai/stream')
+                    content += '<section data-local-token-stream="'+e(str(workspace_id))+'"><h2>Live local chat</h2><p>Direct text-only generation; not saved. Cancel ends the connection, and incomplete output is discarded.</p>'
+                    content += action(request,path,hidden('request_id',str(uuid4()))+area('Message','prompt',8000)+input_box('Output token limit','max_tokens',256,kind='number',min_value=1,max_value=512),'Start live response')
+                    content += '<p data-local-status role="status">Ready.</p><pre data-local-output></pre><button type="button" data-local-cancel disabled>Cancel streaming</button><noscript>Live output requires JavaScript; use the ordinary local model form above instead.</noscript></section>'
         if durable_local_available():
             content += '<p>'+link(workspace_path(workspace_id,'local-runs'),'Open saved local AI and team runs')+'</p>'
         return ui(request,'Local AI',content,row=row)
+
+    @app.post('/app/workspaces/{workspace_id}/local-ai/stream')
+    async def local_ai_stream(request: Request,workspace_id: UUID):
+        if invoke_local_stream is None or not enabled('THINKFRAME_LOCAL_INFERENCE_ENABLED') or offline_available():
+            raise HTTPException(404,'Local stream unavailable')
+        if request.query_params:
+            invalid()
+        values=await read_form(request,max_bytes=32*1024)
+        exact(values,'request_id','prompt','max_tokens')
+        session,row=await access(request,workspace_id)
+        if row['role']=='viewer':
+            raise HTTPException(403,'Local inference not permitted')
+        return await invoke_local_stream(request,session,{'workspace_id':str(workspace_id),
+            'request_id':uid(values['request_id']),'messages':[{'role':'user','content':text(values['prompt'],8000)}],
+            'max_output_tokens':integer(values['max_tokens'],1,512)})
 
     @app.post('/app/workspaces/{workspace_id}/local-ai')
     async def local_ai_submit(request: Request, workspace_id: UUID):

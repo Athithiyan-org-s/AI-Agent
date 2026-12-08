@@ -38,3 +38,19 @@ invocation IDs and the existing small allowlist and byte limits. No arbitrary
 filesystem, shell, dynamic code or network operation is introduced. The
 container's process, CPU, memory, network and capability isolation remain
 required. This does not constitute escape-resistance or platform acceptance.
+
+## Local direct token stream
+
+The Python-rendered and retained React clients offer actual text deltas for
+direct, unsaved local chat. The local model must already be explicitly
+configured; hosted inference, durable chat, context-assisted and team paths
+are unchanged. The client accepts only the request/workspace-bound sequence
+and a terminal result matching all received text and bounded token usage.
+Cancellation closes the fetch and propagates to the core/model connection.
+There is no automatic retry or provider fallback; interrupted output is
+discarded. Authorization is checked before start, periodically during
+delivery and before terminal accounting. Previously delivered bytes cannot
+be revoked, and an in-flight GPU kernel may finish before cancellation takes
+effect. The HTTP/gRPC gateway uses its existing local-AI, write and streaming
+gates. This is not a hosted provider stream, an accounting receipt, or
+verified runtime acceptance.

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { watchRun } from '@/lib/run-events';
+import { streamLocalChat } from '@/lib/local-token-stream';
 import {
   localHistory, localRun, localCancel, localForget, directResult,
   type LocalRun, type LocalCommand, type DirectResult,
@@ -53,6 +54,8 @@ export default function LocalWorkspace({ workspaceId, mode, durable, semantic }:
   const [documents, setDocuments] = useState(false);
   const [memories, setMemories] = useState(false);
   const [direct, setDirect] = useState<DirectResult | null>(null);
+  const [streaming,setStreaming]=useState(false);
+  const [draftOutput,setDraftOutput]=useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [reload, setReload] = useState(0);
@@ -122,6 +125,28 @@ export default function LocalWorkspace({ workspaceId, mode, durable, semantic }:
     }
   }
 
+  async function sendStream(){
+    if(inFlight.current)return;
+    inFlight.current=true;
+    setBusy(true);setStreaming(true);setNotice('');setDraftOutput('');
+    const abort=new AbortController();
+    controller.current=abort;
+    try{
+      const result=await streamLocalChat({workspace_id:workspaceId,request_id:crypto.randomUUID(),
+        prompt,max_output:maximum},abort.signal,value=>{if(!abort.signal.aborted)setDraftOutput(value);});
+      if(!abort.signal.aborted)setDirect({result,documents:[],memory_ids:[]});
+    }catch{
+      if(!abort.signal.aborted)setNotice('Stream interrupted. Partial output discarded. No automatic retry.');
+    }finally{
+      if(controller.current===abort){
+        controller.current=null;
+        setStreaming(false);setDraftOutput('');setBusy(false);
+        if(abort.signal.aborted)setNotice('Local stream cancelled. No automatic retry.');
+      }
+      inFlight.current=false;
+    }
+  }
+
   const limit = mode === 'team' ? 2000 : save ? 4000 : 8000;
   return (
     <section aria-label={mode === 'team' ? 'Local Agent Studio' : 'Local AI chat'}>
@@ -138,6 +163,8 @@ export default function LocalWorkspace({ workspaceId, mode, durable, semantic }:
         if (save && durable) {
           void send({ operation: 'submit', workspace_id: workspaceId,
             id: crypto.randomUUID(), mode, prompt, max_output: maximum, parent_id: parent });
+        } else if (mode === 'chat' && !documents && !memories) {
+          void sendStream();
         } else {
           void send({ operation: 'direct', workspace_id: workspaceId,
             mode, prompt, max_output: maximum, use_documents: documents, use_memories: memories });
@@ -159,6 +186,7 @@ export default function LocalWorkspace({ workspaceId, mode, durable, semantic }:
         </fieldset>}
         <button className="button-primary" disabled={busy || !prompt.trim()}>{busy ? 'Working…' : save ? 'Queue local run' : 'Run local model'}</button>
       </form>
+      {streaming && <section aria-label="Live local response"><p role="status">Receiving local model output…</p><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{draftOutput}</pre><button type="button" onClick={()=>controller.current?.abort()}>Cancel streaming</button></section>}
       {direct && <>
         <Result result={direct.result} />
         {(direct.documents.length > 0 || direct.memory_ids.length > 0) && <section>
