@@ -22,7 +22,7 @@ TERMINAL = {"succeeded", "failed", "cancelled", "reconciliation_required"}
 STATES = TERMINAL | {"queued", "running"}
 PROVIDERS = ("gemini", "openrouter", "groq", "deepseek")
 MODALITIES = ("text", "image", "audio", "video", "file", "embeddings", "rerank", "speech", "transcription", "decisions")
-FEATURES = {"integrations": "Integrations", "research": "Research", "coding": "Coding", "documents": "Documents", "data": "Data analysis", "chat": "Chat", "compare": "Compare", "agents": "Agent Studio", "workflows": "Workflows", "approvals": "Approvals", "local-ai": "Local AI", "gemini-chat": "Gemini chat", "gemini-compare": "Gemini comparison", "gemini-agents": "Gemini Agent Studio", "gemini-context": "Gemini private context", "knowledge": "Knowledge and memory", "ai-settings": "Gemini connection", "activity": "Workspace activity", "usage": "Workspace usage", "team": "Workspace team", "settings": "Workspace settings"}
+FEATURES = {"integrations": "Integrations", "research": "Research", "coding": "Coding", "documents": "Documents", "data": "Data analysis", "chat": "Chat", "compare": "Compare", "agents": "Agent Studio", "agent-teams": "Agent teams", "workflows": "Workflows", "approvals": "Approvals", "local-ai": "Local AI", "gemini-chat": "Gemini chat", "gemini-compare": "Gemini comparison", "gemini-agents": "Gemini Agent Studio", "gemini-context": "Gemini private context", "knowledge": "Knowledge and memory", "ai-settings": "Gemini connection", "activity": "Workspace activity", "usage": "Workspace usage", "team": "Workspace team", "settings": "Workspace settings"}
 
 
 def e(value: object) -> str:
@@ -934,9 +934,9 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
             bad_core()
         return data
 
-    def local_run_form(request, path, *, parent=None):
+    def local_run_form(request, path, *, parent=None, team_only=False):
         fields=hidden('id',str(uuid4()))+hidden('parent_id',parent or '')
-        fields+=hidden('mode','chat') if parent else select('Execution mode','mode',('chat','team'))
+        fields+=hidden('mode','chat') if parent else (hidden('mode','team') if team_only else select('Execution mode','mode',('chat','team')))
         return action(request,path,fields+area('Message or team task','prompt',4000)
             +input_box('Maximum output tokens','max_tokens',256,kind='number',min_value=1,max_value=512)
             ,'Continue conversation' if parent else 'Queue local run')
@@ -1069,12 +1069,12 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
         if any(values[key]!='yes' for key in context):
             invalid()
         maximum=integer(values['max_tokens'],1,512)
-        body={'workspace_id':str(workspace_id),'mode':'chat','task':task,
-              'messages':[{'role':'user','content':text(values['prompt'],4000)}],
-              'max_output_tokens':maximum,'use_documents':'documents' in context,'use_memories':'memories' in context}
+        body={'operation':'direct','workspace_id':str(workspace_id),'mode':'chat','task':task,
+              'prompt':text(values['prompt'],4000),
+              'max_output':maximum,'use_documents':'documents' in context,'use_memories':'memories' in context}
         if task=='data':
             body['data_csv']=text(values['data_csv'],16384)
-        reply=record(await invoke(session,'POST','/v1/local/context-chat',body))
+        reply=record(await invoke(session,'POST','/internal/local/command',body))
         result=record(reply.get('result'))
         if (result.get('model')!='thinkframe-local' or result.get('cost_status')!='local_no_provider_charge'
                 or not isinstance(result.get('text'),str) or not 1<=len(result['text'].encode())<=32768
@@ -1131,6 +1131,37 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
         content+=link(workspace_path(workspace,'approvals'),'Manage approvals') if enabled('THINKFRAME_APPROVALS_ENABLED') else '<p>Disabled.</p>'
         return ui(request,'Integrations',content,row=row)
 
+    def direct_local_form(request, workspace_id, *, team_only=False):
+        fields = hidden('mode','team') if team_only else select('Execution mode','mode',('chat','team'),'chat')
+        fields += area('Agent task' if team_only else 'Prompt or agent task','prompt',2000 if team_only else 8000)
+        fields += input_box('Maximum output tokens','max_tokens',256,kind='number',min_value=1,max_value=512)
+        fields += '<p>Team mode accepts up to 2,000 UTF-8 bytes and uses the local draft, review and finalization plan. Context-assisted runs are not saved.</p>'
+        if enabled('PYTHON_SEMANTIC_KNOWLEDGE_ENABLED') and not offline_available():
+            fields += '<fieldset><legend>Optional local context</legend><label><input type="checkbox" name="documents" value="yes">Retrieve visible document excerpts</label><label><input type="checkbox" name="memories" value="yes">Use visible saved preferences</label><p>Selected context stays with the configured local model. It is not sent to Gemini.</p></fieldset>'
+        return action(request,workspace_path(workspace_id,'local-ai'),fields,'Run local team' if team_only else 'Run local model')
+
+    @app.get('/app/workspaces/{workspace_id}/agent-teams')
+    async def agent_teams(request: Request, workspace_id: UUID):
+        _,row=await access(request,workspace_id)
+        content='<p>Choose an explicitly configured execution mode. Local and Gemini plans are separate; neither is an automatic fallback.</p>'
+        if row['role']=='viewer':
+            return ui(request,'Agent teams',content+'<p>A writable workspace is required to start a team.</p>',row=row)
+        if gemini_chat_enabled():
+            content+='<h2>Gemini teams</h2><p>Each draft, review and finalization stage requires its own consent and verified-cost prerequisite.</p>'
+            content+=link(workspace_path(workspace_id,'gemini-agents'),'Open saved Gemini plans')
+        if enabled('THINKFRAME_LOCAL_INFERENCE_ENABLED'):
+            content+='<h2>Local teams</h2><p>Run a bounded team on the local model. No hosted provider is called.</p>'
+            content+=direct_local_form(request,workspace_id,team_only=True)
+            if durable_local_available():
+                path=workspace_path(workspace_id,'local-runs')
+                content+='<h3>Save a durable team run</h3>'+local_run_form(request,path,team_only=True)
+                content+='<p>'+link(path,'Open saved local runs')+'</p>'
+        if offline_available():
+            content+='<p>'+link(workspace_path(workspace_id,'agents'),'Open disposable agent definitions')+'</p>'
+        if not (gemini_chat_enabled() or enabled('THINKFRAME_LOCAL_INFERENCE_ENABLED') or offline_available()):
+            content+='<p role="status">No team execution mode is enabled.</p>'
+        return ui(request,'Agent teams',content,row=row)
+
     @app.get('/app/workspaces/{workspace_id}/local-ai')
     async def local_ai(request: Request, workspace_id: UUID):
         _, row = await access(request, workspace_id)
@@ -1138,11 +1169,7 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
         if enabled('THINKFRAME_LOCAL_INFERENCE_ENABLED'):
             content = '<p>Uses the configured local model only. Nothing is sent to a hosted provider by this operation.</p>'
             if row['role'] != 'viewer':
-                inputs = select('Execution mode','mode',('chat','team'),'chat')+area('Prompt or agent task','prompt',8000)+input_box('Maximum output tokens','max_tokens',256,kind='number',min_value=1,max_value=512)
-                inputs += '<p>Team mode accepts up to 2,000 UTF-8 bytes and uses the local draft, review and finalization plan. Context-assisted runs are not saved.</p>'
-                if enabled('PYTHON_SEMANTIC_KNOWLEDGE_ENABLED') and not offline_available():
-                    inputs += '<fieldset><legend>Optional local context</legend><label><input type="checkbox" name="documents" value="yes">Retrieve visible document excerpts</label><label><input type="checkbox" name="memories" value="yes">Use visible saved preferences</label><p>Selected context stays with the configured local model. It is not sent to Gemini.</p></fieldset>'
-                content += action(request,workspace_path(workspace_id,'local-ai'),inputs,'Run local model')
+                content += direct_local_form(request,workspace_id)
         if durable_local_available():
             content += '<p>'+link(workspace_path(workspace_id,'local-runs'),'Open saved local AI and team runs')+'</p>'
         return ui(request,'Local AI',content,row=row)
@@ -1164,12 +1191,13 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
         if row['role']=='viewer':
             raise HTTPException(403,'Local inference not permitted')
         maximum=integer(values['max_tokens'],1,512)
-        body = {'workspace_id':str(workspace_id),'messages':[{'role':'user','content':text(values['prompt'],2000 if mode=='team' else 8000)}],'max_output_tokens':maximum}
+        body = {'operation':'direct','workspace_id':str(workspace_id),'mode':mode,
+            'prompt':text(values['prompt'],2000 if mode=='team' else 8000),'max_output':maximum,
+            'use_documents':'documents' in context,'use_memories':'memories' in context}
+        reply = record(await invoke(session,'POST','/internal/local/command',body))
+        result = record(reply.get('result'))
         sources = ''
         if context or mode=='team':
-            reply = record(await invoke(session,'POST','/v1/local/context-chat',
-                {**body,'mode':mode,'use_documents':'documents' in context,'use_memories':'memories' in context}))
-            result = record(reply.get('result'))
             refs = []
             for ref in rows(reply.get('documents'),4):
                 document = uid(ref.get('document_id'),upstream=True)
@@ -1183,8 +1211,8 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
                 bad_core()
             refs.extend('Memory '+e(uid(identifier,upstream=True)) for identifier in memories)
             sources = '<h2>Local context references</h2>'+listing(refs)
-        else:
-            result=record(await invoke(session,'POST','/v1/local/chat',body))
+        elif reply.get('documents') != [] or reply.get('memory_ids') != []:
+            bad_core()
         if (result.get('model')!='thinkframe-local' or result.get('cost_status')!='local_no_provider_charge'
             or result.get('finish_reason') not in {'stop','length'} or not isinstance(result.get('text'),str)
             or len(result['text'].encode())>32768 or type(result.get('completion_tokens')) is not int

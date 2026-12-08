@@ -725,3 +725,7 @@ schemas remain defensive transport contracts.
 
 Source implementation only: no hosted setup, migration application,
 runtime activation, testing, manual CI inspection, merge or deployment.
+
+## Shared activity and agent-team views
+
+The retained Next.js Activity route now renders the Python workspace activity API, with caller-bound workspace selection, workspace-pinned cursor links and the existing owner/administrator authorization. The standalone Python web includes an Agent Teams route for explicitly selected local or receipt-gated Gemini plans, with direct and durable local team forms. No provider fallback is introduced. Both Python-rendered local AI and productivity task forms now use the same private Python command dispatcher as the retained client, preserving the versioned device endpoints and making the backend own request dispatch and result limits. Source implementation only; no tests, checks, hosted changes or deployment.

@@ -138,7 +138,7 @@ export const navigationGroups: NavigationGroup[] = [
         phaseOwner: 'Phase 12',
         href: '/app/activity',
         icon: 'activity',
-        availability: 'planned',
+        availability: 'available',
       },
     ],
   },
