@@ -18,6 +18,12 @@ data class LocalRun(val id: String,val mode: String,val state: String,val prompt
     val active: Boolean get() = state == "queued" || state == "running"
 }
 
+data class GeminiConnection(val state: String, val revision: Int, val model: String?)
+data class GeminiRun(val id: String, val state: String, val prompt: String, val model: String,
+    val maxOutput: Int, val answerState: String, val answer: String?, val outputTokens: Int?, val error: String?) {
+    val active: Boolean get() = state == "queued" || state == "running"
+}
+
 class NativeApi(context: Context) {
     private val store = SecureSession(context.applicationContext)
     private val mutex = Mutex()
@@ -176,6 +182,93 @@ class NativeApi(context: Context) {
         mutex.withLock {
             val data=JSONObject(localRunRequest(workspace,JSONObject().put("operation","forget").put("id",UUID.fromString(id).toString())))
             require(data.getBoolean("removed"))
+        }
+    }
+    private fun connectionRequest(workspace: String, method: String = "GET", body: JSONObject? = null): GeminiConnection {
+        val path="/v1/workspaces/"+UUID.fromString(workspace).toString()+"/gemini-connection"
+        val row=JSONObject(request(endpoint(BuildConfig.API_ORIGIN,path),method,access(),body=body))
+        val state=row.getString("state")
+        val revision=row.getInt("revision")
+        val model=if(row.isNull("model_id")) null else row.getString("model_id")
+        require(state in setOf("disconnected","pending_verification","credential_verified","verification_expired") && revision>=0 &&
+            !row.getBoolean("inference_enabled") && (model==null || Regex("^models/[a-zA-Z0-9._-]{1,193}$").matches(model)))
+        return GeminiConnection(state,revision,model)
+    }
+    suspend fun geminiConnection(workspace: String): GeminiConnection = withContext(Dispatchers.IO) {
+        mutex.withLock { connectionRequest(workspace) }
+    }
+    suspend fun saveGeminiConnection(workspace: String,revision: Int,key: String): GeminiConnection = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            require(revision in 0 until Int.MAX_VALUE && key.length in 16..4096 && key.all { it.code in 33..126 })
+            connectionRequest(workspace,"PUT",JSONObject().put("revision",revision).put("api_key",key)).also {
+                require(it.revision==revision+1 && it.state=="pending_verification")
+            }
+        }
+    }
+    suspend fun disconnectGeminiConnection(workspace: String,revision: Int): GeminiConnection = withContext(Dispatchers.IO) {
+        mutex.withLock { connectionRequest(workspace,"DELETE",JSONObject().put("revision",revision)).also { require(it.state=="disconnected") } }
+    }
+    private fun geminiRequest(workspace: String,body: JSONObject): String {
+        body.put("workspace_id",UUID.fromString(workspace).toString())
+        return request(endpoint(BuildConfig.API_ORIGIN,"/v1/gemini/chats"),"POST",access(),body=body)
+    }
+    private fun decodeGeminiRun(row: JSONObject,workspace: String): GeminiRun {
+        val id=UUID.fromString(row.getString("id")).toString()
+        val state=row.getString("state")
+        val answerState=row.getString("answer_state")
+        val prompt=row.getString("prompt")
+        val model=row.getString("model_id")
+        val maxOutput=row.getInt("max_output")
+        require(row.getString("workspace_id")==workspace && row.getString("kind")=="gemini_chat" &&
+            state in setOf("queued","running","succeeded","failed","cancelled","reconciliation_required") &&
+            answerState in setOf("not_available","accounting_pending","available") &&
+            prompt.encodeToByteArray().size in 1..4000 && maxOutput in 1..512 &&
+            Regex("^models/[a-zA-Z0-9._-]{1,193}$").matches(model))
+        val answer=if(row.isNull("answer")) null else row.getString("answer")
+        val usage=row.optJSONObject("usage")
+        val tokens=if(answerState=="available") {
+            require(state=="succeeded" && answer!=null && answer.isNotBlank() && answer.encodeToByteArray().size<=12000 && usage!=null)
+            val i=usage.getInt("input_tokens"); val o=usage.getInt("output_tokens"); val t=usage.getInt("total_tokens")
+            require(usage.getString("cost_status")=="zero_verified" && i in 0..1000000 && o in 1..maxOutput && t in 1..1000000 && t>=i+o)
+            o
+        } else {
+            require(answer==null && usage==null && ((state=="succeeded")== (answerState=="accounting_pending")))
+            null
+        }
+        return GeminiRun(id,state,prompt,model,maxOutput,answerState,answer,tokens,row.optString("error_code").takeUnless { it.isEmpty() || it=="null" })
+    }
+    suspend fun geminiRuns(workspace: String): List<GeminiRun> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val rows=JSONArray(geminiRequest(workspace,JSONObject().put("operation","list")))
+            require(rows.length()<=10)
+            (0 until rows.length()).map { decodeGeminiRun(rows.getJSONObject(it),workspace) }.also { require(it.map { row->row.id }.toSet().size==it.size) }
+        }
+    }
+    suspend fun readGeminiRun(workspace: String,id: String): GeminiRun = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            decodeGeminiRun(JSONObject(geminiRequest(workspace,JSONObject().put("operation","read").put("id",UUID.fromString(id).toString()))),workspace)
+                .also { require(it.id==id) }
+        }
+    }
+    suspend fun submitGeminiRun(workspace: String,id: String,prompt: String,consent: Boolean): GeminiRun = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            require(consent && prompt.isNotBlank() && prompt.encodeToByteArray().size in 1..4000)
+            val body=JSONObject().put("operation","submit").put("id",UUID.fromString(id).toString())
+                .put("prompt",prompt).put("max_output",256).put("consent",true)
+            decodeGeminiRun(JSONObject(geminiRequest(workspace,body)),workspace)
+                .also { require(it.id==id && it.prompt==prompt && it.maxOutput==256) }
+        }
+    }
+    suspend fun cancelGeminiRun(workspace: String,id: String) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val row=JSONObject(geminiRequest(workspace,JSONObject().put("operation","cancel").put("id",UUID.fromString(id).toString())))
+            require(row.getString("status") in setOf("CANCEL_REQUESTED","CANCELLED","SUCCEEDED","FAILED","RECONCILIATION_REQUIRED"))
+        }
+    }
+    suspend fun forgetGeminiRun(workspace: String,id: String) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val row=JSONObject(geminiRequest(workspace,JSONObject().put("operation","forget").put("id",UUID.fromString(id).toString())))
+            require(row.getBoolean("removed"))
         }
     }
     suspend fun signOut() = withContext(Dispatchers.IO) {

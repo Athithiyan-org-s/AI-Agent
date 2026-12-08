@@ -84,6 +84,9 @@ struct WorkspaceView: View {
                 Text(membership.workspaces?.name ?? "Workspace")
                 Text("Role: " + membership.role)
             }
+            Section("Gemini") {
+                NavigationLink("Connection and chat") { GeminiView(api: api, membership: membership) }
+            }
             Section("Saved local AI") {
                 NavigationLink("Chat and team runs") { LocalRunsView(api: api, membership: membership) }
             }

@@ -51,6 +51,58 @@ struct LocalRun: Decodable, Identifiable {
         else { throw APIError.invalidResponse }
     }
 }
+struct GeminiConnection: Decodable {
+    let state: String
+    let revision: Int
+    let model_id: String?
+    let inference_enabled: Bool
+    func validate() throws {
+        guard ["disconnected","pending_verification","credential_verified","verification_expired"].contains(state),
+              (0...2147483647).contains(revision), !inference_enabled,
+              model_id.map({ $0.range(of: "^models/[a-zA-Z0-9._-]{1,193}$", options: .regularExpression) != nil }) ?? true
+        else { throw APIError.invalidResponse }
+    }
+}
+struct GeminiUsage: Decodable {
+    let input_tokens: Int
+    let output_tokens: Int
+    let total_tokens: Int
+    let cost_status: String
+}
+struct GeminiRun: Decodable, Identifiable {
+    let id: UUID
+    let workspace_id: UUID
+    let kind: String
+    let state: String
+    let prompt: String
+    let model_id: String
+    let max_output: Int
+    let answer_state: String
+    let answer: String?
+    let usage: GeminiUsage?
+    let error_code: String?
+    var active: Bool { state == "queued" || state == "running" }
+    func validate(workspace: UUID) throws {
+        guard workspace_id == workspace, kind == "gemini_chat",
+              ["queued","running","succeeded","failed","cancelled","reconciliation_required"].contains(state),
+              ["not_available","accounting_pending","available"].contains(answer_state),
+              (1...4000).contains(prompt.utf8.count), (1...512).contains(max_output),
+              model_id.range(of: "^models/[a-zA-Z0-9._-]{1,193}$", options: .regularExpression) != nil
+        else { throw APIError.invalidResponse }
+        if answer_state == "available" {
+            guard state == "succeeded", let answer, !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  answer.utf8.count <= 12000, let usage, usage.cost_status == "zero_verified",
+                  (0...1000000).contains(usage.input_tokens), (1...max_output).contains(usage.output_tokens),
+                  (1...1000000).contains(usage.total_tokens),
+                  usage.total_tokens >= usage.input_tokens + usage.output_tokens
+            else { throw APIError.invalidResponse }
+        } else {
+            guard answer == nil, usage == nil, (state == "succeeded") == (answer_state == "accounting_pending")
+            else { throw APIError.invalidResponse }
+        }
+    }
+}
+
 private struct CancelReply: Decodable { let status: String }
 private struct ForgetReply: Decodable { let removed: Bool }
 
@@ -227,6 +279,65 @@ actor NativeAPI {
     func forgetLocalRun(workspace: UUID, id: UUID) async throws {
         let data = try await localRunRequest(workspace: workspace, values: ["operation":"forget","id":id.uuidString.lowercased()])
         guard try JSONDecoder().decode(ForgetReply.self, from: data).removed else { throw APIError.invalidResponse }
+    }
+    private func geminiConnectionRequest(workspace: UUID, method: String = "GET", body: [String: Any]? = nil) async throws -> GeminiConnection {
+        let path = "/v1/workspaces/" + workspace.uuidString.lowercased() + "/gemini-connection"
+        let result = try JSONDecoder().decode(GeminiConnection.self, from: await request(
+            endpoint("ThinkFrameAPIOrigin", path: path), method: method, bearer: access(), body: body))
+        try result.validate()
+        return result
+    }
+    func geminiConnection(workspace: UUID) async throws -> GeminiConnection {
+        try await geminiConnectionRequest(workspace: workspace)
+    }
+    func saveGeminiConnection(workspace: UUID, revision: Int, key: String) async throws -> GeminiConnection {
+        guard (0..<2147483647).contains(revision), (16...4096).contains(key.utf8.count),
+              key.utf8.allSatisfy({ (33...126).contains($0) }) else { throw APIError.configuration }
+        let result = try await geminiConnectionRequest(workspace: workspace, method: "PUT", body: ["revision":revision,"api_key":key])
+        guard result.revision == revision + 1, result.state == "pending_verification" else { throw APIError.invalidResponse }
+        return result
+    }
+    func disconnectGeminiConnection(workspace: UUID, revision: Int) async throws -> GeminiConnection {
+        let result = try await geminiConnectionRequest(workspace: workspace, method: "DELETE", body: ["revision":revision])
+        guard result.state == "disconnected" else { throw APIError.invalidResponse }
+        return result
+    }
+    private func geminiRequest(workspace: UUID, values: [String: Any]) async throws -> Data {
+        var body = values
+        body["workspace_id"] = workspace.uuidString.lowercased()
+        return try await request(endpoint("ThinkFrameAPIOrigin", path: "/v1/gemini/chats"),
+                                 method: "POST", bearer: access(), body: body)
+    }
+    func geminiRuns(workspace: UUID) async throws -> [GeminiRun] {
+        let result = try JSONDecoder().decode([GeminiRun].self, from: await geminiRequest(workspace: workspace, values: ["operation":"list"]))
+        guard result.count <= 10, Set(result.map(\.id)).count == result.count else { throw APIError.invalidResponse }
+        for row in result { try row.validate(workspace: workspace) }
+        return result
+    }
+    func readGeminiRun(workspace: UUID, id: UUID) async throws -> GeminiRun {
+        let row = try JSONDecoder().decode(GeminiRun.self, from: await geminiRequest(workspace: workspace, values: ["operation":"read","id":id.uuidString.lowercased()]))
+        try row.validate(workspace: workspace)
+        guard row.id == id else { throw APIError.invalidResponse }
+        return row
+    }
+    func submitGeminiRun(workspace: UUID, id: UUID, prompt: String, consent: Bool) async throws -> GeminiRun {
+        guard consent, !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              (1...4000).contains(prompt.utf8.count) else { throw APIError.configuration }
+        let row = try JSONDecoder().decode(GeminiRun.self, from: await geminiRequest(workspace: workspace,
+            values: ["operation":"submit","id":id.uuidString.lowercased(),"prompt":prompt,"max_output":256,"consent":true]))
+        try row.validate(workspace: workspace)
+        guard row.id == id, row.prompt == prompt, row.max_output == 256 else { throw APIError.invalidResponse }
+        return row
+    }
+    func cancelGeminiRun(workspace: UUID, id: UUID) async throws {
+        let value = try JSONDecoder().decode(CancelReply.self, from: await geminiRequest(workspace: workspace,
+            values: ["operation":"cancel","id":id.uuidString.lowercased()]))
+        guard ["CANCEL_REQUESTED","CANCELLED","SUCCEEDED","FAILED","RECONCILIATION_REQUIRED"].contains(value.status) else { throw APIError.invalidResponse }
+    }
+    func forgetGeminiRun(workspace: UUID, id: UUID) async throws {
+        let value = try JSONDecoder().decode(ForgetReply.self, from: await geminiRequest(workspace: workspace,
+            values: ["operation":"forget","id":id.uuidString.lowercased()]))
+        guard value.removed else { throw APIError.invalidResponse }
     }
     func signOut() async throws {
         let old = current

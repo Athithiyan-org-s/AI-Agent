@@ -35,6 +35,7 @@ fun ThinkFrame(api: NativeApi) {
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var savedRuns by remember { mutableStateOf(false) }
+    var gemini by remember { mutableStateOf(false) }
 
     suspend fun load() {
         busy = true
@@ -81,6 +82,8 @@ fun ThinkFrame(api: NativeApi) {
                         modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text("${workspace.name} · ${workspace.role}") }
                 }
             }
+        } else if (gemini) {
+            GeminiPanel(api,checkNotNull(selected)) { gemini=false }
         } else if (savedRuns) {
             LocalRunsPanel(api,checkNotNull(selected)) { savedRuns = false }
         } else {
@@ -88,6 +91,7 @@ fun ThinkFrame(api: NativeApi) {
             Text(workspace.name, style = MaterialTheme.typography.titleLarge)
             Text("Role: ${workspace.role}")
             OutlinedButton({ selected = null; prompt = ""; answer = "" }, enabled = !busy) { Text("Back to workspaces") }
+            OutlinedButton({ gemini = true }, enabled = !busy) { Text("Gemini connection and chat") }
             OutlinedButton({ savedRuns = true }, enabled = !busy) { Text("Saved local AI and team runs") }
             Text("Local AI (optional). No hosted provider is used.")
             OutlinedTextField(prompt, { prompt = it }, label = { Text("Message") }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 6)
