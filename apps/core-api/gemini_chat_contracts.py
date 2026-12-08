@@ -121,8 +121,62 @@ class AgentAdvance(Strict):
         return self
 
 
+class ContextSelection(Strict):
+    workspace_id: UUID
+    id: UUID
+    mode: Literal["chat", "agent"]
+    prompt: str = Field(min_length=1, max_length=2000, repr=False)
+    max_output: int = Field(ge=1, le=512)
+    document_query: str | None = Field(default=None, min_length=1, max_length=256)
+    use_memories: bool = False
+
+    @model_validator(mode="after")
+    def selection_bounds(self):
+        if (not self.prompt.strip()
+                or len(self.prompt.encode("utf-8")) > (400 if self.mode == "agent" else 2000)
+                or not (self.document_query or self.use_memories)
+                or (self.document_query is not None and not self.document_query.strip())):
+            raise ValueError("Invalid context selection")
+        return self
+
+
+class ContextPreview(ContextSelection):
+    operation: Literal["context_preview"]
+
+
+class ContextSubmit(ContextSelection):
+    operation: Literal["context_submit"]
+    digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    consent: Literal[True]
+
+    @model_validator(mode="after")
+    def confirmed(self):
+        if self.consent is not True:
+            raise ValueError("Explicit context consent required")
+        return self
+
+
+class ContextDocument(Strict):
+    document_id: UUID
+    revision: str = Field(pattern=r"^[0-9a-f]{64}$")
+    ordinal: int = Field(ge=0, le=511)
+
+
+class GeminiContextPreview(Strict):
+    id: UUID
+    workspace_id: UUID
+    actor_id: UUID
+    mode: Literal["chat", "agent"]
+    model_id: str = Field(pattern=r"^models/[a-zA-Z0-9._-]+$", max_length=200)
+    max_output: int = Field(ge=1, le=512)
+    prompt: str = Field(min_length=1, max_length=4000, repr=False)
+    digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    documents: list[ContextDocument] = Field(max_length=4)
+    memory_ids: list[UUID] = Field(max_length=2)
+
+
 Command = Annotated[Union[ListRuns, Submit, RunAction, Regenerate, Compare, Continue,
-                          AgentStart, AgentList, AgentRead, AgentAdvance],
+                          AgentStart, AgentList, AgentRead, AgentAdvance, ContextPreview, ContextSubmit],
                     Field(discriminator="operation")]
 
 class VerifiedUsage(Strict):

@@ -32,16 +32,16 @@ def encode(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
 
 
-def bounded_prompt(payload, excerpts):
-    """Fit source excerpts into the existing 4,000 UTF-8 byte queue contract."""
-    if len(encode(payload).encode("utf-8")) > 4000:
+def bounded_prompt(payload, excerpts, *, maximum_bytes=4000):
+    """Fit source excerpts into the existing bounded UTF-8 queue contract."""
+    if not 1 <= maximum_bytes <= 4000 or len(encode(payload).encode("utf-8")) > maximum_bytes:
         raise HTTPException(400, "Request exceeds prompt budget")
     for record, key, original, limit in excerpts:
         low, high = 0, min(len(original), limit)
         while low < high:
             middle = (low + high + 1) // 2
             record[key] = original[:middle]
-            if len(encode(payload).encode("utf-8")) <= 4000:
+            if len(encode(payload).encode("utf-8")) <= maximum_bytes:
                 low = middle
             else:
                 high = middle - 1

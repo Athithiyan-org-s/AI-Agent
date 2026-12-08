@@ -107,3 +107,6 @@
 !worker_secret.py
 
 !run_events.py
+
+!gemini_context.py
+!knowledge_context.py

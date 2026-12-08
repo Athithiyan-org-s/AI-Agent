@@ -173,8 +173,11 @@ def hosted_gemini_profiles(args, source):
                      "AI_GEMINI_LIVE_WORKSPACE_ID": scope["AI_GEMINI_LIVE_WORKSPACE_ID"]}
     if args.gemini_connection:
         core["AI_GEMINI_BYOK_DSN"] = required_value(source, "AI_GEMINI_BYOK_DSN")
+    context_flag = "true" if source.get("THINKFRAME_GEMINI_CONTEXT_ENABLED") == "true" else "false"
+    core["THINKFRAME_GEMINI_CONTEXT_ENABLED"] = context_flag
     web = common | {
         "PYTHON_WEB_HTTPS_ENABLED": "true",
+        "THINKFRAME_GEMINI_CONTEXT_ENABLED": context_flag,
         "PYTHON_WEB_ORIGIN": web_origin,
         "PYTHON_WEB_CORE_URL": f"http://127.0.0.1:{args.core_port}",
         session_name: str(session_path),

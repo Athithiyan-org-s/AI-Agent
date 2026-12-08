@@ -1,6 +1,7 @@
 """Caller-scoped Gemini queue, history, cancellation, and verified answer release."""
 import asyncio
 import os
+import hmac
 from uuid import UUID
 import httpx
 from fastapi import HTTPException, Request
@@ -8,14 +9,16 @@ from pydantic import TypeAdapter, ValidationError
 from offline_api import Bearer,rpc
 from run_events import DurableRunEvents
 from gemini_chat_contracts import (AgentAdvance, AgentList, AgentRead, AgentStart, Command, Compare, Continue, RunAction,
+                                   ContextPreview, ContextSubmit, GeminiContextPreview,
                                    GeminiAgentView, GeminiRun, ListRuns, Regenerate, Submit, caller_allowed)
+from gemini_context import build_preview
 from gemini_agent import agent_prompt, continuation_prompt, output_limit, read_agent, root_manifest
 
 COMMAND=TypeAdapter(Command)
 
 def install_gemini_chat_routes(app,credentials,authenticated_user,client):
     streams = DurableRunEvents()
-    @app.post("/v1/gemini/chats",response_model=GeminiRun | list[GeminiRun] | GeminiAgentView | dict)
+    @app.post("/v1/gemini/chats",response_model=GeminiRun | list[GeminiRun] | GeminiAgentView | GeminiContextPreview | dict)
     async def gemini_chats(request: Request,authorization: Bearer):
         if request.headers.get("content-type","").split(";",1)[0].strip().lower()!="application/json":
             raise HTTPException(400,"JSON required")
@@ -60,6 +63,23 @@ def install_gemini_chat_routes(app,credentials,authenticated_user,client):
                     if (data.prompt, data.max_output) != (prompt, maximum):
                         raise HTTPException(502, "Invalid Gemini request binding")
                     return data
+
+                if isinstance(body, (ContextPreview, ContextSubmit)):
+                    if not caller_allowed(actor, body.workspace_id):
+                        raise HTTPException(403, "Gemini execution not authorized")
+                    preview = await build_preview(upstream, headers, body, actor)
+                    if isinstance(body, ContextPreview):
+                        return preview
+                    if not hmac.compare_digest(preview.digest, body.digest):
+                        raise HTTPException(409, "Context changed; preview again before confirming")
+                    if await authenticated_user(upstream, headers) != actor or not caller_allowed(actor, body.workspace_id):
+                        raise HTTPException(403, "Gemini execution not authorized")
+                    # Confirmation copies the exact user-approved prompt into
+                    # the existing durable request; no new credential or effect.
+                    result = await submit(body.id, preview.prompt, preview.max_output)
+                    if result.model_id != preview.model_id:
+                        raise HTTPException(409, "Gemini model configuration changed")
+                    return result
 
                 if isinstance(body, (ListRuns, AgentList)):
                     rows=await rpc(upstream,headers,"list_gemini_chats",params,list[GeminiRun])

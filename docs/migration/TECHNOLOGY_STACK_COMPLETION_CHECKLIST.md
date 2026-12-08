@@ -377,3 +377,5 @@ execution safeguards remain unchanged. No verification performed.
 S2-02/S2-07/S3-03/S5-07: shared bounded Python durable run event delivery for Gemini and local AI. Existing caller-scoped read handlers reauthorize each snapshot; held answers remain private. Explicit feature and stream allowlists extend both HTTP and mTLS gRPC transport. No provider dispatch, schema changes or verification performed.
 
 S2-02/S2-07/S5-07: retained Gemini and local Chat/Agent Team run views now consume Python durable snapshots via shared same-origin, identity-bound SSE relays. Live answer release remains receipt-gated. No verification performed.
+
+S2-02/S5-03/S5-05/S5-07: reusable caller-bound knowledge visibility service plus default-off Gemini context preview and exact digest confirmation for chat and agent drafts. Private author-owned sources only; no shared workspace content, automatic transfer or new provider permissions. Source implementation only.
