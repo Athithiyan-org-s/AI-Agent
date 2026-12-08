@@ -53,3 +53,6 @@
 !public_web_assets/run-stream.js
 !account_data.py
 !invitation_service.py
+!Dockerfile.maintenance
+!maintenance_api.py
+!api_contracts.py

@@ -202,3 +202,53 @@ Existing RLS, token RPCs and browser session integration are unchanged.
 The legacy routes remain available when the switch is disabled.
 Implementation-only migration under ADR-010; no test, live email,
 hosted database operation or manual validation was performed.
+
+## Private Python maintenance process
+
+Under ADR-010, avatar lifecycle cleanup, expired AI execution recovery,
+and bounded durable-job reaping are implemented in
+`maintenance_api.py` and use the existing service-only SQL RPCs.
+`api_contracts.py` owns Python request IDs, response envelopes and bounded
+report models. Do not place a service-role key in the user-facing core.
+
+Run the maintenance process separately in its own environment:
+
+```sh
+python -m uvicorn maintenance_api:app --host 127.0.0.1 --port 8020 --no-access-log --no-proxy-headers
+```
+
+Supply the existing project's server-side legacy service-role JWT only
+to this privileged process as `PYTHON_MAINTENANCE_SERVICE_ROLE_KEY`;
+use `PYTHON_MAINTENANCE_SUPABASE_URL` for its trusted HTTPS or loopback
+Supabase origin. Never use a public key, browser token, or another
+project's credentials. Keep this listener private; for containers use
+`Dockerfile.maintenance` on an isolated internal network without a
+public port mapping. No new database grants are required.
+
+Existing scheduler URLs can remain unchanged. Set
+`PYTHON_MAINTENANCE_URL` on the retained Next.js server and set
+`PYTHON_AVATAR_CLEANUP_ENABLED=true` and/or
+`PYTHON_AI_RECOVERY_ENABLED=true` on both the web and maintenance
+processes, with their original matching operator secrets. AI recovery
+also requires `AI_GATEWAY_RECOVERY_ENABLED=true` on both processes.
+The BFF authenticates before forwarding; the maintenance process
+independently authenticates again. Switches off retain legacy paths.
+Never automatically fall back or replay an uncertain mutation.
+
+The optional private `POST /internal/durable/reap` route requires
+`PYTHON_DURABLE_REAPER_ENABLED=true`, `WORKER_ENABLED=true`, and a
+matching `WORKER_SECRET` bearer credential. It only calls the existing
+bounded reaper RPC; SQL remains authoritative for cancellation, lease
+expiry and ambiguous external effects. No provider request, job
+dispatch, background scheduler or automatic production startup is
+enabled. Operators may configure their existing scheduler to invoke
+one batch at a time when authorized.
+
+All operations accept no caller-supplied parameters. Cleanup uses the
+existing SQL lifecycle claim (maximum 20 paths) and Storage API; the
+database acknowledges deletion only after confirming absence.
+Recovery and reaping are bounded to 100 rows per call. Reports contain
+counts only. Uncertain outcomes remain recoverable through the
+existing database lifecycle. These implementation changes have not
+been verified; no maintenance job was invoked and no tests or manual
+CI checks were performed.

@@ -189,3 +189,16 @@ For each status update, append an entry or attach the evidence to its task.
 - Blockers, limitations and next action:
 
 The completion report must list completed and remaining IDs, the eight sprint statuses, exact-head CI, external gates, and any owner approval required. A green CI run alone is insufficient to mark a full sprint or production release complete.
+
+## ADR-010 maintenance migration checkpoint (2026-12-08)
+
+Implementation progress for S2-01, S2-02, S2-05 and S4-05: shared
+Python avatar/invitation lifecycle and fixed, private Python maintenance
+operations for avatar cleanup, expired AI execution recovery and durable
+job reaping. The retained client provides compatibility transport.
+Existing SQL lifecycle and service-only grants are preserved. The
+privileged maintenance process is isolated from caller-scoped services;
+rollout switches remain default-off. Python response envelopes and
+bounded reports are defined in `api_contracts.py`. No provider
+execution, hosted changes, manual validation or tests were performed.
+No verified completion count changes.

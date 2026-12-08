@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { runPythonRecovery } from '@/server/python-maintenance';
 import { jsonError, jsonSuccess } from '@ai-platform/shared';
 import { getServerEnv } from '@/server/env.server';
 import { isCatalogRefreshAuthorized } from '@/server/ai/refresh-auth';
@@ -47,6 +48,10 @@ export async function POST(request: Request) {
     ) {
       return error('UNAUTHORIZED', 'Unauthorized.', 401);
     }
+    if (process.env.PYTHON_AI_RECOVERY_ENABLED === 'true') {
+      return runPythonRecovery(request, requestId);
+    }
+
     const { data, error: rpcError } = await createSupabaseAdminClient()
       .rpc('expire_due_ai_free_executions', { p_limit: BATCH_LIMIT })
       .abortSignal(

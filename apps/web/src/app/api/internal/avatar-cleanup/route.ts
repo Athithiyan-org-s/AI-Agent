@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
+import { runPythonAvatarCleanup } from '@/server/python-maintenance';
 import { getServerEnv } from '@/server/env.server';
 import { createSupabaseAdminClient } from '@/server/supabase/admin';
 
@@ -29,6 +30,10 @@ export async function POST(request: Request) {
     }
     if (!authorized(request.headers.get('authorization'), secret)) {
       return response({ error: 'Unauthorized' }, 401);
+    }
+
+    if (process.env.PYTHON_AVATAR_CLEANUP_ENABLED === 'true') {
+      return runPythonAvatarCleanup(request);
     }
 
     const client = createSupabaseAdminClient();
