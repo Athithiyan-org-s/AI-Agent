@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, JsonValue, ValidationError
 
 from account_data import AccountData, AvatarFailure, Caller, detach_avatar, publish_avatar, read_avatar_bytes
+from invitation_service import InvitationFailure, invitation_command
 from dashboard import DashboardSummary, read_dashboard_summary
 from offline_api import install_offline_routes
 from agent_api import install_agent_routes
@@ -317,6 +318,27 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     @app.delete("/internal/profile/avatar", include_in_schema=False)
     async def delete_avatar(request: Request, authorization: BearerHeader):
         return await avatar_mutation(request, authorization, remove=True)
+
+    @app.post("/internal/invitations", include_in_schema=False)
+    async def manage_invitations(request: Request, authorization: BearerHeader):
+        require_writes()
+        if os.getenv("PYTHON_INVITATIONS_ENABLED") != "true":
+            raise HTTPException(503, "Python invitation operations disabled")
+        origin, headers = credentials(authorization)
+        try:
+            async with asyncio.timeout(60):
+                async with client(origin) as upstream:
+                    user_id = await authenticated_user(upstream, headers)
+                caller = Caller(user_id, headers["Authorization"].split(" ", 1)[1])
+                api = AccountData(lambda: (origin, headers["apikey"]), transport)
+                status, result = await invitation_command(api, caller, await read_object(request), origin)
+                return JSONResponse(result, status_code=status)
+        except InvitationFailure as exc:
+            return JSONResponse({"error": exc.detail, **({"code": exc.code} if exc.code else {})}, status_code=exc.status_code)
+        except HTTPException as exc:
+            return JSONResponse({"error": exc.detail}, status_code=exc.status_code)
+        except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError):
+            return JSONResponse({"error": "Invitation operation could not be confirmed. Reload before retrying."}, status_code=503)
 
     @app.get("/v1/workspaces/{workspace_id}/activity", response_model=ActivityPage)
     async def workspace_activity(workspace_id: str, authorization: BearerHeader, request: Request,

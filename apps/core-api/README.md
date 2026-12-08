@@ -174,3 +174,31 @@ uncertain profile transition does not delete either candidate.
 
 Under ADR-010, this migration is implementation-only. No tests or
 manual validation checks were run for this change.
+
+## Shared invitation service
+
+`invitation_service.py` moves token issuance, hashing, expiry, rotation,
+listing, revocation, acceptance and decline to Python. The loopback
+Python web continues to issue manual links without sending email.
+The retained Next.js UI can use the private POST
+`/internal/invitations` compatibility endpoint by enabling
+`PYTHON_INVITATIONS_ENABLED=true` and `PYTHON_CORE_WRITES_ENABLED=true`
+on both servers. Keep the existing `PYTHON_CORE_URL` configuration.
+
+The private core owns delivery configuration. Required mode uses
+`PYTHON_INVITATION_EMAIL_MODE=required`,
+`PYTHON_INVITATION_APP_URL` (trusted HTTPS origin), `RESEND_API_KEY` and
+`INVITATION_FROM_EMAIL`. Missing required configuration fails before
+issuing or rotating an invitation. The provider URL is fixed; credentials
+stay server-side, and failed delivery attempts revoke the issued revision.
+
+For local manual links only, configure `PYTHON_INVITATION_EMAIL_MODE=preview`
+with a loopback HTTP app origin and loopback Supabase. No email is sent
+in preview mode. The retained client refuses to expose preview links
+in production. Keep the private core inaccessible to public clients.
+Do not switch backends or resend automatically after a transport failure.
+
+Existing RLS, token RPCs and browser session integration are unchanged.
+The legacy routes remain available when the switch is disabled.
+Implementation-only migration under ADR-010; no test, live email,
+hosted database operation or manual validation was performed.

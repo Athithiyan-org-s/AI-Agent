@@ -230,3 +230,9 @@ switch is off; no write is retried against another backend.
 
 This change is implemented, not verified. No tests or manual CI checks
 were performed during this migration.
+
+Invitation issuance, rotation, revocation and responses now also use
+the shared Python invitation service. The standalone local preview
+still uses manual links and does not send email. The retained web
+client may use the optional private Python delivery adapter described
+in the core API guide. This implementation has not been verified.

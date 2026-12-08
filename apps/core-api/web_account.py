@@ -6,13 +6,9 @@ this preview are explicit manual links; no email transport is invoked.
 Avatar lifecycle operations use the shared Python account data service.
 """
 
-import hashlib
 import hmac
 import json
 import os
-import re
-import secrets
-from datetime import UTC, datetime, timedelta
 from email import policy
 from email.parser import BytesParser
 from html import escape
@@ -24,6 +20,8 @@ from fastapi.responses import Response
 
 from account_data import (AccountData, INVITE_ROLES, MAX_IMAGE, avatar_format,
                           detach_avatar, error, own_avatar, publish_avatar, uuid_value)
+from invitation_service import (invite_token, issue_invitation, respond_invitation as respond_to_invitation,
+                                revoke_invitation, rotate_invitation)
 from web_auth import CSRF_COOKIE, clear_cookie, local_origin, public_key, set_cookie, valid_id, web_origin
 
 INVITE_COOKIE = "tf-preview-invitation"
@@ -41,12 +39,6 @@ def link(path, label):
 
 def select(label, name, options, selected=None):
     return f'<label>{e(label)}<select name="{name}" required>' + ''.join(f'<option value="{e(option)}"{" selected" if option == selected else ""}>{e(option)}</option>' for option in options) + '</select></label>'
-
-
-def invite_token(value):
-    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_-]{32,512}", value):
-        error(400, "Invitation is invalid or expired")
-    return value
 
 
 def profile_preferences(value):
@@ -241,17 +233,8 @@ def install_account_routes(app, auth, visible, transport, *, render, form, hidde
         session = await administrator(request, workspace_id)
         if set(values) != {'email', 'role'} or values['role'] not in INVITE_ROLES:
             error()
-        email = values['email'].strip().lower()
-        if len(email) > 254 or re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+', email) is None:
-            error(400, 'Invalid invitee email')
-        token = secrets.token_urlsafe(32)
-        body = {'workspace_id': str(workspace_id), 'invited_email': email, 'role': values['role'], 'token_hash': hashlib.sha256(token.encode()).hexdigest(), 'expires_at': (datetime.now(UTC) + timedelta(days=7)).isoformat(), 'invited_by': str(session.user_id)}
-        rows = await api.call(session, 'POST', '/rest/v1/invitations', params={'select': 'id,workspace_id,invited_email,role,status'}, body=body, extra_headers={'Prefer': 'return=representation'})
-        if (not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict)
-                or any(rows[0].get(key) != body[key] for key in ('workspace_id', 'invited_email', 'role')) or rows[0].get('status') != 'pending'):
-            error(503, 'Invitation creation not confirmed. Reload before retrying.')
-        uuid_value(rows[0].get('id'), upstream=True)
-        return show_invitation(request, workspace_id, token)
+        issued = await issue_invitation(api, session, str(workspace_id), values['email'], values['role'])
+        return show_invitation(request, workspace_id, issued.token)
 
     @app.post('/app/workspaces/{workspace_id}/invitations/{invitation_id}/{operation}')
     async def change_invitation(request: Request, workspace_id: UUID, invitation_id: UUID, operation: str):
@@ -260,18 +243,14 @@ def install_account_routes(app, auth, visible, transport, *, render, form, hidde
         session = await administrator(request, workspace_id)
         if values != {'confirm': 'yes'} or operation not in ('resend', 'revoke'):
             error()
-        rows = await api.invitations(session, str(workspace_id), str(invitation_id))
-        if not rows:
-            error(404, 'Invitation not found')
         if operation == 'revoke':
-            result = await api.call(session, 'PATCH', '/rest/v1/invitations', params={'select': 'id,status', 'id': 'eq.' + str(invitation_id), 'workspace_id': 'eq.' + str(workspace_id), 'status': 'eq.pending'}, body={'status': 'revoked'}, extra_headers={'Prefer': 'return=representation'})
-            if result != [{'id': str(invitation_id), 'status': 'revoked'}]:
-                error(409, 'Revocation not confirmed. Reload before retrying.')
+            rows = await api.invitations(session, str(workspace_id), str(invitation_id))
+            if not rows:
+                error(404, 'Invitation not found')
+            await revoke_invitation(api, session, str(workspace_id), str(invitation_id))
             return redirect(f'/app/workspaces/{workspace_id}/invitations')
-        token = secrets.token_urlsafe(32)
-        if await api.rpc(session, 'resend_workspace_invitation', {'p_invitation_id': str(invitation_id), 'p_token_hash': hashlib.sha256(token.encode()).hexdigest(), 'p_expires_at': (datetime.now(UTC) + timedelta(days=7)).isoformat()}) is not True:
-            error(409, 'Invitation rotation not confirmed')
-        return show_invitation(request, workspace_id, token)
+        issued = await rotate_invitation(api, session, str(workspace_id), str(invitation_id))
+        return show_invitation(request, workspace_id, issued.token)
 
     @app.get('/invite/accept')
     async def invite_accept_page(request: Request):
@@ -304,10 +283,7 @@ def install_account_routes(app, auth, visible, transport, *, render, form, hidde
         if operation not in ('accept', 'reject') or values != ({} if operation == 'accept' else {'confirm': 'yes'}):
             error()
         token = invite_token(request.cookies.get(INVITE_COOKIE))
-        result = await api.rpc(session, 'accept_workspace_invitation' if operation == 'accept' else 'reject_workspace_invitation', {'invitation_token': token})
-        if result is None:
-            error(410, 'Invitation is invalid or expired')
-        workspace = UUID(uuid_value(result, upstream=True))
+        workspace = UUID(await respond_to_invitation(api, session, token, operation))
         if operation == 'accept':
             # The RPC has returned successfully; do not repeat it if selection
             # refresh is temporarily unavailable. Dashboard revalidates scope.

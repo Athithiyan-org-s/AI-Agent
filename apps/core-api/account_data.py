@@ -52,6 +52,15 @@ def own_avatar(user, value):
     return isinstance(value, str) and re.fullmatch(re.escape(str(user)) + r'/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|webp)', value) is not None
 
 
+class AccountRejected(HTTPException):
+    """Safe classification of existing PostgREST RPC failures."""
+
+    def __init__(self, status, code=None, cooldown=False):
+        super().__init__(status, "Account request rejected")
+        self.code = code
+        self.cooldown = cooldown
+
+
 class AccountData:
     def __init__(self, connection, transport=None):
         self.connection = connection
@@ -65,7 +74,23 @@ class AccountData:
                 async with client.stream(method, path, params=params, headers=headers, json=body, content=content) as response:
                     if not response.is_success:
                         if response.status_code in (400, 401, 403, 404, 409, 410, 429):
-                            error(response.status_code, 'Account request rejected')
+                            code, cooldown = None, False
+                            if path.startswith('/rest/v1/rpc/'):
+                                raw_error = bytearray()
+                                async for chunk in response.aiter_bytes():
+                                    if len(raw_error) + len(chunk) > 16384:
+                                        break
+                                    raw_error.extend(chunk)
+                                else:
+                                    try:
+                                        parsed = json.loads(raw_error)
+                                        if isinstance(parsed, dict):
+                                            code = parsed.get('code') if parsed.get('code') == 'PT409' else None
+                                            message = parsed.get('message')
+                                            cooldown = isinstance(message, str) and 'cooldown' in message.lower()
+                                    except (ValueError, UnicodeError, RecursionError):
+                                        pass
+                            raise AccountRejected(response.status_code, code, cooldown)
                         error(503, 'Account request could not be confirmed. Reload before retrying.')
                     raw = bytearray()
                     async for chunk in response.aiter_bytes():

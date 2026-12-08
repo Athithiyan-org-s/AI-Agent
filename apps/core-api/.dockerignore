@@ -52,3 +52,4 @@
 !web_stream.py
 !public_web_assets/run-stream.js
 !account_data.py
+!invitation_service.py
