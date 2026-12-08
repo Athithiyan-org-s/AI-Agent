@@ -28,5 +28,15 @@
   "bundle": {
     "active": false,
     "targets": "all"
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "requireSignedVersion": true,
+      "allowDowngrades": false,
+      "windows": {
+        "installMode": "basicUi"
+      }
+    }
   }
 }

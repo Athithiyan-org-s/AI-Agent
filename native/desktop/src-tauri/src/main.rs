@@ -3,6 +3,9 @@
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use tauri::webview::NewWindowResponse;
 use url::Url;
+mod preferences;
+#[cfg(feature = "signed-updates")]
+mod updates;
 
 fn configured_origin() -> Result<Url, String> {
     let value = std::env::var("THINKFRAME_DESKTOP_WEB_ORIGIN")
@@ -49,9 +52,28 @@ async fn open_workspace(window: WebviewWindow, app: AppHandle) -> Result<(), Str
     Ok(())
 }
 
+#[cfg(not(feature = "signed-updates"))]
+#[tauri::command]
+fn updates_configured(window: WebviewWindow) -> Result<bool,String> {
+    local_launcher(&window)?;
+    Ok(false)
+}
+
 fn main() {
-    tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![workspace_origin, open_workspace])
-        .run(tauri::generate_context!())
-        .expect("ThinkFrame desktop runtime unavailable");
+    let builder = tauri::Builder::default().manage(preferences::PreferencesLock::default());
+    #[cfg(feature = "signed-updates")]
+    let builder = builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updates::UpdateState::default())
+        .invoke_handler(tauri::generate_handler![
+            workspace_origin, open_workspace,
+            preferences::read_preferences,preferences::save_preferences,preferences::clear_preferences,
+            updates::updates_configured,updates::check_release,updates::install_release
+        ]);
+    #[cfg(not(feature = "signed-updates"))]
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        workspace_origin,open_workspace,preferences::read_preferences,
+        preferences::save_preferences,preferences::clear_preferences,updates_configured
+    ]);
+    builder.run(tauri::generate_context!()).expect("ThinkFrame desktop runtime unavailable");
 }

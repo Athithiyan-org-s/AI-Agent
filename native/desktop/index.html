@@ -8,6 +8,25 @@
   <p id="status" role="status">Checking workspace configuration…</p>
   <button id="open" disabled>Open workspace</button>
   <p class="hint">The workspace opens in a restricted webview. It has no native filesystem or shell bridge.</p>
+  <section aria-labelledby="settings-title">
+    <h2 id="settings-title">Launcher appearance</h2>
+    <label for="theme">Theme</label>
+    <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+    <label for="font-size">Text size</label>
+    <select id="font-size"><option value="14">Small</option><option value="16" selected>Default</option><option value="18">Large</option><option value="20">Extra large</option></select>
+    <div class="actions"><button id="save-prefs">Save device preferences</button><button id="reset-prefs">Reset saved preferences</button></div>
+    <p id="prefs-status" role="status">Preferences are stored only through the operating system secure store.</p>
+  </section>
+  <section aria-labelledby="updates-title">
+    <h2 id="updates-title">Application updates</h2>
+    <p id="update-status" role="status">Checking whether signed updates are configured.</p>
+    <button id="check-update" disabled>Check for update</button>
+    <div id="install-panel" hidden>
+      <p>Save your work and close the workspace window before installing.</p>
+      <label><input type="checkbox" id="confirm-update"> I have saved my work and want to install this release.</label>
+      <button id="install-update" disabled>Install signed update</button>
+    </div>
+  </section>
   <section aria-labelledby="draft-title">
     <h2 id="draft-title">Local text draft</h2>
     <p class="hint">Open a text, Markdown or CSV file up to 32 KiB with the system file chooser. Its contents stay in this launcher until you manually copy them. Nothing is uploaded, executed or stored.</p>

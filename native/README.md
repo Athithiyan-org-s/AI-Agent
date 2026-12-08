@@ -56,3 +56,33 @@ bytes. An explicit Use action copies a bounded draft into the local chat
 form, which requires a separate Send action and server authorization.
 There is no automatic Gemini transfer, offline execution, background
 sync or attachment ingestion. Native OS behavior remains unverified.
+
+### Desktop secure settings and signed releases
+
+The launcher persists only bounded appearance preferences through the native
+Windows Credential Manager, Apple Keychain or Linux Secret Service. There
+is no plaintext fallback and no setting that can change the approved web
+origin, credentials, or privacy policy. Linux requires its operating-system
+Secret Service and build dependencies. These settings are per OS user.
+
+Signed updates are an opt-in Rust Cargo feature (`signed-updates`). Ordinary
+and debug builds do not offer update downloads. A release maintainer must
+provide a reviewed static HTTPS manifest URL and the exact public signing
+key using the build-time `THINKFRAME_UPDATE_MANIFEST` and
+`THINKFRAME_UPDATE_PUBLIC_KEY` variables. Use a private release config
+derived from `src-tauri/tauri.release.conf.example.json`, set the same public
+key, enable signed updater artifacts, use a compatible pinned Rust toolchain
+(1.94 or later for the selected plugin) and a Tauri CLI supporting
+version-bound signatures. Keep private signing keys outside the repository;
+no release keys, server or signing operation are provisioned here.
+
+The native check reads a bounded manifest only on explicit user action.
+It accepts a newer release only, does not follow redirects or proxies, and
+requires the package URL to be on the approved release origin. Installation
+requires a matching fresh offer, confirmation and closed workspace window.
+The download is bounded to 256 MiB; the Tauri plugin verifies both the
+artifact signature and the signed version before installing. The remote
+workspace has no updater or secure-store capability. The release host must
+serve the manifest and packages directly over HTTPS. No updates are checked
+or installed automatically. Dependency resolution, platform packaging and
+signing acceptance remain separate; no build was run.

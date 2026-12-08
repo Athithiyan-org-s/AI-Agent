@@ -14,3 +14,12 @@ textarea { display: block; padding: 10px; resize: vertical; border: 1px solid #8
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 input:focus-visible, textarea:focus-visible { outline: 3px solid #4387d7; outline-offset: 3px; }
 button:disabled { cursor: not-allowed; opacity: 0.65; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+:root[data-font-size="14"] { font-size: 14px; }
+:root[data-font-size="16"] { font-size: 16px; }
+:root[data-font-size="18"] { font-size: 18px; }
+:root[data-font-size="20"] { font-size: 20px; }
+select { width: 100%; font: inherit; border: 1px solid #888; border-radius: 6px; padding: 6px; }
+#install-panel input { width: auto; }
+#install-panel[hidden] { display: none; }

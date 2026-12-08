@@ -84,3 +84,90 @@ draft.addEventListener("input", () => {
 selectDraft.addEventListener("click", () => {draft.focus();draft.select();});
 clearDraft.addEventListener("click", clear);
 window.addEventListener("pagehide", clear);
+
+
+type Preferences = {theme: "system"|"light"|"dark"; font_size: 14|16|18|20};
+const theme = document.querySelector<HTMLSelectElement>("#theme")!;
+const fontSize = document.querySelector<HTMLSelectElement>("#font-size")!;
+const prefsStatus = document.querySelector<HTMLParagraphElement>("#prefs-status")!;
+const savePrefs = document.querySelector<HTMLButtonElement>("#save-prefs")!;
+const resetPrefs = document.querySelector<HTMLButtonElement>("#reset-prefs")!;
+function applyPreferences() {
+  document.documentElement.dataset.theme = theme.value;
+  document.documentElement.dataset.fontSize = fontSize.value;
+}
+theme.addEventListener("change",applyPreferences);
+fontSize.addEventListener("change",applyPreferences);
+function preferencesBusy(value:boolean) {
+  theme.disabled=value;fontSize.disabled=value;savePrefs.disabled=value;resetPrefs.disabled=value;
+}
+async function readPreferences() {
+  preferencesBusy(true);
+  try {
+    const prefs=await invoke<Preferences>("read_preferences");
+    if(!["system","light","dark"].includes(prefs.theme)||![14,16,18,20].includes(prefs.font_size))throw Error();
+    theme.value=prefs.theme;fontSize.value=String(prefs.font_size);
+    applyPreferences();
+    prefsStatus.textContent="Device preferences loaded.";
+  }catch{prefsStatus.textContent="Secure store unavailable. You can change appearance for this session only.";}
+  finally{preferencesBusy(false);}
+}
+savePrefs.addEventListener("click",async()=>{
+  preferencesBusy(true);
+  try {
+    await invoke("save_preferences",{prefs:{theme:theme.value,font_size:Number(fontSize.value)}});
+    prefsStatus.textContent="Device preferences saved in the OS secure store.";
+  }catch{prefsStatus.textContent="Preferences not saved. No insecure fallback.";}
+  finally{preferencesBusy(false);}
+});
+resetPrefs.addEventListener("click",async()=>{
+  preferencesBusy(true);
+  try{
+    await invoke("clear_preferences");
+    theme.value="system";fontSize.value="16";applyPreferences();
+    prefsStatus.textContent="Saved preferences cleared.";
+  }catch{prefsStatus.textContent="Unable to clear saved preferences.";}
+  finally{preferencesBusy(false);}
+});
+void readPreferences();
+
+const checkUpdate=document.querySelector<HTMLButtonElement>("#check-update")!;
+const updateStatus=document.querySelector<HTMLParagraphElement>("#update-status")!;
+const installPanel=document.querySelector<HTMLDivElement>("#install-panel")!;
+const installUpdate=document.querySelector<HTMLButtonElement>("#install-update")!;
+const confirmUpdate=document.querySelector<HTMLInputElement>("#confirm-update")!;
+let offered:string|null=null;
+function resetOffer(){
+  offered=null;confirmUpdate.checked=false;installUpdate.disabled=true;installPanel.hidden=true;
+}
+confirmUpdate.addEventListener("change",()=>{installUpdate.disabled=!offered||!confirmUpdate.checked;});
+checkUpdate.addEventListener("click",async()=>{
+  resetOffer();checkUpdate.disabled=true;
+  try{
+    const result=await invoke<{version:string}|null>("check_release");
+    if(result===null){updateStatus.textContent="No newer signed-release candidate announced.";return;}
+    if(typeof result.version!=="string"||result.version.length>96)throw Error();
+    offered=result.version;
+    updateStatus.textContent="Release candidate "+offered+" announced. Signature will be checked before installation.";
+    installPanel.hidden=false;
+  }catch{updateStatus.textContent="Release check unavailable.";}
+  finally{checkUpdate.disabled=false;}
+});
+installUpdate.addEventListener("click",async()=>{
+  if(!offered||!confirmUpdate.checked)return;
+  const version=offered;
+  resetOffer();checkUpdate.disabled=true;open.disabled=true;
+  updateStatus.textContent="Downloading and verifying the selected signed release…";
+  try{
+    await invoke("install_release",{version,confirmed:true});
+    updateStatus.textContent="Update installed. Close and reopen ThinkFrame.";
+  }catch{
+    updateStatus.textContent="Update not confirmed. Close workspace windows and check again.";
+    checkUpdate.disabled=false;
+    void start();
+  }
+});
+void invoke<boolean>("updates_configured").then(enabled=>{
+  checkUpdate.disabled=!enabled;
+  updateStatus.textContent=enabled?"Check for a signed release when you are ready.":"Signed updates are not enabled in this build.";
+}).catch(()=>{updateStatus.textContent="Signed updates are unavailable.";});
