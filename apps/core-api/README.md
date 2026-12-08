@@ -678,3 +678,7 @@ unavailable instead of using the legacy resource dispatcher. The
 existing disposable hosted-CI restrictions remain mandatory. No
 production or local fixture execution is enabled by this change.
 The old dispatcher remains available in non-primary rollback mode.
+
+## Python-owned durable run event delivery
+
+The private core now serves read-only SSE at `GET /v1/gemini/chats/{id}/events?workspace_id={workspace}` and `GET /v1/local/runs/{id}/events?workspace_id={workspace}`. Each bounded connection delivers changed typed durable snapshots, heartbeats and a reconnect or unavailable control frame. The caller JWT and run scope are rechecked for every snapshot. Gemini output is still unavailable until independent receipt reconciliation, including on these streams. A stream never submits, retries or cancels an execution. Local storage stays loopback-only. Go HTTP and mTLS gRPC apply the existing feature and stream switches to these paths. No tests, service startup, hosted calls or schema changes performed.

@@ -373,3 +373,5 @@ Python-primary deployment boundary. The legacy resource dispatcher is
 available only in explicit non-primary mode; a disabled Python command
 gate fails closed instead of selecting rollback. Disposable-only
 execution safeguards remain unchanged. No verification performed.
+
+S2-02/S2-07/S3-03/S5-07: shared bounded Python durable run event delivery for Gemini and local AI. Existing caller-scoped read handlers reauthorize each snapshot; held answers remain private. Explicit feature and stream allowlists extend both HTTP and mTLS gRPC transport. No provider dispatch, schema changes or verification performed.

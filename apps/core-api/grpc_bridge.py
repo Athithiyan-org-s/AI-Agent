@@ -16,6 +16,8 @@ _UUID = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F
 _WORKSPACE = re.compile(rf"/v1/workspaces/{_UUID}(?:/members|/activity|/usage|/gemini-connection)?")
 _ORG = re.compile(rf"/v1/organizations/{_UUID}/activity")
 _RUN = re.compile(rf"/v1/offline/runs/{_UUID}(?:/events|/cancel)?")
+_GEMINI_EVENTS = re.compile(rf"/v1/gemini/chats/{_UUID}/events")
+_LOCAL_EVENTS = re.compile(rf"/v1/local/runs/{_UUID}/events")
 _BEARER = re.compile(r"Bearer [A-Za-z0-9._-]{1,8185}")
 _READ = {"/ready", "/v1/profile", "/v1/workspaces", "/v1/dashboard/summary",
          "/v1/models", "/v1/models/detail", "/v1/models/preferences",
@@ -26,6 +28,10 @@ _POST = {"/v1/workspaces", "/v1/knowledge", "/v1/agents", "/v1/tools/execute", "
 
 def route_allowed(method: str, path: str) -> bool:
     if method == "GET":
+        if _GEMINI_EVENTS.fullmatch(path):
+            return os.getenv("THINKFRAME_GRPC_GEMINI_CHAT_ENABLED") == "true"
+        if _LOCAL_EVENTS.fullmatch(path):
+            return os.getenv("THINKFRAME_GRPC_LOCAL_AI_ENABLED") == "true"
         return (path in _READ or _WORKSPACE.fullmatch(path) is not None
                 or _ORG.fullmatch(path) is not None
                 or (_RUN.fullmatch(path) is not None and not path.endswith("/cancel")))
@@ -60,7 +66,8 @@ class CoreBridge(rpc.CoreTransportServicer):
             await context.abort(grpc.StatusCode.UNAUTHENTICATED, "Caller required")
         if request.path == "/ready" and request.bearer:
             await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "Unexpected caller")
-        stream = bool(_RUN.fullmatch(request.path) and request.path.endswith("/events"))
+        stream = bool((_RUN.fullmatch(request.path) and request.path.endswith("/events"))
+                      or _GEMINI_EVENTS.fullmatch(request.path) or _LOCAL_EVENTS.fullmatch(request.path))
         if stream != request.event_stream or (stream and os.getenv("THINKFRAME_GRPC_STREAMS_ENABLED") != "true"):
             await context.abort(grpc.StatusCode.PERMISSION_DENIED, "Stream unavailable")
         try:

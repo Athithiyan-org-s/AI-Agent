@@ -24,6 +24,13 @@ const uuidPattern = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}
 var workspaceRoute = regexp.MustCompile("^/v1/workspaces/" + uuidPattern + "(/members|/activity|/usage|/gemini-connection)?$")
 var organizationRoute = regexp.MustCompile("^/v1/organizations/" + uuidPattern + "/activity$")
 var runRoute = regexp.MustCompile("^/v1/offline/runs/" + uuidPattern + "(/events|/cancel)?$")
+var geminiEventsRoute = regexp.MustCompile("^/v1/gemini/chats/" + uuidPattern + "/events$")
+var localEventsRoute = regexp.MustCompile("^/v1/local/runs/" + uuidPattern + "/events$")
+
+func eventRoute(path string) bool {
+	return (runRoute.MatchString(path) && strings.HasSuffix(path, "/events")) ||
+		geminiEventsRoute.MatchString(path) || localEventsRoute.MatchString(path)
+}
 var geminiConnectionRoute = regexp.MustCompile("^/v1/workspaces/" + uuidPattern + "/gemini-connection$")
 var workspaceDetail = regexp.MustCompile("^/v1/workspaces/" + uuidPattern + "$")
 var bearerToken = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
@@ -115,7 +122,8 @@ func readRoute(path string) bool {
 		path == "/v1/models/preferences" || path == "/v1/models" || path == "/v1/models/detail" ||
 		path == "/v1/offline/threads" || path == "/v1/offline/runs" ||
 		workspaceRoute.MatchString(path) || organizationRoute.MatchString(path) ||
-		(runRoute.MatchString(path) && !strings.HasSuffix(path, "/cancel"))
+		(runRoute.MatchString(path) && !strings.HasSuffix(path, "/cancel")) ||
+		geminiEventsRoute.MatchString(path) || localEventsRoute.MatchString(path)
 }
 
 func writeRoute(method, path string) bool {
@@ -166,11 +174,13 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := r.URL.Path
-	if ((path == "/v1/local/chat" || path == "/v1/local/context-chat" || path == "/v1/local/runs") && !g.allowLocalAI) || (path == "/v1/gemini/chats" && !g.allowGeminiChat) || (geminiConnectionRoute.MatchString(path) && !isRead && !g.allowGeminiConnection) {
+	if ((path == "/v1/local/chat" || path == "/v1/local/context-chat" || path == "/v1/local/runs" || localEventsRoute.MatchString(path)) && !g.allowLocalAI) ||
+		((path == "/v1/gemini/chats" || geminiEventsRoute.MatchString(path)) && !g.allowGeminiChat) ||
+		(geminiConnectionRoute.MatchString(path) && !isRead && !g.allowGeminiConnection) {
 		writeJSON(w,http.StatusNotFound,`{"error":"NOT_FOUND"}`)
 		return
 	}
-	stream := isRead && runRoute.MatchString(path) && strings.HasSuffix(path,"/events")
+	stream := isRead && eventRoute(path)
 	if (isRead && !readRoute(path)) || (stream && !g.allowStreams) {
 		writeJSON(w,http.StatusNotFound,`{"error":"NOT_FOUND"}`)
 		return

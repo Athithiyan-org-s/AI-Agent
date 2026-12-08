@@ -1,17 +1,20 @@
 """Caller-scoped Gemini queue, history, cancellation, and verified answer release."""
 import asyncio
 import os
+from uuid import UUID
 import httpx
 from fastapi import HTTPException, Request
 from pydantic import TypeAdapter, ValidationError
 from offline_api import Bearer,rpc
-from gemini_chat_contracts import (AgentAdvance, AgentList, AgentRead, AgentStart, Command, Compare, Continue,
+from run_events import DurableRunEvents
+from gemini_chat_contracts import (AgentAdvance, AgentList, AgentRead, AgentStart, Command, Compare, Continue, RunAction,
                                    GeminiAgentView, GeminiRun, ListRuns, Regenerate, Submit, caller_allowed)
 from gemini_agent import agent_prompt, continuation_prompt, output_limit, read_agent, root_manifest
 
 COMMAND=TypeAdapter(Command)
 
 def install_gemini_chat_routes(app,credentials,authenticated_user,client):
+    streams = DurableRunEvents()
     @app.post("/v1/gemini/chats",response_model=GeminiRun | list[GeminiRun] | GeminiAgentView | dict)
     async def gemini_chats(request: Request,authorization: Bearer):
         if request.headers.get("content-type","").split(";",1)[0].strip().lower()!="application/json":
@@ -26,6 +29,15 @@ def install_gemini_chat_routes(app,credentials,authenticated_user,client):
             body=COMMAND.validate_json(bytes(raw))
         except (ValidationError,ValueError,TimeoutError):
             raise HTTPException(400,"Invalid Gemini chat command") from None
+        return await execute(body, authorization)
+
+    @app.get("/v1/gemini/chats/{run_id}/events", include_in_schema=False)
+    async def gemini_events(run_id: UUID, workspace_id: UUID, request: Request, authorization: Bearer):
+        async def load():
+            return await execute(RunAction(operation="read", workspace_id=workspace_id, id=run_id), authorization)
+        return await streams.response(request, workspace_id, run_id, load, gemini=True)
+
+    async def execute(body: Command, authorization):
         origin,headers=credentials(authorization)
         params={"p_workspace":str(body.workspace_id)}
         try:

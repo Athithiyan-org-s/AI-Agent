@@ -1,15 +1,18 @@
 """Bounded caller-scoped local job submission and history."""
 import asyncio
+from uuid import UUID
 from fastapi import HTTPException, Request
 import httpx
 from pydantic import TypeAdapter, ValidationError
 from offline_api import Bearer, rpc
-from local_run_contracts import Command, ListRuns, LocalRun, Submit, enabled, local_database
+from local_run_contracts import Command, ListRuns, LocalRun, ReadCancel, Submit, enabled, local_database
+from run_events import DurableRunEvents
 
 COMMAND = TypeAdapter(Command)
 
 
 def install_local_run_routes(app,credentials,authenticated_user,client):
+    streams = DurableRunEvents()
     @app.post("/v1/local/runs",response_model=LocalRun | list[LocalRun] | dict)
     async def local_runs(request: Request,authorization: Bearer):
         if request.headers.get("content-type","").split(";",1)[0].lower()!="application/json":
@@ -24,6 +27,15 @@ def install_local_run_routes(app,credentials,authenticated_user,client):
             body=COMMAND.validate_json(bytes(raw))
         except (ValidationError,ValueError,TimeoutError):
             raise HTTPException(400,"Invalid local run command") from None
+        return await execute(body, authorization)
+
+    @app.get("/v1/local/runs/{run_id}/events", include_in_schema=False)
+    async def local_events(run_id: UUID, workspace_id: UUID, request: Request, authorization: Bearer):
+        async def load():
+            return await execute(ReadCancel(operation="read", workspace_id=workspace_id, id=run_id), authorization)
+        return await streams.response(request, workspace_id, run_id, load)
+
+    async def execute(body: Command, authorization):
         origin,headers=credentials(authorization)
         if not local_database(origin):
             raise HTTPException(404,"Local storage unavailable")
