@@ -218,3 +218,15 @@ Local package versions differ from the pinned candidate. Fresh CI,
 real storage/email acceptance, production HTTPS/distributed session
 coordination, remaining UI/contract parity, and TypeScript elimination
 remain outstanding.
+
+## Python-first account consolidation
+
+Under ADR-010, necessary TypeScript clients remain supported. Both the
+Python web and opt-in Next.js avatar mutations now use the shared
+Python account service. Next.js retains browser multipart handling and
+signed URL reads. See the [core API guide](README.md) for the private
+transport switches. Existing fallback behavior is preserved when the
+switch is off; no write is retried against another backend.
+
+This change is implemented, not verified. No tests or manual CI checks
+were performed during this migration.

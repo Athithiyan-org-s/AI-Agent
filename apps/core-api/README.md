@@ -153,3 +153,24 @@ receive null for restricted counts and events. The Next.js server component
 retains session and active-workspace selection. An enabled bridge failure
 is shown as unavailable; it never triggers a legacy dashboard query.
 Disable the web switch first, then the core switch, to roll back.
+
+## Shared Python account service
+
+`account_data.py` owns the avatar lifecycle for the Python web and the
+retained Next.js client. On the retained client, set
+`PYTHON_AVATAR_MUTATIONS_ENABLED=true` and
+`PYTHON_CORE_WRITES_ENABLED=true` in both servers, with
+`PYTHON_CORE_URL` configured on the Next.js server. POST and DELETE
+`/internal/profile/avatar` are private compatibility endpoints; POST
+accepts bounded raw image bytes. The caller is authenticated with the
+existing bearer-token boundary. No privileged key is used. The original
+multipart browser API and signed URL read remain available; rollback is
+selected before operations, never after uncertain writes.
+
+The Python web directly uses the same account service. Reservation,
+immutable generated object paths, conditional profile updates and
+ledger-authorized cleanup preserve the existing lifecycle. A failed or
+uncertain profile transition does not delete either candidate.
+
+Under ADR-010, this migration is implementation-only. No tests or
+manual validation checks were run for this change.

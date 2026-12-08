@@ -3,6 +3,7 @@
 No service-role key or arbitrary upstream endpoint is accepted. Supabase
 RLS and the existing lifecycle RPCs remain authoritative. Invitations in
 this preview are explicit manual links; no email transport is invoked.
+Avatar lifecycle operations use the shared Python account data service.
 """
 
 import hashlib
@@ -16,19 +17,18 @@ from email import policy
 from email.parser import BytesParser
 from html import escape
 from urllib.parse import urlencode
-from uuid import UUID, uuid4
+from uuid import UUID
 
-import httpx
 from fastapi import HTTPException, Request
 from fastapi.responses import Response
 
+from account_data import (AccountData, INVITE_ROLES, MAX_IMAGE, avatar_format,
+                          detach_avatar, error, own_avatar, publish_avatar, uuid_value)
 from web_auth import CSRF_COOKIE, clear_cookie, local_origin, public_key, set_cookie, valid_id, web_origin
 
 INVITE_COOKIE = "tf-preview-invitation"
 THEME_COOKIE = "tf-preview-theme"
-INVITE_ROLES = ("admin", "manager", "member", "viewer")
 THEMES = ("system", "light", "dark")
-MAX_IMAGE = 2 * 1024 * 1024
 
 
 def e(value):
@@ -41,19 +41,6 @@ def link(path, label):
 
 def select(label, name, options, selected=None):
     return f'<label>{e(label)}<select name="{name}" required>' + ''.join(f'<option value="{e(option)}"{" selected" if option == selected else ""}>{e(option)}</option>' for option in options) + '</select></label>'
-
-
-def error(status=400, detail="Invalid account request"):
-    raise HTTPException(status, detail)
-
-
-def uuid_value(value, *, upstream=False):
-    try:
-        if isinstance(value, str) and str(UUID(value)) == value:
-            return value
-    except ValueError:
-        pass
-    error(502 if upstream else 400, "Invalid record identity")
 
 
 def invite_token(value):
@@ -82,22 +69,6 @@ def profile_preferences(value):
         return result
     except (ValueError, UnicodeError, RecursionError):
         error(400, "Preferences must be a valid JSON object")
-
-
-def avatar_format(data):
-    if not 4 <= len(data) <= MAX_IMAGE:
-        return None
-    if len(data) >= 24 and data[:8] == b'\x89PNG\r\n\x1a\n' and data[12:16] == b'IHDR':
-        return 'png', 'image/png'
-    if data[:3] == b'\xff\xd8\xff' and data[-2:] == b'\xff\xd9':
-        return 'jpg', 'image/jpeg'
-    if len(data) >= 16 and data[:4] == b'RIFF' and data[8:12] == b'WEBP':
-        return 'webp', 'image/webp'
-    return None
-
-
-def own_avatar(user, value):
-    return isinstance(value, str) and re.fullmatch(re.escape(str(user)) + r'/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|webp)', value) is not None
 
 
 async def avatar_form(request):
@@ -138,82 +109,18 @@ async def avatar_form(request):
     return image
 
 
-class CallerAPI:
+class CallerAPI(AccountData):
+    """Preserve the local web connection policy and existing adapter API."""
+
     def __init__(self, transport=None):
-        self.transport = transport
+        def connection():
+            origin = local_origin(os.getenv('SUPABASE_URL', ''))
+            key = os.getenv('SUPABASE_PUBLIC_KEY', '')
+            if not public_key(key):
+                error(503, 'Account service unavailable')
+            return origin, key
 
-    async def call(self, session, method, path, *, params=None, body=None, content=None, extra_headers=None, binary=False, limit=256*1024):
-        origin = local_origin(os.getenv('SUPABASE_URL', ''))
-        key = os.getenv('SUPABASE_PUBLIC_KEY', '')
-        if not public_key(key):
-            error(503, 'Account service unavailable')
-        headers = {'apikey': key, 'Authorization': 'Bearer ' + session.access, **(extra_headers or {})}
-        try:
-            async with httpx.AsyncClient(base_url=origin, transport=self.transport, timeout=10, follow_redirects=False, trust_env=False) as client:
-                async with client.stream(method, path, params=params, headers=headers, json=body, content=content) as response:
-                    if not response.is_success:
-                        if response.status_code in (400, 401, 403, 404, 409, 410, 429):
-                            error(response.status_code, 'Account request rejected')
-                        error(503, 'Account request could not be confirmed. Reload before retrying.')
-                    raw = bytearray()
-                    async for chunk in response.aiter_bytes():
-                        raw.extend(chunk)
-                        if len(raw) > limit:
-                            error(502, 'Account response too large')
-            return bytes(raw) if binary else json.loads(raw) if raw else None
-        except (httpx.HTTPError, ValueError, UnicodeError, RecursionError):
-            error(503, 'Account request could not be confirmed. Reload before retrying.')
-
-    async def rpc(self, session, name, body):
-        # Every name is selected by fixed route code, never a form field.
-        if name not in {'accept_workspace_invitation', 'reject_workspace_invitation', 'resend_workspace_invitation', 'reserve_profile_avatar', 'retire_profile_avatar', 'finish_own_profile_avatar_cleanup'}:
-            error(500, 'Unsupported operation')
-        return await self.call(session, 'POST', '/rest/v1/rpc/' + name, body=body)
-
-    async def avatar(self, session):
-        rows = await self.call(session, 'GET', '/rest/v1/profiles', params={'select': 'user_id,avatar_path', 'user_id': 'eq.' + str(session.user_id), 'limit': '2'})
-        if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict) or rows[0].get('user_id') != str(session.user_id):
-            error(503, 'Profile unavailable')
-        value = rows[0].get('avatar_path')
-        if value is not None and not own_avatar(session.user_id, value):
-            error(503, 'Avatar path requires reconciliation')
-        return value
-
-    async def cas(self, session, previous, replacement):
-        rows = await self.call(session, 'PATCH', '/rest/v1/profiles', params={'select': 'user_id,avatar_path', 'user_id': 'eq.' + str(session.user_id), 'avatar_path': 'is.null' if previous is None else 'eq.' + previous}, body={'avatar_path': replacement}, extra_headers={'Prefer': 'return=representation'})
-        if rows == []:
-            return False
-        if rows != [{'user_id': str(session.user_id), 'avatar_path': replacement}]:
-            error(503, 'Avatar transition could not be confirmed')
-        return True
-
-    async def retire(self, session, path):
-        if path is None:
-            return True
-        if not own_avatar(session.user_id, path):
-            return False
-        try:
-            if await self.rpc(session, 'retire_profile_avatar', {'p_path': path}) is not True:
-                return False
-            await self.call(session, 'DELETE', '/storage/v1/object/profile-avatars', body={'prefixes': [path]})
-            return await self.rpc(session, 'finish_own_profile_avatar_cleanup', {'p_path': path}) is True
-        except HTTPException:
-            return False
-
-    async def invitations(self, session, workspace, invitation=None):
-        params = {'select': 'id,workspace_id,invited_email,role,status,expires_at', 'workspace_id': 'eq.' + workspace, 'status': 'eq.pending', 'limit': '100', 'order': 'created_at.desc'}
-        if invitation:
-            params.update(id='eq.' + invitation, limit='2')
-        rows = await self.call(session, 'GET', '/rest/v1/invitations', params=params)
-        if not isinstance(rows, list) or len(rows) > (1 if invitation else 100):
-            error(502, 'Invalid invitation list')
-        for row in rows:
-            if (not isinstance(row, dict) or row.get('workspace_id') != workspace or row.get('status') != 'pending'
-                    or row.get('role') not in INVITE_ROLES or not isinstance(row.get('invited_email'), str)
-                    or (invitation and row.get('id') != invitation)):
-                error(502, 'Invalid invitation scope')
-            uuid_value(row.get('id'), upstream=True)
-        return rows
+        super().__init__(connection, transport)
 
 
 def theme_css(theme):
@@ -290,22 +197,8 @@ def install_account_routes(app, auth, visible, transport, *, render, form, hidde
     async def upload_avatar(request: Request):
         session = await auth.current(request)
         data = await avatar_form(request)
-        extension, mime = avatar_format(data)
-        previous = await api.avatar(session)
-        path = str(session.user_id) + '/' + str(uuid4()) + '.' + extension
-        if await api.rpc(session, 'reserve_profile_avatar', {'p_path': path}) is not True:
-            error(503, 'Avatar reservation failed')
-        try:
-            await api.call(session, 'POST', '/storage/v1/object/profile-avatars/' + path, content=data, extra_headers={'Content-Type': mime, 'x-upsert': 'false'})
-        except HTTPException:
-            # A newly reserved, never-published object may be retired. The
-            # ledger continues to track uncertain uploads even if removal fails.
-            await api.retire(session, path)
-            error(503, 'Avatar upload not confirmed. Reload before retrying.')
-        if not await api.cas(session, previous, path):
-            await api.retire(session, path)
-            error(409, 'Avatar changed in another session. Reload before retrying.')
-        if not await api.retire(session, previous):
+        result = await publish_avatar(api, session, data)
+        if result["cleanupPending"]:
             return ui(request, 'Avatar saved', '<p>Avatar updated. Previous object cleanup is pending.</p>' + link('/app/profile', 'Back to profile'))
         return redirect('/app/profile')
 
@@ -315,12 +208,8 @@ def install_account_routes(app, auth, visible, transport, *, render, form, hidde
         session = await auth.current(request)
         if values != {'confirm': 'yes'}:
             error(400, 'Confirm avatar removal')
-        previous = await api.avatar(session)
-        if previous is None:
-            return redirect('/app/profile')
-        if not await api.cas(session, previous, None):
-            error(409, 'Avatar changed in another session. Reload before retrying.')
-        if not await api.retire(session, previous):
+        result = await detach_avatar(api, session)
+        if result.get("cleanupPending"):
             return ui(request, 'Avatar removed', '<p>Avatar detached. Object cleanup is pending.</p>' + link('/app/profile', 'Back to profile'))
         return redirect('/app/profile')
 

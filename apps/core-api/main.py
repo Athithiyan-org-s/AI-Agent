@@ -13,8 +13,10 @@ from uuid import UUID, uuid4
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request, Security
 from fastapi.security import APIKeyHeader
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, JsonValue, ValidationError
 
+from account_data import AccountData, AvatarFailure, Caller, detach_avatar, publish_avatar, read_avatar_bytes
 from dashboard import DashboardSummary, read_dashboard_summary
 from offline_api import install_offline_routes
 from agent_api import install_agent_routes
@@ -283,6 +285,38 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         except (httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
             raise HTTPException(503, OUTCOME_UNKNOWN) from None
 
+
+    # Internal compatibility operations for retained browser clients. These
+    # are private BFF transport endpoints, not public versioned contracts.
+    async def avatar_mutation(request: Request, authorization: str | None, *, remove: bool):
+        require_writes()
+        if os.getenv("PYTHON_AVATAR_MUTATIONS_ENABLED") != "true":
+            raise HTTPException(503, "Python avatar mutations disabled")
+        origin, headers = credentials(authorization)
+        try:
+            async with asyncio.timeout(60):
+                async with client(origin) as upstream:
+                    user_id = await authenticated_user(upstream, headers)
+                caller = Caller(user_id, headers["Authorization"].split(" ", 1)[1])
+                api = AccountData(lambda: (origin, headers["apikey"]), transport)
+                if remove:
+                    return await detach_avatar(api, caller)
+                return await publish_avatar(api, caller, await read_avatar_bytes(request))
+        except AvatarFailure as exc:
+            result = {"error": exc.detail}
+            if exc.cleanup_pending is not None:
+                result["cleanupPending"] = exc.cleanup_pending
+            return JSONResponse(result, status_code=exc.status_code)
+        except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError):
+            raise HTTPException(503, "Avatar update could not be confirmed. Reload before retrying.") from None
+
+    @app.post("/internal/profile/avatar", include_in_schema=False)
+    async def post_avatar(request: Request, authorization: BearerHeader):
+        return await avatar_mutation(request, authorization, remove=False)
+
+    @app.delete("/internal/profile/avatar", include_in_schema=False)
+    async def delete_avatar(request: Request, authorization: BearerHeader):
+        return await avatar_mutation(request, authorization, remove=True)
 
     @app.get("/v1/workspaces/{workspace_id}/activity", response_model=ActivityPage)
     async def workspace_activity(workspace_id: str, authorization: BearerHeader, request: Request,

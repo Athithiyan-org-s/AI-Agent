@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAvatarFormat } from '@/server/avatar-image';
+import { mutatePythonAvatar } from '@/server/python-avatar';
 import { createSupabaseServerClient } from '@/server/supabase/server';
 
 type Client = Awaited<ReturnType<typeof createSupabaseServerClient>>;
@@ -156,6 +157,25 @@ export async function POST(request: Request) {
       { error: 'PNG/JPEG/WebP up to 2 MB only' },
       { status: 400 },
     );
+  const pythonEnabled =
+    process.env.PYTHON_CORE_WRITES_ENABLED === 'true' &&
+    process.env.PYTHON_AVATAR_MUTATIONS_ENABLED === 'true';
+  if (pythonEnabled) {
+    const coreUrl = process.env.PYTHON_CORE_URL;
+    if (!coreUrl) return unavailable();
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (!session || session.user.id !== user.id)
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return mutatePythonAvatar(
+      coreUrl,
+      user.id,
+      session.access_token,
+      'POST',
+      new Uint8Array(await file.arrayBuffer()),
+    );
+  }
   const previous = await readAvatar(supabase, user.id);
   if (!previous) return unavailable();
 
@@ -214,6 +234,19 @@ export async function DELETE() {
   } = await supabase.auth.getUser();
   if (!user)
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const pythonEnabled =
+    process.env.PYTHON_CORE_WRITES_ENABLED === 'true' &&
+    process.env.PYTHON_AVATAR_MUTATIONS_ENABLED === 'true';
+  if (pythonEnabled) {
+    const coreUrl = process.env.PYTHON_CORE_URL;
+    if (!coreUrl) return unavailable();
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (!session || session.user.id !== user.id)
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return mutatePythonAvatar(coreUrl, user.id, session.access_token, 'DELETE');
+  }
   const profile = await readAvatar(supabase, user.id);
   if (!profile) return unavailable();
   if (!profile.avatar_path) return NextResponse.json({ ok: true });
