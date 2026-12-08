@@ -11,6 +11,8 @@ import random
 import time
 from pathlib import Path
 from provenance import approved_model, approved_dataset, artifacts
+from checkpoint import (MAX_RESUME_PARAMETERS,approved_checkpoint,restore_state,
+                        runtime_identity,write_state,write_manifest)
 
 os.environ["HF_HUB_OFFLINE"] = "1"
 os.environ["TRANSFORMERS_OFFLINE"] = "1"
@@ -59,6 +61,9 @@ def main():
     p.add_argument("--max-seconds", type=int, default=1800)
     p.add_argument("--gpu-memory-mib", type=int, default=0)
     p.add_argument("--checkpoints", type=Path, help="Existing empty private checkpoint directory")
+    p.add_argument("--save-resume-state",action="store_true",help="Save bounded safetensors AdamW and RNG state at epoch boundaries")
+    p.add_argument("--resume",type=Path,help="Explicitly approved immutable epoch checkpoint directory")
+    p.add_argument("--resume-manifest-sha256")
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--mode", choices=("classification", "causal-lm"), default="classification")
     p.add_argument("--labels", type=int, choices=range(2, 33), default=2)
@@ -72,6 +77,8 @@ def main():
         raise ValueError("Invalid execution budget")
     if args.checkpoints is not None and (args.checkpoints.is_symlink() or not args.checkpoints.is_dir() or any(args.checkpoints.iterdir())):
         raise ValueError("Use an empty private checkpoint directory")
+    if (args.resume is None)!=(args.resume_manifest_sha256 is None) or (args.save_resume_state and args.checkpoints is None):
+        raise ValueError("Explicit resume digest and checkpoint output configuration required")
     start=time.monotonic()
     deadline=start+args.max_seconds
     steps=0
@@ -83,6 +90,7 @@ def main():
     rows = read_dataset(args.dataset, args.dataset_sha256, args.mode, args.labels)
     budget()
     import torch
+    import transformers
     from transformers import AutoTokenizer, AutoModelForSequenceClassification, AutoModelForCausalLM
     if args.device == "cuda":
         if not torch.cuda.is_available() or torch.cuda.device_count()!=1 or not 512<=args.gpu_memory_mib<=32768:
@@ -102,23 +110,48 @@ def main():
     random.Random(42).shuffle(rows)
     split = max(1, len(rows) // 10)
     val_rows, train_rows = rows[:split], rows[split:]
-    tokenizer = AutoTokenizer.from_pretrained(str(args.model_dir), local_files_only=True, trust_remote_code=False)
+    runtime=runtime_identity(torch,transformers,args.device)
+    expected={"mode":args.mode,"dataset_sha256":args.dataset_sha256,
+              "dataset_manifest_sha256":args.dataset_manifest_sha256,
+              "base_model_manifest_sha256":args.model_manifest_sha256,
+              "base_model_id":model_source["model_id"],"base_revision":model_source["revision"],
+              "license":model_source["license"],"examples":len(rows),"device":args.device}
+    resumed=None
+    first_epoch=0
+    load_dir=args.model_dir
+    if args.resume is not None:
+        resumed=approved_checkpoint(args.resume,args.resume_manifest_sha256,expected,
+                    batch_size=args.batch_size,labels=args.labels,training_examples=len(train_rows),
+                    epochs=args.epochs,max_steps=args.max_steps,runtime=runtime)
+        first_epoch=resumed["epoch"]
+        steps=resumed["steps"]
+        load_dir=args.resume
+        for completed in range(first_epoch):
+            random.Random(42+completed).shuffle(train_rows)
+    budget()
+    tokenizer = AutoTokenizer.from_pretrained(str(load_dir), local_files_only=True, trust_remote_code=False)
     if tokenizer.pad_token_id is None:
         if tokenizer.eos_token_id is None:
             raise ValueError("Model requires a supported padding token")
         tokenizer.pad_token = tokenizer.eos_token
     kwargs = {"local_files_only": True, "trust_remote_code": False, "use_safetensors": True}
     if args.mode == "classification":
-        model = AutoModelForSequenceClassification.from_pretrained(str(args.model_dir),
-            num_labels=args.labels, ignore_mismatched_sizes=True, **kwargs)
+        model = AutoModelForSequenceClassification.from_pretrained(str(load_dir),
+            num_labels=args.labels, ignore_mismatched_sizes=resumed is None, **kwargs)
     else:
-        model = AutoModelForCausalLM.from_pretrained(str(args.model_dir), **kwargs)
+        model = AutoModelForCausalLM.from_pretrained(str(load_dir), **kwargs)
     model.config.pad_token_id = tokenizer.pad_token_id
-    if sum(parameter.numel() for parameter in model.parameters()) > 1_000_000_000:
+    parameter_count=sum(parameter.numel() for parameter in model.parameters())
+    if (args.save_resume_state or resumed is not None) and parameter_count>MAX_RESUME_PARAMETERS:
+        raise ValueError("Exact-state checkpoint profile exceeds one-hundred-million-parameter bound")
+    if parameter_count > 1_000_000_000:
         raise ValueError("Training model exceeds one-billion-parameter bound")
     device = torch.device(args.device)
     model.to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=2e-5)
+    if resumed is not None:
+        restore_state(args.resume,resumed,model,optimizer,torch)
+        budget()
 
     def batches(records):
         for offset in range(0, len(records), args.batch_size):
@@ -148,7 +181,7 @@ def main():
                 "steps":steps,"device":args.device,"complete":complete,"artifacts":artifacts(target)}
 
     model.train()
-    for epoch in range(args.epochs):
+    for epoch in range(first_epoch,args.epochs):
         random.Random(42 + epoch).shuffle(train_rows)
         for inputs in batches(train_rows):
             budget()
@@ -166,9 +199,12 @@ def main():
             budget()
             checkpoint=args.checkpoints/f"epoch-{epoch+1}"
             record=publish_weights(checkpoint,epoch+1)
-            # Weight checkpoints are safe warm-start artifacts, not a claim of
-            # exact optimizer-state resume. An operator must approve them anew.
-            (checkpoint/"checkpoint-manifest.json").write_text(json.dumps(record,indent=2),encoding="utf-8")
+            if args.save_resume_state:
+                record["resume"]=write_state(checkpoint,model,optimizer,torch,steps,runtime,
+                    batch_size=args.batch_size,labels=args.labels,examples=len(train_rows))
+                record["artifacts"]=artifacts(checkpoint)
+            budget()
+            write_manifest(checkpoint/"checkpoint-manifest.json",record)
     model.eval()
     losses = []
     with torch.no_grad():
@@ -183,9 +219,12 @@ def main():
     budget()
     manifest["mean_holdout_loss"]=sum(losses)/len(losses)
     manifest["elapsed_seconds"]=round(time.monotonic()-start,3)
+    if resumed is not None:
+        manifest["resumed_from_sha256"]=args.resume_manifest_sha256
+        manifest["resumed_epoch"]=first_epoch
     # Manifest is the last publication step. Incomplete directories must not
     # be promoted. No dataset records or credentials are included.
-    (args.output/"training-manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
+    write_manifest(args.output/"training-manifest.json",manifest)
 
 
 

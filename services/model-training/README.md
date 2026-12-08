@@ -22,8 +22,8 @@ The CLI requires `--approved-data`, model and dataset manifests and their exact
 digests. It bounds example size/count, parameter count, steps, wall-clock
 checks between batches, epochs, batch size, CPU threads, and optional CUDA
 allocator budget. Epoch checkpoints contain safe weights, tokenizer and
-provenance (not optimizer pickle state); use a newly approved manifest for a
-warm start. Interrupted outputs without the final manifest are not publishable.
+provenance; the optional bounded resume-state profile adds AdamW accumulators
+and CPU/CUDA RNG tensors in safetensors. No optimizer pickle is accepted. Interrupted outputs without the final manifest are not publishable.
 Container memory, CPU, PID and external time limits supplement Python budgets.
 No checkpoint is published to a hosted service or automatically installed for
 inference.
@@ -56,3 +56,32 @@ context, 512-token output cap, and cooperative generation deadline. A
 cancelled client can discard its response; an already-running model kernel
 cannot be interrupted by an HTTP disconnect. Actual model compatibility,
 GPU hardware, licenses, and resource limits still require operator acceptance.
+
+
+## Explicit epoch resume
+
+Use `--save-resume-state --checkpoints /outputs/new-checkpoints` to produce
+independently reviewable epoch checkpoints for the fixed AdamW profile.
+The optional exact-state profile is limited to 100 million parameters,
+1 GiB of optimizer/RNG tensors, the existing artifact budget and 15,000
+tensors. The final manifest is published only after all hashes are recorded.
+Ordinary larger weight-only checkpoints remain supported.
+
+For resume, mount the approved checkpoint read-only with
+`compose.training-resume.yaml`. Supply `--resume /inputs/resume` and
+`--resume-manifest-sha256 <approved-digest>` in addition to the original
+base model/data manifests, exact dataset digest and consent. Use the same
+mode, label count, batch size, PyTorch/Transformers build and device identity;
+select a total epoch count larger than the completed checkpoint epoch.
+The total step budget includes prior completed steps; wall-clock limit is
+per invocation. Use a new output and checkpoint directory.
+
+The implementation verifies the artifact set and all digests, reconstructs
+the deterministic epoch shuffle order, loads the approved weights, validates
+the freshly constructed optimizer layout, restores only fixed AdamW
+accumulators and Torch CPU/CUDA RNG states, then continues the next epoch.
+No pickle, arbitrary optimizer objects or remote model code is executed.
+Bitwise reproducibility across GPU drivers, kernels, hardware and other
+runtime variations is not guaranteed. Checkpoint storage, memory pressure,
+training quality, device compatibility and resume equivalence remain
+unverified until explicitly accepted on the target hardware.
