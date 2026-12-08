@@ -419,3 +419,12 @@ Compose clients, plus bounded authenticated worker metrics and a local
 operator dashboard with interval-based alerts. These do not authorize
 background push, hosted execution, production monitoring or deployment.
 No builds, tests or manual CI inspection; verified task counts unchanged.
+
+### Implementation-only continuation — S6-06, S7-06, S8-03
+Added a separate, manual-dispatch-only artifact-build definition for all
+server/runtime image families, CPU/CUDA workloads, desktop targets, iOS
+simulator, Android and tracked infrastructure. Existing automatic workflows
+are untouched. No execution, explicit test suite, CI inspection, signing,
+publication, hardware verification or production activation was performed.
+The source/checksum artifacts do not substitute for signed provenance,
+security scanning or platform acceptance.
