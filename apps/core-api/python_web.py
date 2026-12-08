@@ -28,6 +28,10 @@ LINKS = (("/app", "Dashboard"), ("/app/chat", "Chat"), ("/app/models", "Models")
          ("/app/account-settings", "Account settings"), ("/app/help", "Help"))
 WEB_HEADERS = {**HEADERS, "Content-Security-Policy": HEADERS["Content-Security-Policy"].replace("form-action 'none'", "form-action 'self'; script-src 'self'; connect-src 'self'")}
 
+# Native POST forms need their actual Origin; no-referrer makes it null.
+# Allow referrers only within this origin, and only on form documents.
+FORM_HEADERS = {**WEB_HEADERS, "Referrer-Policy": "same-origin"}
+
 
 def continuation(value: str | None) -> str:
     return value if value in ({path for path, _ in LINKS} | {"/invite/accept"}) else "/app"
@@ -56,7 +60,7 @@ def page(title: str, content: str, *, csrf: str | None = None, private=False, st
         nav = '<nav aria-label="Application navigation">' + " ".join(f'<a class="button secondary" href="{path}">{label}</a>' for path, label in LINKS) + '</nav>'
         nav += form("/auth/signout", csrf or "", "", "Sign out")
     script = '<script defer src="/assets/run-stream.js"></script>' if "data-run-stream=" in content and private else ""
-    response = HTMLResponse(f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)} | ThinkFrame</title><link rel="icon" href="/brand/thinkframe.svg"><link rel="stylesheet" href="/assets/thinkframe-landing.css"><link rel="stylesheet" href="/assets/python-web.css">{script}</head><body><div class="frame"><header><a class="brand" href="/" aria-label="ThinkFrame home"><img src="/brand/thinkframe.svg" width="36" height="36" alt="">ThinkFrame</a>{nav}</header><main class="web-main"><h1>{escape(title)}</h1>{content}</main><footer>Python local preview</footer></div></body></html>''', status_code=status, headers=WEB_HEADERS)
+    response = HTMLResponse(f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)} | ThinkFrame</title><link rel="icon" href="/brand/thinkframe.svg"><link rel="stylesheet" href="/assets/thinkframe-landing.css"><link rel="stylesheet" href="/assets/python-web.css">{script}</head><body><div class="frame"><header><a class="brand" href="/" aria-label="ThinkFrame home"><img src="/brand/thinkframe.svg" width="36" height="36" alt="">ThinkFrame</a>{nav}</header><main class="web-main"><h1>{escape(title)}</h1>{content}</main><footer>Python local preview</footer></div></body></html>''', status_code=status, headers=FORM_HEADERS if csrf else WEB_HEADERS)
     if csrf:
         set_cookie(response, CSRF_COOKIE, csrf, SESSION_SECONDS)
     return response
@@ -250,7 +254,9 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
         if request.headers.get("host") != urlsplit(web_origin()).netloc:
             return Response(status_code=400, headers=WEB_HEADERS)
         response = await call_next(request)
-        response.headers.update(WEB_HEADERS)
+        # Form documents opt into same-origin; callbacks and redirects retain no-referrer.
+        headers = FORM_HEADERS if response.headers.get("referrer-policy") == "same-origin" else WEB_HEADERS
+        response.headers.update(headers)
         return response
 
     @app.exception_handler(HTTPException)

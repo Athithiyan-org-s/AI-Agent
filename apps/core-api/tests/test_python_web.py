@@ -217,3 +217,24 @@ def test_team_controls_reject_owner_self_unknown_and_unconfirmed_removal(web):
     assert submit(client, path + "/remove", userId=MEMBER, confirm="yes").status_code == 303
     assert ("DELETE", f"/v1/workspaces/{OTHER}/members", {}, {"userId": MEMBER}) in calls
     assert MEMBER not in client.get(path).text
+
+
+def test_native_form_referrer_policy_preserves_origin_boundary(web):
+    client, calls, _ = web
+    assert client.get("/").headers["referrer-policy"] == "no-referrer"
+    for path in ("/login", "/signup", "/forgot-password"):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert response.headers["referrer-policy"] == "same-origin"
+        assert "form-action 'self'" in response.headers["content-security-policy"]
+    data = {"csrf": client.cookies[CSRF_COOKIE], "email": "user@example.test", "password": "synthetic"}
+    for headers in ({}, {"Origin": "null"}, {"Origin": "http://evil.example"}):
+        denied = client.post("/login", data=data, headers=headers, follow_redirects=False)
+        assert denied.status_code == 403
+        assert denied.headers["referrer-policy"] == "no-referrer"
+    assert not calls
+    response = client.post("/login", data=data, headers={"Origin": ORIGIN}, follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers["referrer-policy"] == "no-referrer"
+    assert client.get("/app").headers["referrer-policy"] == "same-origin"
+    assert client.get("/auth/callback?code=invalid", follow_redirects=False).headers["referrer-policy"] == "no-referrer"
