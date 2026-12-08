@@ -14,6 +14,7 @@ import json
 import os
 import re
 from urllib.parse import urlsplit
+from typing import Literal
 
 import httpx
 from fastapi import FastAPI, Request
@@ -21,6 +22,8 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
 from api_contracts import AvatarCleanupReport, DurableReapReport, RecoveryReport, failure, request_id_for, success
+
+from catalog_publication import CatalogPublicationError, publish_catalog
 
 AVATAR_BATCH = 20
 RECOVERY_BATCH = 100
@@ -31,6 +34,7 @@ PATH = re.compile(
 RPC_NAMES = frozenset({
     "claim_profile_avatar_cleanup", "finish_profile_avatar_cleanup_job",
     "expire_due_ai_free_executions", "reap_durable_jobs",
+    "store_ai_catalog_snapshot", "store_ai_direct_catalog_snapshot",
 })
 
 
@@ -79,6 +83,9 @@ class MaintenanceRPC:
     async def _request(self, method, path, body, *, rpc):
         try:
             async with asyncio.timeout(8), self.client.stream(method, path, json=body) as response:
+                if (response.status_code == 429 and path in {
+                        "/rest/v1/rpc/store_ai_catalog_snapshot", "/rest/v1/rpc/store_ai_direct_catalog_snapshot"}):
+                    raise CatalogPublicationError("CATALOG_COOLDOWN", 429)
                 if (rpc and response.status_code != 200) or (not rpc and not response.is_success):
                     raise MaintenanceUnavailable("Maintenance operation unavailable")
                 raw = bytearray()
@@ -197,6 +204,48 @@ def create_app() -> FastAPI:
         return await invoke(request, flag="PYTHON_DURABLE_REAPER_ENABLED",
                             additional_flag="WORKER_ENABLED",
                             secret_name="WORKER_SECRET", operation=reap_jobs)
+
+    async def catalog_operation(request: Request, provider):
+        request_id = request_id_for(request.headers.get("x-request-id"))
+
+        def reject(code, message, status):
+            return failure(code, message, status, request_id)
+
+        # Legacy metadata-only maintenance remains dormant in the active
+        # Gemini BYOK configuration. Nothing here grants inference.
+        if (os.getenv("PYTHON_CATALOG_MAINTENANCE_ENABLED") != "true"
+                or os.getenv("AI_PERSISTENT_CATALOG_ENABLED") != "true"
+                or os.getenv("PYTHON_GEMINI_BYOK_ENABLED") == "true"
+                or (provider != "openrouter" and os.getenv("AI_DIRECT_DISCOVERY_ENABLED") != "true")):
+            return reject("NOT_FOUND", "Not found.", 404)
+        secret = os.getenv("AI_CATALOG_REFRESH_SECRET", "")
+        if not authorized(request.headers.get("authorization"), secret):
+            return reject("UNAUTHORIZED", "Unauthorized.", 401)
+        if request.query_params or request.headers.get("transfer-encoding") or request.headers.get("content-length", "0") != "0":
+            return reject("INVALID_REQUEST", "No request parameters accepted.", 400)
+        try:
+            origin, key = privileged_connection()
+            async with asyncio.timeout(40), httpx.AsyncClient(
+                base_url=origin, headers={"apikey": key, "Authorization": "Bearer " + key},
+                timeout=8, follow_redirects=False, trust_env=False,
+            ) as client:
+                data = await publish_catalog(MaintenanceRPC(client), provider, secret)
+            return success(data, request_id)
+        except CatalogPublicationError as exc:
+            if exc.status == 429:
+                code = "CATALOG_COOLDOWN" if provider == "openrouter" else "PROVIDER_RATE_LIMITED"
+                return reject(code, "Catalog refresh rate limited.", 429)
+            return reject("CATALOG_UNAVAILABLE", "Catalog refresh unavailable.", 503)
+        except (MaintenanceUnavailable, ValidationError, TimeoutError, httpx.HTTPError):
+            return reject("CATALOG_UNAVAILABLE", "Catalog refresh unavailable.", 503)
+
+    @app.post("/internal/ai/catalog/refresh")
+    async def refresh_catalog(request: Request):
+        return await catalog_operation(request, "openrouter")
+
+    @app.post("/internal/ai/catalog/direct/{provider}")
+    async def refresh_direct_catalog(request: Request, provider: Literal["gemini", "groq", "deepseek"]):
+        return await catalog_operation(request, provider)
 
     return app
 

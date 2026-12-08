@@ -208,3 +208,10 @@ selection for the retained web now delegate to a Python caller-scoped
 service under an independent rollout flag. Browser cookie transport
 remains in TypeScript. Implementation is not verification; historical
 verified task counts remain unchanged.
+
+S2-01/S2-05/S2-07: migrated the dormant legacy catalog refresh and
+atomic snapshot publication path to the isolated Python maintenance
+process. It reuses existing Python discovery and snapshot contracts,
+preserves the scheduler-facing client adapter, and rejects BYOK-mode
+publication. No legacy provider was enabled. Implementation-only;
+no verified checklist counts change.

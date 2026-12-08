@@ -3,6 +3,7 @@ import { requestIdFor } from '@/server/http';
 import { getServerEnv } from '@/server/env.server';
 import { isCatalogRefreshAuthorized } from '@/server/ai/refresh-auth';
 import { refreshRegistry } from '@/server/ai/registry';
+import { runPythonCatalogMaintenance } from '@/server/python-catalog-maintenance';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -29,6 +30,9 @@ export async function POST(request: Request) {
       return error('UNAUTHORIZED', 'Unauthorized.', 401);
     }
     // No caller-supplied provider URL, catalog payload, account or credential.
+    if (process.env.PYTHON_CATALOG_MAINTENANCE_ENABLED === 'true') {
+      return runPythonCatalogMaintenance(request, requestId);
+    }
     const result = await refreshRegistry();
     if (result.status === 'cooldown') {
       return error('CATALOG_COOLDOWN', 'Catalog refresh rate limited.', 429);

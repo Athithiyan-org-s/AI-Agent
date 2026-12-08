@@ -26,7 +26,10 @@ const recovery = z
   .strict()
   .refine((value) => value.expired + value.ambiguous + value.skipped <= 100);
 
-async function boundedResponse(response: Response): Promise<unknown> {
+export async function boundedMaintenanceResponse(
+  response: Response,
+  maximum = 16384,
+): Promise<unknown> {
   const reader = response.body?.getReader();
   if (!reader) throw new Error('Maintenance response unavailable');
   const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -37,7 +40,7 @@ async function boundedResponse(response: Response): Promise<unknown> {
       const result = await reader.read();
       if (result.done) break;
       length += result.value.byteLength;
-      if (length > 16384) {
+      if (length > maximum) {
         await reader.cancel();
         throw new Error('Maintenance response too large');
       }
@@ -74,7 +77,7 @@ async function callMaintenance(
     await response.body?.cancel();
     throw new Error('Maintenance unavailable');
   }
-  return boundedResponse(response);
+  return boundedMaintenanceResponse(response);
 }
 
 export async function runPythonAvatarCleanup(request: Request) {

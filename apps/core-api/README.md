@@ -273,3 +273,31 @@ performs caller-scoped membership selection; its existing session
 selection behavior remains intact. No database grants or schema changes
 are required. Existing fallback routes remain when the flag is off.
 No manual checks or tests were run under ADR-010.
+
+## Legacy catalog maintenance consolidation
+
+The old metadata-only catalog refresh and direct publication jobs can
+now delegate to the private Python maintenance process. The new
+`catalog_publication.py` obtains bounded metadata from fixed existing
+Python core discovery paths, applies the existing Python Model Hub
+snapshot validator, then uses the original service-only atomic
+publication RPC. No provider key is passed to the maintenance service,
+and it cannot accept arbitrary catalog payloads, provider endpoints or
+execute inference.
+
+This preserves disabled legacy capabilities without making them part
+of the active Gemini-only BYOK product. All new switches default off.
+The Python publication endpoints refuse operation in BYOK mode. Only
+an authorized legacy deployment may opt in by setting
+`PYTHON_CATALOG_MAINTENANCE_ENABLED=true` and the original
+`AI_PERSISTENT_CATALOG_ENABLED=true` on the retained web and
+maintenance processes, the matching catalog operator secret, and
+`PYTHON_CATALOG_CORE_URL` on maintenance. The private core still
+requires the existing per-provider discovery switches; direct
+publication also requires the existing direct-discovery flag. Do not
+enable these legacy switches for the Gemini BYOK application.
+
+The scheduler-facing TypeScript URLs and result contracts are retained.
+Cooldown and uncertain publication outcomes do not trigger a second
+publisher. No live catalog refresh or provider request was made during
+implementation, and no tests or validation checks were run.
