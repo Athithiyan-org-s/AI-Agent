@@ -134,6 +134,7 @@ def profiles(args, source=None):
         "THINKFRAME_LOCAL_INFERENCE_ENABLED": getattr(args, "local_model", False),
         "THINKFRAME_LOCAL_DURABLE_ENABLED": getattr(args, "local_durable", False),
         "THINKFRAME_WORKFLOWS_ENABLED": getattr(args, "workflows", False),
+        "THINKFRAME_WORKFLOW_SCHEDULES_ENABLED": getattr(args, "workflow_schedules", False),
         "THINKFRAME_RUST_TOOLS_ENABLED": getattr(args, "workflows", False),
         "THINKFRAME_APPROVALS_ENABLED": getattr(args, "approvals", False),
     }
@@ -173,6 +174,7 @@ def profiles(args, source=None):
             raise RuntimeError("Workflow worker must use the same local database")
         result["workflow-worker"] = base | {
             "THINKFRAME_WORKFLOWS_ENABLED": "true",
+            "THINKFRAME_WORKFLOW_SCHEDULES_ENABLED": "true" if getattr(args,"workflow_schedules",False) else "false",
             "THINKFRAME_RUST_TOOLS_ENABLED": "true",
             "THINKFRAME_WORKFLOW_WORKER_SUPABASE_URL": worker_origin,
             "THINKFRAME_WORKFLOW_WORKER_SERVICE_ROLE_KEY": service_key(source.get("THINKFRAME_WORKFLOW_WORKER_SERVICE_ROLE_KEY", "")),

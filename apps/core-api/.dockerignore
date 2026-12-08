@@ -98,3 +98,5 @@
 !gemini_chat_contracts.py
 !gemini_chat_api.py
 !gemini_chat_worker.py
+
+!workflow_schedule_api.py

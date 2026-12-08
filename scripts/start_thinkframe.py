@@ -42,9 +42,12 @@ def arguments(argv=None):
     parser.add_argument("--local-durable", action="store_true", help="Start the separate local chat/team worker")
     parser.add_argument("--langgraph", action="store_true", help="Use LangGraph scheduling for the local team worker")
     parser.add_argument("--workflows", action="store_true", help="Start the pure-tool workflow worker; requires existing Rust socket")
+    parser.add_argument("--workflow-schedules", action="store_true", help="Enable bounded pure-tool scheduled runs")
     parser.add_argument("--approvals", action="store_true", help="Enable exact-content knowledge sharing approvals")
     parser.add_argument("--redis-wakeup", action="store_true", help="Use the existing local Unix Redis wakeup socket")
     args = parser.parse_args(argv)
+    if args.workflow_schedules and not args.workflows:
+        parser.error('--workflow-schedules requires --workflows')
     if args.local_durable and not args.local_model:
         parser.error("--local-durable requires --local-model")
     if args.langgraph and not args.local_durable:

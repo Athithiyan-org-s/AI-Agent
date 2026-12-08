@@ -15,7 +15,7 @@ from tool_registry import enabled as tools_enabled
 
 
 class WorkflowRPC(WorkerRPC):
-    _names = WorkerRPC._names | {"read_tool_workflow_context"}
+    _names = WorkerRPC._names | {"read_tool_workflow_context","dispatch_due_workflow_schedule"}
 
 
 def connection():
@@ -39,6 +39,28 @@ def connection():
     return origin,key
 
 
+async def schedule_loop(rpc,stop):
+    from redis_coordination import signal_job
+    from durable_worker import WorkerUnavailable
+    while not stop.is_set():
+        try:
+            for _ in range(5):
+                status=json.loads(await rpc("dispatch_due_workflow_schedule",{}))
+                if status=="IDLE":
+                    break
+                if status not in {"QUEUED","REVOKED","EXPIRED","CAPACITY_SKIPPED"}:
+                    raise WorkerUnavailable("Invalid schedule outcome")
+                if status=="QUEUED":
+                    await signal_job()
+        except (WorkerUnavailable,ValueError,TypeError):
+            # A committed tick advances next_at atomically; no replay of a
+            # particular event after an uncertain outcome.
+            pass
+        try:
+            await asyncio.wait_for(stop.wait(),timeout=5)
+        except TimeoutError:
+            pass
+
 async def main():
     if not enabled() or not tools_enabled():
         raise RuntimeError("Workflow worker is disabled")
@@ -57,7 +79,10 @@ async def main():
         worker_id=uuid4()
         worker=DurableWorker(store,{"workflow_run":make_workflow_handler(rpc,store,worker_id)},
                              lease_seconds=30,worker_id=worker_id)
-        await worker.serve(stop)
+        async with asyncio.TaskGroup() as tasks:
+            tasks.create_task(worker.serve(stop))
+            if os.getenv('THINKFRAME_WORKFLOW_SCHEDULES_ENABLED')=='true':
+                tasks.create_task(schedule_loop(rpc,stop))
 
 
 if __name__=="__main__":
