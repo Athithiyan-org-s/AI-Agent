@@ -296,3 +296,5 @@ session/PKCE records, per-session lease fencing, persisted pre-refresh
 pending state and atomic logout. Preserve single-process snapshot and
 browser-auth compatibility; no multi-host claim. No tests, builds or
 manual CI inspection; verified counts unchanged.
+
+- S5-01/S5-05/S5-07/S6-02/S6-04: durable local inference queue, bounded previous-turn chat and fixed local agent team execution with LangGraph scheduling, scoped retention and cancellation. Source only; no acceptance boxes changed.

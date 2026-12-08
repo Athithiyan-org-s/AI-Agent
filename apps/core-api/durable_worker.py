@@ -13,10 +13,10 @@ from uuid import UUID, uuid4
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-JobKind = Literal["chat_response", "comparison", "agent_run", "knowledge_ingest", "team_run", "workflow_run"]
+JobKind = Literal["chat_response", "comparison", "agent_run", "knowledge_ingest", "team_run", "workflow_run", "local_chat"]
 JobState = Literal["queued", "running", "succeeded", "failed", "cancelled", "reconciliation_required"]
 Rpc = Callable[[str, dict[str, object]], Awaitable[bytes]]
-KINDS = {"chat_response", "comparison", "agent_run", "knowledge_ingest", "team_run", "workflow_run"}
+KINDS = {"chat_response", "comparison", "agent_run", "knowledge_ingest", "team_run", "workflow_run", "local_chat"}
 
 
 class WorkerUnavailable(Exception):

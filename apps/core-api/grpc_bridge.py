@@ -32,7 +32,7 @@ def route_allowed(method: str, path: str) -> bool:
     if os.getenv("THINKFRAME_GRPC_WRITES_ENABLED") != "true":
         return False
     if method == "POST":
-        if path == "/v1/local/chat":
+        if path in {"/v1/local/chat","/v1/local/runs"}:
             return os.getenv("THINKFRAME_GRPC_LOCAL_AI_ENABLED") == "true"
         return path in _POST or (_RUN.fullmatch(path) is not None and path.endswith("/cancel"))
     if method == "PATCH":

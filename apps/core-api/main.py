@@ -27,6 +27,7 @@ from knowledge_api import install_knowledge_routes
 from tool_api import install_tool_routes
 from workflow_api import install_workflow_routes
 from local_api import install_local_routes
+from local_run_api import install_local_run_routes
 from runtime_metrics import install_metrics, observe_request
 from model_hub import ModelHubError, ModelQuery
 from model_hub_api import (HubDetail, HubPage, HubPreferences, PreferenceBody, PreferenceCommand,
@@ -605,6 +606,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     install_tool_routes(app, credentials, authenticated_user, client)
     install_workflow_routes(app, credentials, authenticated_user, client)
     install_local_routes(app, credentials, authenticated_user, client)
+    install_local_run_routes(app, credentials, authenticated_user, client)
     return app
 
 

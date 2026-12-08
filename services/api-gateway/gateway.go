@@ -118,7 +118,7 @@ func readRoute(path string) bool {
 func writeRoute(method, path string) bool {
 	switch method {
 	case http.MethodPost:
-		return path == "/v1/workspaces" || path == "/v1/knowledge" || path == "/v1/agents" || path == "/v1/local/chat" || path == "/v1/tools/execute" || path == "/v1/workflows" ||
+		return path == "/v1/workspaces" || path == "/v1/knowledge" || path == "/v1/agents" || path == "/v1/local/chat" || path == "/v1/local/runs" || path == "/v1/tools/execute" || path == "/v1/workflows" ||
 			path == "/v1/models/preferences" || path == "/v1/offline/threads" || path == "/v1/offline/runs" ||
 			(runRoute.MatchString(path) && strings.HasSuffix(path, "/cancel"))
 	case http.MethodPatch:
@@ -161,7 +161,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := r.URL.Path
-	if path == "/v1/local/chat" && !g.allowLocalAI {
+	if (path == "/v1/local/chat" || path == "/v1/local/runs") && !g.allowLocalAI {
 		writeJSON(w,http.StatusNotFound,`{"error":"NOT_FOUND"}`)
 		return
 	}
