@@ -7,11 +7,11 @@ export default function IntegrationsWorkspace({workspaceId,local,gemini,workflow
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
   const request=useRef<AbortController|null>(null);
-  const load=useCallback(async()=>{
+  const load=useCallback(async(fresh=false)=>{
     if(!local||request.current)return;
     const controller=new AbortController();request.current=controller;setBusy(true);setMessage('');
     try{
-      const query=new URLSearchParams({workspace_id:workspaceId});
+      const query=new URLSearchParams({workspace_id:workspaceId,fresh:fresh?'true':'false'});
       const response=await fetch('/api/ai/local-status?'+query,{cache:'no-store',signal:controller.signal});
       if(!response.ok)throw Error();
       const row=localStatus.parse((await response.json()).data);
@@ -30,8 +30,9 @@ export default function IntegrationsWorkspace({workspaceId,local,gemini,workflow
     </article>
     <article className="feedback"><h3>Local inference</h3>
       <p>{local?'Configured for local-only use.':'Disabled in this environment.'}</p>
-      {local&&<><button disabled={busy} onClick={()=>void load()}>{busy?'Checking…':'Refresh local health'}</button>
+      {local&&<><button disabled={busy} onClick={()=>void load(true)}>{busy?'Checking…':'Refresh local health'}</button>
         <p role="status">{message|| (status?'Listener: '+status.state:'Health not yet available.')}</p>
+        {status&&<p>Observed {new Date(status.observed_at_ms).toLocaleTimeString()} · {status.cached?'Short-lived display cache':'Live observation'}</p>}
         {status&&<p>Durable runs: {status.durable_configured?'configured':'disabled'} · Semantic retrieval: {status.semantic_configured?'configured':'disabled'}</p>}
         <p>Listener readiness is not proof of generation, worker readiness or GPU compatibility.</p>
         <Link href="/app/local-ai">Open local AI</Link>

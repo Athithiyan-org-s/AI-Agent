@@ -1,9 +1,10 @@
-"""Redis is an optional wake-up hint, never a queue, lease or permission authority."""
+"""Optional Redis wake hints and display observations, never execution authority."""
 import asyncio
+import hashlib
 import os
 import re
 from contextlib import asynccontextmanager, suppress
-from time import monotonic
+from time import monotonic, time_ns
 
 SOCKET = "/run/thinkframe/redis/redis.sock"
 
@@ -12,11 +13,15 @@ def enabled():
     return os.getenv("THINKFRAME_REDIS_ENABLED") == "true"
 
 
-def _channel():
+def _namespace():
     namespace = os.getenv("THINKFRAME_REDIS_NAMESPACE", "local")
     if not re.fullmatch(r"[a-z0-9-]{1,40}", namespace):
         raise ValueError("Invalid coordination namespace")
-    return f"thinkframe:{namespace}:job-wakeup:v1"
+    return namespace
+
+
+def _channel():
+    return f"thinkframe:{_namespace()}:job-wakeup:v1"
 
 
 @asynccontextmanager
@@ -79,3 +84,49 @@ async def wait_for_job(stop: asyncio.Event, delay: float):
     if remaining > 0 and not stop.is_set():
         with suppress(TimeoutError):
             await asyncio.wait_for(stop.wait(), timeout=remaining)
+
+
+DISPLAY_HEALTH_TTL = 5
+
+def _display_key(origin, workspace):
+    # Do not use this cache for authorization, routing, quota or dispatch.
+    # The deployment generation must change when the local model/config changes.
+    revision = os.getenv("THINKFRAME_REDIS_CACHE_REVISION", "")
+    if not enabled() or not re.fullmatch(r"[a-f0-9]{64}",revision):
+        return None
+    scope = hashlib.sha256((origin+"\x00"+str(workspace)).encode("utf-8")).hexdigest()
+    return f"thinkframe:{_namespace()}:display-health:v1:{revision}:{scope}"
+
+
+async def display_health(origin, workspace, probe, *, fresh=False):
+    """An optional five-second UI-only observation, called after live auth.
+
+    No prompt, credential, model output, membership or entitlement is cached.
+    Redis errors and malformed/expired entries always return to the live probe.
+    """
+    try:
+        key = _display_key(origin,workspace)
+    except ValueError:
+        key = None
+    if key and not fresh:
+        try:
+            async with asyncio.timeout(0.15), _connection() as client:
+                value = await client.get(key)
+                if isinstance(value,bytes) and len(value)<=48:
+                    status,stamp = value.decode("ascii").split(":")
+                    if status in ("ready","unavailable") and re.fullmatch(r"[0-9]{13}",stamp):
+                        observed = int(stamp)
+                        age = time_ns()//1_000_000-observed
+                        if 0<=age<DISPLAY_HEALTH_TTL*1000:
+                            return status,observed,True
+        except Exception:
+            pass
+    state = await probe()
+    observed = time_ns()//1_000_000
+    if key and state in ("ready","unavailable"):
+        try:
+            async with asyncio.timeout(0.15), _connection() as client:
+                await client.set(key,f"{state}:{observed}".encode("ascii"),ex=DISPLAY_HEALTH_TTL)
+        except Exception:
+            pass
+    return state,observed,False

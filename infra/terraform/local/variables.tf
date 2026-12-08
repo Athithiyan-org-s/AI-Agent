@@ -153,3 +153,13 @@ variable "enable_dispatch" {
   default = false
   description = "Enable the local transactional outbox relay after the generated schema migration is installed."
 }
+
+variable "redis_cache_revision" {
+  type = string
+  default = ""
+  description = "Optional SHA-256 deployment generation for five-second display health cache."
+  validation {
+    condition = var.redis_cache_revision == "" || can(regex("^[a-f0-9]{64}$",var.redis_cache_revision))
+    error_message = "Use an approved deployment generation or leave caching disabled."
+  }
+}

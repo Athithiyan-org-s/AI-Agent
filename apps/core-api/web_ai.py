@@ -1115,7 +1115,7 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
         content+='<h2>Local inference</h2>'
         if enabled('THINKFRAME_LOCAL_INFERENCE_ENABLED') and row['role']!='viewer':
             try:
-                result=record(await invoke(session,'GET',query('/v1/local/status',workspace_id=workspace)))
+                result=record(await invoke(session,'GET',query('/v1/local/status',workspace_id=workspace,fresh='true')))
                 if (result.get('workspace_id')!=workspace or result.get('model')!='thinkframe-local'
                     or result.get('privacy')!='local_only' or result.get('state') not in {'disabled','ready','unavailable'}):
                     bad_core()

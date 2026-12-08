@@ -1,12 +1,13 @@
 """Local-only model paths, distinct from strict-free hosted Gemini execution."""
 import asyncio
 import json
+from time import time_ns
 from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID
 
 import httpx
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 
 from knowledge_api import Citation, Document, Memory
@@ -29,6 +30,8 @@ class LocalStatus(BaseModel):
     durable_configured: bool
     semantic_configured: bool
     privacy: Literal["local_only"]="local_only"
+    observed_at_ms: int = Field(ge=0,le=9007199254740991)
+    cached: bool
 
 
 class ContextChatRequest(LocalChatRequest):
@@ -147,17 +150,24 @@ def install_local_routes(app, credentials, authenticated_user, client):
     runtime = LocalInference()
 
     @app.get("/v1/local/status",response_model=LocalStatus)
-    async def local_status(workspace_id: UUID,authorization: Bearer):
+    async def local_status(workspace_id: UUID,authorization: Bearer,request: Request,fresh: bool=False):
+        keys=[key for key,_ in request.query_params.multi_items()]
+        if len(set(keys))!=len(keys) or set(keys)-{"workspace_id","fresh"} or request.query_params.get("fresh","false") not in {"true","false"}:
+            raise HTTPException(400,"Invalid local status query")
         origin,headers=credentials(authorization)
         try:
             async with asyncio.timeout(8),client(origin) as upstream:
                 user_id=await authenticated_user(upstream,headers)
                 await authorize_workspace(upstream,headers,workspace_id,user_id)
                 local=local_database(origin)
-                state=await runtime.health() if local else "disabled"
+                if local and enabled():
+                    from redis_coordination import display_health
+                    state,observed,cached=await display_health(origin,workspace_id,runtime.health,fresh=fresh)
+                else:
+                    state,observed,cached="disabled",time_ns()//1_000_000,False
                 await authorize_workspace(upstream,headers,workspace_id,user_id)
                 from local_run_contracts import enabled as durable_enabled
-                return LocalStatus(workspace_id=workspace_id,state=state,
+                return LocalStatus(workspace_id=workspace_id,state=state,observed_at_ms=observed,cached=cached,
                     durable_configured=local and durable_enabled(),
                     semantic_configured=local and semantic_enabled())
         except (TimeoutError,httpx.HTTPError,ValueError,TypeError,AttributeError):

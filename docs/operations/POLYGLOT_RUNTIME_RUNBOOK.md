@@ -17,3 +17,14 @@ Suggested alerts: elevated 5xx or sustained capacity denial; increasing worker f
 
 ## Local deployment
 Use Compose or the Terraform local module, never both for the same host ports. Optional gRPC, coordination, tools, semantic and local AI profiles require their documented dependencies and operator-owned assets. Host networking is local-only; remote production ingress, network policies, certificate issuance, secret-store integration, backups and alert delivery are separate hosting decisions.
+
+## Redis display observations
+
+Redis may cache only the local model's ready/unavailable display observation
+for five seconds after current caller and workspace authorization. Enable
+Redis and supply THINKFRAME_REDIS_CACHE_REVISION as an approved nonsecret
+deployment digest; change it when the model/configuration is replaced.
+Cache keys separate the environment, database origin, deployment generation,
+and hashed workspace. A manual fresh request bypasses the cache; Redis
+unavailability returns to the live health probe. No execution path uses
+this cache for routing, admission, quota, permissions or cost verification.

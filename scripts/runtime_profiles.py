@@ -354,6 +354,11 @@ def profiles(args, source=None):
         for service in ("core", "knowledge-worker", "local-worker", "workflow-worker"):
             if service in result:
                 result[service].update(THINKFRAME_REDIS_ENABLED="true", THINKFRAME_REDIS_NAMESPACE=namespace)
+        revision=source.get("THINKFRAME_REDIS_CACHE_REVISION","")
+        if revision:
+            if not re.fullmatch(r"[a-f0-9]{64}",revision):
+                raise RuntimeError("Invalid display cache deployment revision")
+            core["THINKFRAME_REDIS_CACHE_REVISION"]=revision
     if args.maintenance:
         maintenance_origin = local_origin(source.get("PYTHON_MAINTENANCE_SUPABASE_URL", origin))
         if maintenance_origin != origin:

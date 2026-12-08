@@ -70,6 +70,7 @@ locals {
         PYTHON_VAULT_RUNTIME_ENABLED         = "false"
         THINKFRAME_REDIS_ENABLED             = tostring(var.enable_coordination)
         THINKFRAME_REDIS_NAMESPACE           = var.environment
+        THINKFRAME_REDIS_CACHE_REVISION      = var.redis_cache_revision
         THINKFRAME_RUST_TOOLS_ENABLED        = tostring(var.enable_tools)
       })
       mounts = local.core_mounts
