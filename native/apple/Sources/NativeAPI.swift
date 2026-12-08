@@ -29,6 +29,31 @@ struct Membership: Codable, Identifiable, Hashable {
 private struct WorkspaceReply: Decodable { let workspaces: [Membership] }
 struct ChatReply: Decodable { let text: String; let cost_status: String }
 
+struct LocalRun: Decodable, Identifiable {
+    let id: UUID
+    let resource_id: UUID
+    let workspace_id: UUID
+    let kind: String
+    let state: String
+    let mode: String
+    let prompt: String
+    let parent_id: UUID?
+    let result: ChatReply?
+    let error_code: String?
+    var active: Bool { state == "queued" || state == "running" }
+    func validate(workspace: UUID) throws {
+        guard id == resource_id, workspace_id == workspace, kind == "local_chat",
+              ["chat","team"].contains(mode),
+              ["queued","running","succeeded","failed","cancelled","reconciliation_required"].contains(state),
+              prompt.utf8.count <= 4000,
+              (state == "succeeded") == (result != nil),
+              result.map({ $0.cost_status == "local_no_provider_charge" && $0.text.utf8.count <= 12000 }) ?? true
+        else { throw APIError.invalidResponse }
+    }
+}
+private struct CancelReply: Decodable { let status: String }
+private struct ForgetReply: Decodable { let removed: Bool }
+
 private enum SecureSession {
     static let base: [String: Any] = [
         kSecClass as String: kSecClassGenericPassword,
@@ -169,6 +194,39 @@ actor NativeAPI {
         let result = try JSONDecoder().decode(ChatReply.self, from: data)
         guard result.cost_status == "local_no_provider_charge", result.text.utf8.count <= 32768 else { throw APIError.invalidResponse }
         return result
+    }
+    private func localRunRequest(workspace: UUID, values: [String: Any]) async throws -> Data {
+        var body = values
+        body["workspace_id"] = workspace.uuidString.lowercased()
+        return try await request(endpoint("ThinkFrameAPIOrigin", path: "/v1/local/runs"),
+                                 method: "POST", bearer: access(), body: body)
+    }
+    func localRuns(workspace: UUID) async throws -> [LocalRun] {
+        let data = try await localRunRequest(workspace: workspace, values: ["operation":"list"])
+        let values = try JSONDecoder().decode([LocalRun].self, from: data)
+        guard values.count <= 10, Set(values.map(\.id)).count == values.count else { throw APIError.invalidResponse }
+        for row in values { try row.validate(workspace: workspace) }
+        return values
+    }
+    func submitLocalRun(workspace: UUID, id: UUID, prompt: String, mode: String, parent: UUID?) async throws -> LocalRun {
+        guard ["chat","team"].contains(mode), !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              prompt.utf8.count <= (mode == "team" ? 2000 : 4000), mode == "chat" || parent == nil else { throw APIError.configuration }
+        var body: [String: Any] = ["operation":"submit","id":id.uuidString.lowercased(),"mode":mode,"prompt":prompt,"max_output":256]
+        if let parent { body["parent_id"] = parent.uuidString.lowercased() }
+        let data = try await localRunRequest(workspace: workspace, values: body)
+        let row = try JSONDecoder().decode(LocalRun.self, from: data)
+        try row.validate(workspace: workspace)
+        guard row.id == id, row.mode == mode, row.parent_id == parent, row.prompt == prompt else { throw APIError.invalidResponse }
+        return row
+    }
+    func cancelLocalRun(workspace: UUID, id: UUID) async throws {
+        let data = try await localRunRequest(workspace: workspace, values: ["operation":"cancel","id":id.uuidString.lowercased()])
+        let status = try JSONDecoder().decode(CancelReply.self, from: data).status
+        guard ["CANCEL_REQUESTED","CANCELLED","SUCCEEDED","FAILED","RECONCILIATION_REQUIRED"].contains(status) else { throw APIError.invalidResponse }
+    }
+    func forgetLocalRun(workspace: UUID, id: UUID) async throws {
+        let data = try await localRunRequest(workspace: workspace, values: ["operation":"forget","id":id.uuidString.lowercased()])
+        guard try JSONDecoder().decode(ForgetReply.self, from: data).removed else { throw APIError.invalidResponse }
     }
     func signOut() async throws {
         let old = current

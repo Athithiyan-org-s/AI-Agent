@@ -32,6 +32,10 @@ services:
     cpus: 4
     pids_limit: 128
 
+  maintenance:
+    environment:
+      THINKFRAME_LOCAL_RETENTION_ENABLED: ${THINKFRAME_LOCAL_RETENTION_ENABLED:-false}
+      THINKFRAME_LOCAL_RETENTION_SECRET: ${THINKFRAME_LOCAL_RETENTION_SECRET:-}
   local-ai-worker:
     profiles: ["local-durable"]
     build:

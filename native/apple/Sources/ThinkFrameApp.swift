@@ -6,7 +6,7 @@ struct ThinkFrameApp: App {
 }
 
 struct RootView: View {
-    private let api = NativeAPI()
+    @State private var api = NativeAPI()
     @State private var email = ""
     @State private var password = ""
     @State private var memberships: [Membership] = []
@@ -84,6 +84,9 @@ struct WorkspaceView: View {
                 Text(membership.workspaces?.name ?? "Workspace")
                 Text("Role: " + membership.role)
             }
+            Section("Saved local AI") {
+                NavigationLink("Chat and team runs") { LocalRunsView(api: api, membership: membership) }
+            }
             Section("Local AI (optional)") {
                 Text("Uses the approved local model only. Hosted Gemini is not invoked.").font(.footnote)
                 TextField("Message", text: $prompt, axis: .vertical).lineLimit(3...8)
@@ -99,5 +102,91 @@ struct WorkspaceView: View {
                 if !answer.isEmpty { Text(answer).textSelection(.enabled) }
             }
         }.navigationTitle(membership.workspaces?.name ?? "Workspace")
+    }
+}
+
+struct LocalRunsView: View {
+    let api: NativeAPI
+    let membership: Membership
+    @State private var history: [LocalRun] = []
+    @State private var prompt = ""
+    @State private var mode = "chat"
+    @State private var parent: UUID?
+    @State private var pendingID = UUID()
+    @State private var busy = false
+    @State private var notice = ""
+    @State private var remove: LocalRun?
+    @State private var available = false
+
+    var body: some View {
+        Form {
+            Section("Local storage only") {
+                Text("Requires the approved local database and model. Chat continuation uses the previous turn; team runs draft, review and finalize.").font(.footnote)
+                Button("Refresh runs") { Task { await reload() } }.disabled(busy)
+                if !notice.isEmpty { Text(notice).font(.footnote) }
+                if busy { ProgressView() }
+                if available && membership.role != "viewer" {
+                    Picker("Mode", selection: $mode) { Text("Chat").tag("chat"); Text("Team").tag("team") }
+                        .onChange(of: mode) { _, _ in parent = nil; pendingID = UUID() }
+                    if let parent {
+                        Text("Continuing: " + parent.uuidString)
+                        Button("Start new conversation") { self.parent = nil; pendingID = UUID() }
+                    }
+                    TextField("Message", text: $prompt, axis: .vertical).lineLimit(3...8)
+                        .onChange(of: prompt) { _, _ in pendingID = UUID() }
+                    Button("Queue run") { Task { await submit() } }
+                        .disabled(busy || prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || prompt.utf8.count > (mode == "team" ? 2000 : 4000))
+                }
+            }
+            ForEach(history) { run in
+                Section(run.mode.capitalized + " · " + run.state) {
+                    Text(run.prompt)
+                    if let result = run.result { Text(result.text).textSelection(.enabled) }
+                    if let error = run.error_code { Text(error).font(.caption) }
+                    if run.active {
+                        Button("Cancel run", role: .destructive) {
+                            Task { await change(run, forget: false) }
+                        }.disabled(busy)
+                    } else {
+                        if run.state == "succeeded" && run.mode == "chat" {
+                            Button("Continue from this turn") { mode = "chat"; parent = run.id; pendingID = UUID() }.disabled(busy)
+                        }
+                        Button("Forget run", role: .destructive) { remove = run }.disabled(busy)
+                    }
+                }
+            }
+        }.navigationTitle("Local runs")
+        .task { await reload() }
+        .alert("Forget this local run?", isPresented: Binding(get: { remove != nil }, set: { if !$0 { remove = nil } })) {
+            Button("Cancel", role: .cancel) { remove = nil }
+            Button("Forget", role: .destructive) {
+                if let run = remove { remove = nil; Task { await change(run, forget: true) } }
+            }
+        } message: { Text("The saved prompt and result will be removed if the run has no active dependent work.") }
+    }
+
+    @MainActor private func reload() async {
+        busy = true
+        defer { busy = false }
+        do { history = try await api.localRuns(workspace: membership.id); available = true; notice = "" }
+        catch { history = []; available = false; notice = "Saved local AI is unavailable or access was denied." }
+    }
+    @MainActor private func submit() async {
+        busy = true
+        defer { busy = false }
+        do {
+            _ = try await api.submitLocalRun(workspace: membership.id,id: pendingID,prompt: prompt,mode: mode,parent: parent)
+            prompt = ""; parent = nil; pendingID = UUID()
+            await reload()
+        } catch { notice = "Run outcome unavailable. Refresh before changing or retrying the request." }
+    }
+    @MainActor private func change(_ run: LocalRun, forget: Bool) async {
+        busy = true
+        defer { busy = false }
+        do {
+            if forget { try await api.forgetLocalRun(workspace: membership.id,id: run.id) }
+            else { try await api.cancelLocalRun(workspace: membership.id,id: run.id) }
+            await reload()
+        } catch { notice = "Action outcome unavailable. Refresh the run list." }
     }
 }

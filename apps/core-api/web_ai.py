@@ -797,6 +797,114 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
             bad_core()
         return redirect(workspace_path(workspace,'workflows/'+identifier))
 
+    def durable_local_available():
+        return enabled('THINKFRAME_LOCAL_DURABLE_ENABLED') and enabled('THINKFRAME_LOCAL_INFERENCE_ENABLED')
+
+    async def local_run_read(session, workspace, identifier):
+        data = bound(await invoke(session,'POST','/v1/local/runs',
+            {'operation':'read','workspace_id':workspace,'id':identifier}),workspace,identifier)
+        if (data.get('kind')!='local_chat' or data.get('resource_id')!=identifier
+                or data.get('mode') not in {'chat','team'} or data.get('state') not in STATES
+                or not isinstance(data.get('prompt'),str) or len(data['prompt'].encode())>4000):
+            bad_core()
+        return data
+
+    def local_run_form(request, path, *, parent=None):
+        fields=hidden('id',str(uuid4()))+hidden('parent_id',parent or '')
+        fields+=hidden('mode','chat') if parent else select('Execution mode','mode',('chat','team'))
+        return action(request,path,fields+area('Message or team task','prompt',4000)
+            +input_box('Maximum output tokens','max_tokens',256,kind='number',min_value=1,max_value=512)
+            ,'Continue conversation' if parent else 'Queue local run')
+
+    @app.get('/app/workspaces/{workspace_id}/local-runs')
+    async def local_runs(request: Request, workspace_id: UUID):
+        session,row=await access(request,workspace_id)
+        workspace=str(workspace_id)
+        path=workspace_path(workspace,'local-runs')
+        if not durable_local_available():
+            return ui(request,'Local runs','<p role="status">Durable local AI is disabled. Existing runs may be opened by ID when local storage is available.</p>'+link(workspace_path(workspace,'local-ai'),'Local AI'),row=row)
+        history=rows(await invoke(session,'POST','/v1/local/runs',{'operation':'list','workspace_id':workspace},array=True),10)
+        items=[]
+        for entry in history:
+            entry=bound(entry,workspace)
+            if entry.get('kind')!='local_chat' or entry.get('state') not in STATES or entry.get('mode') not in {'chat','team'}:
+                bad_core()
+            items.append(link(path+'/'+entry['id'],entry['mode']+' · '+entry['state']))
+        content='<p>Stored on your configured local database for up to seven days of access. A team run uses the local model in draft, review and finalization roles. No hosted model is called.</p>'
+        if row['role']!='viewer':
+            content+=local_run_form(request,path)
+        return ui(request,'Local AI runs',content+'<h2>Recent runs</h2>'+listing(items)+link(workspace_path(workspace,'local-ai'),'Single request (not saved)'),row=row)
+
+    @app.post('/app/workspaces/{workspace_id}/local-runs')
+    async def local_run_submit(request: Request, workspace_id: UUID):
+        if not durable_local_available():
+            raise HTTPException(404,'Durable local inference disabled')
+        values=await read_form(request,max_bytes=32*1024)
+        exact(values,'id','parent_id','mode','prompt','max_tokens')
+        session,row=await access(request,workspace_id)
+        if row['role']=='viewer':
+            raise HTTPException(403,'Local execution not permitted')
+        workspace,identifier=str(workspace_id),uid(values['id'])
+        mode=choice(values['mode'],('chat','team'))
+        parent=uid(values['parent_id']) if values['parent_id'] else None
+        if mode=='team' and parent:
+            invalid()
+        body={'operation':'submit','workspace_id':workspace,'id':identifier,
+              'mode':mode,'prompt':text(values['prompt'],2000 if mode=='team' else 4000),
+              'max_output':integer(values['max_tokens'],1,512),'parent_id':parent}
+        result=bound(await invoke(session,'POST','/v1/local/runs',body),workspace,identifier)
+        if result.get('kind')!='local_chat' or result.get('mode')!=mode or result.get('parent_id')!=parent:
+            bad_core()
+        return redirect(workspace_path(workspace,'local-runs/'+identifier))
+
+    @app.get('/app/workspaces/{workspace_id}/local-runs/{run_id}')
+    async def local_run_detail(request: Request,workspace_id: UUID,run_id: UUID):
+        session,row=await access(request,workspace_id)
+        workspace,identifier=str(workspace_id),str(run_id)
+        result=await local_run_read(session,workspace,identifier)
+        path=workspace_path(workspace,'local-runs/'+identifier)
+        content='<p role="status">State: '+e(result['state'])+'</p><p>Mode: '+e(result['mode'])+'</p><h2>Message</h2><pre>'+e(result['prompt'])+'</pre>'
+        if result.get('result') is not None:
+            data=record(result['result'])
+            if data.get('model')!='thinkframe-local' or data.get('cost_status')!='local_no_provider_charge':
+                bad_core()
+            if not isinstance(data.get('text'),str) or len(data['text'].encode())>12000:
+                bad_core()
+            content+='<h2>Response</h2><pre>'+e(data['text'])+'</pre>'
+            if result['mode']=='team':
+                content+='<h2>Team stages</h2>'+listing([e(item.get('role'))+'<pre>'+e(item.get('text'))+'</pre>' for item in rows(data.get('steps'),3)])
+            content+='<p>Total generated tokens: '+e(data.get('total_completion_tokens'))+' · No hosted provider charge</p>'
+        if result.get('error_code'):
+            content+='<p role="alert">'+e(result['error_code'])+'</p>'
+        if result['state'] not in TERMINAL:
+            content+=link(path,'Refresh status')+action(request,path+'/cancel',confirm('Cancel this local run'),'Cancel run')
+        else:
+            if result['mode']=='chat' and result['state']=='succeeded' and durable_local_available() and row['role']!='viewer':
+                content+='<h2>Continue from this response</h2><p>Uses this turn as context; longer history is not automatically included.</p>'+local_run_form(request,workspace_path(workspace,'local-runs'),parent=identifier)
+            content+=action(request,path+'/forget',confirm('Remove this local run and its result'),'Forget run')
+        if result.get('parent_id'):
+            content+='<p>'+link(workspace_path(workspace,'local-runs/'+uid(result['parent_id'],upstream=True)),'Previous turn')+'</p>'
+        return ui(request,'Local AI run',content+link(workspace_path(workspace,'local-runs'),'Back to runs'),row=row)
+
+    @app.post('/app/workspaces/{workspace_id}/local-runs/{run_id}/{operation}')
+    async def local_run_action(request: Request,workspace_id: UUID,run_id: UUID,operation: str):
+        operation=choice(operation,('cancel','forget'))
+        values=await read_form(request)
+        exact(values,'confirm')
+        if values['confirm']!='yes':
+            invalid()
+        session,_=await access(request,workspace_id)
+        workspace,identifier=str(workspace_id),str(run_id)
+        await local_run_read(session,workspace,identifier)
+        result=record(await invoke(session,'POST','/v1/local/runs',{'operation':operation,'workspace_id':workspace,'id':identifier}))
+        if operation=='forget':
+            if result.get('removed') is not True:
+                raise HTTPException(409,'Run was not removed')
+            return redirect(workspace_path(workspace,'local-runs'))
+        if result.get('status') not in {'CANCEL_REQUESTED','CANCELLED','SUCCEEDED','FAILED','RECONCILIATION_REQUIRED'}:
+            bad_core()
+        return redirect(workspace_path(workspace,'local-runs/'+identifier))
+
     @app.get('/app/workspaces/{workspace_id}/local-ai')
     async def local_ai(request: Request, workspace_id: UUID):
         _, row = await access(request, workspace_id)
@@ -805,6 +913,8 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
             content = '<p>Uses the configured local model only. Nothing is sent to a hosted provider by this operation.</p>'
             if row['role'] != 'viewer':
                 content += action(request,workspace_path(workspace_id,'local-ai'),area('Prompt','prompt',8000)+input_box('Maximum output tokens','max_tokens',256,kind='number',min_value=1,max_value=512),'Run local model')
+        if durable_local_available():
+            content += '<p>'+link(workspace_path(workspace_id,'local-runs'),'Open saved local AI and team runs')+'</p>'
         return ui(request,'Local AI',content,row=row)
 
     @app.post('/app/workspaces/{workspace_id}/local-ai')

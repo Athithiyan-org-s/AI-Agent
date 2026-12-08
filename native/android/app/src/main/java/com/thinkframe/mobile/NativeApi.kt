@@ -14,6 +14,10 @@ import javax.net.ssl.HttpsURLConnection
 
 data class Workspace(val id: String, val name: String, val role: String)
 
+data class LocalRun(val id: String,val mode: String,val state: String,val prompt: String,val answer: String?,val error: String?) {
+    val active: Boolean get() = state == "queued" || state == "running"
+}
+
 class NativeApi(context: Context) {
     private val store = SecureSession(context.applicationContext)
     private val mutex = Mutex()
@@ -117,6 +121,61 @@ class NativeApi(context: Context) {
                 "POST", access(), body = body))
             require(reply.getString("cost_status") == "local_no_provider_charge")
             reply.getString("text").also { require(it.encodeToByteArray().size <= 32768) }
+        }
+    }
+    private fun localRunRequest(workspace: String, body: JSONObject): String {
+        body.put("workspace_id", UUID.fromString(workspace).toString())
+        return request(endpoint(BuildConfig.API_ORIGIN,"/v1/local/runs"),"POST",access(),body=body)
+    }
+    private fun decodeLocalRun(row: JSONObject, workspace: String): LocalRun {
+        val id=UUID.fromString(row.getString("id")).toString()
+        require(row.getString("resource_id")==id && row.getString("workspace_id")==workspace && row.getString("kind")=="local_chat")
+        val mode=row.getString("mode")
+        val state=row.getString("state")
+        val prompt=row.getString("prompt")
+        require(mode in setOf("chat","team") && state in setOf("queued","running","succeeded","failed","cancelled","reconciliation_required"))
+        require(prompt.encodeToByteArray().size<=4000)
+        val result=row.optJSONObject("result")
+        require((state=="succeeded")==(result!=null))
+        val answer=result?.let {
+            require(it.getString("cost_status")=="local_no_provider_charge")
+            it.getString("text").also { text -> require(text.encodeToByteArray().size<=12000) }
+        }
+        return LocalRun(id,mode,state,prompt,answer,row.optString("error_code").takeUnless { it=="null" || it.isEmpty() })
+    }
+    suspend fun localRuns(workspace: String): List<LocalRun> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val rows=JSONArray(localRunRequest(workspace,JSONObject().put("operation","list")))
+            require(rows.length()<=10)
+            val results=(0 until rows.length()).map { decodeLocalRun(rows.getJSONObject(it),workspace) }
+            require(results.map { it.id }.toSet().size==results.size)
+            results
+        }
+    }
+    suspend fun submitLocalRun(workspace: String,id: String,prompt: String,mode: String,parent: String?): LocalRun = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            require(mode in setOf("chat","team") && prompt.isNotBlank() &&
+                prompt.encodeToByteArray().size<=(if (mode=="team") 2000 else 4000) && (mode=="chat" || parent==null))
+            val body=JSONObject().put("operation","submit").put("id",UUID.fromString(id).toString())
+                .put("mode",mode).put("prompt",prompt).put("max_output",256)
+            parent?.let { body.put("parent_id",UUID.fromString(it).toString()) }
+            val row=JSONObject(localRunRequest(workspace,body))
+            val value=decodeLocalRun(row,workspace)
+            require(value.id==id && value.mode==mode && value.prompt==prompt &&
+                (if (row.isNull("parent_id")) null else row.getString("parent_id"))==parent)
+            value
+        }
+    }
+    suspend fun cancelLocalRun(workspace: String,id: String) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val data=JSONObject(localRunRequest(workspace,JSONObject().put("operation","cancel").put("id",UUID.fromString(id).toString())))
+            require(data.getString("status") in setOf("CANCEL_REQUESTED","CANCELLED","SUCCEEDED","FAILED","RECONCILIATION_REQUIRED"))
+        }
+    }
+    suspend fun forgetLocalRun(workspace: String,id: String) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val data=JSONObject(localRunRequest(workspace,JSONObject().put("operation","forget").put("id",UUID.fromString(id).toString())))
+            require(data.getBoolean("removed"))
         }
     }
     suspend fun signOut() = withContext(Dispatchers.IO) {

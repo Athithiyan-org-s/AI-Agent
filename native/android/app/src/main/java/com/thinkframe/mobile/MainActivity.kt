@@ -34,6 +34,7 @@ fun ThinkFrame(api: NativeApi) {
     var answer by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var savedRuns by remember { mutableStateOf(false) }
 
     suspend fun load() {
         busy = true
@@ -80,11 +81,14 @@ fun ThinkFrame(api: NativeApi) {
                         modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text("${workspace.name} · ${workspace.role}") }
                 }
             }
+        } else if (savedRuns) {
+            LocalRunsPanel(api,checkNotNull(selected)) { savedRuns = false }
         } else {
             val workspace = checkNotNull(selected)
             Text(workspace.name, style = MaterialTheme.typography.titleLarge)
             Text("Role: ${workspace.role}")
             OutlinedButton({ selected = null; prompt = ""; answer = "" }, enabled = !busy) { Text("Back to workspaces") }
+            OutlinedButton({ savedRuns = true }, enabled = !busy) { Text("Saved local AI and team runs") }
             Text("Local AI (optional). No hosted provider is used.")
             OutlinedTextField(prompt, { prompt = it }, label = { Text("Message") }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 6)
             Button({
@@ -97,5 +101,98 @@ fun ThinkFrame(api: NativeApi) {
             }, enabled = !busy && workspace.role != "viewer" && prompt.isNotBlank() && prompt.encodeToByteArray().size <= 4096) { Text("Send to local model") }
             if (answer.isNotEmpty()) LazyColumn { item { SelectionContainer { Text(answer) } } }
         }
+    }
+}
+
+@Composable
+fun LocalRunsPanel(api: NativeApi,workspace: Workspace,onBack: () -> Unit) {
+    val scope=rememberCoroutineScope()
+    var history by remember(workspace.id) { mutableStateOf(emptyList<LocalRun>()) }
+    var prompt by remember(workspace.id) { mutableStateOf("") }
+    var team by remember(workspace.id) { mutableStateOf(false) }
+    var parent by remember(workspace.id) { mutableStateOf<String?>(null) }
+    var pendingId by remember(workspace.id) { mutableStateOf(java.util.UUID.randomUUID().toString()) }
+    var available by remember(workspace.id) { mutableStateOf(false) }
+    var busy by remember(workspace.id) { mutableStateOf(false) }
+    var notice by remember(workspace.id) { mutableStateOf("") }
+    var remove by remember(workspace.id) { mutableStateOf<LocalRun?>(null) }
+
+    suspend fun reload() {
+        busy=true
+        try { history=api.localRuns(workspace.id); available=true; notice="" }
+        catch (e:kotlinx.coroutines.CancellationException) { throw e }
+        catch (_:Exception) { history=emptyList(); available=false; notice="Saved local AI unavailable or access denied." }
+        finally { busy=false }
+    }
+
+    LaunchedEffect(workspace.id) { reload() }
+    LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()) {
+        item {
+            OutlinedButton(onBack,enabled=!busy) { Text("Back") }
+            Text("Local chat and team runs",style=MaterialTheme.typography.titleLarge)
+            Text("Requires local model and local database. No hosted model calls.")
+            OutlinedButton({scope.launch { reload() }},enabled=!busy) { Text("Refresh runs") }
+            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (notice.isNotEmpty()) Text(notice)
+            if (available && workspace.role!="viewer") {
+                Row { Checkbox(team,{team=it;parent=null;pendingId=java.util.UUID.randomUUID().toString()},enabled=!busy); Text("Draft / review / finalize team") }
+                if (parent!=null) {
+                    Text("Continuing previous turn")
+                    OutlinedButton({parent=null;pendingId=java.util.UUID.randomUUID().toString()},enabled=!busy) { Text("Start new chat") }
+                }
+                OutlinedTextField(prompt,{prompt=it;pendingId=java.util.UUID.randomUUID().toString()},label={Text("Message")},modifier=Modifier.fillMaxWidth(),enabled=!busy)
+                Button({
+                    scope.launch {
+                        busy=true
+                        try {
+                            api.submitLocalRun(workspace.id,pendingId,prompt,if(team)"team" else "chat",parent)
+                            prompt="";parent=null;pendingId=java.util.UUID.randomUUID().toString()
+                            reload()
+                        } catch(e:kotlinx.coroutines.CancellationException) { throw e }
+                        catch(_:Exception) { notice="Run outcome unavailable. Refresh before retrying." }
+                        finally { busy=false }
+                    }
+                },enabled=!busy&&prompt.isNotBlank()&&prompt.encodeToByteArray().size<=(if(team)2000 else 4000)) { Text("Queue local run") }
+            }
+        }
+        items(history,key={it.id}) { run ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                    Text(run.mode+" · "+run.state,style=MaterialTheme.typography.titleMedium)
+                    Text(run.prompt)
+                    run.answer?.let { SelectionContainer { Text(it) } }
+                    run.error?.let { Text(it) }
+                    if (run.active) {
+                        OutlinedButton({
+                            scope.launch {
+                                busy=true
+                                try { api.cancelLocalRun(workspace.id,run.id);reload() }
+                                catch(e:kotlinx.coroutines.CancellationException) { throw e }
+                                catch(_:Exception) { notice="Cancel outcome unavailable; refresh." }
+                                finally {busy=false}
+                            }
+                        },enabled=!busy) { Text("Cancel run") }
+                    } else {
+                        if(run.mode=="chat"&&run.state=="succeeded") OutlinedButton({team=false;parent=run.id;pendingId=java.util.UUID.randomUUID().toString()},enabled=!busy) { Text("Continue from this turn") }
+                        OutlinedButton({remove=run},enabled=!busy) { Text("Forget run") }
+                    }
+                }
+            }
+        }
+    }
+    remove?.let { run ->
+        AlertDialog(onDismissRequest={remove=null},title={Text("Forget this local run?")},
+            text={Text("Remove the saved prompt and result if no active run depends on it.")},
+            dismissButton={TextButton({remove=null}){Text("Cancel")}},
+            confirmButton={TextButton({
+                remove=null
+                scope.launch {
+                    busy=true
+                    try {api.forgetLocalRun(workspace.id,run.id);reload()}
+                    catch(e:kotlinx.coroutines.CancellationException){throw e}
+                    catch(_:Exception){notice="Forget outcome unavailable; refresh."}
+                    finally{busy=false}
+                }
+            }){Text("Forget")}})
     }
 }

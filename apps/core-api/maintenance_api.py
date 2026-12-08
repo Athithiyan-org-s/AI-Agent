@@ -21,7 +21,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
-from api_contracts import AvatarCleanupReport, DurableReapReport, RecoveryReport, failure, request_id_for, success
+from api_contracts import AvatarCleanupReport, DurableReapReport, LocalRetentionReport, RecoveryReport, failure, request_id_for, success
 
 from catalog_publication import CatalogPublicationError, publish_catalog
 
@@ -33,7 +33,7 @@ PATH = re.compile(
 )
 RPC_NAMES = frozenset({
     "claim_profile_avatar_cleanup", "finish_profile_avatar_cleanup_job",
-    "expire_due_ai_free_executions", "reap_durable_jobs",
+    "expire_due_ai_free_executions", "reap_durable_jobs", "purge_expired_local_ai_runs",
     "store_ai_catalog_snapshot", "store_ai_direct_catalog_snapshot",
 })
 
@@ -142,6 +142,13 @@ async def reap_jobs(db: MaintenanceRPC) -> DurableReapReport:
     return DurableReapReport(reaped=await db.rpc("reap_durable_jobs", {"p_limit": RECOVERY_BATCH}))
 
 
+async def purge_local_runs(db: MaintenanceRPC) -> LocalRetentionReport:
+    origin = db.client.base_url
+    if origin.scheme != "http" or origin.host not in {"127.0.0.1","localhost","::1"}:
+        raise MaintenanceUnavailable("Local retention requires a loopback database")
+    return LocalRetentionReport(removed=await db.rpc("purge_expired_local_ai_runs", {"p_limit": 100}))
+
+
 def create_app() -> FastAPI:
     app = FastAPI(title="ThinkFrame private maintenance", docs_url=None,
                   redoc_url=None, openapi_url=None)
@@ -208,6 +215,11 @@ def create_app() -> FastAPI:
         return await invoke(request, flag="PYTHON_DURABLE_REAPER_ENABLED",
                             additional_flag="WORKER_ENABLED",
                             secret_name="WORKER_SECRET", operation=reap_jobs)
+
+    @app.post("/internal/local/retention")
+    async def local_retention(request: Request):
+        return await invoke(request,flag="THINKFRAME_LOCAL_RETENTION_ENABLED",
+                            secret_name="THINKFRAME_LOCAL_RETENTION_SECRET",operation=purge_local_runs)
 
     async def catalog_operation(request: Request, provider):
         request_id = request_id_for(request.headers.get("x-request-id"))

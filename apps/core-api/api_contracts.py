@@ -65,3 +65,8 @@ class AvatarCleanupReport(BaseModel):
 class DurableReapReport(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     reaped: Count
+
+
+class LocalRetentionReport(BaseModel):
+    model_config = ConfigDict(strict=True, extra='forbid')
+    removed: Count
