@@ -37,7 +37,7 @@ def profile_csv(value: str) -> DataProfile:
     reader=csv.reader(io.StringIO(value,newline=""),strict=True)
     try:
         headers=next(reader)
-    except StopIteration:
+    except (StopIteration,csv.Error):
         raise ValueError("CSV header required") from None
     headers=[s.strip() for s in headers]
     if (not 1<=len(headers)<=12 or len(set(headers))!=len(headers)
