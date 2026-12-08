@@ -522,3 +522,28 @@ and cookie integration stays in TypeScript, as approved by ADR-010.
 This completes the explicit local primary-mode routing boundary for the
 listed existing features; it is not a claim of complete hosted deployment
 or live provider functionality. No tests or validation were run.
+
+## Gemini chat and saved-answer comparison in both web clients
+
+The retained interactive Chat and Compare screens now delegate to the
+same governed Python Gemini command endpoint as the standalone Python
+web. Enable the existing `THINKFRAME_GEMINI_CHAT_ENABLED` and
+`PYTHON_GEMINI_BYOK_ENABLED` switches only for the explicitly authorized
+deployment. Browser requests use their existing authenticated session
+and exact-origin protection. Neither frontend receives worker credentials.
+
+Python owns regeneration and comparison. Regeneration requires fresh
+consent and a new request UUID, reads the caller's settled source run,
+and submits its prompt and output limit through the existing queue and
+connection/billing checks. The original remains intact; regeneration
+uses the currently authorized configured model and is not a linked
+conversation branch. Comparison reads two or three independently
+released answers from the same caller/workspace, without invoking any
+model. It does not introduce multiple hosted models or providers.
+Both clients retain synthetic comparison when its separate disposable
+mode is explicitly enabled. Accounting-pending answers remain private;
+there is no speculative token streaming or automatic mutation retry.
+
+No new database grants, provider calls, tests, validation builds,
+manual CI inspection or deployments were performed. No verified
+checklist counts change.

@@ -3,6 +3,8 @@ import { cookies } from 'next/headers';
 import { createSupabaseServerClient } from '@/server/supabase/server';
 import { offlineUiEnabled } from '@/server/ai/python-offline';
 import { knowledgeMode } from '@/server/ai/python-knowledge';
+import { geminiChatAvailable } from '@/server/ai/python-gemini-chat';
+import GeminiWorkspace from '@/components/app-shell/gemini-workspace';
 import { pythonModuleMembership } from '@/server/workspaces/python-active-workspace';
 import KnowledgeWorkspace from '@/components/app-shell/knowledge-workspace';
 import AgentWorkspace from '@/components/app-shell/agent-workspace';
@@ -16,8 +18,9 @@ export default async function ModulePlaceholder({
 }) {
   const { module } = await params;
   const mode = module === 'knowledge' ? knowledgeMode() : null;
+  const gemini = (module === 'chat' || module === 'compare') && geminiChatAvailable();
   if (
-    mode ||
+    mode || gemini ||
     ((module === 'chat' || module === 'compare' || module === 'agents') &&
       offlineUiEnabled())
   ) {
@@ -47,6 +50,8 @@ export default async function ModulePlaceholder({
       (member.role === 'viewer' && module !== 'knowledge')
     )
       return <p role="alert">An active writable workspace is required.</p>;
+    if (gemini)
+      return <GeminiWorkspace key={member.workspace_id + module} workspaceId={member.workspace_id} compare={module === 'compare'} />;
     if (module === 'agents')
       return (
         <AgentWorkspace

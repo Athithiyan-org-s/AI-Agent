@@ -329,3 +329,10 @@ functionality is removed. No test or verification count changes.
 - S6-01/S6-03/S8-01: digest-pinned training provenance and consent, bounded steps/time and PyTorch allocator, safe epoch weights, isolated CPU/cu128 training image/profile. Runtime hardware, licensing evidence, exact optimizer resume and build acceptance remain separate; no acceptance boxes changed.
 
 - S6-03: native C++ CUDA admission guard, one-device reservation, explicit GPU layer/memory budget, fail-closed startup and isolated CPU path. Actual GPU capacity/driver/inference acceptance remains pending; no acceptance boxes changed.
+
+S2-01/S2-02/S2-07/S5-04/S5-07: retained Chat/Compare now use the
+existing Python governed Gemini command API. Python-owned explicit
+regeneration and read-only saved-answer comparison are shared with
+the standalone Python web. The queue, caller scope and independently
+verified zero-cost release policy remain authoritative. No live
+provider operation or manual verification was performed.

@@ -35,7 +35,34 @@ class RunAction(Strict):
     workspace_id: UUID
     id: UUID
 
-Command = Annotated[Union[ListRuns,Submit,RunAction], Field(discriminator="operation")]
+class Regenerate(Strict):
+    operation: Literal["regenerate"]
+    workspace_id: UUID
+    id: UUID
+    source_id: UUID
+    consent: Literal[True]
+
+    @model_validator(mode="after")
+    def distinct(self):
+        if self.source_id == self.id or self.consent is not True:
+            raise ValueError("Invalid regeneration")
+        return self
+
+
+class Compare(Strict):
+    operation: Literal["compare"]
+    workspace_id: UUID
+    ids: list[UUID] = Field(min_length=2, max_length=3)
+
+    @model_validator(mode="after")
+    def distinct(self):
+        if len(set(self.ids)) != len(self.ids):
+            raise ValueError("Duplicate comparison run")
+        return self
+
+
+Command = Annotated[Union[ListRuns, Submit, RunAction, Regenerate, Compare],
+                    Field(discriminator="operation")]
 
 class VerifiedUsage(Strict):
     input_tokens: int = Field(ge=0,le=1000000)
