@@ -23,7 +23,7 @@ Bearer = Annotated[str | None, Security(APIKeyHeader(name="Authorization", schem
 RPC_NAMES = {"save_offline_agent","list_offline_agents","submit_offline_agent_run","list_offline_agent_runs","read_offline_agent_run",
              "create_offline_thread","list_offline_threads","submit_offline_run","list_offline_runs",
              "read_offline_run","cancel_durable_job","cancel_offline_lane",
-             "list_knowledge_documents","list_knowledge_ingests","list_knowledge_memories","queue_knowledge_ingest",
+             "submit_tool_workflow","read_tool_workflow","queue_knowledge_reindex","list_knowledge_documents","list_knowledge_ingests","list_knowledge_memories","queue_knowledge_ingest",
              "search_knowledge_documents","match_knowledge_chunks","remember_preference","forget_knowledge_document","forget_preference"}
 
 
@@ -48,7 +48,7 @@ async def rpc(upstream,headers,name,params,shape):
                     raise HTTPException(502,"Offline response too large")
                 body.extend(chunk)
         value = TypeAdapter(shape).validate_json(bytes(body))
-        if name in {"submit_offline_run", "submit_offline_agent_run", "queue_knowledge_ingest"}:
+        if name in {"submit_offline_run", "submit_offline_agent_run", "queue_knowledge_ingest", "queue_knowledge_reindex", "submit_tool_workflow"}:
             from redis_coordination import signal_job
             await signal_job()
         return value

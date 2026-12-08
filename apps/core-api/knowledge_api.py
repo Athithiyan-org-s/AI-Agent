@@ -32,6 +32,12 @@ class KnowledgeIngest(KnowledgeCommand):
     content: str = Field(min_length=1, max_length=32768, repr=False)
 
 
+class KnowledgeReindex(KnowledgeCommand):
+    operation: Literal["reindex"]
+    id: UUID
+    document_id: UUID
+
+
 class KnowledgeSearch(KnowledgeCommand):
     operation: Literal["search"]
     query: str = Field(min_length=1, max_length=256)
@@ -50,7 +56,7 @@ class KnowledgeForget(KnowledgeCommand):
     id: UUID
 
 
-Command = Annotated[KnowledgeList | KnowledgeIngest | KnowledgeSearch | KnowledgeRemember | KnowledgeForget,
+Command = Annotated[KnowledgeList | KnowledgeIngest | KnowledgeReindex | KnowledgeSearch | KnowledgeRemember | KnowledgeForget,
                     Field(discriminator="operation")]
 
 
@@ -92,7 +98,7 @@ class Memory(KnowledgeRecord):
 
 
 class KnowledgeResponse(KnowledgeRecord):
-    operation: Literal["documents","ingests","memories","ingest","search","remember","forget_document","forget_memory"]
+    operation: Literal["documents","ingests","memories","ingest","reindex","search","remember","forget_document","forget_memory"]
     data: list[Document] | list[IngestStatus] | list[Citation] | list[Memory] | IngestStatus | UUID | bool
 
 
@@ -124,6 +130,11 @@ def install_knowledge_routes(app,credentials,authenticated_user,client):
                     name,shape="queue_knowledge_ingest",IngestStatus
                     params.update(p_id=str(body.id),p_title=body.title,p_visibility=body.visibility,
                                   p_media_type=body.media_type,p_chunks=[c.text for c in chunks])
+                elif isinstance(body,KnowledgeReindex):
+                    if not semantic_enabled():
+                        raise HTTPException(404,"NOT_FOUND")
+                    name,shape="queue_knowledge_reindex",IngestStatus
+                    params.update(p_id=str(body.id),p_document=str(body.document_id))
                 elif isinstance(body,KnowledgeSearch):
                     if body.method=="text":
                         name,shape="search_knowledge_documents",list[Citation]
@@ -148,8 +159,10 @@ def install_knowledge_routes(app,credentials,authenticated_user,client):
                 data=await rpc(upstream,headers,name,params,shape)
                 if isinstance(data,list) and len(data)>(20 if op=="search" else 100):
                     raise HTTPException(502,"Invalid bounded result")
-                if isinstance(body,KnowledgeIngest) and data.id!=body.id:
+                if isinstance(body,(KnowledgeIngest,KnowledgeReindex)) and data.id!=body.id:
                     raise HTTPException(502,"Invalid job binding")
+                if isinstance(body,KnowledgeReindex) and data.document_id!=body.document_id:
+                    raise HTTPException(502,"Invalid document binding")
                 return KnowledgeResponse(operation=op,data=data)
         except (TimeoutError,httpx.HTTPError,ValueError,TypeError,KeyError):
             raise HTTPException(503,"Knowledge service unavailable") from None

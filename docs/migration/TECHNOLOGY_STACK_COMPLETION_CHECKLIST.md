@@ -279,3 +279,5 @@ Explicit legacy rollback remains. Readiness and signed avatar preview
 are Python-owned in migrated mode; Gemini-only mode and isolated broker
 configuration are preserved. Implementation only; no verification counts
 change, no tests/checks/hosted operations performed.
+
+- S5-03/S5-05/S5-06: caller-owned semantic reindex and durable pure Rust tool DAG execution, cancellation, bounded replay and isolated worker packaging. Implementation only; acceptance boxes unchanged.
