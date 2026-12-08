@@ -95,6 +95,11 @@ struct WorkspaceView: View {
             Section("Saved local AI") {
                 NavigationLink("Chat and team runs") { LocalRunsView(api: api, membership: membership) }
             }
+            Section("Private device draft") {
+                if membership.role != "viewer" {
+                    NavigationLink("Open local draft") { DraftView(api: api,membership: membership) { value in prompt = value; answer = "" } }
+                }
+            }
             Section("Local AI (optional)") {
                 Text("Uses the approved local model only. Hosted Gemini is not invoked.").font(.footnote)
                 TextField("Message", text: $prompt, axis: .vertical).lineLimit(3...8)

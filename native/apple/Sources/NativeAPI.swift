@@ -161,6 +161,7 @@ actor NativeAPI {
         return URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
     }()
     private var current: NativeSession?
+    private var unlockedDraft: DraftScope?
     private func configured(_ key: String) throws -> String {
         guard let value = Bundle.main.object(forInfoDictionaryKey: key) as? String, !value.isEmpty else { throw APIError.configuration }
         return value
@@ -221,6 +222,7 @@ actor NativeAPI {
         return current != nil
     }
     func signIn(email: String, password: String) async throws {
+        unlockedDraft = nil
         guard !email.isEmpty, email.utf8.count <= 320, !password.isEmpty, password.utf8.count <= 1024 else { throw APIError.configuration }
         try await token(grant: "password", body: ["email": email, "password": password])
     }
@@ -465,10 +467,38 @@ actor NativeAPI {
         else { throw APIError.invalidResponse }
         return row
     }
+    func unlockDraft(workspace: UUID) async throws -> String? {
+        unlockedDraft = nil
+        let bearer = try await access()
+        struct Identity: Decodable { let id: UUID }
+        let identityURL = try endpoint("ThinkFrameSupabaseOrigin", path: "/auth/v1/user")
+        let apiURL = try endpoint("ThinkFrameAPIOrigin", path: "/v1/workspaces")
+        let identity = try JSONDecoder().decode(Identity.self, from: await request(identityURL, bearer: bearer, key: publicKey()))
+        let members = try JSONDecoder().decode(WorkspaceReply.self, from: await request(apiURL,bearer: bearer)).workspaces
+        guard current?.access == bearer, members.count <= 1000,
+              Set(members.map(\.id)).count == members.count,
+              let membership = members.first(where: { $0.id == workspace && $0.status == "active" }),
+              ["owner","admin","manager","member"].contains(membership.role),
+              membership.workspaces == nil || membership.workspaces?.id == workspace else { throw APIError.denied }
+        let scope = DraftScope(actor: identity.id, workspace: workspace, apiOrigin: apiURL.absoluteString, identityOrigin: identityURL.absoluteString)
+        let draft = try DeviceDraftStore.load(scope: scope)
+        unlockedDraft = scope
+        return draft
+    }
+    func saveDraft(workspace: UUID,text: String) throws {
+        guard current != nil, let scope = unlockedDraft, scope.workspace == workspace else { throw APIError.denied }
+        try DeviceDraftStore.save(scope: scope,text: text)
+    }
+    func clearDraft(workspace: UUID) throws {
+        guard current != nil, let scope = unlockedDraft, scope.workspace == workspace else { throw APIError.denied }
+        try DeviceDraftStore.clear(scope: scope)
+    }
     func signOut() async throws {
         let old = current
         current = nil
+        unlockedDraft = nil
         try SecureSession.clear()
+        try DeviceDraftStore.clearAll()
         if let old, let url = try? endpoint("ThinkFrameSupabaseOrigin", path: "/auth/v1/logout", query: [URLQueryItem(name: "scope", value: "local")]) {
             _ = try? await request(url, method: "POST", bearer: old.access, key: publicKey())
         }
