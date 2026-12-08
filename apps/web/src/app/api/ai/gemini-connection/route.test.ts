@@ -15,8 +15,7 @@ const workspace = 'a1111111-1111-4111-8111-111111111111';
 const user = 'b2222222-2222-4222-8222-222222222222';
 const key = 'synthetic-user-gemini-key';
 const url =
-  'https://app.example.test/api/ai/gemini-connection?workspaceId=' +
-  workspace;
+  'https://app.example.test/api/ai/gemini-connection?workspaceId=' + workspace;
 const empty = {
   state: 'disconnected',
   revision: 0,
@@ -92,8 +91,11 @@ describe('Gemini BYOK settings route', () => {
 
   it('denies cross-origin writes and missing authorization', async () => {
     expect(
-      (await PUT(request('PUT', { revision: 0, api_key: key }, 'https://evil.test')))
-        .status,
+      (
+        await PUT(
+          request('PUT', { revision: 0, api_key: key }, 'https://evil.test'),
+        )
+      ).status,
     ).toBe(403);
     getUser.mockResolvedValueOnce({ data: { user: null }, error: null });
     expect((await GET(request())).status).toBe(401);
@@ -115,9 +117,9 @@ describe('Gemini BYOK settings route', () => {
     );
     expect((await PUT(normalized)).status).toBe(200);
     vi.stubEnv('NEXT_PUBLIC_APP_URL', '');
-    expect((await PUT(request('PUT', { revision: 0, api_key: key }))).status).toBe(
-      403,
-    );
+    expect(
+      (await PUT(request('PUT', { revision: 0, api_key: key }))).status,
+    ).toBe(403);
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
@@ -143,7 +145,9 @@ describe('Gemini BYOK settings route', () => {
   });
 
   it('disconnects without sending a key and does not replay failures', async () => {
-    fetcher.mockResolvedValueOnce(Response.json({ detail: key }, { status: 409 }));
+    fetcher.mockResolvedValueOnce(
+      Response.json({ detail: key }, { status: 409 }),
+    );
     const response = await DELETE(request('DELETE', { revision: 1 }));
     expect(response.status).toBe(409);
     expect(await response.text()).not.toContain(key);

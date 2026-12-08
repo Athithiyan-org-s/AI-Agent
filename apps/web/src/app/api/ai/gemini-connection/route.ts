@@ -69,7 +69,11 @@ async function handle(request: Request, method: 'GET' | 'PUT' | 'DELETE') {
     if (result.status === 409)
       return error('CONNECTION_CHANGED', 'Refresh connection status.', 409);
     if (result.status === 429)
-      return error('CONNECTION_COOLDOWN', 'Wait before replacing the key.', 429);
+      return error(
+        'CONNECTION_COOLDOWN',
+        'Wait before replacing the key.',
+        429,
+      );
     if (result.status === 404)
       return error('NOT_FOUND', 'Gemini connection is unavailable.', 404);
     if (result.status !== 200 || !result.data)
