@@ -10,6 +10,7 @@ import {
 import { createSupabaseServerClient } from '@/server/supabase/server';
 import { privateCoreOrigin } from '@/server/python-core';
 import { configuredSameOrigin } from '@/server/request-origin';
+import { pythonPrimary } from '@/server/python-primary';
 
 export function offlineUiEnabled() {
   return (
@@ -143,6 +144,9 @@ function legacyCommandRoute(command: OfflineCommand) {
 export async function offlineCommand(request: Request) {
   if (!offlineUiEnabled()) return offlineError(404);
   const usePython = process.env.PYTHON_OFFLINE_COMMANDS_ENABLED === 'true';
+  // A Python-primary deployment must not select the rollback dispatcher.
+  // Keep the disposable execution and command feature gates independent.
+  if (pythonPrimary() && !usePython) return offlineError(503);
   if (
     usePython &&
     !configuredSameOrigin(request, process.env.NEXT_PUBLIC_APP_URL)

@@ -367,3 +367,9 @@ receipt-gated queue worker using isolated allowlisted environments.
 Local runtime defaults remain unchanged; encrypted single-process
 or same-host shared sessions are supported. No hosted provisioning,
 runtime start, testing, validation or release acceptance performed.
+
+S2-01/S2-02/S2-07: retained offline command transport now honors the
+Python-primary deployment boundary. The legacy resource dispatcher is
+available only in explicit non-primary mode; a disabled Python command
+gate fails closed instead of selecting rollback. Disposable-only
+execution safeguards remain unchanged. No verification performed.

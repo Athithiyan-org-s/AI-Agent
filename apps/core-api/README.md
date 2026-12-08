@@ -668,3 +668,13 @@ uses direct-TLS Python web.
 This is implementation only. No hosted configuration was provisioned,
 no service was started and no inference, migration, validation, CI
 inspection, merge or deployment was performed.
+
+### Python-primary offline command boundary
+
+The retained Next.js offline command adapter honors
+`THINKFRAME_PYTHON_PRIMARY=true`: if the separate
+`PYTHON_OFFLINE_COMMANDS_ENABLED` switch is not enabled, it returns
+unavailable instead of using the legacy resource dispatcher. The
+existing disposable hosted-CI restrictions remain mandatory. No
+production or local fixture execution is enabled by this change.
+The old dispatcher remains available in non-primary rollback mode.
