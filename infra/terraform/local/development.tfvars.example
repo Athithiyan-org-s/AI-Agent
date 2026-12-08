@@ -8,3 +8,7 @@ images = {
 }
 supabase_public_key = "<publishable-key>"
 start_services      = false
+
+# Explicit local account mutations and manual invitation links, if needed.
+enable_workspace_writes = false
+enable_invitations      = false

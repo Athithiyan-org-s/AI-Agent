@@ -408,3 +408,5 @@ S2-01/S2-02/S2-07: migrate remaining primary-mode account/workspace mutation nor
 
 S2-01/S2-02/S2-07: consolidate hosted and configured local avatar mutations behind the existing private Python core write gates. Retain loopback-only Python preview and browser multipart parsing; remove primary-mode TypeScript image policy. Preserve bounded error outcomes and lifecycle cleanup semantics. No verification performed.
 - S3-03/S3-04/S6-02/S6-04: actual text-delta streaming through the local llama.cpp and Transformers adapters; bounded UTF-8 SSE parser, terminal token accounting, authenticated local-only core POST stream, shared admission/cancellation, HTTP and mTLS gRPC relay. No provider fallback, auto-retry, build or runtime verification.
+
+S2-01/S2-03/S8-01: align Terraform Python web/core read and write gates, including explicitly enabled avatar mutations and local-only invitation preview. Bound retained multipart request parsing and avatar response transport while keeping image validation in Python. No Terraform plan/apply, tests, checks, hosted activation or deployment performed.

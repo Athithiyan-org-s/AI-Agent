@@ -72,6 +72,11 @@ variable "enable_workspace_writes" {
   type    = bool
   default = false
 }
+variable "enable_invitations" {
+  type        = bool
+  default     = false
+  description = "Loopback manual invitation preview; never sends email. Requires enable_workspace_writes."
+}
 variable "enable_approvals" {
   type    = bool
   default = false

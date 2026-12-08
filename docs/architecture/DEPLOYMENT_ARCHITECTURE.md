@@ -36,3 +36,7 @@ Secrets: platform secret store, separate per environment. Publishable Supabase k
 Migrations committed, validated on local/disposable Supabase, same artifacts promoted, forward-compatible. Destructive change requires approval, backup and rollback. Synthetic seed data.
 
 Resilience: backup/restore test, worker dedup/retry, health checks, circuit breakers, cost alerts and incident/key-revocation procedure.
+
+## ADR-010 Python-primary implementation boundary
+
+The diagram above records the broader approved stack. In the Python-primary application path the retained Next.js client handles rendering, browser Supabase Auth integration, and bounded caller-token transport. Profile, avatar, workspace, invitations, catalog, knowledge, workflows and AI execution operations are Python-owned; legacy TypeScript implementations are explicitly selected compatibility paths, never retry destinations. The standalone Python web uses the same private core operations, with local-only preview exceptions documented in the core guide. Docker Compose, local Terraform and native launcher definitions align caller-authorized read and explicitly enabled write switches. None of these source changes authorize hosted deployment or activation.

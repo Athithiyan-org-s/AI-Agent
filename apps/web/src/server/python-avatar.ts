@@ -3,6 +3,40 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { privateCoreOrigin } from './python-core';
 import { boundedText } from './ai/python-offline';
+import { readTransportJson } from './python-json';
+
+// Browser multipart is transport only. Bound it before the native parser
+// can allocate memory; Python owns the actual image signature policy.
+export async function readAvatarMultipart(request: Request) {
+  const type = request.headers.get('content-type') ?? '';
+  if (!type.toLowerCase().startsWith('multipart/form-data;') || type.length > 256)
+    return null;
+  const reader = request.body?.getReader();
+  if (!reader) return null;
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      size += part.value.byteLength;
+      if (size > 2_097_152 + 16_384) return null;
+      chunks.push(part.value);
+    }
+    const bytes = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return await new Response(bytes, { headers: { 'Content-Type': type } }).formData();
+  } catch {
+    return null;
+  } finally {
+    await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
+}
 
 const failure = z.object({
   error: z.string(),
@@ -47,7 +81,7 @@ export async function mutatePythonAvatar(
         signal: AbortSignal.timeout(65_000),
       },
     );
-    const value: unknown = await response.json();
+    const value = await readTransportJson(response, 8192);
     if (response.status === 401)
       return NextResponse.json(
         { error: 'Unauthorized' },
@@ -55,6 +89,12 @@ export async function mutatePythonAvatar(
       );
     if (!response.ok) {
       const parsed = failure.safeParse(value);
+      const invalidImage = z.object({ detail: z.literal('PNG/JPEG/WebP up to 2 MB only') }).safeParse(value);
+      if (response.status === 400 && invalidImage.success)
+        return NextResponse.json(
+          { error: invalidImage.data.detail },
+          { status: 400, headers: { 'Cache-Control': 'no-store' } },
+        );
       if (parsed.success && [400, 409, 503].includes(response.status)) {
         const error =
           response.status === 409

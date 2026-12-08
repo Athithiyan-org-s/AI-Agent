@@ -26,3 +26,7 @@ host, pre-provisioned Supabase and model artifacts. Startup order is not a
 readiness guarantee; allow the explicitly selected services to become ready
 before submitting work. No Terraform initialization, plan, apply, image
 build, deployment or runtime verification was performed.
+
+## Python-primary account integration
+
+Both the Python core and standalone web receive the same caller-authorized read switches and explicit workspace/avatar write settings. The optional `enable_invitations` setting (default false) requires `enable_workspace_writes` and selects loopback manual links only. No hosted mail, inference, privileged credential or external ingress is enabled by these settings. The default stopped-container and separate approval requirements remain unchanged.
