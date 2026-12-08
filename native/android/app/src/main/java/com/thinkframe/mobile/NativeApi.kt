@@ -12,7 +12,7 @@ import java.net.URL
 import java.util.UUID
 import javax.net.ssl.HttpsURLConnection
 
-data class Workspace(val id: String, val name: String, val role: String)
+data class Workspace(val id: String, val name: String, val role: String, val kind: String = "")
 
 data class LocalRun(val id: String,val mode: String,val state: String,val prompt: String,val answer: String?,val error: String?) {
     val active: Boolean get() = state == "queued" || state == "running"
@@ -113,7 +113,7 @@ class NativeApi(context: Context) {
                 require(seen.add(id) && row.getString("status") == "active")
                 val workspace = row.optJSONObject("workspaces")
                 require(workspace == null || UUID.fromString(workspace.getString("id")).toString() == id)
-                Workspace(id, workspace?.getString("name") ?: "Workspace", row.getString("role"))
+                Workspace(id, workspace?.getString("name") ?: "Workspace", row.getString("role"),workspace?.optString("kind") ?: "")
             }
         }
     }
@@ -269,6 +269,54 @@ class NativeApi(context: Context) {
         mutex.withLock {
             val row=JSONObject(geminiRequest(workspace,JSONObject().put("operation","forget").put("id",UUID.fromString(id).toString())))
             require(row.getBoolean("removed"))
+        }
+    }
+    private fun approvalRequest(workspace: String,body: JSONObject): String {
+        body.put("workspace_id",UUID.fromString(workspace).toString())
+        return request(endpoint(BuildConfig.API_ORIGIN,"/v1/approvals"),"POST",access(),body=body)
+    }
+    private fun decodeApproval(row: JSONObject,workspace: String): ShareApproval {
+        require(row.getString("workspace_id")==workspace && row.getString("action")=="share_document")
+        val revision=row.getString("revision")
+        val digest=row.getString("content_digest")
+        val state=row.getString("state")
+        val title=row.getString("title")
+        require(Regex("^[0-9a-f]{64}$").matches(revision) && Regex("^[0-9a-f]{64}$").matches(digest) &&
+            state in setOf("pending","approved","rejected","revoked","executed","expired") && title.length<=160)
+        return ShareApproval(UUID.fromString(row.getString("id")).toString(),
+            UUID.fromString(row.getString("requester_id")).toString(),UUID.fromString(row.getString("document_id")).toString(),
+            title,revision,digest,state,if(row.isNull("reviewer_id")) null else UUID.fromString(row.getString("reviewer_id")).toString(),
+            row.getString("expires_at"))
+    }
+    suspend fun approvalIdentity(): String = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            UUID.fromString(JSONObject(request(endpoint(BuildConfig.SUPABASE_ORIGIN,"/auth/v1/user"),
+                bearer=access(),key=publicKey())).getString("id")).toString()
+        }
+    }
+    suspend fun approvals(workspace: String): List<ShareApproval> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val rows=JSONArray(approvalRequest(workspace,JSONObject().put("operation","list")))
+            require(rows.length()<=50)
+            (0 until rows.length()).map{decodeApproval(rows.getJSONObject(it),workspace)}.also{require(it.map{row->row.id}.toSet().size==it.size)}
+        }
+    }
+    suspend fun requestShare(workspace:String,id:String,document:String,actor:String): ShareApproval = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            decodeApproval(JSONObject(approvalRequest(workspace,JSONObject().put("operation","request").put("id",UUID.fromString(id).toString())
+                .put("document_id",UUID.fromString(document).toString()))),workspace).also{
+                require(it.id==id && it.document==document && it.requester==actor)
+            }
+        }
+    }
+    suspend fun changeShare(workspace:String,item:ShareApproval,action:String,actor:String): ShareApproval = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            require(action in setOf("approve","reject","revoke","execute"))
+            decodeApproval(JSONObject(approvalRequest(workspace,JSONObject().put("operation",action).put("id",item.id)
+                .put("content_digest",item.digest))),workspace).also{
+                require(it.id==item.id && it.digest==item.digest && it.document==item.document && it.requester==item.requester &&
+                    (if(action in setOf("approve","reject")) it.reviewer==actor && it.requester!=actor else it.requester==actor))
+            }
         }
     }
     suspend fun signOut() = withContext(Dispatchers.IO) {

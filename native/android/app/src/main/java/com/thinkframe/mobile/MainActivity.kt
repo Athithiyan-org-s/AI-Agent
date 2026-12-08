@@ -36,6 +36,7 @@ fun ThinkFrame(api: NativeApi) {
     var busy by remember { mutableStateOf(false) }
     var savedRuns by remember { mutableStateOf(false) }
     var gemini by remember { mutableStateOf(false) }
+    var approvals by remember { mutableStateOf(false) }
 
     suspend fun load() {
         busy = true
@@ -82,6 +83,8 @@ fun ThinkFrame(api: NativeApi) {
                         modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text("${workspace.name} · ${workspace.role}") }
                 }
             }
+        } else if (approvals) {
+            ApprovalPanel(api,checkNotNull(selected)) { approvals=false }
         } else if (gemini) {
             GeminiPanel(api,checkNotNull(selected)) { gemini=false }
         } else if (savedRuns) {
@@ -91,6 +94,7 @@ fun ThinkFrame(api: NativeApi) {
             Text(workspace.name, style = MaterialTheme.typography.titleLarge)
             Text("Role: ${workspace.role}")
             OutlinedButton({ selected = null; prompt = ""; answer = "" }, enabled = !busy) { Text("Back to workspaces") }
+            if (workspace.kind=="organization") OutlinedButton({ approvals=true },enabled=!busy){Text("Organization approvals")}
             OutlinedButton({ gemini = true }, enabled = !busy) { Text("Gemini connection and chat") }
             OutlinedButton({ savedRuns = true }, enabled = !busy) { Text("Saved local AI and team runs") }
             Text("Local AI (optional). No hosted provider is used.")
