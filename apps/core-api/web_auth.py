@@ -1,4 +1,4 @@
-"""Single-process, loopback-only sessions with optional encrypted persistence."""
+"""Single-process sessions: local HTTP preview or explicitly configured direct TLS."""
 
 import asyncio
 import base64
@@ -7,6 +7,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import secrets
 import time
 from dataclasses import dataclass, field
@@ -39,8 +40,39 @@ def local_origin(value: str) -> str:
     raise HTTPException(503, "Preview requires an explicit loopback HTTP origin")
 
 
+def https_enabled() -> bool:
+    return os.getenv("PYTHON_WEB_HTTPS_ENABLED") == "true"
+
+
+def https_origin(value: str) -> str:
+    # Require a canonical origin, not a path, wildcard, forwarded host or
+    # user-controlled redirect. Default HTTPS port is omitted in Origin.
+    try:
+        url = urlsplit(value)
+        host = url.hostname
+        port = url.port
+        if (url.scheme == "https" and host
+                and re.fullmatch(r"[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?", host)
+                and all(label and not label.startswith("-") and not label.endswith("-")
+                        and len(label) <= 63 for label in host.split("."))
+                and not (url.username or url.password or url.path or url.query or url.fragment)
+                and (port is None or 1 <= port <= 65535)):
+            origin = "https://" + host + (f":{port}" if port not in (None, 443) else "")
+            if value == origin or (port == 443 and value == origin + ":443"):
+                return origin
+    except ValueError:
+        pass
+    raise HTTPException(503, "Direct TLS requires an explicit HTTPS origin")
+
+
 def web_origin() -> str:
-    return local_origin(os.getenv("PYTHON_WEB_ORIGIN", "http://127.0.0.1:8010"))
+    value = os.getenv("PYTHON_WEB_ORIGIN", "http://127.0.0.1:8010")
+    return https_origin(value) if https_enabled() else local_origin(value)
+
+
+def supabase_origin() -> str:
+    value = os.getenv("SUPABASE_URL", "").rstrip("/")
+    return https_origin(value) if https_enabled() else local_origin(value)
 
 
 def public_key(key: str) -> bool:
@@ -69,12 +101,12 @@ def valid_id(value: str | None) -> bool:
 
 
 def set_cookie(response: Response, name: str, value: str, age: int) -> None:
-    # This application is intentionally HTTP-loopback-only. Never publish it.
-    response.set_cookie(name, value, httponly=True, samesite="lax", max_age=age, path="/")
+    # Host-only cookies; never downgrade TLS-mode cookies to insecure ones.
+    response.set_cookie(name, value, httponly=True, secure=https_enabled(), samesite="lax", max_age=age, path="/")
 
 
 def clear_cookie(response: Response, name: str) -> None:
-    response.delete_cookie(name, httponly=True, samesite="lax", path="/")
+    response.delete_cookie(name, httponly=True, secure=https_enabled(), samesite="lax", path="/")
 
 
 @dataclass
@@ -105,12 +137,19 @@ class Auth:
 
     def open_store(self) -> None:
         path, key = os.getenv("PYTHON_WEB_SESSION_DB"), os.getenv("PYTHON_WEB_SESSION_KEY")
+        if https_enabled():
+            web_origin()
+            supabase_origin()
+            if not public_key(os.getenv("SUPABASE_PUBLIC_KEY", "")):
+                raise RuntimeError("Direct TLS requires configured public Auth credentials")
+            if not path or not key:
+                raise RuntimeError("Direct TLS requires encrypted session storage")
         if not path and not key:
             return
         if not path or not key:
             raise RuntimeError("Both session database and key must be configured")
         try:
-            self.store = SessionStore(path, key, web_origin() + "|" + local_origin(os.getenv("SUPABASE_URL", "")))
+            self.store = SessionStore(path, key, web_origin() + "|" + supabase_origin())
             saved = self.store.load()
             for name in ("sessions", "flows"):
                 if not isinstance(saved[name], dict) or len(saved[name]) > MAX_SESSIONS:
@@ -192,7 +231,7 @@ class Auth:
             self.persist()
 
     async def call(self, method: str, path: str, *, body=None, bearer=None, params=None) -> dict:
-        origin = local_origin(os.getenv("SUPABASE_URL", ""))
+        origin = supabase_origin()
         key = os.getenv("SUPABASE_PUBLIC_KEY", "")
         if not public_key(key):
             raise HTTPException(503, "Preview Auth not configured")

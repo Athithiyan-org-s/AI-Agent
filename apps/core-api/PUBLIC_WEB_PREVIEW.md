@@ -236,3 +236,40 @@ the shared Python invitation service. The standalone local preview
 still uses manual links and does not send email. The retained web
 client may use the optional private Python delivery adapter described
 in the core API guide. This implementation has not been verified.
+
+## Optional direct TLS runtime (implementation checkpoint)
+
+The default remains the loopback HTTP runtime. An explicitly configured
+standalone Python web listener can use HTTPS by setting
+`PYTHON_WEB_HTTPS_ENABLED=true`, a canonical HTTPS `PYTHON_WEB_ORIGIN`,
+an HTTPS Supabase origin and a public key. The private core still listens
+on loopback. An absolute encrypted session database outside the repository
+or container code directory, a private directory, and the existing
+256-bit session encryption key are mandatory in this mode.
+
+Run the listener only with an operator-provisioned certificate and key,
+one worker, access logs disabled, and proxy headers disabled. Example
+operator command (replace all placeholders, do not commit certificates):
+
+```sh
+python -m uvicorn python_web:app --host <approved-bind-address> --port <tls-port> --workers 1 --ssl-certfile <certificate-path> --ssl-keyfile <private-key-path> --no-access-log --no-proxy-headers
+```
+
+Configure the HTTPS origin including any non-default port, and allow its
+exact `/auth/callback` in the existing Auth redirect configuration. The
+application rejects mismatched host or transport scheme, sets Secure,
+HttpOnly, host-only cookies, sends HSTS, and preserves exact-origin/CSRF
+validation. No plaintext proxy-forwarding mode is supported.
+
+When invitations are explicitly enabled in TLS mode, creation and rotation
+require the shared Python email service in required mode and an invitation
+application origin equal to the configured web origin. Raw invitation
+tokens are not displayed. Local HTTP invitation behavior is unchanged.
+
+This is a single-worker TLS implementation, not a distributed production
+session system. The encrypted snapshot's exclusive process lock is kept;
+do not use a shared filesystem or multiple Python web replicas with it.
+The retained Next.js/Supabase browser authentication remains available for
+deployments needing its existing session integration. No deployment,
+certificate generation, email delivery, test, validation build or manual
+CI check was performed.

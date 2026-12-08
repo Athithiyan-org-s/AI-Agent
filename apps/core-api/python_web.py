@@ -18,7 +18,7 @@ from web_ai import install_ai_routes
 from web_account import (INVITE_COOKIE, THEME_COOKIE, install_account_routes,
                          own_avatar, profile_preferences, theme_css)
 from web_auth import (CSRF_COOKIE, FLOW_COOKIE, FLOW_SECONDS, SESSION_COOKIE,
-                      SESSION_SECONDS, Auth, clear_cookie, local_origin,
+                      SESSION_SECONDS, Auth, clear_cookie, https_enabled, local_origin,
                       random_id, set_cookie, valid_id, web_origin)
 
 LINKS = (("/app", "Dashboard"), ("/app/chat", "Chat"), ("/app/models", "Models"),
@@ -60,7 +60,7 @@ def page(title: str, content: str, *, csrf: str | None = None, private=False, st
         nav = '<nav aria-label="Application navigation">' + " ".join(f'<a class="button secondary" href="{path}">{label}</a>' for path, label in LINKS) + '</nav>'
         nav += form("/auth/signout", csrf or "", "", "Sign out")
     script = '<script defer src="/assets/run-stream.js"></script>' if "data-run-stream=" in content and private else ""
-    response = HTMLResponse(f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)} | ThinkFrame</title><link rel="icon" href="/brand/thinkframe.svg"><link rel="stylesheet" href="/assets/thinkframe-landing.css"><link rel="stylesheet" href="/assets/python-web.css">{script}</head><body><div class="frame"><header><a class="brand" href="/" aria-label="ThinkFrame home"><img src="/brand/thinkframe.svg" width="36" height="36" alt="">ThinkFrame</a>{nav}</header><main class="web-main"><h1>{escape(title)}</h1>{content}</main><footer>Python local preview</footer></div></body></html>''', status_code=status, headers=FORM_HEADERS if csrf else WEB_HEADERS)
+    response = HTMLResponse(f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)} | ThinkFrame</title><link rel="icon" href="/brand/thinkframe.svg"><link rel="stylesheet" href="/assets/thinkframe-landing.css"><link rel="stylesheet" href="/assets/python-web.css">{script}</head><body><div class="frame"><header><a class="brand" href="/" aria-label="ThinkFrame home"><img src="/brand/thinkframe.svg" width="36" height="36" alt="">ThinkFrame</a>{nav}</header><main class="web-main"><h1>{escape(title)}</h1>{content}</main><footer>{'Python secure web' if https_enabled() else 'Python local preview'}</footer></div></body></html>''', status_code=status, headers=FORM_HEADERS if csrf else WEB_HEADERS)
     if csrf:
         set_cookie(response, CSRF_COOKIE, csrf, SESSION_SECONDS)
     return response
@@ -201,7 +201,8 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
             auth.close_store()
 
     app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None, lifespan=lifespan)
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+    hosts = [urlsplit(web_origin()).hostname] if https_enabled() else ["127.0.0.1", "localhost"]
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts, www_redirect=False)
     app.state.auth = auth
 
     async def visible(session):
@@ -250,13 +251,19 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
 
     @app.middleware("http")
     async def security(request: Request, call_next):
-        # Limit all routes, including the mounted landing app, to the configured host.
-        if request.headers.get("host") != urlsplit(web_origin()).netloc:
+        # Check the actual ASGI transport scheme and exact configured host.
+        # Run the TLS listener with --no-proxy-headers, never trust a forwarded
+        # protocol or forwarded host to turn plaintext into secure sessions.
+        origin = urlsplit(web_origin())
+        if (request.headers.get("host") != origin.netloc
+                or request.scope.get("scheme") != origin.scheme):
             return Response(status_code=400, headers=WEB_HEADERS)
         response = await call_next(request)
         # Form documents opt into same-origin; callbacks and redirects retain no-referrer.
         headers = FORM_HEADERS if response.headers.get("referrer-policy") == "same-origin" else WEB_HEADERS
         response.headers.update(headers)
+        if https_enabled():
+            response.headers["Strict-Transport-Security"] = "max-age=31536000"
         return response
 
     @app.exception_handler(HTTPException)

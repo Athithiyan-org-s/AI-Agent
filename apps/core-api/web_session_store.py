@@ -18,8 +18,11 @@ class SessionStore:
         if not raw.is_absolute() or raw.is_symlink() or raw.parent.is_symlink():
             raise ValueError("Private absolute session database required")
         target = raw.resolve()
-        if target.is_relative_to(Path(__file__).resolve().parents[2]):
-            raise ValueError("Session database must be outside repository")
+        code_dir = Path(__file__).resolve().parent
+        # Source layout and container layout have different parent depths.
+        repository = code_dir.parent.parent if code_dir.name == "core-api" and code_dir.parent.name == "apps" else code_dir
+        if target.is_relative_to(repository):
+            raise ValueError("Session database must be outside application code")
         if not target.parent.is_dir() or not re.fullmatch(r"[0-9a-fA-F]{64}", key):
             raise ValueError("Private directory and 256-bit key required")
         if os.name != "nt" and target.parent.stat().st_mode & 0o077:

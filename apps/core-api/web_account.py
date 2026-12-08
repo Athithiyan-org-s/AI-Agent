@@ -2,7 +2,7 @@
 
 No service-role key or arbitrary upstream endpoint is accepted. Supabase
 RLS and the existing lifecycle RPCs remain authoritative. Invitations in
-this preview are explicit manual links; no email transport is invoked.
+local mode use manual links; explicit HTTPS mode requires the shared email delivery service.
 Avatar lifecycle operations use the shared Python account data service.
 """
 
@@ -20,9 +20,11 @@ from fastapi.responses import Response
 
 from account_data import (AccountData, INVITE_ROLES, MAX_IMAGE, avatar_format,
                           detach_avatar, error, own_avatar, publish_avatar, uuid_value)
-from invitation_service import (invite_token, issue_invitation, respond_invitation as respond_to_invitation,
+from invitation_service import (delivery_settings, deliver_invitation, invite_token,
+                                issue_invitation, respond_invitation as respond_to_invitation,
                                 revoke_invitation, rotate_invitation)
-from web_auth import CSRF_COOKIE, clear_cookie, local_origin, public_key, set_cookie, valid_id, web_origin
+from web_auth import (CSRF_COOKIE, clear_cookie, https_enabled, public_key,
+                      set_cookie, supabase_origin, valid_id, web_origin)
 
 INVITE_COOKIE = "tf-preview-invitation"
 THEME_COOKIE = "tf-preview-theme"
@@ -106,7 +108,7 @@ class CallerAPI(AccountData):
 
     def __init__(self, transport=None):
         def connection():
-            origin = local_origin(os.getenv('SUPABASE_URL', ''))
+            origin = supabase_origin()
             key = os.getenv('SUPABASE_PUBLIC_KEY', '')
             if not public_key(key):
                 error(503, 'Account service unavailable')
@@ -143,7 +145,7 @@ def install_account_routes(app, auth, visible, transport, *, render, form, hidde
 
     def require_invitations():
         if os.getenv('PYTHON_WEB_INVITATIONS_ENABLED') != 'true':
-            error(404, 'Local invitation preview is disabled')
+            error(404, 'Invitations are disabled')
 
     @app.get('/app/account-settings')
     async def account_settings(request: Request):
@@ -170,7 +172,7 @@ def install_account_routes(app, auth, visible, transport, *, render, form, hidde
     @app.get('/app/help')
     async def help_page(request: Request):
         await auth.current(request)
-        content = '<h2>Account and workspace</h2><p>Choose a workspace on the dashboard. Workspace owners and administrators can manage their teams.</p><h2>AI models</h2><p>One user-owned Gemini connection is supported. Live inference remains disabled until eligibility and runtime acceptance.</p><h2>Local preview</h2><p>Server sessions are local and expire on restart. Synthetic AI execution is limited to disposable CI.</p>'
+        content = '<h2>Account and workspace</h2><p>Choose a workspace on the dashboard. Workspace owners and administrators can manage their teams.</p><h2>AI models</h2><p>One user-owned Gemini connection is supported. Live inference remains disabled until eligibility and runtime acceptance.</p><h2>Sessions</h2><p>Sessions are single-process, with optional encrypted persistence in local mode and required encrypted persistence in HTTPS mode. Synthetic AI execution is limited to disposable CI.</p>'
         return ui(request, 'Help and support', content)
 
     @app.get('/app/profile/avatar')
@@ -211,7 +213,8 @@ def install_account_routes(app, auth, visible, transport, *, render, form, hidde
         session = await administrator(request, workspace_id)
         path = f'/app/workspaces/{workspace_id}/invitations'
         rows = await api.invitations(session, str(workspace_id))
-        content = '<p>Local preview links only. Email delivery is not configured in this Python preview.</p>'
+        content = ('<p>Invitations are delivered by email; tokens are never displayed in HTTPS mode.</p>'
+                   if https_enabled() else '<p>Local preview links only. No email is sent.</p>')
         content += action(request, path, '<label>Invitee email<input name="email" type="email" maxlength="254" required></label>' + select('Role', 'role', INVITE_ROLES, 'member'), 'Create invitation')
         for row in rows:
             identifier = uuid_value(row['id'], upstream=True)
@@ -226,6 +229,21 @@ def install_account_routes(app, auth, visible, transport, *, render, form, hidde
         content = '<p>Invitation created or rotated. This one-time link is shown only in this response. Share it only with the intended invitee. No email was sent.</p><p>' + link(url, 'Open invitation link') + '</p><p><code>' + e(url) + '</code></p>'
         return ui(request, 'Invitation link', content + link(f'/app/workspaces/{workspace_id}/invitations', 'Back to invitations'))
 
+    def invitation_delivery():
+        if not https_enabled():
+            return None
+        delivery = delivery_settings(supabase_origin())
+        if delivery.mode != 'required' or delivery.origin != web_origin():
+            error(503, 'Configure invitation email delivery for this HTTPS origin')
+        return delivery
+
+    async def finish_invitation(request, session, workspace_id, issued, delivery, *, resend):
+        if delivery is None:
+            return show_invitation(request, workspace_id, issued.token)
+        await deliver_invitation(api, session, issued, delivery, resend=resend)
+        return ui(request, 'Invitation sent', '<p>Invitation sent to the intended recipient.</p>'
+                  + link(f'/app/workspaces/{workspace_id}/invitations', 'Back to invitations'))
+
     @app.post('/app/workspaces/{workspace_id}/invitations')
     async def create_invitation(request: Request, workspace_id: UUID):
         require_invitations()
@@ -233,8 +251,9 @@ def install_account_routes(app, auth, visible, transport, *, render, form, hidde
         session = await administrator(request, workspace_id)
         if set(values) != {'email', 'role'} or values['role'] not in INVITE_ROLES:
             error()
+        delivery = invitation_delivery()
         issued = await issue_invitation(api, session, str(workspace_id), values['email'], values['role'])
-        return show_invitation(request, workspace_id, issued.token)
+        return await finish_invitation(request, session, workspace_id, issued, delivery, resend=False)
 
     @app.post('/app/workspaces/{workspace_id}/invitations/{invitation_id}/{operation}')
     async def change_invitation(request: Request, workspace_id: UUID, invitation_id: UUID, operation: str):
@@ -249,8 +268,9 @@ def install_account_routes(app, auth, visible, transport, *, render, form, hidde
                 error(404, 'Invitation not found')
             await revoke_invitation(api, session, str(workspace_id), str(invitation_id))
             return redirect(f'/app/workspaces/{workspace_id}/invitations')
+        delivery = invitation_delivery()
         issued = await rotate_invitation(api, session, str(workspace_id), str(invitation_id))
-        return show_invitation(request, workspace_id, issued.token)
+        return await finish_invitation(request, session, workspace_id, issued, delivery, resend=True)
 
     @app.get('/invite/accept')
     async def invite_accept_page(request: Request):

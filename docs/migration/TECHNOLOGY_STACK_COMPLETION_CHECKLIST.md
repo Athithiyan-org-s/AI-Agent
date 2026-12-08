@@ -258,3 +258,11 @@ Python API. No live execution enabled or verification performed.
 - S4-01 through S4-05 and S5-02: optional Redis wake hints and isolated typed Rust tools, see continuation ledger. No acceptance boxes changed.
 
 - S5-05 and S6-01 through S6-05: LangGraph scheduling, local C++/llama.cpp CPU and CUDA build, local Python API and PyTorch/Transformers training source delivered; see continuation ledger. Acceptance unchanged.
+
+S2-02/S8-01 implementation: standalone Python web has explicit direct
+TLS mode, canonical origins, transport scheme enforcement, secure
+cookies, HSTS and mandatory encrypted restart persistence. Shared
+invitation email delivery is used in TLS mode; local manual links are
+preserved. Container-compatible session storage path handling. No
+distributed Python session claim or production acceptance. No tests or
+manual validation performed.
