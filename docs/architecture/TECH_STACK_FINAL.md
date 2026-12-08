@@ -22,7 +22,7 @@ Status: Accepted by owner, 2026-12-06. Binding final target; implementation is s
 - Caching and task queues: Python, Go, Redis, durable background workers.
 - Infrastructure: Bash, HCL, YAML, Docker, Terraform, GitHub Actions.
 
-Existing compatible supporting tools (pnpm, Turborepo, Tailwind, Zod, HTTPX, pytest, Vitest, Playwright) are retained. Supporting libraries are not alternative core runtimes. Any substitution of a mandatory technology requires explicit owner approval and an ADR.
+Existing Node-based tooling is transitional and retained until replacements are verified. HTTPX, pytest and Python-based browser acceptance remain supported. Supporting libraries are not alternative core runtimes. Any substitution of a mandatory technology requires explicit owner approval and an ADR.
 
 ## Boundaries
 

@@ -77,3 +77,16 @@ applicable. Update all active architecture docs, phase prompts and stack
 checklist as replacements are implemented. Keep existing checklist
 completion counts and historical evidence intact; no sprint is newly
 verified by this candidate.
+
+## Second implementation checkpoint (2026-12-08)
+
+The standalone `python_web:app` candidate now adds local-only Auth and
+server-side session handling plus caller-bound dashboard, profile and
+workspace routes. It uses the existing core instead of duplicating
+domain policy. The separate Dockerfile does not package the private API.
+See [local preview instructions](../../../apps/core-api/PUBLIC_WEB_PREVIEW.md).
+Nine isolated tests and eight live loopback routes passed locally.
+New CI adds disposable login/core route acceptance and a container smoke.
+No production routing, email confirmation acceptance, full UI parity or
+TypeScript deletion is claimed. Remaining files must be migrated, not
+hidden or merely renamed.

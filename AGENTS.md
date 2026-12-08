@@ -79,8 +79,9 @@ For routine reversible development decisions within the approved architecture, p
 
 ## Python-first migration
 
-Use apps/core-api for new core domain logic. Keep browser rendering, session
-cookies and compatibility routes in Next.js. Supabase Auth, caller-scoped RLS
+Use apps/core-api for new core domain logic and the staged Python web
+replacement under ADR-009. Keep the legacy Next.js routes intact until
+replacement parity, security, and rollback are verified. Supabase Auth, caller-scoped RLS
 and SQL migrations remain authoritative. Validate the private API contract
 with the pinned Python 3.13 test suite. Keep existing reads and writes behind
 their separate server-side switches until parity and rollback are verified.
@@ -89,4 +90,4 @@ migration evidence. Adopt each mandatory technology in its assigned phase; do no
 
 ## Mandatory final stack
 
-Read [TECH_STACK_FINAL.md](docs/architecture/TECH_STACK_FINAL.md) and [ADR-008](docs/architecture/adr/ADR-008-mandatory-polyglot-stack.md). Go/gRPC, Rust, LangGraph, Redis, PyTorch/Transformers, llama.cpp/C++/CUDA, Tauri, SwiftUI, Jetpack Compose and Terraform are required target layers in the roadmap, not optional alternatives. Preserve verified legacy paths until parity; no unapproved substitute runtime, provider, paid inference, merge or deployment.
+Read [TECH_STACK_FINAL.md](docs/architecture/TECH_STACK_FINAL.md), [ADR-009](docs/architecture/adr/ADR-009-no-typescript.md) and [ADR-008](docs/architecture/adr/ADR-008-mandatory-polyglot-stack.md). ADR-009 supersedes the older TypeScript and Next.js target requirements; preserve the other approved layers. Go/gRPC, Rust, LangGraph, Redis, PyTorch/Transformers, llama.cpp/C++/CUDA, Tauri, SwiftUI, Jetpack Compose and Terraform are required target layers in the roadmap, not optional alternatives. Preserve verified legacy paths until parity; no unapproved substitute runtime, provider, paid inference, merge or deployment.

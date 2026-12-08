@@ -39,3 +39,9 @@
 !runtime_vault.py
 !gemini_runtime.py
 !gemini_byok.py
+!Dockerfile.public-web
+!public_web.py
+!python_web.py
+!web_auth.py
+!public_web_assets/
+!public_web_assets/thinkframe.svg

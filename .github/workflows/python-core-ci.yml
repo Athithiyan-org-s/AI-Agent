@@ -27,7 +27,7 @@ jobs:
       - run: python -m pip check
       - name: Audit pinned Python dependencies
         run: pipx run --spec pip-audit==2.10.1 pip-audit --no-deps --disable-pip -r requirements.txt
-      - run: python -m compileall -q main.py workspaces.py mutations.py integration_check.py tests
+      - run: python -m compileall -q main.py workspaces.py mutations.py integration_check.py public_web.py python_web.py web_auth.py python_web_integration_check.py tests
       - run: python -m pip install ruff==0.12.12
       - run: ruff check .
       - run: python -m pytest -q
@@ -37,3 +37,7 @@ jobs:
         run: >-
           docker run --rm --network none --entrypoint python core-api-ci
           -c 'import provider_retry, provider_routing, provider_health, provider_health_store, provider_runtime, deepseek_catalog, catalog_vault, runtime_vault, gemini_runtime, gemini_byok, model_hub_api, durable_worker, agent_api, agent_runtime, knowledge_worker'
+      - name: Verify separate public Python web image
+        run: |
+          docker build -f Dockerfile.public-web -t python-web-ci .
+          docker run --rm --network none --entrypoint python python-web-ci -c 'from fastapi.testclient import TestClient; from python_web import app; c = TestClient(app, base_url="http://127.0.0.1:8010"); assert c.get("/").status_code == 200; assert c.get("/brand/thinkframe.svg").status_code == 200; assert c.get("/login").status_code == 200; assert c.get("/v1/profile").status_code == 404'

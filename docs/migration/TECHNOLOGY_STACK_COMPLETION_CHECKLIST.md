@@ -8,9 +8,19 @@ Status: In progress. Baseline inspected 2026-12-06. This is the cross-sprint tra
 - Related records: [phase checklist](../PROMPT-STAGE-CHECKLIST.md), [execution ledger](EXECUTION_LEDGER.md), [acceptance matrix](ACCEPTANCE_MATRIX.md), [roadmap](../ROADMAP.md).
 - Current progress: 3/59 tasks verified; 0/8 sprints complete. Count the task boxes below, not the number of source files or merged PRs. Update these derived counts whenever a task changes.
 
+## TypeScript elimination extension
+
+The owner explicitly superseded the Next.js/TypeScript target in
+[ADR-009](../architecture/adr/ADR-009-no-typescript.md). Keep the other
+approved layers and the historical evidence. The Python web candidate
+advances S2-01, S2-02 and S2-03, but none is newly complete: the protected
+preview is not production session, email, workspace or feature parity.
+The final acceptance requires zero tracked TypeScript files without
+language-statistics overrides. No checklist completion counts change.
+
 ## Completion and change-control rules
 
-This checklist covers the mandatory final stack: Next.js/React/TypeScript/JavaScript, Python/FastAPI/Pydantic, Go/gRPC, Rust, custom Python agent engine and agent SDKs, LangGraph, PyTorch/Transformers, C++/llama.cpp/CUDA, Supabase/PostgreSQL/SQL/pgvector, Python/Go/Redis workers, Tauri, Swift/SwiftUI, Kotlin/Jetpack Compose, Bash/HCL/YAML/Docker/Terraform/GitHub Actions. Gemini-only user-owned API keys remain the initial hosted-provider scope. No 200+ model goal, unapproved alternative provider, paid fallback or substitute core stack.
+This checklist covers the mandatory final stack as amended by ADR-009: Python-rendered web/HTML/CSS/browser-native JavaScript, Python/FastAPI/Pydantic, Go/gRPC, Rust, custom Python agent engine and agent SDKs, LangGraph, PyTorch/Transformers, C++/llama.cpp/CUDA, Supabase/PostgreSQL/SQL/pgvector, Python/Go/Redis workers, Tauri, Swift/SwiftUI, Kotlin/Jetpack Compose, Bash/HCL/YAML/Docker/Terraform/GitHub Actions. Gemini-only user-owned API keys remain the initial hosted-provider scope. No 200+ model goal, unapproved alternative provider, paid fallback or substitute core stack.
 
 Every implementation PR must name the applicable task IDs and update this checklist in the same PR when evidence supports a state change. Keep incomplete, failed, skipped, externally blocked and merely implemented tasks unchecked. An integrated offline fixture is not proof of live or production functionality.
 

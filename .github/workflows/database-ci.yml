@@ -10,6 +10,7 @@ on:
       - main
       - feat/ai-platform-foundation
       - fix/ci-runner-isolation
+      - feat/thinkframe-all-sprints-integration
   workflow_dispatch:
 permissions:
   contents: read
