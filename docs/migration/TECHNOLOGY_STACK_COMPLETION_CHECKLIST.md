@@ -405,3 +405,5 @@ S2-02/S2-07: preserve hosted invitation expiry, existing-membership conflict, re
 - S7-01/S7-04: launcher-only OS secure appearance preferences, default-off Rust signed updater with build-time release origin/key, bounded same-origin manifest and package transfer, signed-version verification and explicit installation. Platform dependencies, real signing keys and release artifacts remain external. No tests, builds or release activation.
 
 S2-01/S2-02/S2-07: migrate remaining primary-mode account/workspace mutation normalization into Python, retaining bounded JSON transport and existing response identity/error contracts. No verification performed.
+
+S2-01/S2-02/S2-07: consolidate hosted and configured local avatar mutations behind the existing private Python core write gates. Retain loopback-only Python preview and browser multipart parsing; remove primary-mode TypeScript image policy. Preserve bounded error outcomes and lifecycle cleanup semantics. No verification performed.

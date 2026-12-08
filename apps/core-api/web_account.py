@@ -26,6 +26,17 @@ from invitation_service import (invite_token, issue_invitation,
 from web_auth import (CSRF_COOKIE, clear_cookie, https_enabled, public_key,
                       set_cookie, supabase_origin, valid_id, web_origin)
 
+def core_avatar_writes():
+    return (os.getenv("PYTHON_CORE_WRITES_ENABLED") == "true"
+            and os.getenv("PYTHON_AVATAR_MUTATIONS_ENABLED") == "true")
+
+
+def avatar_writes_available():
+    # Preserve the original local preview behavior. Hosted writes must
+    # use the private core's explicit write gates.
+    return not https_enabled() or core_avatar_writes()
+
+
 INVITE_COOKIE = "tf-preview-invitation"
 THEME_COOKIE = "tf-preview-theme"
 THEMES = ("system", "light", "dark")
@@ -215,11 +226,30 @@ def install_account_routes(app, auth, visible, transport, *, render, form, hidde
             error(502, 'Avatar unavailable')
         return Response(data, media_type=kind[1], headers={'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'})
 
+    async def avatar_write(session, method, image=None):
+        if https_enabled() or core_avatar_writes():
+            if not core_avatar_writes() or invoke is None:
+                error(503, 'Python avatar mutations disabled')
+            result = await invoke(session, method, '/internal/profile/avatar', image)
+            if not isinstance(result, dict):
+                error(502, 'Avatar update could not be confirmed. Reload before retrying.')
+            if method == 'POST':
+                if (not own_avatar(session.user_id, result.get('avatarPath'))
+                        or type(result.get('cleanupPending')) is not bool):
+                    error(502, 'Avatar update could not be confirmed. Reload before retrying.')
+            elif (result.get('ok') is not True
+                    or ('cleanupPending' in result and type(result['cleanupPending']) is not bool)):
+                error(502, 'Avatar update could not be confirmed. Reload before retrying.')
+            return result
+        # Existing isolated local preview remains a Python AccountData path,
+        # never a fallback after a core operation has been attempted.
+        return await publish_avatar(api, session, image) if method == 'POST' else await detach_avatar(api, session)
+
     @app.post('/app/profile/avatar')
     async def upload_avatar(request: Request):
         session = await auth.current(request)
         data = await avatar_form(request)
-        result = await publish_avatar(api, session, data)
+        result = await avatar_write(session, 'POST', data)
         if result["cleanupPending"]:
             return ui(request, 'Avatar saved', '<p>Avatar updated. Previous object cleanup is pending.</p>' + link('/app/profile', 'Back to profile'))
         return redirect('/app/profile')
@@ -230,7 +260,7 @@ def install_account_routes(app, auth, visible, transport, *, render, form, hidde
         session = await auth.current(request)
         if values != {'confirm': 'yes'}:
             error(400, 'Confirm avatar removal')
-        result = await detach_avatar(api, session)
+        result = await avatar_write(session, 'DELETE')
         if result.get("cleanupPending"):
             return ui(request, 'Avatar removed', '<p>Avatar detached. Object cleanup is pending.</p>' + link('/app/profile', 'Back to profile'))
         return redirect('/app/profile')

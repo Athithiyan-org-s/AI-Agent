@@ -776,3 +776,7 @@ checks, merge or deployment was performed.
 ### Python-owned account and workspace mutation contracts
 
 The retained profile, organization, workspace and member mutation routes select Python before legacy business validation. Their shared transport bounds input to the core's 64 KiB ceiling and forwards the caller's JSON object; Python owns validation, normalization and editable-field selection. Bounded responses retain identity and allowlisted error mapping. Legacy normalization is confined to explicit rollback. No schema changes or verification performed.
+
+### Avatar runtime boundary
+
+Hosted Python web avatar upload/removal now delegates to the same private core operation and explicit write gates as the retained client. The Python core owns image-format validation, lifecycle reservations, atomic profile transition and cleanup. The hosted profile hides mutation forms while its write switches are disabled. Configured local core writes also use this operation; the historical isolated loopback preview may still call the same Python AccountData service directly before any core attempt. No automatic fallback, schema change, hosted activation or verification was performed.

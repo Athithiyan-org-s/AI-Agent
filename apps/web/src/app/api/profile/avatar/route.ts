@@ -168,12 +168,6 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
-  const format = getAvatarFormat(new Uint8Array(await file.arrayBuffer()));
-  if (!format)
-    return NextResponse.json(
-      { error: 'PNG/JPEG/WebP up to 2 MB only' },
-      { status: 400 },
-    );
   const pythonEnabled =
     process.env.PYTHON_CORE_WRITES_ENABLED === 'true' &&
     process.env.PYTHON_AVATAR_MUTATIONS_ENABLED === 'true';
@@ -194,6 +188,13 @@ export async function POST(request: Request) {
     );
   }
   if (pythonPrimary()) return pythonUnavailable();
+  // The compatibility branch owns its legacy image validation only.
+  const format = getAvatarFormat(new Uint8Array(await file.arrayBuffer()));
+  if (!format)
+    return NextResponse.json(
+      { error: 'PNG/JPEG/WebP up to 2 MB only' },
+      { status: 400 },
+    );
   const previous = await readAvatar(supabase, user.id);
   if (!previous) return unavailable();
 

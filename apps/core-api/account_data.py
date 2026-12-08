@@ -184,6 +184,24 @@ class AccountData:
 
 
 
+def public_avatar_failure(status, payload):
+    """Bound the public result vocabulary without leaking upstream details."""
+    if not isinstance(payload, dict):
+        payload = {}
+    detail = payload.get("error", payload.get("detail"))
+    if status == 401:
+        return 401, "Sign in required"
+    if status == 400:
+        if detail == "PNG/JPEG/WebP up to 2 MB only":
+            return 400, detail
+        return 400, "Avatar upload not confirmed. Reload before retrying."
+    if status == 409:
+        return 409, "Avatar changed in another session. Reload before retrying."
+    if status == 503 and detail in ("Python writes disabled", "Python avatar mutations disabled"):
+        return 503, detail
+    return 503, "Avatar update could not be confirmed. Reload before retrying."
+
+
 class AvatarFailure(HTTPException):
     def __init__(self, status, detail, cleanup_pending=None):
         super().__init__(status, detail)

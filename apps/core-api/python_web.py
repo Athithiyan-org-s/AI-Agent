@@ -16,7 +16,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from public_web import ASSETS, HEADERS, app as landing_app
 from web_ai import install_ai_routes
 from web_account import (INVITE_COOKIE, THEME_COOKIE, install_account_routes,
-                         own_avatar, profile_preferences, theme_css)
+                         avatar_writes_available, own_avatar, profile_preferences, theme_css)
 from web_auth import (CSRF_COOKIE, FLOW_COOKIE, FLOW_SECONDS, SESSION_COOKIE,
                       SESSION_SECONDS, Auth, SharedAuth, DistributedAuth, clear_cookie, https_enabled, local_origin,
                       random_id, set_cookie, valid_id, web_origin)
@@ -119,13 +119,21 @@ async def session_response(request: Request, auth: Auth, identifier: str, path: 
 async def core(transport, session, method: str, path: str, body=None, *, array=False) -> dict | list:
     origin = local_origin(os.getenv("PYTHON_WEB_CORE_URL", "http://127.0.0.1:8000"))
     timeout = (130 if path == '/internal/local/command' else
-               65 if path == '/internal/invitations' else
+               65 if path in ('/internal/invitations', '/internal/profile/avatar') else
                125 if path == '/v1/local/context-chat' else
                75 if path == '/v1/local/chat' else
                20 if path.endswith('/gemini-connection') else 12)
     try:
         async with httpx.AsyncClient(base_url=origin, transport=transport, follow_redirects=False, timeout=timeout, trust_env=False) as client:
-            async with client.stream(method, path, headers={"Authorization": "Bearer " + session.access}, json=body) as response:
+            headers = {"Authorization": "Bearer " + session.access}
+            if isinstance(body, bytes):
+                if path != '/internal/profile/avatar' or method != 'POST':
+                    raise HTTPException(400, 'Invalid core transport')
+                headers["Content-Type"] = "application/octet-stream"
+                payload = {"content": body}
+            else:
+                payload = {"json": body}
+            async with client.stream(method, path, headers=headers, **payload) as response:
                 if path == '/internal/invitations' and not response.is_success:
                     from invitation_service import public_invitation_failure
                     error_data = bytearray()
@@ -139,6 +147,20 @@ async def core(transport, session, method: str, path: str, body=None, *, array=F
                     except (ValueError, UnicodeError, RecursionError):
                         payload = {}
                     status, detail = public_invitation_failure(response.status_code, payload)
+                    raise HTTPException(status, detail)
+                if path == '/internal/profile/avatar' and not response.is_success:
+                    from account_data import public_avatar_failure
+                    failure = bytearray()
+                    async for chunk in response.aiter_bytes():
+                        if len(failure) + len(chunk) > 4096:
+                            failure.clear()
+                            break
+                        failure.extend(chunk)
+                    try:
+                        value = json.loads(failure)
+                    except (ValueError, UnicodeError, RecursionError):
+                        value = {}
+                    status, detail = public_avatar_failure(response.status_code, value)
                     raise HTTPException(status, detail)
                 if response.status_code in (400, 401, 403, 404, 409, 429):
                     raise HTTPException(response.status_code, "Core request rejected")
@@ -487,10 +509,14 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
         content += '<h2>Avatar</h2>'
         if own_avatar(session.user_id, profile_data.get("avatar_path")):
             content += '<img src="/app/profile/avatar" alt="Current avatar" width="96" height="96">'
-            content += form("/app/profile/avatar/remove", csrf, '<label><input type="checkbox" name="confirm" value="yes" required>Confirm removal</label>', "Remove avatar")
+            if avatar_writes_available():
+                content += form("/app/profile/avatar/remove", csrf, '<label><input type="checkbox" name="confirm" value="yes" required>Confirm removal</label>', "Remove avatar")
         elif profile_data.get("avatar_path"):
             content += '<p>Existing avatar path needs reconciliation.</p>'
-        content += '<form class="web-form" action="/app/profile/avatar" method="post" enctype="multipart/form-data">' + hidden("csrf", csrf) + '<label>PNG, JPEG or WebP (2 MiB maximum)<input name="avatar" type="file" accept="image/png,image/jpeg,image/webp" required></label><button type="submit">Upload avatar</button></form>'
+        if avatar_writes_available():
+            content += '<form class="web-form" action="/app/profile/avatar" method="post" enctype="multipart/form-data">' + hidden("csrf", csrf) + '<label>PNG, JPEG or WebP (2 MiB maximum)<input name="avatar" type="file" accept="image/png,image/jpeg,image/webp" required></label><button type="submit">Upload avatar</button></form>'
+        else:
+            content += '<p role="status">Avatar changes are disabled by the current write configuration.</p>'
         return page("Profile", content, csrf=csrf, private=True)
 
     @app.post("/app/profile")
