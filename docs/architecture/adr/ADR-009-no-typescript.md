@@ -1,6 +1,8 @@
 # ADR-009: Eliminate repository-owned TypeScript
 
-Status: Owner-requested target; implementation in progress. Date: 2026-12-08.
+Status: Superseded in part by [ADR-010](ADR-010-python-first-functional-migration.md), 2026-12-08. Historical implementation record.
+
+The zero-TypeScript and mandatory Next.js removal requirements below are historical, not current acceptance gates. The current owner direction is functional Python-first migration with necessary TypeScript retained and testing excluded from migration work. Preserve the implementation checkpoints below.
 
 ## Context and decision
 
