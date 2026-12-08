@@ -243,3 +243,7 @@ optional local embeddings and knowledge worker, and isolated maintenance profile
 Separate allowlisted child environments; explicit local mutation switches. Keep
 legacy startup available. No live inference or tests/checks run. No verified
 checklist count changes.
+
+## Polyglot continuation (implementation-only)
+
+See [polyglot continuation ledger](POLYGLOT_COMPLETION_IMPLEMENTATION.md) for source delivery and remaining requirements, including S3-01 through S3-04. Checked acceptance counts remain unchanged.

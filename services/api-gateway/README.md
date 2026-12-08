@@ -47,3 +47,7 @@ Additional read routes: dashboard summary, workspace activity and usage, organiz
 ## Private bounded JSON and SSE forwarding
 
 The gateway uses explicit anchored route patterns. Optional writes (THINKFRAME_GATEWAY_WRITES_ENABLED=true) forward selected bounded JSON domain operations; privileged credential and internal endpoints remain excluded. Optional SSE (THINKFRAME_GATEWAY_STREAMS_ENABLED=true) forwards the Python offline events endpoint with a 35-second/8-MiB bound. Per-bearer in-flight cap is four; global capacity stays bounded. No mutation replay or public ingress. Earlier malformed route declarations were replaced. Implementation only; no tests or CI checks run.
+
+## Optional private gRPC transport
+
+See [polyglot implementation ledger](../../docs/migration/POLYGLOT_COMPLETION_IMPLEMENTATION.md). HTTP remains the default. The alternate Dockerfile generates protobuf stubs and enables mTLS transport with a fixed service identity. Both HTTP/SSE responses and caller authorization remain owned by Python.

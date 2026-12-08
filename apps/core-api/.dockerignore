@@ -68,3 +68,7 @@
 !agent_sdk.py
 !gemini_live_worker.py
 !requirements-agent-sdk.txt
+
+!requirements-grpc.txt
+!grpc_bridge.py
+!Dockerfile.grpc

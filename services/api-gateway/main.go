@@ -24,6 +24,11 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	closeTransport, err := configureTransport(g)
+	if err != nil {
+		log.Fatal("gateway transport configuration unavailable")
+	}
+	defer closeTransport()
 	g.allowWrites = os.Getenv("THINKFRAME_GATEWAY_WRITES_ENABLED") == "true"
 	g.allowStreams = os.Getenv("THINKFRAME_GATEWAY_STREAMS_ENABLED") == "true"
 	listener, err := net.Listen("tcp", address)
@@ -47,8 +52,18 @@ func main() {
 			_ = server.Close()
 		}
 	}()
+	cert, key := os.Getenv("THINKFRAME_GATEWAY_TLS_CERT"), os.Getenv("THINKFRAME_GATEWAY_TLS_KEY")
+	if (cert == "") != (key == "") {
+		log.Fatal("gateway TLS identity incomplete")
+	}
 	log.Print("local bounded gateway started")
-	if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
+	serve := func() error {
+		if cert != "" {
+			return server.ServeTLS(listener, cert, key)
+		}
+		return server.Serve(listener)
+	}
+	if err := serve(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Print("gateway server stopped unexpectedly")
 		stop()
 		<-finished
