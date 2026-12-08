@@ -12,7 +12,50 @@ locals {
     target = "/run/secrets/metrics-token"
     ro     = true
   }]
-  core_mounts = concat(local.metrics_mount,
+  local_model_enabled = var.local_model != null
+  durable_enabled = try(var.local_model.durable, false)
+  semantic_enabled = var.semantic_model != null
+  local_flags = {
+    THINKFRAME_LOCAL_INFERENCE_ENABLED = tostring(local.local_model_enabled)
+    THINKFRAME_LOCAL_DURABLE_ENABLED   = tostring(local.durable_enabled)
+    THINKFRAME_LANGGRAPH_ENABLED       = tostring(try(var.local_model.langgraph, false))
+    THINKFRAME_WORKFLOWS_ENABLED       = tostring(var.enable_workflows)
+    THINKFRAME_WORKFLOW_SCHEDULES_ENABLED = tostring(var.enable_workflow_schedules)
+    THINKFRAME_RUST_TOOLS_ENABLED      = tostring(var.enable_tools)
+    THINKFRAME_APPROVALS_ENABLED       = tostring(var.enable_approvals)
+    PYTHON_SEMANTIC_KNOWLEDGE_ENABLED   = tostring(local.semantic_enabled)
+    AI_EMBEDDING_MODEL_REVISION         = try(var.semantic_model.revision, "")
+  }
+  read_flags = {
+    PYTHON_WORKSPACE_READS_ENABLED = "true"
+    PYTHON_ACTIVE_WORKSPACE_ENABLED = "true"
+    PYTHON_ACTIVITY_READS_ENABLED = "true"
+    PYTHON_DASHBOARD_READS_ENABLED = "true"
+    PYTHON_ORG_ACTIVITY_READS_ENABLED = "true"
+    PYTHON_USAGE_READS_ENABLED = "true"
+    PYTHON_CORE_WRITES_ENABLED = tostring(var.enable_workspace_writes)
+    PYTHON_WORKSPACE_MUTATIONS_ENABLED = tostring(var.enable_workspace_writes)
+  }
+  redis_mount = var.enable_coordination ? [{source=var.redis_socket_dir,target="/run/thinkframe/redis",ro=true}] : []
+  token_mount = local.local_model_enabled ? [{source=var.local_model.token_file,target="/run/secrets/local-model-token",ro=true}] : []
+  local_token_env = local.local_model_enabled ? {THINKFRAME_LOCAL_MODEL_TOKEN_FILE="/run/secrets/local-model-token"} : {}
+  worker_base = {
+    PYTHON_OFFLINE_EXECUTION_ENABLED = "false"
+    THINKFRAME_REDIS_ENABLED = tostring(var.enable_coordination)
+    THINKFRAME_REDIS_NAMESPACE = var.environment
+  }
+  grpc_client_mounts = var.grpc_tls == null ? [] : [
+    {source=var.grpc_tls.ca,target="/run/tls/ca.pem",ro=true},
+    {source=var.grpc_tls.client_cert,target="/run/tls/client.pem",ro=true},
+    {source=var.grpc_tls.client_key,target="/run/tls/client.key",ro=true}
+  ]
+  grpc_client_env = var.grpc_tls == null ? {} : {
+    THINKFRAME_GRPC_ADDRESS = "127.0.0.1:50051"
+    THINKFRAME_GRPC_CA = "/run/tls/ca.pem"
+    THINKFRAME_GRPC_CLIENT_CERT = "/run/tls/client.pem"
+    THINKFRAME_GRPC_CLIENT_KEY = "/run/tls/client.key"
+  }
+  core_mounts = concat(local.metrics_mount, local.token_mount,
     var.enable_coordination ? [{ source = var.redis_socket_dir, target = "/run/thinkframe/redis", ro = true }] : [],
     var.enable_tools ? [{ source = var.tool_socket_dir, target = "/run/thinkframe/tools", ro = true }] : []
   )
@@ -20,12 +63,11 @@ locals {
     core = {
       network = "host"
       command = ["python", "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", "8000", "--no-access-log", "--no-proxy-headers"]
-      env = merge(local.public_env, local.metrics_env, {
+      env = merge(local.public_env, local.metrics_env, local.read_flags, local.local_flags, local.local_token_env, {
         PYTHON_OFFLINE_EXECUTION_ENABLED      = "false"
         PYTHON_GEMINI_BYOK_ENABLED            = "false"
         PYTHON_GEMINI_LIVE_EXECUTION_ENABLED  = "false"
         PYTHON_VAULT_RUNTIME_ENABLED         = "false"
-        PYTHON_CORE_WRITES_ENABLED           = "false"
         THINKFRAME_REDIS_ENABLED             = tostring(var.enable_coordination)
         THINKFRAME_REDIS_NAMESPACE           = var.environment
         THINKFRAME_RUST_TOOLS_ENABLED        = tostring(var.enable_tools)
@@ -36,7 +78,7 @@ locals {
     web = {
       network = "host"
       command = ["python", "-m", "uvicorn", "python_web:app", "--host", "127.0.0.1", "--port", "8010", "--no-access-log", "--no-proxy-headers"]
-      env = merge(local.public_env, {
+      env = merge(local.public_env, local.local_flags, {
         PYTHON_WEB_ORIGIN                = "http://127.0.0.1:8010"
         PYTHON_WEB_CORE_URL              = "http://127.0.0.1:8000"
         PYTHON_OFFLINE_EXECUTION_ENABLED = "false"
@@ -48,14 +90,15 @@ locals {
     gateway = {
       network = "host"
       command = []
-      env = merge(local.metrics_env, {
+      env = merge(local.metrics_env, local.grpc_client_env, {
         THINKFRAME_GATEWAY_LISTEN          = "127.0.0.1:8080"
         THINKFRAME_GATEWAY_UPSTREAM        = "http://127.0.0.1:8000"
-        THINKFRAME_GATEWAY_TRANSPORT       = "http"
-        THINKFRAME_GATEWAY_WRITES_ENABLED  = "false"
-        THINKFRAME_GATEWAY_STREAMS_ENABLED = "false"
+        THINKFRAME_GATEWAY_TRANSPORT       = var.grpc_tls == null ? "http" : "grpc"
+        THINKFRAME_GATEWAY_WRITES_ENABLED  = tostring(var.enable_workspace_writes || var.enable_approvals || var.enable_workflows || local.local_model_enabled || local.semantic_enabled)
+        THINKFRAME_GATEWAY_STREAMS_ENABLED = "true"
+        THINKFRAME_GATEWAY_LOCAL_AI_ENABLED = tostring(local.local_model_enabled)
       })
-      mounts = local.metrics_mount
+      mounts = concat(local.metrics_mount,local.grpc_client_mounts)
       memory = 128
     }
   }
@@ -77,12 +120,123 @@ locals {
       }
     } : name => service if (name == "redis" && var.enable_coordination) || (name == "tools" && var.enable_tools)
   }
-  services = merge(local.base_services, local.optional_services)
+  ai_services = merge(
+    local.local_model_enabled ? {
+      "local-model" = {
+        network = "host"
+        command = []
+        env = var.local_model.backend == "gguf" ? {
+          THINKFRAME_LOCAL_MODEL_SHA256 = var.local_model.sha256
+          THINKFRAME_LOCAL_GPU_LAYERS = "0"
+        } : {
+          THINKFRAME_TORCH_MODEL_MANIFEST_SHA256 = var.local_model.sha256
+          THINKFRAME_TORCH_DEVICE = "cpu"
+        }
+        mounts = concat(local.token_mount, var.local_model.backend == "gguf" ? [
+          {source=var.local_model.artifact,target="/models/model.gguf",ro=true}
+        ] : [
+          {source=var.local_model.artifact,target="/models/approved",ro=true},
+          {source=var.local_model.manifest,target="/models/manifest.json",ro=true}
+        ])
+        memory = 8192
+      }
+    } : {},
+    local.durable_enabled ? {
+      "local-worker" = {
+        network = "host"
+        command = ["python","-m","local_run_worker"]
+        env = merge(local.worker_base, local.local_flags, local.local_token_env, {
+          THINKFRAME_LOCAL_WORKER_SUPABASE_URL = var.supabase_origin
+          THINKFRAME_LOCAL_WORKER_SERVICE_ROLE_KEY_FILE = "/run/secrets/worker-role"
+        })
+        mounts = concat(local.redis_mount,local.token_mount,[
+          {source=lookup(var.worker_secret_files,"local-worker",""),target="/run/secrets/worker-role",ro=true}
+        ])
+        memory = 512
+      }
+    } : {},
+    var.enable_workflows ? {
+      "workflow-worker" = {
+        network = "host"
+        command = ["python","-m","workflow_worker"]
+        env = merge(local.worker_base,local.local_flags,{
+          THINKFRAME_WORKFLOW_WORKER_SUPABASE_URL = var.supabase_origin
+          THINKFRAME_WORKFLOW_WORKER_SERVICE_ROLE_KEY_FILE = "/run/secrets/worker-role"
+        })
+        mounts = concat(local.redis_mount,[
+          {source=var.tool_socket_dir,target="/run/thinkframe/tools",ro=true},
+          {source=lookup(var.worker_secret_files,"workflow-worker",""),target="/run/secrets/worker-role",ro=true}
+        ])
+        memory = 256
+      }
+    } : {},
+    local.semantic_enabled ? {
+      embeddings = {
+        network = "host"
+        command = []
+        env = {
+          AI_EMBEDDING_MODEL_REVISION = var.semantic_model.revision
+          AI_EMBEDDING_MODEL_DIR = "/models/${var.semantic_model.revision}"
+        }
+        mounts = [{source=var.semantic_model.directory,target="/models/${var.semantic_model.revision}",ro=true}]
+        memory = 4096
+      }
+      "knowledge-worker" = {
+        network = "host"
+        command = ["python","-m","semantic_worker"]
+        env = merge(local.worker_base,local.local_flags,{
+          THINKFRAME_KNOWLEDGE_WORKER_SUPABASE_URL = var.supabase_origin
+          THINKFRAME_KNOWLEDGE_WORKER_SERVICE_ROLE_KEY_FILE = "/run/secrets/worker-role"
+        })
+        mounts = concat(local.redis_mount,[
+          {source=lookup(var.worker_secret_files,"knowledge-worker",""),target="/run/secrets/worker-role",ro=true}
+        ])
+        memory = 512
+      }
+    } : {},
+    var.grpc_tls != null ? {
+      "grpc-bridge" = {
+        network = "host"
+        command = []
+        env = {
+          THINKFRAME_GRPC_ENABLED = "true"
+          THINKFRAME_GRPC_CA = "/run/tls/ca.pem"
+          THINKFRAME_GRPC_SERVER_CERT = "/run/tls/server.pem"
+          THINKFRAME_GRPC_SERVER_KEY = "/run/tls/server.key"
+          THINKFRAME_GRPC_WRITES_ENABLED = tostring(var.enable_workspace_writes || var.enable_approvals || var.enable_workflows || local.local_model_enabled || local.semantic_enabled)
+          THINKFRAME_GRPC_STREAMS_ENABLED = "true"
+          THINKFRAME_GRPC_LOCAL_AI_ENABLED = tostring(local.local_model_enabled)
+          THINKFRAME_GRPC_GEMINI_CONNECTION_ENABLED = "false"
+          THINKFRAME_GRPC_GEMINI_CHAT_ENABLED = "false"
+        }
+        mounts = [
+          {source=var.grpc_tls.ca,target="/run/tls/ca.pem",ro=true},
+          {source=var.grpc_tls.server_cert,target="/run/tls/server.pem",ro=true},
+          {source=var.grpc_tls.server_key,target="/run/tls/server.key",ro=true}
+        ]
+        memory = 256
+      }
+    } : {}
+  )
+  services = merge(local.base_services, local.optional_services, local.ai_services)
 }
 
 resource "docker_image" "service" {
   for_each     = local.services
-  name         = var.images[each.key]
+  name         = lookup(var.images,each.key,"")
+  lifecycle {
+    precondition {
+      condition = contains(keys(var.images),each.key)
+      error_message = "Every selected service requires its own immutable image digest."
+    }
+    precondition {
+      condition = (!var.enable_workflows || var.enable_tools) && (!var.enable_workflow_schedules || var.enable_workflows) &&
+        (!local.durable_enabled || contains(keys(var.worker_secret_files),"local-worker")) &&
+        (!var.enable_workflows || contains(keys(var.worker_secret_files),"workflow-worker")) &&
+        (!local.semantic_enabled || contains(keys(var.worker_secret_files),"knowledge-worker"))
+      error_message = "Select the required tool profile and worker-only secret file for each enabled workload."
+    }
+  }
   keep_locally = true
 }
 

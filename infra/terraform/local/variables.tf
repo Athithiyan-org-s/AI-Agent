@@ -66,3 +66,84 @@ variable "metrics_token_file" {
   default     = ""
   description = "Absolute path to an operator-owned secret file. Its contents never enter state."
 }
+
+# Explicit opt-in local features. No hosted inference or production resources.
+variable "enable_workspace_writes" {
+  type    = bool
+  default = false
+}
+variable "enable_approvals" {
+  type    = bool
+  default = false
+}
+variable "enable_workflows" {
+  type    = bool
+  default = false
+}
+variable "enable_workflow_schedules" {
+  type    = bool
+  default = false
+}
+variable "local_model" {
+  type = object({
+    backend = string
+    artifact = string
+    manifest = optional(string, "")
+    sha256 = string
+    token_file = string
+    durable = optional(bool, false)
+    langgraph = optional(bool, false)
+  })
+  default = null
+  validation {
+    condition = var.local_model == null ? true : (
+      contains(["gguf", "torch"], var.local_model.backend) &&
+      startswith(var.local_model.artifact, "/") &&
+      startswith(var.local_model.token_file, "/") &&
+      can(regex("^[a-f0-9]{64}$", var.local_model.sha256)) &&
+      (var.local_model.backend == "gguf" || startswith(var.local_model.manifest, "/")) &&
+      (!var.local_model.langgraph || var.local_model.durable)
+    )
+    error_message = "Supply explicit local model type, absolute mounted paths and approved SHA-256."
+  }
+}
+variable "semantic_model" {
+  type = object({
+    directory = string
+    revision  = string
+  })
+  default = null
+  validation {
+    condition = var.semantic_model == null ? true : (
+      startswith(var.semantic_model.directory, "/") && can(regex("^[0-9a-f]{40}$", var.semantic_model.revision))
+    )
+    error_message = "Supply the approved local embedding snapshot directory and exact revision."
+  }
+}
+variable "worker_secret_files" {
+  type        = map(string)
+  description = "Absolute mounted service-role token file references; secret contents never enter Terraform."
+  default     = {}
+  validation {
+    condition = alltrue([for key, path in var.worker_secret_files :
+      contains(["workflow-worker", "local-worker", "knowledge-worker"], key) && startswith(path, "/")
+    ])
+    error_message = "Only designated worker secret file paths are accepted."
+  }
+}
+variable "grpc_tls" {
+  type = object({
+    ca          = string
+    client_cert = string
+    client_key  = string
+    server_cert = string
+    server_key  = string
+  })
+  default = null
+  validation {
+    condition = var.grpc_tls == null ? true : alltrue([
+      for path in values(var.grpc_tls) : startswith(path, "/")
+    ])
+    error_message = "Supply absolute operator-provisioned mTLS file paths."
+  }
+}

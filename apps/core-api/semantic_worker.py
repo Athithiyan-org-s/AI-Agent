@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 import httpx
+from worker_secret import worker_secret
 from durable_worker import DurableWorker, WorkerRPC, WorkerStore
 from knowledge_worker import make_knowledge_handler
 from semantic_embeddings import semantic_enabled, embedding_version
@@ -20,8 +21,8 @@ class KnowledgeRPC(WorkerRPC):
 
 def connection():
     origin = os.environ.get("THINKFRAME_KNOWLEDGE_WORKER_SUPABASE_URL", "").rstrip("/")
-    key = os.environ.get("THINKFRAME_KNOWLEDGE_WORKER_SERVICE_ROLE_KEY", "")
     try:
+        key = worker_secret("THINKFRAME_KNOWLEDGE_WORKER_SERVICE_ROLE_KEY")
         url = urlsplit(origin)
         _ = url.port
         if (not url.hostname or url.username or url.password or url.path or url.query or url.fragment

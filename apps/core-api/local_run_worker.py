@@ -9,6 +9,7 @@ import signal
 from uuid import uuid4
 
 import httpx
+from worker_secret import worker_secret
 from local_agent import execute_local_plan
 from durable_worker import DurableWorker, JobFailure, WorkerRPC, WorkerStore
 from local_inference import LocalChatRequest, LocalInference
@@ -21,8 +22,8 @@ class LocalRPC(WorkerRPC):
 
 def connection():
     origin=os.getenv("THINKFRAME_LOCAL_WORKER_SUPABASE_URL","").rstrip("/")
-    key=os.getenv("THINKFRAME_LOCAL_WORKER_SERVICE_ROLE_KEY","")
     try:
+        key = worker_secret("THINKFRAME_LOCAL_WORKER_SERVICE_ROLE_KEY")
         if not local_database(origin) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,8192}",key):
             raise ValueError
         _,payload,_=key.split(".")

@@ -104,3 +104,4 @@
 !local_agent.py
 
 !gemini_agent.py
+!worker_secret.py
