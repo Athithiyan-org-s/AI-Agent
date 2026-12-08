@@ -266,3 +266,5 @@ invitation email delivery is used in TLS mode; local manual links are
 preserved. Container-compatible session storage path handling. No
 distributed Python session claim or production acceptance. No tests or
 manual validation performed.
+
+- S7-01 through S7-04: native source projects with real workspace/session flows and optional local chat, see continuation ledger. No acceptance boxes changed.

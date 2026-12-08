@@ -34,6 +34,7 @@ type gateway struct {
 	deadline time.Duration
 	allowWrites bool
 	allowStreams bool
+	allowLocalAI bool
 	mu sync.Mutex
 	callers map[[32]byte]int
 }
@@ -63,7 +64,7 @@ func newGateway(origin string, limit int, deadline time.Duration) (*gateway, err
 		DialContext:        (&net.Dialer{Timeout: 2 * time.Second}).DialContext,
 		DisableCompression: true, MaxConnsPerHost: limit,
 		MaxIdleConns: limit, MaxIdleConnsPerHost: limit,
-		IdleConnTimeout: 30 * time.Second, ResponseHeaderTimeout: deadline,
+		IdleConnTimeout: 30 * time.Second, ResponseHeaderTimeout: 70 * time.Second,
 	}
 	return &gateway{
 		origin: u, inFlight: make(chan struct{}, limit), deadline: deadline,
@@ -117,7 +118,7 @@ func readRoute(path string) bool {
 func writeRoute(method, path string) bool {
 	switch method {
 	case http.MethodPost:
-		return path == "/v1/workspaces" || path == "/v1/knowledge" || path == "/v1/agents" || path == "/v1/tools/execute" ||
+		return path == "/v1/workspaces" || path == "/v1/knowledge" || path == "/v1/agents" || path == "/v1/local/chat" || path == "/v1/tools/execute" ||
 			path == "/v1/models/preferences" || path == "/v1/offline/threads" || path == "/v1/offline/runs" ||
 			(runRoute.MatchString(path) && strings.HasSuffix(path, "/cancel"))
 	case http.MethodPatch:
@@ -160,6 +161,10 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := r.URL.Path
+	if path == "/v1/local/chat" && !g.allowLocalAI {
+		writeJSON(w,http.StatusNotFound,`{"error":"NOT_FOUND"}`)
+		return
+	}
 	stream := isRead && runRoute.MatchString(path) && strings.HasSuffix(path,"/events")
 	if (isRead && !readRoute(path)) || (stream && !g.allowStreams) {
 		writeJSON(w,http.StatusNotFound,`{"error":"NOT_FOUND"}`)
@@ -207,6 +212,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	deadline := g.deadline
 	if stream { deadline=35*time.Second }
+	if path == "/v1/local/chat" { deadline=70*time.Second }
 	ctx, cancel := context.WithTimeout(r.Context(), deadline)
 	defer cancel()
 	target := *g.origin

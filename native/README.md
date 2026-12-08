@@ -1,0 +1,9 @@
+# Native clients (implementation candidate)
+
+The three clients use the existing ThinkFrame application and versioned Python API rather than duplicating business rules. No store release, signing, platform build or device verification has been done.
+
+- Desktop: from native/desktop use a separately resolved npm dependency installation and Tauri 2 CLI. Set THINKFRAME_DESKTOP_WEB_ORIGIN to the approved web origin. An explicit local preview can use http://127.0.0.1:8010 with THINKFRAME_DESKTOP_LOCAL_PREVIEW=true. The bundled TypeScript launcher exposes only workspace-origin/open commands; external web content has no remote IPC grant, cross-origin navigation or popup permission. File dialogs, notifications, updater signing, and secure local settings remain pending.
+- Apple: use XcodeGen to generate the iOS 17+ project on a Mac, and operator-only Local.xcconfig with approved HTTPS API and Supabase origins and the Supabase publishable key. Keychain stores session tokens. No provider or service-role credentials.
+- Android: use JDK 17, Android SDK 35 and Gradle 8.11.1 with the checked Gradle configuration. Supply thinkframeApiOrigin, thinkframeSupabaseOrigin and thinkframeSupabasePublicKey as local Gradle properties. Android Keystore AES-GCM protects session tokens; backup and cleartext are disabled.
+
+Both mobile clients implement email/password sign-in, secure session restore/refresh, sign-out, workspace navigation and optional local text chat. They require a reachable owner-approved HTTPS gateway and the same Supabase project; the existing gateway is loopback-only and is not a public mobile endpoint. Native local chat is opt-in on the gateway and core, not Gemini or a hosted fallback. Full native history, approvals, push, file/voice permissions, offline drafts, accessibility acceptance, dependency lockfiles, platform packaging and signing remain outstanding. Do not publish or distribute unsigned/unverified clients.

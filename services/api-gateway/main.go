@@ -31,13 +31,14 @@ func main() {
 	defer closeTransport()
 	g.allowWrites = os.Getenv("THINKFRAME_GATEWAY_WRITES_ENABLED") == "true"
 	g.allowStreams = os.Getenv("THINKFRAME_GATEWAY_STREAMS_ENABLED") == "true"
+	g.allowLocalAI = os.Getenv("THINKFRAME_GATEWAY_LOCAL_AI_ENABLED") == "true"
 	listener, err := net.Listen("tcp", address)
 	if err != nil {
 		log.Fatal("gateway listener unavailable")
 	}
 	server := &http.Server{
 		Handler: g, ReadHeaderTimeout: 3 * time.Second,
-		ReadTimeout: 5 * time.Second, WriteTimeout: 45 * time.Second,
+		ReadTimeout: 5 * time.Second, WriteTimeout: 75 * time.Second,
 		IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 * 1024,
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
