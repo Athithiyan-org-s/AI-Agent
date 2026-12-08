@@ -17,7 +17,7 @@ from worker_observability import token
 
 TARGETS = {"core": 8000, "gateway": 8080, "knowledge": 8061,
            "local": 8062, "workflows": 8063, "gemini": 8064}
-METRIC = re.compile(r"([a-z_][a-z0-9_]*)(?:\{([a-z0-9_=\".,+/{\}:\-]+)\})? ([0-9.eE+\-]+)")
+METRIC = re.compile(r"([a-z_][a-z0-9_]*)(?:\{([A-Za-z0-9_=\".,+/{\}:\-]+)\})? ([0-9.eE+\-]+)")
 STATUS = re.compile(r'(?:^|,)status="([1-5]xx)"(?:,|$)')
 OUTCOME = re.compile(r'(?:^|,)outcome="([A-Za-z_]+)"(?:,|$)')
 MAX_BYTES = 512 * 1024

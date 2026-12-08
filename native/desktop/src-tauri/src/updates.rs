@@ -23,17 +23,20 @@ pub(crate) struct UpdateState {
     installed: AtomicBool,
 }
 
-struct Busy<'a>(&'a AtomicBool);
+pub(crate) struct Busy<'a>(&'a AtomicBool);
 impl Drop for Busy<'_> {
     fn drop(&mut self) { self.0.store(false, Ordering::Release); }
 }
 
-fn admission(state: &UpdateState) -> Result<Busy<'_>, String> {
-    if state.installed.load(Ordering::Acquire) ||
-       state.busy.compare_exchange(false,true,Ordering::AcqRel,Ordering::Acquire).is_err() {
+pub(crate) fn admission(state: &UpdateState) -> Result<Busy<'_>, String> {
+    if state.busy.compare_exchange(false,true,Ordering::AcqRel,Ordering::Acquire).is_err() {
         return Err("Update operation unavailable".into());
     }
-    Ok(Busy(&state.busy))
+    let guard = Busy(&state.busy);
+    if state.installed.load(Ordering::Acquire) {
+        return Err("Restart the application after installation".into());
+    }
+    Ok(guard)
 }
 
 fn config() -> Result<(Url, &'static str), String> {

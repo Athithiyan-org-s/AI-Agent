@@ -37,6 +37,10 @@ fn workspace_origin(window: WebviewWindow) -> Result<String, String> {
 #[tauri::command]
 async fn open_workspace(window: WebviewWindow, app: AppHandle) -> Result<(), String> {
     local_launcher(&window)?;
+    #[cfg(feature = "signed-updates")]
+    let update_state = app.state::<updates::UpdateState>();
+    #[cfg(feature = "signed-updates")]
+    let _update_guard = updates::admission(&update_state)?;
     let url = configured_origin()?;
     if let Some(existing) = app.get_webview_window("workspace") {
         existing.set_focus().map_err(|_| "Workspace unavailable")?;
