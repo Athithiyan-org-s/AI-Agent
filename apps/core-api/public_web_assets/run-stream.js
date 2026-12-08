@@ -8,7 +8,7 @@
   ]);
   const allowed = new Set(['queued', 'running', ...terminal]);
   const routePattern =
-    /^\/app\/workspaces\/[0-9a-f-]{36}\/(?:runs|agent-runs|local-runs|workflows)\/[0-9a-f-]{36}\/events$/;
+    /^\/app\/workspaces\/[0-9a-f-]{36}\/(?:runs|agent-runs|local-runs|workflows|gemini-chat)\/[0-9a-f-]{36}\/events$/;
   for (const panel of document.querySelectorAll('[data-run-stream]')) {
     const status = panel.querySelector('[data-run-status]');
     const output = panel.querySelector('[data-run-output]');
@@ -22,6 +22,8 @@
     let failures = 0;
     let stopped = false;
     let timer;
+    const gemini = path.includes('/gemini-chat/');
+    const deadline = Date.now() + 5 * 60 * 1000;
     const stop = (message) => {
       stopped = true;
       clearTimeout(timer);
@@ -31,7 +33,7 @@
     const reconnect = () => {
       if (connection) connection.close();
       if (stopped) return;
-      if (++failures > 4) {
+      if ((gemini && Date.now() >= deadline) || ++failures > 4) {
         stop('Live updates interrupted. Refresh the complete result.');
         return;
       }
@@ -48,14 +50,16 @@
           if (
             !allowed.has(data.state) ||
             typeof data.output !== 'string' ||
-            data.output.length > 131072
+            data.output.length > 131072 ||
+            (gemini && !['not_available', 'accounting_pending', 'available'].includes(data.answer_state))
           ) {
             throw new Error();
           }
           failures = 0;
-          status.textContent = 'State: ' + data.state;
+          status.textContent = 'State: ' + data.state +
+            (gemini && data.answer_state === 'accounting_pending' ? ' — awaiting independent cost verification' : '');
           output.textContent = data.output;
-          if (terminal.has(data.state)) {
+          if (terminal.has(data.state) && data.answer_state !== 'accounting_pending') {
             stop('State: ' + data.state + '. Refresh for complete details.');
           }
         } catch {

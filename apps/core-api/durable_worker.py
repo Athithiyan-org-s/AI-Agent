@@ -27,6 +27,10 @@ class JobCommitted(Exception):
     """A fenced handler has atomically committed its terminal state and result."""
 
 
+class JobOutcomeUnknown(Exception):
+    """A fenced write may have committed; leave recovery to the authoritative lease."""
+
+
 class JobFailure(Exception):
     def __init__(self, code: str, *, retryable: bool = False):
         if not re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", code):
@@ -174,6 +178,8 @@ class DurableWorker:
             return "succeeded", result, None
         except JobCommitted:
             return "committed", None, None
+        except JobOutcomeUnknown:
+            return "unknown", None, None
         except TimeoutError:
             return "failed", None, "DEADLINE_EXCEEDED"
         except JobFailure as failure:
@@ -198,7 +204,9 @@ class DurableWorker:
                 return True
             outcome, result, error = handler.result()
             # SQL rechecks membership, cancellation, fence, lease and deadline atomically.
-            if outcome != "committed":
+            if outcome == "unknown":
+                outcome_label = "OUTCOME_UNKNOWN"
+            elif outcome != "committed":
                 outcome_label = await self.store.finish(job, self.id, outcome, result, error)
             else:
                 outcome_label = "COMMITTED"

@@ -33,7 +33,24 @@ def snapshot(run, *, agent=False, kind=None):
     result = run.get("result")
     if result is not None and not isinstance(result, dict):
         raise HTTPException(502, "Invalid run snapshot")
-    if kind == "local":
+    if kind == "gemini":
+        answer_state = run.get("answer_state")
+        if (run.get("kind") != "gemini_chat" or result is not None
+                or answer_state not in ("not_available", "accounting_pending", "available")):
+            raise HTTPException(502, "Invalid Gemini snapshot")
+        if answer_state == "available":
+            usage = run.get("usage")
+            if (state != "succeeded" or not isinstance(usage, dict)
+                    or usage.get("cost_status") != "zero_verified"):
+                raise HTTPException(502, "Unverified answer")
+            lines.append(bounded_text(run.get("answer"), 12000))
+        elif run.get("answer") is not None or run.get("usage") is not None:
+            raise HTTPException(502, "Unreleased answer")
+        elif answer_state == "accounting_pending":
+            if state != "succeeded":
+                raise HTTPException(502, "Invalid accounting state")
+            lines.append("Answer held pending independent zero-cost verification.")
+    elif kind == "local":
         if run.get("kind") != "local_chat" or run.get("mode") not in ("chat", "team"):
             raise HTTPException(502, "Invalid local snapshot")
         if result is not None:
@@ -64,7 +81,10 @@ def snapshot(run, *, agent=False, kind=None):
     if run.get("error_code"):
         lines.append(bounded_text(run["error_code"], 64))
     output = bounded_text("\n".join(lines), 128 * 1024)
-    return {"state": state, "output": output}
+    value = {"state": state, "output": output}
+    if kind == "gemini":
+        value["answer_state"] = answer_state
+    return value
 
 
 def panel(path):
@@ -105,7 +125,7 @@ class RunStreams:
                             previous = encoded
                         else:
                             yield ": heartbeat\n\n"
-                        if value["state"] in TERMINAL:
+                        if value["state"] in TERMINAL and value.get("answer_state") != "accounting_pending":
                             return
                         await asyncio.sleep(POLL_SECONDS)
                         value = snapshot(await load(), agent=agent, kind=kind)

@@ -1124,11 +1124,20 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
             content+='<p>The response is held privately until an independent cost receipt is recorded. Refresh this page to check release status.</p>'
         if result.get('error_code'):
             content+='<p role="alert">'+e(result['error_code'])+'</p>'
+        if result['state'] not in TERMINAL or result['answer_state']=='accounting_pending':
+            content+=panel(path)
         if result['state'] not in TERMINAL:
             content+=action(request,path+'/cancel',confirm('Cancel this Gemini run'),'Cancel')
         else:
             content+=action(request,path+'/forget',confirm('Remove this prompt and any saved answer; accounting evidence is retained'),'Forget run')
         return ui(request,'Gemini run',content+'<p>'+link(path,'Refresh status')+'</p>'+link(workspace_path(workspace,'gemini-chat'),'Back to Gemini chat'),row=row)
+
+    @app.get('/app/workspaces/{workspace_id}/gemini-chat/{run_id}/events')
+    async def gemini_chat_events(request: Request,workspace_id: UUID,run_id: UUID):
+        async def load():
+            session,_=await access(request,workspace_id)
+            return await gemini_chat_read(session,str(workspace_id),str(run_id))
+        return await streams.response(request,load,kind="gemini")
 
     @app.post('/app/workspaces/{workspace_id}/gemini-chat/{run_id}/{operation}')
     async def gemini_chat_action(request: Request,workspace_id: UUID,run_id: UUID,operation: str):

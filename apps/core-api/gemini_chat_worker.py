@@ -8,7 +8,7 @@ import signal
 from uuid import uuid4
 
 import httpx
-from durable_worker import DurableWorker, JobCommitted, JobFailure, WorkerRPC, WorkerStore
+from durable_worker import DurableWorker, JobCommitted, JobFailure, JobOutcomeUnknown, WorkerRPC, WorkerStore
 from gemini_chat_contracts import Context, caller_allowed, enabled, read_profile
 from gemini_live_worker import _configuration, dispatch
 from gemini_runtime import _live_scope
@@ -48,11 +48,20 @@ def make_handler(rpc,store,worker_id):
         if not _live_scope(request,candidate):
             raise JobFailure("LIVE_EXECUTION_DISABLED")
         committed=False
+        mark_attempted=False
+        marked=False
+        hold_attempted=False
         async def before_dispatch():
-            if not caller_allowed(job.actor_id,job.workspace_id) or not await store.mark_effect(job,worker_id):
+            nonlocal mark_attempted, marked
+            if not caller_allowed(job.actor_id,job.workspace_id):
+                raise RuntimeErrorCode("LIVE_EXECUTION_DISABLED")
+            mark_attempted=True
+            marked=await store.mark_effect(job,worker_id)
+            if not marked:
                 raise RuntimeErrorCode("LIVE_EXECUTION_DISABLED")
         async def hold(answer,reason,usage):
-            nonlocal committed
+            nonlocal committed, hold_attempted
+            hold_attempted=True
             status=json.loads(await rpc("hold_gemini_chat_answer",{**binding,
                 "p_answer":answer,"p_finish":reason,"p_input":usage.input_tokens,
                 "p_output":usage.output_tokens,"p_total":usage.total_tokens}))
@@ -70,6 +79,8 @@ def make_handler(rpc,store,worker_id):
             if committed:
                 raise JobCommitted()
             code=result.code
+        if (mark_attempted and not marked) or (hold_attempted and not committed):
+            raise JobOutcomeUnknown()
         raise JobFailure(code if isinstance(code,str) and re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}",code)
                          else "GEMINI_EXECUTION_UNAVAILABLE")
     return handle
