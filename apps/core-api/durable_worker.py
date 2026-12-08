@@ -11,6 +11,7 @@ from typing import Literal
 from uuid import UUID, uuid4
 
 import httpx
+from worker_observability import WorkerMetrics, metrics_listener
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 JobKind = Literal["chat_response", "comparison", "agent_run", "knowledge_ingest", "team_run", "workflow_run", "local_chat", "gemini_chat"]
@@ -159,6 +160,7 @@ class DurableWorker:
         self.handlers = dict(handlers)
         self.lease_seconds = lease_seconds
         self.id = worker_id or uuid4()
+        self.metrics = WorkerMetrics(self.handlers)
 
     async def _watch(self, job: DurableJob):
         while True:
@@ -188,9 +190,15 @@ class DurableWorker:
             return "failed", None, "HANDLER_FAILED"
 
     async def run_once(self) -> bool:
-        job = await self.store.claim(self.id, self.lease_seconds, tuple(self.handlers))
+        try:
+            job = await self.store.claim(self.id, self.lease_seconds, tuple(self.handlers))
+        except WorkerUnavailable:
+            self.metrics.poll("unavailable")
+            raise
+        self.metrics.poll("idle" if job is None else "claimed")
         if job is None:
             return False
+        self.metrics.active = 1
         started = monotonic()
         outcome_label = 'interrupted'
         handler = asyncio.create_task(self._handle(job))
@@ -211,11 +219,16 @@ class DurableWorker:
             else:
                 outcome_label = "COMMITTED"
             return True
+        except WorkerUnavailable:
+            outcome_label = "OUTCOME_UNKNOWN"
+            raise
         except asyncio.CancelledError:
             # Graceful shutdown leaves the authoritative lease for bounded recovery.
             # No automatic retry of a finish whose outcome may already have committed.
             raise
         finally:
+            self.metrics.finish(job.kind, outcome_label, monotonic()-started)
+            self.metrics.active = 0
             logging.getLogger("thinkframe.worker").info(json.dumps({"event": "job_attempt", "kind": job.kind,
                 "outcome": outcome_label, "elapsed_ms": round((monotonic()-started)*1000)}))
             for task in (handler, watcher):
@@ -229,10 +242,11 @@ class DurableWorker:
         if not 0.1 <= poll_seconds <= 5:
             raise ValueError("Invalid polling bound")
         from redis_coordination import wait_for_job
-        while not stop.is_set():
-            try:
-                worked = await self.run_once()
-            except WorkerUnavailable:
-                worked = False
-            if not worked:
-                await wait_for_job(stop, poll_seconds)
+        async with metrics_listener(self.metrics):
+            while not stop.is_set():
+                try:
+                    worked = await self.run_once()
+                except WorkerUnavailable:
+                    worked = False
+                if not worked:
+                    await wait_for_job(stop, poll_seconds)

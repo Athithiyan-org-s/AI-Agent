@@ -54,3 +54,26 @@ be revoked, and an in-flight GPU kernel may finish before cancellation takes
 effect. The HTTP/gRPC gateway uses its existing local-AI, write and streaming
 gates. This is not a hosted provider stream, an accounting receipt, or
 verified runtime acceptance.
+
+### Local operations dashboard and worker metrics
+
+The optional `compose.metrics.yaml` operations profile exposes a loopback-only
+read-only dashboard at `http://127.0.0.1:8060/`. Provision two distinct
+operator-generated 32–256 character URL-safe random token files readable by
+UID 65532, outside version control. Use the scrape token for the core and
+gateway exporters and the separate operations token as the browser Basic
+authentication password (username `operator`). Do not expose this endpoint
+over a network, reverse proxy, or public tunnel. Configure
+`THINKFRAME_OPS_WORKERS` as a comma-separated subset of
+`knowledge,local,workflows,gemini`. Include the matching
+`compose.metrics.knowledge.yaml`, `compose.metrics.local.yaml`,
+`compose.metrics.workflows.yaml`, or `compose.metrics.gemini.yaml` only
+alongside its existing worker service/profile overlay. Worker exporters listen
+on fixed loopback ports 8061–8064 respectively, and require the scrape token.
+No new worker or provider is enabled by the dashboard. Metrics contain fixed
+kinds and outcome labels, never request data or tenant identifiers. Worker
+attempts include lease and reconciliation outcomes, not exactly-once completion
+counts. Scrapes are bounded and failures surface as unavailable. Alerts compare
+successive in-memory samples; restart clears baselines. These are local
+operator signals, not production telemetry, a durable alert queue, or proof
+of runtime acceptance. No external alert delivery is configured.
