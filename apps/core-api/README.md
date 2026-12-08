@@ -301,3 +301,22 @@ The scheduler-facing TypeScript URLs and result contracts are retained.
 Cooldown and uncertain publication outcomes do not trigger a second
 publisher. No live catalog refresh or provider request was made during
 implementation, and no tests or validation checks were run.
+
+## Python chat and comparison command routing
+
+The retained browser command API can delegate to the private
+`POST /internal/offline/command` with
+`PYTHON_OFFLINE_COMMANDS_ENABLED=true` on both web and core. The
+Python discriminated command models own thread listing/creation,
+run listing/submission/read and cancellation. They reuse the existing
+caller-authenticated resource handlers and RPCs. Python enforces
+workspace and resource identity, thread-history scope, bounded results
+and durable stream budgets. The original resource routes remain
+available. The retained client keeps its response envelope, session
+integration, same-origin protection and defensive client schemas.
+Flag-off rollback is chosen before a request, never after an uncertain
+mutation. This remains disposable-only synthetic execution; no live
+Gemini or other provider invocation is enabled.
+
+Implementation only under ADR-010; no manual tests, validation builds,
+CI inspection or live database/provider operations were performed.

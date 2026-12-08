@@ -219,3 +219,12 @@ process. It reuses existing Python discovery and snapshot contracts,
 preserves the scheduler-facing client adapter, and rejects BYOK-mode
 publication. No legacy provider was enabled. Implementation-only;
 no verified checklist counts change.
+
+## ADR-010 chat and comparison continuation
+
+S2-01/S2-02/S2-07: Python owns the retained-client offline command
+dispatcher and scope checks. Existing resource routes and caller RLS
+remain authoritative. Enforce event stream budgets at the Python source
+and retain browser schemas, UI and flag-off transport. The new switch
+defaults off and preserves all disposable execution guards. No manual
+validation or tests run; no verified checklist counts change.
