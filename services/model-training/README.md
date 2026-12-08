@@ -33,3 +33,26 @@ Use the explicit training command with local paths, license/consent manifests,
 and approved digests. Output root must exist with permissions for UID 65532;
 use a new output subdirectory for each run. No training, model conversion,
 download, GPU activation or deployment was performed by this change.
+
+## Transformers inference
+
+The same Python local completion adapter can use an explicitly selected
+Transformers/PyTorch causal model instead of llama.cpp. Choose
+`compose.yaml` + `compose.torch-ai.yaml` (not the GGUF overlay). The
+`local-ai` profile exposes the same authenticated loopback-only listener
+at port 8040; the local durable-worker profile remains compatible. Set
+`THINKFRAME_TORCH_MODEL_DIR`, `THINKFRAME_TORCH_MODEL_MANIFEST_PATH`, and
+`THINKFRAME_TORCH_MODEL_MANIFEST_SHA256` to the independently approved,
+read-only model directory and exact manifest. Use the existing model-token
+file configuration. The manifest must include a usable local chat template,
+safe weights, revision, license review, and exact artifact hashes. No model
+download, remote code, tool calls, or hosted fallback is supported.
+
+For CUDA, also select `compose.torch-cuda.yaml` and explicitly choose one
+GPU and its memory admission budget. Allocation limits are not a dedicated
+VRAM partition. CPU and CUDA do not silently fall back to each other.
+The listener processes one generation at a time, with a 4096-token maximum
+context, 512-token output cap, and cooperative generation deadline. A
+cancelled client can discard its response; an already-running model kernel
+cannot be interrupted by an HTTP disconnect. Actual model compatibility,
+GPU hardware, licenses, and resource limits still require operator acceptance.

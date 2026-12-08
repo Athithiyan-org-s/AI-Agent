@@ -1,0 +1,212 @@
+"""Explicit local Transformers inference; never downloads models or executes tools."""
+import hmac
+import json
+import logging
+import os
+import re
+import socket
+import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+from provenance import approved_model, object_pairs
+
+# Set before importing torch/transformers. No network model resolution.
+os.environ["HF_HUB_OFFLINE"] = "1"
+os.environ["TRANSFORMERS_OFFLINE"] = "1"
+os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
+os.environ["TOKENIZERS_PARALLELISM"] = "false"
+
+MODEL = "thinkframe-local"
+MAX_CONTEXT = 4096
+MAX_BODY = 32768
+
+
+def configuration():
+    manifest = approved_model(Path("/models/approved"), Path("/models/manifest.json"),
+                              os.environ["THINKFRAME_TORCH_MODEL_MANIFEST_SHA256"])
+    token_path = Path("/run/secrets/local-model-token")
+    with token_path.open("rb") as stream:
+        raw = stream.read(258)
+    key = raw.decode("ascii").strip()
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{32,256}", key):
+        raise ValueError("Invalid local authorization configuration")
+    device = os.getenv("THINKFRAME_TORCH_DEVICE", "cpu")
+    if device not in {"cpu", "cuda"}:
+        raise ValueError("Explicit cpu or cuda device required")
+    return manifest, key, device
+
+
+def parse_request(raw):
+    data = json.loads(raw, object_pairs_hook=object_pairs)
+    if not isinstance(data, dict) or set(data) != {"model","messages","max_tokens","stream","n","cache_prompt"}:
+        raise ValueError("Invalid completion request")
+    if data["model"] != MODEL or data["stream"] is not False or type(data["n"]) is not int or data["n"] != 1 or data["cache_prompt"] is not False:
+        raise ValueError("Unsupported completion options")
+    maximum = data["max_tokens"]
+    if type(maximum) is not int or not 1 <= maximum <= 512:
+        raise ValueError("Invalid token limit")
+    messages = data["messages"]
+    if not isinstance(messages,list) or not 1 <= len(messages) <= 16:
+        raise ValueError("Invalid conversation")
+    for message in messages:
+        if (not isinstance(message,dict) or set(message)!={"role","content"}
+                or message["role"] not in {"system","user","assistant"}
+                or not isinstance(message["content"],str) or not message["content"].strip()):
+            raise ValueError("Invalid message")
+    if sum(len(m["content"].encode("utf-8")) for m in messages)>8192 or not any(m["role"]=="user" for m in messages):
+        raise ValueError("Context limit")
+    return messages,maximum
+
+
+class Engine:
+    def __init__(self, device):
+        import torch
+        from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer
+
+        self.torch = torch
+        torch.set_num_threads(4)
+        torch.set_num_interop_threads(1)
+        self.device = device
+        if device == "cuda":
+            if not torch.cuda.is_available() or torch.cuda.device_count()!=1:
+                raise RuntimeError("Exactly one approved CUDA device is required")
+            memory = int(os.environ["THINKFRAME_TORCH_GPU_MEMORY_MIB"])
+            total = torch.cuda.get_device_properties(0).total_memory
+            free,_ = torch.cuda.mem_get_info(0)
+            if not 512 <= memory <= 131072 or memory*1024**2>free or memory*1024**2>total:
+                raise RuntimeError("GPU memory admission unavailable")
+            torch.cuda.set_per_process_memory_fraction(memory*1024**2/total,0)
+        root="/models/approved"
+        config=AutoConfig.from_pretrained(root,local_files_only=True,trust_remote_code=False)
+        if getattr(config,"is_encoder_decoder",False) or getattr(config,"auto_map",None):
+            raise ValueError("Unsupported local causal model")
+        positions=getattr(config,"max_position_embeddings",None)
+        if type(positions) is not int or positions<128:
+            raise ValueError("Model context metadata unavailable")
+        self.context=min(positions,MAX_CONTEXT)
+        self.tokenizer=AutoTokenizer.from_pretrained(root,local_files_only=True,trust_remote_code=False)
+        if not self.tokenizer.chat_template or self.tokenizer.eos_token_id is None:
+            raise ValueError("Approved chat template and EOS required")
+        self.model=AutoModelForCausalLM.from_pretrained(
+            root,config=config,local_files_only=True,trust_remote_code=False,use_safetensors=True,
+            dtype=torch.float32 if device=="cpu" else torch.float16)
+        if sum(p.numel() for p in self.model.parameters())>2_000_000_000:
+            raise ValueError("Local parameter limit exceeded")
+        self.model.to(device)
+        self.model.eval()
+
+    def complete(self,messages,maximum):
+        torch=self.torch
+        # The operator-approved chat template is hashed in the model manifest.
+        inputs=self.tokenizer.apply_chat_template(messages,add_generation_prompt=True,
+            tokenize=True,return_dict=True,return_tensors="pt")
+        prompt_tokens=inputs["input_ids"].shape[-1]
+        if not 1<=prompt_tokens or prompt_tokens+maximum>self.context:
+            raise ValueError("Context limit")
+        inputs={key:value.to(self.device) for key,value in inputs.items()}
+        start=time.monotonic()
+        with torch.inference_mode():
+            result=self.model.generate(**inputs,max_new_tokens=maximum,do_sample=False,
+                num_beams=1,use_cache=True,max_time=45,
+                pad_token_id=self.tokenizer.pad_token_id if self.tokenizer.pad_token_id is not None else self.tokenizer.eos_token_id,
+                return_dict_in_generate=False)
+        generated=result[0,prompt_tokens:]
+        count=int(generated.shape[-1])
+        if not 1<=count<=maximum or time.monotonic()-start>50:
+            raise ValueError("Generation bound")
+        answer=self.tokenizer.decode(generated,skip_special_tokens=True)
+        if not answer.strip() or len(answer.encode("utf-8"))>32768:
+            raise ValueError("Invalid model output")
+        eos=self.model.generation_config.eos_token_id
+        if isinstance(eos,int):
+            eos=[eos]
+        finish="stop" if int(generated[-1]) in (eos or []) else "length"
+        return {"model":MODEL,"choices":[{"message":{"role":"assistant","content":answer},
+                "finish_reason":finish}],"usage":{"prompt_tokens":prompt_tokens,
+                "completion_tokens":count,"total_tokens":prompt_tokens+count}}
+
+
+class Server(HTTPServer):
+    # Single request at a time; no unbounded inference thread/queue.
+    request_queue_size=4
+    def get_request(self):
+        conn,addr=super().get_request()
+        conn.settimeout(6)
+        return conn,addr
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version="ThinkFrameLocal"
+    sys_version=""
+    protocol_version="HTTP/1.0"
+
+    def log_message(self,*args):
+        # Do not log prompts, credentials, paths or exceptions.
+        pass
+
+    def reply(self,status,payload):
+        data=json.dumps(payload,ensure_ascii=True,allow_nan=False).encode("ascii")
+        self.send_response(status)
+        self.send_header("Content-Type","application/json")
+        self.send_header("Content-Length",str(len(data)))
+        self.send_header("Cache-Control","no-store")
+        self.send_header("Connection","close")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def authorized(self):
+        headers=self.headers.get_all("Authorization",[])
+        if len(headers)!=1 or len(headers[0])>264:
+            return False
+        return hmac.compare_digest(headers[0].encode("utf-8"),("Bearer "+self.server.key).encode("ascii"))
+
+    def do_GET(self):
+        if not self.authorized():
+            self.reply(401,{"error":"unauthorized"});return
+        if self.path=="/health":
+            self.reply(200,{"status":"ok","model":MODEL})
+        else:
+            self.reply(404,{"error":"not_found"})
+
+    def do_POST(self):
+        if not self.authorized():
+            self.reply(401,{"error":"unauthorized"});return
+        if self.path!="/v1/chat/completions":
+            self.reply(404,{"error":"not_found"});return
+        lengths=self.headers.get_all("Content-Length",[])
+        if (self.headers.get("Transfer-Encoding") is not None or len(lengths)!=1
+                or not re.fullmatch(r"[0-9]{1,5}",lengths[0]) or not 1<=int(lengths[0])<=MAX_BODY
+                or self.headers.get("Content-Type","").split(";",1)[0].strip().lower()!="application/json"):
+            self.reply(400,{"error":"invalid_request"});return
+        try:
+            raw=self.rfile.read(int(lengths[0]))
+            if len(raw)!=int(lengths[0]):
+                raise ValueError
+            messages,maximum=parse_request(raw)
+        except (ValueError,TypeError,RecursionError,UnicodeError,socket.timeout):
+            self.reply(400,{"error":"invalid_request"});return
+        try:
+            result=self.server.engine.complete(messages,maximum)
+        except Exception:
+            self.reply(503,{"error":"local_model_unavailable"});return
+        self.reply(200,result)
+
+
+def main():
+    try:
+        _,key,device=configuration()
+        engine=Engine(device)
+        server=Server(("127.0.0.1",8040),Handler)
+        server.key=key
+        server.engine=engine
+    except Exception:
+        raise SystemExit("Approved local Transformers model unavailable") from None
+    logging.basicConfig(level=logging.INFO)
+    logging.info("Local Transformers inference ready")
+    with server:
+        server.serve_forever(poll_interval=0.5)
+
+
+if __name__=="__main__":
+    main()
