@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { BrandLink } from '@/components/brand/brand-link';
 import { brand } from '@/lib/brand';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { safeNextPath } from '@/server/auth-redirect';
 import { createSupabaseBrowserClient } from '@/server/supabase/browser';
 
@@ -31,6 +31,9 @@ export default function Signup() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -97,7 +100,11 @@ export default function Signup() {
         <BrandLink />
         <h1>Create your account</h1>
         <p className="muted">Start your personal {brand.name} workspace.</p>
-        <form className="auth-form" onSubmit={submit}>
+        <form
+          className="auth-form"
+          onSubmit={submit}
+          data-auth-hydrated={hydrated ? 'true' : 'false'}
+        >
           <label>
             Full name
             <input
@@ -152,7 +159,7 @@ export default function Signup() {
               {message}
             </p>
           )}
-          <button className="primary full" disabled={busy}>
+          <button className="primary full" disabled={!hydrated || busy}>
             {busy ? 'Creating…' : 'Create account'}
           </button>
           {message && (
