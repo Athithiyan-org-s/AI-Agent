@@ -573,3 +573,26 @@ saved local runs without changing synthetic behavior.
 
 No new schema, privilege, provider or dependency is introduced.
 No tests, manual verification, live calls or deployment performed.
+
+## Retained client local Chat and Agent Studio
+
+The retained Chat, Agents, Agent Teams and explicit Local AI screens now
+use the Python local model and durable run APIs when their existing
+local profile is enabled. The native launcher forwards only feature
+availability flags to Next.js; the private listener token and worker
+service credential stay isolated. The thin same-origin API adapter
+uses the caller's session token and never executes model or planning
+logic in TypeScript. The standalone Python web remains available.
+
+Use the existing `--local-model` option; add `--local-durable` for
+saved history, single-turn continuation, cancellation and removal.
+An optional `--semantic` profile allows direct caller-authorized
+context chat and agent teams. Direct context responses are not saved.
+Local and Gemini selection are explicit and independent, never a
+fallback after a failed request. Synthetic agent definitions and
+comparison remain unchanged in their disposable environment.
+
+Python binds the durable terminal result to its mode, step order,
+output limit and usage totals before returning it. This is an additive
+client integration, without database schema changes or provider
+requests. No tests, verification builds, manual CI or deployment.

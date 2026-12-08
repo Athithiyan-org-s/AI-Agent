@@ -346,3 +346,10 @@ team execution reuses explicit semantic retrieval and reauthorizes
 all sources at every step, without persisting private retrieved
 content. Existing local results, queue fences and synthetic mode
 remain available. No hosted agent inference or acceptance claimed.
+
+S2-01/S2-02/S2-07/S5-03/S5-05/S5-07/S6-04: retained Chat/Agents/
+Agent Teams route to existing Python local execution when explicitly
+enabled. Caller-scoped same-origin transport, saved run controls,
+bounded durable updates and optional nonpersisted knowledge-context
+team execution. Python validates terminal local result binding. No
+new credential exposure, hosted execution or verification.

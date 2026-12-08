@@ -243,6 +243,9 @@ def profiles(args, source=None):
                       NEXT_PUBLIC_SUPABASE_URL=origin, NEXT_PUBLIC_SUPABASE_ANON_KEY=key,
                       PYTHON_CORE_URL=core_origin, PYTHON_SEMANTIC_KNOWLEDGE_ENABLED=common["PYTHON_SEMANTIC_KNOWLEDGE_ENABLED"],
                       PYTHON_INVITATIONS_ENABLED=common["PYTHON_INVITATIONS_ENABLED"])
+        for name, value in feature_flags.items():
+            # Availability only, never model listener tokens or worker credentials.
+            client[name] = "true" if value else "false"
         if args.maintenance:
             client["PYTHON_MAINTENANCE_URL"] = f"http://127.0.0.1:{args.maintenance_port}"
             for name in ("PYTHON_AVATAR_CLEANUP_ENABLED", "PYTHON_AI_RECOVERY_ENABLED",

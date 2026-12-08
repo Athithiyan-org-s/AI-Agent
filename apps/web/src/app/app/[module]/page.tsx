@@ -5,6 +5,8 @@ import { offlineUiEnabled } from '@/server/ai/python-offline';
 import { knowledgeMode } from '@/server/ai/python-knowledge';
 import { geminiChatAvailable } from '@/server/ai/python-gemini-chat';
 import GeminiWorkspace from '@/components/app-shell/gemini-workspace';
+import { localMode } from '@/server/ai/python-local';
+import LocalWorkspace from '@/components/app-shell/local-workspace';
 import { pythonModuleMembership } from '@/server/workspaces/python-active-workspace';
 import KnowledgeWorkspace from '@/components/app-shell/knowledge-workspace';
 import AgentWorkspace from '@/components/app-shell/agent-workspace';
@@ -19,8 +21,10 @@ export default async function ModulePlaceholder({
   const { module } = await params;
   const mode = module === 'knowledge' ? knowledgeMode() : null;
   const gemini = (module === 'chat' || module === 'compare') && geminiChatAvailable();
+  const local = ['chat', 'agents', 'agent-teams', 'local-ai'].includes(module)
+    ? localMode() : null;
   if (
-    mode || gemini ||
+    mode || gemini || local ||
     ((module === 'chat' || module === 'compare' || module === 'agents') &&
       offlineUiEnabled())
   ) {
@@ -51,7 +55,14 @@ export default async function ModulePlaceholder({
     )
       return <p role="alert">An active writable workspace is required.</p>;
     if (gemini)
-      return <GeminiWorkspace key={member.workspace_id + module} workspaceId={member.workspace_id} compare={module === 'compare'} />;
+      return <>
+        <GeminiWorkspace key={member.workspace_id + module} workspaceId={member.workspace_id} compare={module === 'compare'} />
+        {local && <Link href="/app/local-ai">Open local AI separately</Link>}
+      </>;
+    if (local && !offlineUiEnabled())
+      return <LocalWorkspace key={member.workspace_id + module} workspaceId={member.workspace_id}
+        mode={module === 'agents' || module === 'agent-teams' ? 'team' : 'chat'}
+        durable={local.durable} semantic={local.semantic} />;
     if (module === 'agents')
       return (
         <AgentWorkspace
