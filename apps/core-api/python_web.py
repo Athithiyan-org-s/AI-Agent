@@ -22,7 +22,7 @@ from web_auth import (CSRF_COOKIE, FLOW_COOKIE, FLOW_SECONDS, SESSION_COOKIE,
                       random_id, set_cookie, valid_id, web_origin)
 
 LINKS = (("/app", "Dashboard"), ("/app/chat", "Chat"), ("/app/models", "Models"),
-         ("/app/compare", "Compare"), ("/app/agents", "Agents"), ("/app/knowledge", "Knowledge"), ("/app/workflows", "Workflows"), ("/app/approvals", "Approvals"), ("/app/local-ai", "Local AI"),
+         ("/app/compare", "Compare"), ("/app/agents", "Agents"), ("/app/knowledge", "Knowledge"), ("/app/workflows", "Workflows"), ("/app/approvals", "Approvals"), ("/app/local-ai", "Local AI"), ("/app/gemini-chat", "Gemini chat"),
          ("/app/workspaces", "Workspaces"), ("/app/activity", "Activity"), ("/app/usage", "Usage"),
          ("/app/profile", "Profile"), ("/app/ai-settings", "AI settings"),
          ("/app/account-settings", "Account settings"), ("/app/help", "Help"))

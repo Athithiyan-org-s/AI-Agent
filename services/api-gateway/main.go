@@ -32,6 +32,7 @@ func main() {
 	g.allowWrites = os.Getenv("THINKFRAME_GATEWAY_WRITES_ENABLED") == "true"
 	g.allowStreams = os.Getenv("THINKFRAME_GATEWAY_STREAMS_ENABLED") == "true"
 	g.allowLocalAI = os.Getenv("THINKFRAME_GATEWAY_LOCAL_AI_ENABLED") == "true"
+	g.allowGeminiChat = os.Getenv("THINKFRAME_GATEWAY_GEMINI_CHAT_ENABLED") == "true"
 	listener, err := net.Listen("tcp", address)
 	if err != nil {
 		log.Fatal("gateway listener unavailable")

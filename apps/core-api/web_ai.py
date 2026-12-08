@@ -22,7 +22,7 @@ TERMINAL = {"succeeded", "failed", "cancelled", "reconciliation_required"}
 STATES = TERMINAL | {"queued", "running"}
 PROVIDERS = ("gemini", "openrouter", "groq", "deepseek")
 MODALITIES = ("text", "image", "audio", "video", "file", "embeddings", "rerank", "speech", "transcription", "decisions")
-FEATURES = {"chat": "Chat", "compare": "Compare", "agents": "Agent Studio", "workflows": "Workflows", "approvals": "Approvals", "local-ai": "Local AI", "knowledge": "Knowledge and memory", "ai-settings": "Gemini connection", "activity": "Workspace activity", "usage": "Workspace usage", "team": "Workspace team", "settings": "Workspace settings"}
+FEATURES = {"chat": "Chat", "compare": "Compare", "agents": "Agent Studio", "workflows": "Workflows", "approvals": "Approvals", "local-ai": "Local AI", "gemini-chat": "Gemini chat", "knowledge": "Knowledge and memory", "ai-settings": "Gemini connection", "activity": "Workspace activity", "usage": "Workspace usage", "team": "Workspace team", "settings": "Workspace settings"}
 
 
 def e(value: object) -> str:
@@ -171,6 +171,8 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
         if title in ('Chat', 'Agent Studio') and enabled('THINKFRAME_LOCAL_INFERENCE_ENABLED'):
             content += '<p>Explicit local inference is available. It is not a hosted-model fallback.</p>'
             content += link('/app/local-ai', 'Open Local AI')
+        if title == 'Chat' and enabled('THINKFRAME_GEMINI_CHAT_ENABLED') and enabled('PYTHON_GEMINI_BYOK_ENABLED'):
+            content += '<p>'+link('/app/gemini-chat','Open explicitly authorized Gemini chat')+'</p>'
         return ui(request, title, content, row=row)
 
     def require_offline():
@@ -1042,6 +1044,111 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
         if result.get('action')!='share_document':
             bad_core()
         return redirect(workspace_path(workspace,'approvals'))
+
+    def gemini_chat_enabled():
+        return enabled('THINKFRAME_GEMINI_CHAT_ENABLED') and enabled('PYTHON_GEMINI_BYOK_ENABLED') and not enabled('PYTHON_OFFLINE_EXECUTION_ENABLED')
+
+    def check_gemini_run(value, workspace, session, identifier=None):
+        result=bound(value,workspace,identifier)
+        if (result.get('kind')!='gemini_chat' or result.get('actor_id')!=str(session.user_id)
+                or result.get('state') not in STATES
+                or result.get('answer_state') not in {'not_available','accounting_pending','available'}
+                or not isinstance(result.get('model_id'),str)
+                or not re.fullmatch(r'models/[a-zA-Z0-9._-]{1,193}',result['model_id'])):
+            bad_core()
+        if result['answer_state']=='available':
+            usage=record(result.get('usage'))
+            if (result['state']!='succeeded' or not isinstance(result.get('answer'),str)
+                    or len(result['answer'].encode())>12000 or usage.get('cost_status')!='zero_verified'
+                    or any(type(usage.get(k)) is not int or usage[k]<0 for k in ('input_tokens','output_tokens','total_tokens'))
+                    or usage['total_tokens']<usage['input_tokens']+usage['output_tokens']):
+                bad_core()
+        elif result.get('answer') is not None or result.get('usage') is not None:
+            bad_core()
+        return result
+
+    async def gemini_chat_read(session,workspace,identifier):
+        return check_gemini_run(await invoke(session,'POST','/v1/gemini/chats',
+            {'operation':'read','workspace_id':workspace,'id':identifier}),workspace,session,identifier)
+
+    @app.get('/app/workspaces/{workspace_id}/gemini-chat')
+    async def gemini_chat_page(request: Request,workspace_id: UUID):
+        session,row=await access(request,workspace_id)
+        workspace=str(workspace_id)
+        path=workspace_path(workspace,'gemini-chat')
+        if not gemini_chat_enabled():
+            return ui(request,'Gemini chat','<p role="status">Hosted Gemini chat is disabled. No prompts are dispatched.</p>'
+                +link(workspace_path(workspace,'ai-settings'),'Connection settings'),row=row)
+        records=rows(await invoke(session,'POST','/v1/gemini/chats',
+            {'operation':'list','workspace_id':workspace},array=True),10)
+        content='<p>Uses only your explicitly authorized Gemini connection and configured model. Replies are withheld until independent zero-cost evidence is recorded. No paid fallback or automatic retry.</p>'
+        if row['role']!='viewer':
+            content+=action(request,path,hidden('id',str(uuid4()))+area('Prompt','prompt',4000)
+                +input_box('Maximum output tokens','max_output',256,kind='number',min_value=1,max_value=512)
+                +confirm('Send this prompt to Google Gemini using my authorized connection'),'Submit Gemini prompt')
+        items=[]
+        for value in records:
+            item=check_gemini_run(value,workspace,session)
+            items.append(link(path+'/'+item['id'],item['state'].replace('_',' '))+' · '+e(item['answer_state'].replace('_',' ')))
+        content+='<h2>Recent Gemini runs</h2>'+listing(items)+link(workspace_path(workspace,'ai-settings'),'Connection settings')
+        return ui(request,'Gemini chat',content,row=row)
+
+    @app.post('/app/workspaces/{workspace_id}/gemini-chat')
+    async def gemini_chat_submit(request: Request,workspace_id: UUID):
+        if not gemini_chat_enabled():
+            raise HTTPException(404,'Gemini chat disabled')
+        values=await read_form(request,max_bytes=16384)
+        exact(values,'id','prompt','max_output','confirm')
+        if values['confirm']!='yes':
+            invalid()
+        session,row=await access(request,workspace_id)
+        if row['role']=='viewer':
+            raise HTTPException(403,'Forbidden')
+        workspace,identifier=str(workspace_id),uid(values['id'])
+        payload={'operation':'submit','workspace_id':workspace,'id':identifier,
+            'prompt':text(values['prompt'],4000),'max_output':integer(values['max_output'],1,512),'consent':True}
+        check_gemini_run(await invoke(session,'POST','/v1/gemini/chats',payload),workspace,session,identifier)
+        return redirect(workspace_path(workspace,'gemini-chat/'+identifier))
+
+    @app.get('/app/workspaces/{workspace_id}/gemini-chat/{run_id}')
+    async def gemini_chat_detail(request: Request,workspace_id: UUID,run_id: UUID):
+        session,row=await access(request,workspace_id)
+        workspace,identifier=str(workspace_id),str(run_id)
+        result=await gemini_chat_read(session,workspace,identifier)
+        path=workspace_path(workspace,'gemini-chat/'+identifier)
+        content='<p role="status">Execution: '+e(result['state'].replace('_',' '))+' · Answer: '+e(result['answer_state'].replace('_',' '))+'</p>'
+        content+='<p>Model: '+e(result['model_id'])+'</p><h2>Prompt</h2><pre>'+e(result['prompt'])+'</pre>'
+        if result['answer_state']=='available':
+            content+='<h2>Verified response</h2><pre>'+e(result['answer'])+'</pre><p>Output tokens: '+e(result['usage']['output_tokens'])+' · Independently verified zero cost</p>'
+        elif result['answer_state']=='accounting_pending':
+            content+='<p>The response is held privately until an independent cost receipt is recorded. Refresh this page to check release status.</p>'
+        if result.get('error_code'):
+            content+='<p role="alert">'+e(result['error_code'])+'</p>'
+        if result['state'] not in TERMINAL:
+            content+=action(request,path+'/cancel',confirm('Cancel this Gemini run'),'Cancel')
+        else:
+            content+=action(request,path+'/forget',confirm('Remove this prompt and any saved answer; accounting evidence is retained'),'Forget run')
+        return ui(request,'Gemini run',content+'<p>'+link(path,'Refresh status')+'</p>'+link(workspace_path(workspace,'gemini-chat'),'Back to Gemini chat'),row=row)
+
+    @app.post('/app/workspaces/{workspace_id}/gemini-chat/{run_id}/{operation}')
+    async def gemini_chat_action(request: Request,workspace_id: UUID,run_id: UUID,operation: str):
+        operation=choice(operation,('cancel','forget'))
+        values=await read_form(request)
+        exact(values,'confirm')
+        if values['confirm']!='yes':
+            invalid()
+        session,_=await access(request,workspace_id)
+        workspace,identifier=str(workspace_id),str(run_id)
+        await gemini_chat_read(session,workspace,identifier)
+        result=record(await invoke(session,'POST','/v1/gemini/chats',
+            {'operation':operation,'workspace_id':workspace,'id':identifier}))
+        if operation=='forget':
+            if result.get('removed') is not True:
+                raise HTTPException(409,'Run was not removed')
+            return redirect(workspace_path(workspace,'gemini-chat'))
+        if result.get('status') not in {'CANCEL_REQUESTED','CANCELLED','SUCCEEDED','FAILED','RECONCILIATION_REQUIRED'}:
+            bad_core()
+        return redirect(workspace_path(workspace,'gemini-chat/'+identifier))
 
     # The familiar top-level URLs resolve to an explicit workspace. Mutations
     # are always scoped by their path, never silently retargeted by another tab.

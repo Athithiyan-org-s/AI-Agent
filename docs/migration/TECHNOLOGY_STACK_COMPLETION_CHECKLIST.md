@@ -319,3 +319,5 @@ Disable direct legacy profile, avatar, workspace/member, invitation,
 dashboard, catalog, readiness and administrative fallback paths in this
 mode. Retain flag-off compatibility for explicit rollback; no unverified
 functionality is removed. No test or verification count changes.
+
+- Implementation: durable Gemini submission, fenced worker, withheld answer, independently attested zero-cost receipt, caller-scoped Python web and gateway, default-off Compose profile. Acceptance remains pending independently authorized provider evidence, provisioned roles and runtime verification.
