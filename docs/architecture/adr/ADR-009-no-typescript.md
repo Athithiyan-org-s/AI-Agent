@@ -1,0 +1,79 @@
+# ADR-009: Eliminate repository-owned TypeScript
+
+Status: Owner-requested target; implementation in progress. Date: 2026-12-08.
+
+## Context and decision
+
+The owner has expanded the Python-first migration to explicitly remove all
+TypeScript, including TSX and declaration files. This supersedes the
+TypeScript and Next.js requirements of ADR-008 and ADR-001, not the other
+approved polyglot layers. Use Python 3.13 and FastAPI for the public web
+server, server-rendered HTML and CSS, with minimal browser-native JavaScript
+where streaming and interactive controls require it. Browser-native code is
+not a TypeScript backend. Retain Python domain services and all approved
+non-TypeScript languages. Future Tauri clients must not require TypeScript;
+evaluate a plain JavaScript or Rust-backed bridge before implementation.
+
+Use a staged replacement, not a file rename, generated-code exclusion, or
+big-bang deletion. Preserve the existing UI, auth/session security, RLS,
+API shapes, durable workers, Gemini-only BYOK policy and original SQL
+migrations. No hosted changes, live AI usage, deployment or merge authorized.
+
+## Alternatives considered
+
+- Retain TypeScript in the frontend: rejected by the new owner requirement.
+- Rename TypeScript to JavaScript: rejected as a substitute for porting
+  application behavior to Python.
+- Python server-rendered HTML with small native browser scripts: selected
+  to retain browser standards without a TypeScript build chain.
+
+## Migration baseline and implementation sequence
+
+The default Develop snapshot c7127375db1b47d723c8cad25d9390b2d46ccc2b
+has 132 tracked TS/TSX files and 7 Python files. The consolidated candidate
+(PR #86, head 587c819c88a6cd361963d72b01d7f191f703aa8c) has 186 tracked
+TS/TSX files and 84 Python files. Use that candidate as the parent for
+this stacked implementation; its outstanding acceptance remains outstanding.
+
+1. Replace the public landing page with the independent Python web process.
+2. Port login, signup, verification, password recovery, callbacks, cookie
+   sessions, CSRF, invitation flows and signout.
+3. Port the authenticated shell, workspace/team administration, profile,
+   avatar, account settings, navigation and preferences.
+4. Replace Model Hub, Gemini BYOK settings, chat, compare, agent and
+   knowledge screens and their transitional Next.js API routes.
+5. Replace remaining TypeScript domain code and shared contracts with
+   Python implementations, Pydantic models and Python contract generation.
+6. Port browser checks and tooling to Python equivalents; replace the
+   Next.js build/start flow and update CI, prompts, deployment and roadmap.
+7. Remove obsolete TypeScript files only after their replacements provide
+   parity; require zero tracked .ts, .tsx, .mts, .cts and declarations.
+   Also remove TypeScript-only generated artifacts, configurations and
+   direct project TypeScript compiler/build dependencies. Do not use
+   Linguist overrides to achieve the target.
+
+## First implementation
+
+The new independent ASGI entrypoint public_web.py renders the branded landing
+page with CSS and the original SVG. It exposes only public GET/HEAD routes,
+no domain API, no sessions, no credentials and no live inference. The
+internal foundation card is absent, matching the owner's separate request.
+Next.js remains the default. Its development-only opt-in rewrite selects
+the Python page at a fixed loopback origin; auth and app routes still use
+the existing implementation. It is not a production cutover.
+
+Local isolated Python checks: three HTTP test functions passed under Python
+3.13.5, FastAPI 0.128.2, Starlette 0.50.0, HTTPX 0.28.1 and pytest 9.0.2.
+Python compilation passed. The repository-pinned environment, browser
+layout, proxy integration and full CI were not verified locally. Git clone
+was blocked by DNS. No TypeScript files have been removed in this slice.
+
+## Consequences and follow-up
+
+Python rendering reduces the TypeScript footprint after cutover but requires
+explicit session, streaming, accessible interactions and browser state
+design. Browser-native JavaScript and HTML/CSS remain necessary where
+applicable. Update all active architecture docs, phase prompts and stack
+checklist as replacements are implemented. Keep existing checklist
+completion counts and historical evidence intact; no sprint is newly
+verified by this candidate.
