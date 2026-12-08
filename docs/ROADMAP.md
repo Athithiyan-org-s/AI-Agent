@@ -41,7 +41,7 @@ Real implementation, tests, relevant build/lint checks, verified functionality, 
 03 Supabase DB/security — **Complete.** Hosted project ACTIVE_HEALTHY/Postgres 17.12; migrations 001–008 recorded/applied; six public tables RLS enabled and forced; grants/policies/constraints/indexes, private Storage and audit foundation verified. Remote synthetic tenant tests passed and rolled back; hosted types generated. See [Phase 03 hosted report](PHASE03_HOSTED_IMPLEMENTATION.md).
 04 Authentication/workspaces — **Partially complete.** Hosted migrations 004 and 009–014 applied. Signup/sign-in/callback, verification resend, recovery/reset, profile/avatar, workspaces, settings, membership roles, invitation lifecycle, audit, digest-only tokens, rotation, durable expiry and DB resend cooldown implemented. Public privileged RPCs are SECURITY INVOKER wrappers; private SECURITY DEFINER implementations have empty search paths and constrained grants. Hosted RLS/RPC checks passed; security and health advisors have zero findings. Application CI and Database CI passed on source snapshot 6f28473 (runs 46139799192 and 46139799244). Application CI includes 38 unit tests and 5 Playwright browser smoke tests; Database CI includes migration replay, DB lint, pgTAP and generated-type/application type-check. Live hosted Auth/SMTP, real Resend delivery and account-to-account browser journeys remain unverified. Vercel deployment is deferred by owner for the final hosting pass.
 05 App shell/design system — **Partially complete under owner-approved sequencing exception.** Shell implementation and 61 unit tests exist; on remediation commit `5cdbe84` format/lint/typecheck, 61 unit tests, build, and all 6 Playwright smoke tests passed; database CI also passed on that SHA (a parallel DB run had an environment port collision). Authenticated responsive checks at six widths and rendered accessibility/contrast verification remain outstanding. Authenticated responsive checks at six widths and rendered accessibility/contrast verification remain outstanding. See `docs/PHASE05_IMPLEMENTATION.md`.
-06 Provider gateway — Not Started.
+06 Provider gateway — In Progress (draft catalog discovery and strict-free deny policy; inference disabled; see [Phase 06 report](PHASE06_PROVIDER_GATEWAY.md)).
 07 Model Hub — Not Started.
 08 Chat — Not Started.
 09 Compare/routing — Not Started.
@@ -69,45 +69,3 @@ CI security refinement: local Supabase startup output is suppressed to avoid pri
 The first full CI browser execution exposed a real public-environment bundling defect: the client helper passed the complete `process.env` object to validation, preventing Next.js from statically replacing `NEXT_PUBLIC_*` variables in the client bundle. The authenticated browser therefore displayed a missing Supabase configuration alert and all login-dependent scenarios failed before authentication. Fixed in `env.ts` by referencing each public variable directly, with a regression unit test. Re-run CI on the fix commit is required before acceptance. Responsive and axe tests did not reach their intended authenticated states in the failed run; no responsive/accessibility pass is claimed.
 
 Latest Application CI was blocked during Supabase CLI setup by a GitHub API rate limit. The workflows have been updated to use `supabase/setup-cli@v3` with `v2.stable` (fixed CLI major) to avoid the `latest` GitHub-release lookup. Re-run CI on the workflow-fix SHA remains pending.
-
-## Python-first architecture transition
-
-The owner has approved Python/FastAPI as the target backend and Python as
-the agent/runtime language. TypeScript remains the web UI/BFF and legacy
-backend until migrated. Supabase, SQL migrations and security policies are
-retained. The migration is a cross-cutting implementation track, not a
-claim that existing phases passed.
-
-See [migration stages and gates](architecture/PYTHON_FIRST_MIGRATION.md).
-The first slice adds a private core API and opt-in read-only profile route.
-Go, Rust, C++/CUDA, native clients and infrastructure choices are staged
-according to need and the existing Phase 00–21 acceptance order.
-
-Python migration slice two: opt-in authenticated workspace reads, shared
-identity verification and disposable two-account Auth/RLS integration CI
-are implemented in the draft. Verification remains in progress; Phase
-04/05 release gates are unchanged and no AI execution or hosted schema
-changes are included.
-
-Python migration slice three: optional profile updates and atomic
-organization/workspace provisioning using the existing RLS and RPC
-contracts, with separate default-off write activation and disposable
-two-user mutation acceptance tests. Implemented in draft; verification
-pending. Phase 04/05 hosted and integrated release gates are unchanged.
-
-Phase 05 consolidation remediation: PR #45 previously passed 19 of 21
-browser tests; candidate fixes address the inert command trigger test
-and accessible visible-label spacing. Exact-head application and database
-CI must pass before merge consideration. Live acceptance remains open.
-
-## Product requirements addendum
-
-See the [competitor-gap requirements and existing issue crosswalk](product/COMPETITOR_GAP_REQUIREMENTS.md). Proposed requirements remain subject to owner review; phase statuses and implementation ownership are not changed by this link.
-
-## ThinkFrame product name and visual identity
-
-The ThinkFrame product rename and web branding are implemented in a dedicated
-review branch. See
-[ThinkFrame brand assets and acceptance criteria](product/THINKFRAME_BRAND.md).
-Application CI and rendered visual acceptance are required before release. No
-phase completion statuses or backend migration gates change.
