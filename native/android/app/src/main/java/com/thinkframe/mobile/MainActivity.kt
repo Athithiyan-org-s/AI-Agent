@@ -10,6 +10,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -30,6 +31,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun ThinkFrame(api: NativeApi,foreground:Boolean) {
+    val context=LocalContext.current
     val scope = rememberCoroutineScope()
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -81,6 +83,7 @@ fun ThinkFrame(api: NativeApi,foreground:Boolean) {
                 OutlinedButton({
                     scope.launch {
                         busy = true
+                        RunNotifications.clear(context)
                         try { api.signOut(); signedIn = false; selected = null; workspaces = emptyList(); answer = ""; prompt = ""; message = "Signed out on this device." }
                         catch (_: Exception) { message = "Secure sign-out unavailable." }
                         finally { busy = false }
@@ -163,6 +166,8 @@ fun LocalRunsPanel(api: NativeApi,workspace: Workspace,foreground:Boolean,onBack
     var notice by remember(workspace.id) { mutableStateOf("") }
     var remove by remember(workspace.id) { mutableStateOf<LocalRun?>(null) }
     var streamNotice by remember(workspace.id){mutableStateOf("")}
+    var runAlerts by remember(workspace.id){mutableStateOf(false)}
+    val notificationContext=LocalContext.current
 
     suspend fun reload() {
         busy=true;streamNotice=""
@@ -182,8 +187,12 @@ fun LocalRunsPanel(api: NativeApi,workspace: Workspace,foreground:Boolean,onBack
                 if(!foreground||busy||history.none{it.id==initial.id&&it.active})return@LaunchedEffect
                 api.watchLocalRun(workspace.id,initial){row->
                     if(foreground&&!busy){
+                        val wasActive=history.any{it.id==row.id&&it.active}
                         history=history.map{if(it.id==row.id)row else it}
-                        if(!row.active)streamNotice="Run state updated: "+row.state
+                        if(!row.active){
+                            streamNotice="Run state updated: "+row.state
+                            if(wasActive&&runAlerts)RunNotifications.post(notificationContext)
+                        }
                     }
                 }
                 delay(500)
@@ -202,6 +211,7 @@ fun LocalRunsPanel(api: NativeApi,workspace: Workspace,foreground:Boolean,onBack
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (notice.isNotEmpty()) Text(notice)
             if (streamNotice.isNotEmpty()) Text(streamNotice)
+            RunNotificationControl(runAlerts){runAlerts=it}
             if (available && workspace.role!="viewer") {
                 Row { Checkbox(team,{team=it;parent=null;pendingId=java.util.UUID.randomUUID().toString()},enabled=!busy); Text("Draft / review / finalize team") }
                 if (parent!=null) {

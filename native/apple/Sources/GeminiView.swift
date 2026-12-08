@@ -16,6 +16,7 @@ struct GeminiView: View {
     @State private var disconnect = false
     @State private var remove: GeminiRun?
     @State private var streamNotice = ""
+    @State private var runAlerts = false
     private var watchedID: UUID? {
         scenePhase == .active && !busy ? history.first(where: { $0.active || $0.answer_state == "accounting_pending" })?.id : nil
     }
@@ -42,6 +43,7 @@ struct GeminiView: View {
                 if busy { ProgressView() }
                 if !notice.isEmpty { Text(notice).font(.footnote) }
                 if !streamNotice.isEmpty { Text(streamNotice).font(.caption) }
+                RunNotificationControl(enabled:$runAlerts)
             }
             Section("Gemini chat") {
                 Text("One explicitly authorized model. Answers remain private until an independent zero-cost receipt permits release. No paid fallback.").font(.footnote)
@@ -102,9 +104,11 @@ struct GeminiView: View {
                 try await api.watchGeminiRun(workspace: membership.id, run: run) { row in
                     guard !busy, scenePhase == .active, !Task.isCancelled,
                           let index = history.firstIndex(where: { $0.id == row.id }) else { return }
+                    let wasPending=history[index].active || history[index].answer_state == "accounting_pending"
                     history[index] = row
                     if !row.active && row.answer_state != "accounting_pending" {
                         streamNotice = "Run state updated: " + row.state
+                        if wasPending && runAlerts { RunNotifications.post() }
                     }
                 }
                 if watchedID != id { return }

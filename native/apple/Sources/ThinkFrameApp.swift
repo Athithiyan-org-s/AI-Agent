@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct ThinkFrameApp: App {
+    @UIApplicationDelegateAdaptor(RunNotificationDelegate.self) private var notificationDelegate
     var body: some Scene { WindowGroup { RootView() } }
 }
 
@@ -67,6 +68,7 @@ struct RootView: View {
     @MainActor private func logout() async {
         busy = true
         defer { busy = false }
+        RunNotifications.clear()
         do { try await api.signOut(); signedIn = false; memberships = []; message = "Signed out on this device." }
         catch { message = "Secure sign-out could not be completed." }
     }
@@ -173,6 +175,7 @@ struct LocalRunsView: View {
     @State private var remove: LocalRun?
     @State private var available = false
     @State private var streamNotice = ""
+    @State private var runAlerts = false
     private var watchedID: UUID? {
         scenePhase == .active && !busy ? history.first(where: { $0.active })?.id : nil
     }
@@ -184,6 +187,7 @@ struct LocalRunsView: View {
                 Button("Refresh runs") { Task { await reload() } }.disabled(busy)
                 if !notice.isEmpty { Text(notice).font(.footnote) }
                 if !streamNotice.isEmpty { Text(streamNotice).font(.caption) }
+                RunNotificationControl(enabled:$runAlerts)
                 if busy { ProgressView() }
                 if available && membership.role != "viewer" {
                     Picker("Mode", selection: $mode) { Text("Chat").tag("chat"); Text("Team").tag("team") }
@@ -236,8 +240,12 @@ struct LocalRunsView: View {
                 try await api.watchLocalRun(workspace: membership.id, run: run) { row in
                     guard !busy, scenePhase == .active, !Task.isCancelled,
                           let index = history.firstIndex(where: { $0.id == row.id }) else { return }
+                    let wasActive=history[index].active
                     history[index] = row
-                    if !row.active { streamNotice = "Run state updated: " + row.state }
+                    if !row.active {
+                        streamNotice = "Run state updated: " + row.state
+                        if wasActive && runAlerts { RunNotifications.post() }
+                    }
                 }
                 if watchedID != id { return }
                 try await Task.sleep(for: .milliseconds(500))

@@ -99,3 +99,14 @@ cancels on leaving the foreground or explicit cancellation, discards
 incomplete output, and never retries a mutation or falls back to a hosted
 provider. A blocked socket/GPU operation can take time to unwind; these
 source changes are not native device or hardware acceptance.
+
+### Local run alerts (Apple and Android)
+Saved local and Gemini run screens now offer explicit, per-screen opt-in to
+operating-system local notifications. Permission is requested only by the
+user control. An authenticated transition observed in the open foreground
+stream produces a generic alert, without workspace, user, run, prompt or
+answer data. Gemini accounting-pending snapshots do not trigger a terminal
+alert until the terminal update is released. No background watcher, external
+push service, permission bypass, or automatic retry is added. Sign-out and
+the disable control clear the local notification. OS/device acceptance
+remains separate.

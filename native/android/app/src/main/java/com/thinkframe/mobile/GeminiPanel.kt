@@ -7,6 +7,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -29,6 +30,8 @@ fun GeminiPanel(api: NativeApi, workspace: Workspace, foreground:Boolean,onBack:
     var disconnect by remember(workspace.id) { mutableStateOf(false) }
     var remove by remember(workspace.id) { mutableStateOf<GeminiRun?>(null) }
     var streamNotice by remember(workspace.id){mutableStateOf("")}
+    var runAlerts by remember(workspace.id){mutableStateOf(false)}
+    val notificationContext=LocalContext.current
 
     suspend fun reload() {
         busy=true; connection=null; history=emptyList(); available=false;streamNotice=""
@@ -53,8 +56,12 @@ fun GeminiPanel(api: NativeApi, workspace: Workspace, foreground:Boolean,onBack:
                 if(!foreground||busy||history.none{it.id==initial.id&&(it.active||it.answerState=="accounting_pending")})return@LaunchedEffect
                 api.watchGeminiRun(workspace.id,initial){row->
                     if(foreground&&!busy){
+                        val wasPending=history.any{it.id==row.id&&(it.active||it.answerState=="accounting_pending")}
                         history=history.map{if(it.id==row.id)row else it}
-                        if(!row.active&&row.answerState!="accounting_pending")streamNotice="Run state updated: "+row.state
+                        if(!row.active&&row.answerState!="accounting_pending"){
+                            streamNotice="Run state updated: "+row.state
+                            if(wasPending&&runAlerts)RunNotifications.post(notificationContext)
+                        }
                     }
                 }
                 delay(500)
@@ -73,6 +80,7 @@ fun GeminiPanel(api: NativeApi, workspace: Workspace, foreground:Boolean,onBack:
             if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if(notice.isNotEmpty()) Text(notice)
             if(streamNotice.isNotEmpty())Text(streamNotice)
+            RunNotificationControl(runAlerts){runAlerts=it}
             connection?.let { c->
                 Text(c.state.replace('_',' ')+" · "+(c.model?:"No model"))
                 if(workspace.role=="owner"){
