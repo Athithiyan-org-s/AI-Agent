@@ -57,3 +57,9 @@
 !maintenance_api.py
 !api_contracts.py
 !catalog_publication.py
+
+!semantic_embeddings.py
+!semantic_service.py
+!semantic_worker.py
+!Dockerfile.semantic
+!requirements-semantic.txt

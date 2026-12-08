@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from knowledge_ingestion import extract_chunks, offline_embedding, OFFLINE_EMBEDDING_VERSION
 from offline_api import Bearer, rpc
 from offline_contracts import offline_enabled
+from semantic_embeddings import semantic_enabled, embedding_version, embed
 
 
 class KnowledgeCommand(BaseModel):
@@ -98,7 +99,7 @@ class KnowledgeResponse(KnowledgeRecord):
 def install_knowledge_routes(app,credentials,authenticated_user,client):
     @app.post("/v1/knowledge",response_model=KnowledgeResponse)
     async def knowledge_command(body: Command,authorization: Bearer):
-        if not offline_enabled():
+        if not (offline_enabled() or semantic_enabled()):
             raise HTTPException(404,"NOT_FOUND")
         origin,headers=credentials(authorization)
         params={"p_workspace":str(body.workspace_id)}
@@ -128,11 +129,16 @@ def install_knowledge_routes(app,credentials,authenticated_user,client):
                         name,shape="search_knowledge_documents",list[Citation]
                         params.update(p_query=body.query,p_limit=20)
                     else:
-                        vector=offline_embedding(body.query)
+                        if semantic_enabled():
+                            vector=(await embed([body.query],query=True))[0]
+                            version=embedding_version()
+                        else:
+                            vector=offline_embedding(body.query)
+                            version=OFFLINE_EMBEDDING_VERSION
                         if not any(vector):
                             raise HTTPException(400,"Search requires a nonzero query embedding")
                         name,shape="match_knowledge_chunks",list[Citation]
-                        params.update(p_embedding=vector,p_version=OFFLINE_EMBEDDING_VERSION,p_limit=20)
+                        params.update(p_embedding=vector,p_version=version,p_limit=20)
                 elif isinstance(body,KnowledgeRemember):
                     name,shape="remember_preference",UUID
                     params.update(p_content=body.content,p_visibility=body.visibility,p_retention_days=body.retention_days)
