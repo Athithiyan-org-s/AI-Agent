@@ -1,0 +1,14 @@
+# Optional operator-owned token file. Scrape on local loopback only.
+services:
+  core:
+    environment:
+      THINKFRAME_METRICS_ENABLED: "true"
+      THINKFRAME_METRICS_TOKEN_FILE: /run/secrets/metrics-token
+    volumes:
+      - ${THINKFRAME_METRICS_HOST_TOKEN_FILE:-./.local-runtime/metrics-token}:/run/secrets/metrics-token:ro
+  gateway:
+    environment:
+      THINKFRAME_METRICS_ENABLED: "true"
+      THINKFRAME_METRICS_TOKEN_FILE: /run/secrets/metrics-token
+    volumes:
+      - ${THINKFRAME_METRICS_HOST_TOKEN_FILE:-./.local-runtime/metrics-token}:/run/secrets/metrics-token:ro

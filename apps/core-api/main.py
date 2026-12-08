@@ -5,6 +5,7 @@ import base64
 import binascii
 import json
 import logging
+from time import monotonic
 import os
 from typing import Annotated
 from urllib.parse import urlsplit
@@ -25,6 +26,7 @@ from gemini_byok import GeminiConnectionStatus, manage as manage_gemini_connecti
 from knowledge_api import install_knowledge_routes
 from tool_api import install_tool_routes
 from local_api import install_local_routes
+from runtime_metrics import install_metrics, observe_request
 from model_hub import ModelHubError, ModelQuery
 from model_hub_api import (HubDetail, HubPage, HubPreferences, PreferenceBody, PreferenceCommand,
     catalog_detail, catalog_page, hub_http_error, model_preferences)
@@ -118,11 +120,18 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     app = FastAPI(title="AI Agent Core API", version="1", docs_url=None, redoc_url=None, openapi_url=None)
 
     app.include_router(catalog_router(transport))
+    install_metrics(app)
 
     @app.middleware("http")
     async def trace_request(request: Request, call_next):
         request_id = str(uuid4())
-        response = await call_next(request)
+        started = monotonic()
+        try:
+            response = await call_next(request)
+        except Exception:
+            observe_request(request.method, getattr(request.scope.get('route'), 'path', None), 500, monotonic()-started)
+            raise
+        observe_request(request.method, getattr(request.scope.get('route'), 'path', None), response.status_code, monotonic()-started)
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Request-ID"] = request_id
         route = request.scope.get("route")

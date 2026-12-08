@@ -1,0 +1,10 @@
+# Replace the placeholders with approved immutable image digests.
+# Keep actual .tfvars, state and plans private.
+environment = "development"
+images = {
+  core    = "registry.example/thinkframe/core@sha256:<64-hex>"
+  web     = "registry.example/thinkframe/web@sha256:<64-hex>"
+  gateway = "registry.example/thinkframe/gateway@sha256:<64-hex>"
+}
+supabase_public_key = "<publishable-key>"
+start_services      = false

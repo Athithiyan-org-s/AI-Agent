@@ -268,3 +268,5 @@ distributed Python session claim or production acceptance. No tests or
 manual validation performed.
 
 - S7-01 through S7-04: native source projects with real workspace/session flows and optional local chat, see continuation ledger. No acceptance boxes changed.
+
+- S8-01/S8-02/S8-04: local Docker Terraform module, private gRPC/metrics overlays, encrypted logical backup and redacted operational instrumentation. No acceptance boxes changed.

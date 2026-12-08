@@ -37,7 +37,7 @@ func main() {
 		log.Fatal("gateway listener unavailable")
 	}
 	server := &http.Server{
-		Handler: g, ReadHeaderTimeout: 3 * time.Second,
+		Handler: &gatewayMetrics{next: g}, ReadHeaderTimeout: 3 * time.Second,
 		ReadTimeout: 5 * time.Second, WriteTimeout: 75 * time.Second,
 		IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 * 1024,
 	}

@@ -1,5 +1,7 @@
 """PostgreSQL-authoritative durable worker engine; no production startup hook."""
 import asyncio
+import logging
+from time import monotonic
 import json
 import re
 from collections.abc import Awaitable, Callable, Mapping
@@ -183,6 +185,8 @@ class DurableWorker:
         job = await self.store.claim(self.id, self.lease_seconds, tuple(self.handlers))
         if job is None:
             return False
+        started = monotonic()
+        outcome_label = 'interrupted'
         handler = asyncio.create_task(self._handle(job))
         watcher = asyncio.create_task(self._watch(job))
         try:
@@ -190,17 +194,22 @@ class DurableWorker:
             if watcher in done:
                 # Lost lease or unknown heartbeat outcome: stop work without committing a stale result.
                 watcher.result()
+                outcome_label = "lease_lost"
                 return True
             outcome, result, error = handler.result()
             # SQL rechecks membership, cancellation, fence, lease and deadline atomically.
             if outcome != "committed":
-                await self.store.finish(job, self.id, outcome, result, error)
+                outcome_label = await self.store.finish(job, self.id, outcome, result, error)
+            else:
+                outcome_label = "COMMITTED"
             return True
         except asyncio.CancelledError:
             # Graceful shutdown leaves the authoritative lease for bounded recovery.
             # No automatic retry of a finish whose outcome may already have committed.
             raise
         finally:
+            logging.getLogger("thinkframe.worker").info(json.dumps({"event": "job_attempt", "kind": job.kind,
+                "outcome": outcome_label, "elapsed_ms": round((monotonic()-started)*1000)}))
             for task in (handler, watcher):
                 if not task.done():
                     task.cancel()
