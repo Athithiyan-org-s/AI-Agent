@@ -4,13 +4,15 @@ import argparse
 import os
 import signal
 import socket
+import shutil
 import subprocess
 import sys
 import time
 from pathlib import Path
-from urllib.parse import urlsplit
 
 import httpx
+
+from runtime_profiles import profiles
 
 CORE = Path(__file__).resolve().parents[1] / "apps" / "core-api"
 
@@ -28,36 +30,35 @@ def arguments(argv=None):
     parser.add_argument("--web-port", type=port, default=8010)
     parser.add_argument("--core-port", type=port, default=8000)
     parser.add_argument("--enable-workspace-writes", action="store_true", help="Enable private core profile/workspace mutations against disposable local data")
+    parser.add_argument("--client", choices=("python", "next"), default="python",
+                        help="Python-rendered UI or retained interactive Next.js client")
+    parser.add_argument("--next-port", type=port, default=3000)
+    parser.add_argument("--semantic", action="store_true", help="Start the local embedding model and durable knowledge worker")
+    parser.add_argument("--maintenance", action="store_true", help="Start the isolated maintenance API; does not invoke jobs")
+    parser.add_argument("--maintenance-port", type=port, default=8020)
+    parser.add_argument("--enable-invitations", action="store_true", help="Enable local manual invitation links; no email delivery")
     args = parser.parse_args(argv)
-    if not args.landing_only and args.web_port == args.core_port:
-        parser.error("Web and core ports must differ")
-    if args.landing_only and args.enable_workspace_writes:
-        parser.error("Workspace writes require the full local runtime")
+    if args.landing_only and (args.enable_workspace_writes or args.enable_invitations or args.semantic
+                              or args.maintenance or args.client != "python"):
+        parser.error("Optional services require the authenticated local runtime")
+    ports = [args.web_port]
+    if not args.landing_only:
+        ports.append(args.core_port)
+    if args.client == "next":
+        ports.append(args.next_port)
+    if args.semantic:
+        ports.append(8030)
+    if args.maintenance:
+        ports.append(args.maintenance_port)
+    if len(set(ports)) != len(ports):
+        parser.error("Service ports must differ")
+    args.ports = ports
     return args
 
 
 def environment(args, source=None):
-    env = dict(os.environ if source is None else source)
-    env.update(PYTHON_WEB_ORIGIN=f"http://127.0.0.1:{args.web_port}",
-               PYTHON_WEB_CORE_URL=f"http://127.0.0.1:{args.core_port}",
-               PYTHON_DASHBOARD_READS_ENABLED="true", PYTHON_WORKSPACE_READS_ENABLED="true",
-               PYTHON_ACTIVITY_READS_ENABLED="true", PYTHON_ORG_ACTIVITY_READS_ENABLED="true",
-               PYTHON_USAGE_READS_ENABLED="true", PYTHON_CORE_WRITES_ENABLED="true" if args.enable_workspace_writes else "false",
-               PYTHON_WORKSPACE_MUTATIONS_ENABLED="true" if args.enable_workspace_writes else "false",
-               PYTHON_OFFLINE_EXECUTION_ENABLED="false", PYTHON_GEMINI_BYOK_ENABLED="false",
-               PYTHON_MODEL_HUB_ENABLED="false", PYTHON_MODEL_HUB_PREFERENCES_ENABLED="false",
-               PYTHON_WEB_INVITATIONS_ENABLED="false")
-    if args.landing_only:
-        return env
-    try:
-        origin = urlsplit(env.get("SUPABASE_URL", ""))
-        if (origin.scheme != "http" or origin.hostname not in ("127.0.0.1", "localhost") or not origin.port
-                or origin.username or origin.password or origin.path or origin.query or origin.fragment
-                or not env.get("SUPABASE_PUBLIC_KEY")):
-            raise ValueError
-    except ValueError:
-        raise RuntimeError("Set SUPABASE_URL to a local HTTP origin and SUPABASE_PUBLIC_KEY to the local public key first") from None
-    return env
+    """Compatibility helper for the standalone Python frontend environment."""
+    return profiles(args, source)["web"]
 
 
 def require_port(number):
@@ -73,8 +74,8 @@ def start(module, number, env):
                              "--workers", "1", "--no-access-log", "--no-proxy-headers"], cwd=CORE, env=env)
 
 
-def ready(process, number, path, check):
-    deadline = time.monotonic() + 30
+def ready(process, number, path, check, *, seconds=30):
+    deadline = time.monotonic() + seconds
     with httpx.Client(timeout=2, trust_env=False, follow_redirects=False) as client:
         while time.monotonic() < deadline:
             if process.poll() is not None:
@@ -87,6 +88,25 @@ def ready(process, number, path, check):
                 pass
             time.sleep(0.25)
     raise RuntimeError(f"Python service on port {number} did not become ready; verify local configuration")
+
+
+def start_worker(module, env):
+    return subprocess.Popen([sys.executable, "-m", module], cwd=CORE, env=env)
+
+
+def start_next(number, env):
+    # Invoke Node directly rather than a Windows shell/batch command.
+    node = shutil.which("node", path=env.get("PATH", env.get("Path")))
+    web = CORE.parent / "web"
+    cli = web / "node_modules" / "next" / "dist" / "bin" / "next"
+    if not node or not cli.is_file():
+        raise RuntimeError("Install the retained frontend dependencies before using --client next")
+    # Next.js loads local dotenv files itself. Do not claim process isolation
+    # if those files can reintroduce the parent application's secrets.
+    if any((web / name).exists() for name in (".env", ".env.local", ".env.development", ".env.development.local")):
+        raise RuntimeError("Move retained web dotenv settings to the parent environment for the isolated launcher")
+    return subprocess.Popen([node, str(cli), "dev", "--hostname", "127.0.0.1",
+                             "--port", str(number)], cwd=web, env=env)
 
 
 def stop(processes):
@@ -110,17 +130,31 @@ def main(argv=None):
     processes = []
     signal.signal(signal.SIGTERM, interrupt)
     try:
-        env = environment(args)
-        require_port(args.web_port)
+        environments = profiles(args)
+        for number in args.ports:
+            require_port(number)
         if not args.landing_only:
-            require_port(args.core_port)
-            core = start("main:app", args.core_port, env)
+            core = start("main:app", args.core_port, environments["core"])
             processes.append(core)
             ready(core, args.core_port, "/ready", lambda response: response.json() == {"status": "ready"})
-        web = start("public_web:app" if args.landing_only else "python_web:app", args.web_port, env)
+        if args.semantic:
+            embeddings = start("semantic_service:app", 8030, environments["embeddings"])
+            processes.append(embeddings)
+            ready(embeddings, 8030, "/health", lambda response: response.json().get("status") == "ready", seconds=180)
+            processes.append(start_worker("semantic_worker", environments["knowledge-worker"]))
+        if args.maintenance:
+            maintenance = start("maintenance_api:app", args.maintenance_port, environments["maintenance"])
+            processes.append(maintenance)
+            ready(maintenance, args.maintenance_port, "/health", lambda response: response.json().get("status") == "ready")
+        web = start("public_web:app" if args.landing_only else "python_web:app", args.web_port, environments["web"])
         processes.append(web)
         ready(web, args.web_port, "/" if args.landing_only else "/health",
               lambda response: "ThinkFrame" in response.text if args.landing_only else response.json().get("service") == "python-web-preview")
+        if args.client == "next":
+            frontend = start_next(args.next_port, environments["next"])
+            processes.append(frontend)
+            ready(frontend, args.next_port, "/", lambda response: response.status_code == 200, seconds=120)
+            print(f"ThinkFrame retained frontend, Python backend: http://127.0.0.1:{args.next_port}", flush=True)
         print(f"ThinkFrame Python runtime: http://127.0.0.1:{args.web_port}", flush=True)
         while all(process.poll() is None for process in processes):
             time.sleep(0.5)

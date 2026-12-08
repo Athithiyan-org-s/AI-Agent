@@ -42,6 +42,11 @@ async def lifespan(app):
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
 
+@app.get("/health")
+def health():
+    return {"status": "ready"}
+
+
 @app.post("/embed")
 def embeddings(body: RequestBody):
     if body.version != app.state.version or (body.kind == "query" and len(body.texts) != 1):

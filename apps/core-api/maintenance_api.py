@@ -187,6 +187,10 @@ def create_app() -> FastAPI:
                 "Recovery unavailable." if operation is recover_executions else "Job recovery unavailable.")
             return reject("UNAVAILABLE", message, 503)
 
+    @app.get("/health")
+    async def health():
+        return {"status": "ready"}
+
     @app.post("/internal/avatar-cleanup")
     async def avatar_cleanup(request: Request):
         return await invoke(request, flag="PYTHON_AVATAR_CLEANUP_ENABLED",

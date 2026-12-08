@@ -235,3 +235,11 @@ availability gate. Keep document processing and embeddings Python-owned,
 preserve disposable fixtures, retain browser file selection and session
 transport. No live provider calls, model installation or validation
 performed. Existing verification counts are unchanged.
+
+## ADR-010 runtime profile consolidation
+
+S2-02/S2-05/S5-03/S8-01 implementation: native launcher supports retained client,
+optional local embeddings and knowledge worker, and isolated maintenance profiles.
+Separate allowlisted child environments; explicit local mutation switches. Keep
+legacy startup available. No live inference or tests/checks run. No verified
+checklist count changes.

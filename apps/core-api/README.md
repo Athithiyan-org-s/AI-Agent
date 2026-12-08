@@ -347,3 +347,42 @@ Flag-off behavior remains unchanged.
 
 Implementation only under ADR-010. No model files downloaded, worker
 started, database operation invoked or manual checks/tests run.
+
+## Python-first local application startup (ADR-010)
+
+The native launcher is the recommended Python backend development entry
+point. From the repository root, use the Python environment containing
+`apps/core-api/requirements-web.txt`. Supply the existing local Supabase
+public connection variables in the shell; do not supply a service-role key
+as the public key. No hosted resources are modified.
+
+- `python scripts/start_thinkframe.py`: Python core and Python web.
+- `python scripts/start_thinkframe.py --client next`: retain the interactive
+  Next.js client while routing migrated reads to the Python core. Install the
+  existing frontend dependencies first. Put configuration in the parent
+  environment, not in Next.js local dotenv files.
+- Add `--enable-workspace-writes` to explicitly opt into Python-backed
+  profile, workspace, membership and avatar mutations on local data.
+- Add `--enable-invitations` with writes to use local manual links only.
+- Add `--semantic` with the existing locally provisioned model revision,
+  model directory and separate knowledge-worker credential. The embedding
+  service and durable worker are started and supervised by the launcher.
+- Add `--maintenance` to start a private maintenance listener with its own
+  credential and explicitly configured operator operations. Starting it
+  does not execute a maintenance job.
+
+The launcher constructs separate allowlisted process environments and
+never forwards the entire parent environment. Worker/service-role
+credentials are not provided to the regular web or core. Existing
+encrypted session persistence variables are forwarded only to Python web.
+Model downloads are disabled. Synthetic execution, live Gemini inference,
+and legacy multi-provider discovery remain disabled in this local launcher.
+The old `pnpm dev` command is retained for rollback and existing clients;
+`pnpm dev:python` and `pnpm dev:python:client` are additive aliases (use the
+activated Python environment).
+
+This is an implementation checkpoint, not production or feature-parity
+acceptance. Runtime startup probes are application lifecycle behavior;
+none were executed while making this migration change. No tests, builds,
+manual CI checks, hosted calls, model downloads or job invocations were
+performed.

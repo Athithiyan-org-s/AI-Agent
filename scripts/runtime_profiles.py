@@ -1,0 +1,183 @@
+"""Local migration profiles; only explicitly scoped secrets reach each service."""
+import base64
+import binascii
+import json
+import os
+import re
+from pathlib import Path
+from urllib.parse import urlsplit
+
+# Keep the OS process environment required for Python, Node and Windows.
+# In particular, do not inherit provider, database, cloud or operator secrets.
+OS_NAMES = frozenset({
+    "PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "SYSTEMDRIVE", "COMSPEC",
+    "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP", "TMPDIR",
+    "LANG", "LC_ALL", "LC_CTYPE", "TERM", "COLORTERM", "PROCESSOR_ARCHITECTURE",
+    "NUMBER_OF_PROCESSORS", "SSL_CERT_FILE", "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE",
+    "VIRTUAL_ENV", "PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMDATA",
+    "HOMEDRIVE", "HOMEPATH", "USER", "USERNAME", "LOGNAME", "XDG_CACHE_HOME",
+})
+READ_FLAGS = (
+    "PYTHON_WORKSPACE_READS_ENABLED", "PYTHON_ACTIVE_WORKSPACE_ENABLED",
+    "PYTHON_ACTIVITY_READS_ENABLED", "PYTHON_DASHBOARD_READS_ENABLED",
+    "PYTHON_ORG_ACTIVITY_READS_ENABLED", "PYTHON_USAGE_READS_ENABLED",
+)
+WRITE_FLAGS = (
+    "PYTHON_CORE_WRITES_ENABLED", "PYTHON_WORKSPACE_MUTATIONS_ENABLED",
+    "PYTHON_AVATAR_MUTATIONS_ENABLED",
+)
+DISABLED_FLAGS = (
+    "PYTHON_OFFLINE_EXECUTION_ENABLED", "PYTHON_OFFLINE_COMMANDS_ENABLED",
+    "PYTHON_GEMINI_LIVE_EXECUTION_ENABLED", "PYTHON_VAULT_RUNTIME_ENABLED",
+    "PYTHON_GEMINI_BYOK_ENABLED", "PYTHON_MODEL_HUB_ENABLED",
+    "PYTHON_MODEL_HUB_PREFERENCES_ENABLED", "PYTHON_VAULT_CATALOG_ENABLED",
+    "PYTHON_OPENROUTER_DISCOVERY_ENABLED", "PYTHON_GEMINI_DISCOVERY_ENABLED",
+    "PYTHON_GROQ_DISCOVERY_ENABLED", "PYTHON_DEEPSEEK_DISCOVERY_ENABLED",
+    "AI_PERSISTENT_CATALOG_ENABLED", "AI_DIRECT_DISCOVERY_ENABLED",
+    "PYTHON_CATALOG_MAINTENANCE_ENABLED",
+)
+
+
+def local_origin(value: str) -> str:
+    value = value.rstrip("/")
+    try:
+        url = urlsplit(value)
+        if (url.scheme == "http" and url.hostname in ("127.0.0.1", "localhost")
+                and url.port and not (url.username or url.password or url.path or url.query or url.fragment)):
+            return value
+    except ValueError:
+        pass
+    raise RuntimeError("An explicit loopback HTTP origin with a port is required")
+
+
+def public_key(value):
+    if isinstance(value, str) and value.startswith("sb_publishable_") and len(value) > 15:
+        return value
+    try:
+        _, payload, _ = value.split(".")
+        claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+        if isinstance(claims, dict) and claims.get("role") == "anon":
+            return value
+    except (ValueError, TypeError, UnicodeError, AttributeError, binascii.Error):
+        pass
+    raise RuntimeError("Supply a local Supabase public/anon key, never a privileged key")
+
+
+def service_key(value):
+    try:
+        _, payload, _ = value.split(".")
+        claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+        if (isinstance(claims, dict) and claims.get("role") == "service_role"
+                and re.fullmatch(r"[A-Za-z0-9_.-]{1,8192}", value)):
+            return value
+    except (ValueError, TypeError, UnicodeError, AttributeError, binascii.Error):
+        pass
+    raise RuntimeError("The selected private worker requires its own local service-role JWT")
+
+
+def base_environment(source):
+    return {k: v for k, v in source.items() if k.upper() in OS_NAMES} | {
+        "PYTHONUNBUFFERED": "1", "PYTHONDONTWRITEBYTECODE": "1",
+    }
+
+
+def operator_secret(source, name):
+    value = source.get(name, "")
+    if not 32 <= len(value) <= 1017 or re.fullmatch(r"[!-~]+", value) is None:
+        raise RuntimeError("Configure the selected operator secret: " + name)
+    return value
+
+
+def profiles(args, source=None):
+    source = dict(os.environ if source is None else source)
+    base = base_environment(source)
+    web_origin = f"http://127.0.0.1:{args.web_port}"
+    core_origin = f"http://127.0.0.1:{args.core_port}"
+    web = base | {"PYTHON_WEB_ORIGIN": web_origin, "PYTHON_WEB_CORE_URL": core_origin}
+    if args.landing_only:
+        return {"web": web}
+    origin = local_origin(source.get("SUPABASE_URL") or source.get("NEXT_PUBLIC_SUPABASE_URL") or "")
+    key = public_key(source.get("SUPABASE_PUBLIC_KEY") or source.get("NEXT_PUBLIC_SUPABASE_ANON_KEY") or "")
+    common = base | {"SUPABASE_URL": origin, "SUPABASE_PUBLIC_KEY": key}
+    common.update({name: "true" for name in READ_FLAGS})
+    common.update({name: "true" if args.enable_workspace_writes else "false" for name in WRITE_FLAGS})
+    common.update({name: "false" for name in DISABLED_FLAGS})
+    common.update(PYTHON_SEMANTIC_KNOWLEDGE_ENABLED="true" if args.semantic else "false",
+                  PYTHON_WEB_INVITATIONS_ENABLED="true" if args.enable_invitations else "false",
+                  PYTHON_INVITATIONS_ENABLED="true" if args.enable_invitations else "false")
+    core = common.copy()
+    web = common | web
+    if args.enable_invitations:
+        if not args.enable_workspace_writes:
+            raise RuntimeError("Invitation mutations require --enable-workspace-writes")
+        core.update(PYTHON_INVITATION_EMAIL_MODE="preview",
+                    PYTHON_INVITATION_APP_URL=f"http://127.0.0.1:{args.next_port}" if args.client == "next" else web_origin)
+    path, session_key = source.get("PYTHON_WEB_SESSION_DB"), source.get("PYTHON_WEB_SESSION_KEY")
+    if bool(path) != bool(session_key):
+        raise RuntimeError("Configure both session storage variables or neither")
+    if path:
+        web.update(PYTHON_WEB_SESSION_DB=str(Path(path).expanduser().resolve()),
+                   PYTHON_WEB_SESSION_KEY=session_key)
+    result = {"core": core, "web": web}
+    if args.semantic:
+        revision = source.get("AI_EMBEDDING_MODEL_REVISION", "")
+        if not re.fullmatch(r"[0-9a-f]{40}", revision):
+            raise RuntimeError("Configure the approved local embedding model revision")
+        directory = Path(source.get("AI_EMBEDDING_MODEL_DIR", "")).expanduser().resolve()
+        if not directory.is_dir() or directory.name != revision:
+            raise RuntimeError("Configure the local model directory named by its revision")
+        worker_origin = local_origin(source.get("THINKFRAME_KNOWLEDGE_WORKER_SUPABASE_URL", origin))
+        if worker_origin != origin:
+            raise RuntimeError("Knowledge worker must use the same local database")
+        core["AI_EMBEDDING_MODEL_REVISION"] = revision
+        web["AI_EMBEDDING_MODEL_REVISION"] = revision
+        result["embeddings"] = base | {
+            "AI_EMBEDDING_MODEL_REVISION": revision, "AI_EMBEDDING_MODEL_DIR": str(directory),
+            "PYTHON_SEMANTIC_KNOWLEDGE_ENABLED": "true", "HF_HUB_OFFLINE": "1",
+            "TRANSFORMERS_OFFLINE": "1", "HF_HUB_DISABLE_TELEMETRY": "1",
+        }
+        result["knowledge-worker"] = base | {
+            "PYTHON_SEMANTIC_KNOWLEDGE_ENABLED": "true", "PYTHON_OFFLINE_EXECUTION_ENABLED": "false",
+            "AI_EMBEDDING_MODEL_REVISION": revision,
+            "THINKFRAME_KNOWLEDGE_WORKER_SUPABASE_URL": worker_origin,
+            "THINKFRAME_KNOWLEDGE_WORKER_SERVICE_ROLE_KEY": service_key(source.get("THINKFRAME_KNOWLEDGE_WORKER_SERVICE_ROLE_KEY", "")),
+        }
+    if args.maintenance:
+        maintenance_origin = local_origin(source.get("PYTHON_MAINTENANCE_SUPABASE_URL", origin))
+        if maintenance_origin != origin:
+            raise RuntimeError("Maintenance must use the same local database")
+        maintenance = base | {
+            "PYTHON_MAINTENANCE_SUPABASE_URL": origin,
+            "PYTHON_MAINTENANCE_SERVICE_ROLE_KEY": service_key(source.get("PYTHON_MAINTENANCE_SERVICE_ROLE_KEY", "")),
+            "PYTHON_CATALOG_MAINTENANCE_ENABLED": "false",
+        }
+        # Only enable explicitly selected operator operations. The process
+        # never schedules itself or invokes the RPCs at startup.
+        for flag, secret, prerequisite in (
+            ("PYTHON_AVATAR_CLEANUP_ENABLED", "AVATAR_CLEANUP_SECRET", None),
+            ("PYTHON_AI_RECOVERY_ENABLED", "AI_GATEWAY_RECOVERY_SECRET", "AI_GATEWAY_RECOVERY_ENABLED"),
+            ("PYTHON_DURABLE_REAPER_ENABLED", "WORKER_SECRET", "WORKER_ENABLED"),
+        ):
+            enabled = source.get(flag) == "true"
+            maintenance[flag] = "true" if enabled else "false"
+            if enabled:
+                maintenance[secret] = operator_secret(source, secret)
+                if prerequisite:
+                    maintenance[prerequisite] = "true"
+        result["maintenance"] = maintenance
+    if args.client == "next":
+        # A retained client receives only public Supabase configuration and
+        # server adapter switches. Do not put broker or worker secrets here.
+        client = base | {name: common[name] for name in READ_FLAGS + WRITE_FLAGS + DISABLED_FLAGS}
+        client.update(NODE_ENV="development", NEXT_PUBLIC_APP_URL=f"http://127.0.0.1:{args.next_port}",
+                      NEXT_PUBLIC_SUPABASE_URL=origin, NEXT_PUBLIC_SUPABASE_ANON_KEY=key,
+                      PYTHON_CORE_URL=core_origin, PYTHON_SEMANTIC_KNOWLEDGE_ENABLED=common["PYTHON_SEMANTIC_KNOWLEDGE_ENABLED"],
+                      PYTHON_INVITATIONS_ENABLED=common["PYTHON_INVITATIONS_ENABLED"])
+        if args.maintenance:
+            client["PYTHON_MAINTENANCE_URL"] = f"http://127.0.0.1:{args.maintenance_port}"
+            for name in ("PYTHON_AVATAR_CLEANUP_ENABLED", "PYTHON_AI_RECOVERY_ENABLED",
+                         "AI_GATEWAY_RECOVERY_ENABLED", "AVATAR_CLEANUP_SECRET", "AI_GATEWAY_RECOVERY_SECRET"):
+                if name in maintenance:
+                    client[name] = maintenance[name]
+        result["next"] = client
+    return result

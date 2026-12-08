@@ -21,7 +21,9 @@
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset --local",
     "db:test": "supabase test db",
-    "db:lint": "supabase db lint --local --schema public,private"
+    "db:lint": "supabase db lint --local --schema public,private",
+    "dev:python": "python scripts/start_thinkframe.py",
+    "dev:python:client": "python scripts/start_thinkframe.py --client next"
   },
   "devDependencies": {
     "@eslint/js": "9.29.0",
