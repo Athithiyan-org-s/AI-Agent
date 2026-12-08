@@ -1,12 +1,14 @@
-"""Claim-bound Gemini HTTP stream integration. Real dispatch is disabled."""
+"""Claim-bound Gemini streaming; live dispatch requires a separately enabled operator scope."""
 
 import asyncio
+import os
 from collections.abc import Awaitable, Callable, Mapping
 from contextlib import aclosing
 from dataclasses import replace
 from datetime import UTC, datetime
 from time import monotonic_ns
 from typing import TypeVar
+from uuid import UUID
 
 import httpx
 from pydantic import SecretStr
@@ -59,11 +61,61 @@ async def rehearse_claimed_gemini(
     """
     if type(transport) is not httpx.MockTransport or not callable(claim_query):
         raise RuntimeErrorCode("LIVE_EXECUTION_DISABLED")
+    return await _execute_claimed_gemini(request, candidate, health, rpc=rpc,
+        claim_query=claim_query, transport=transport, cancel=cancel, clock=clock)
+
+
+def _live_scope(request: ExecutionRequest, candidate: RouteCandidate) -> bool:
+    """Single explicitly approved user/model binding, not a public entitlement."""
+    if (os.getenv("PYTHON_GEMINI_LIVE_EXECUTION_ENABLED") != "true"
+            or os.getenv("PYTHON_VAULT_RUNTIME_ENABLED") != "true"
+            or os.getenv("PYTHON_GEMINI_BYOK_ENABLED") != "true"
+            or os.getenv("PYTHON_OFFLINE_EXECUTION_ENABLED") == "true"):
+        return False
+    ref = request.credential
+    if ref is None or request.model.provider_id != "gemini" or candidate.target.credential != ref:
+        return False
+    try:
+        scope = tuple(UUID(os.environ[name]) for name in (
+            "AI_GEMINI_LIVE_ACCOUNT_ID", "AI_GEMINI_LIVE_CREDENTIAL_ID",
+            "AI_GEMINI_LIVE_WORKSPACE_ID", "AI_GEMINI_LIVE_USER_ID"))
+    except (ValueError, KeyError):
+        return False
+    return (scope == (ref.account_id, ref.credential_id, request.workspace_id, request.user_id)
+            and request.model.model_id == os.getenv("AI_GEMINI_MODEL_ID")
+            and candidate.target.model == request.model)
+
+
+async def execute_claimed_gemini(
+    request: ExecutionRequest, candidate: RouteCandidate,
+    health: Mapping[HealthScope, AccountHealth], *, rpc: TrustedQuotaRPC,
+    cancel: asyncio.Event | None = None,
+) -> RehearsalResult:
+    """Private worker entry point. No mock dependencies or caller-supplied transport.
+
+    Deployment must provision fresh independent free/billing evidence and a dedicated
+    runtime broker. A single scope must be explicitly authorized by the operator.
+    This is never called by the public API or offline agent worker.
+    """
+    return await _execute_claimed_gemini(request, candidate, health, rpc=rpc,
+        claim_query=None, transport=None, cancel=cancel, clock=lambda: datetime.now(UTC))
+
+
+async def _execute_claimed_gemini(
+    request: ExecutionRequest, candidate: RouteCandidate, health: Mapping[HealthScope, AccountHealth],
+    *, rpc: TrustedQuotaRPC, claim_query: ClaimQuery | None, transport: httpx.MockTransport | None,
+    cancel: asyncio.Event | None, clock: Callable[[], datetime],
+) -> RehearsalResult:
+    live = transport is None and claim_query is None
+    if not live and (type(transport) is not httpx.MockTransport or not callable(claim_query)):
+        raise RuntimeErrorCode("LIVE_EXECUTION_DISABLED")
     try:
         request = ExecutionRequest.model_validate(request.model_dump())
         candidate = RouteCandidate.model_validate(candidate.model_dump())
     except Exception:
         raise RuntimeErrorCode("INVALID_REQUEST") from None
+    if live and not _live_scope(request, candidate):
+        raise RuntimeErrorCode("LIVE_EXECUTION_DISABLED")
     started = monotonic_ns()
     deadline = asyncio.get_running_loop().time() + request.timeout_seconds
     first_text = None
@@ -132,10 +184,12 @@ async def rehearse_claimed_gemini(
                 check_cancel()
                 if (grant.claimed_until - clock()).total_seconds() <= 0.5:
                     raise RuntimeErrorCode("CREDENTIAL_LEASE_EXPIRED")
-                # The HTTP lifecycle matches the intended production path,
-                # but the constructor guard above permits only MockTransport.
+                # Recheck the operator scope just before real dispatch. The real
+                # SQL broker has already checked the reservation, health and ownership.
+                if live and not _live_scope(request, candidate):
+                    raise RuntimeErrorCode("LIVE_EXECUTION_DISABLED")
                 async with httpx.AsyncClient(transport=transport, trust_env=False,
-                        follow_redirects=False, timeout=httpx.Timeout(request.timeout_seconds)) as client:
+                        follow_redirects=False, verify=True, timeout=httpx.Timeout(request.timeout_seconds)) as client:
                     dispatched = True
                     async with client.stream("POST", prepared.url, json=prepared.body, headers=prepared.headers) as response:
                         status = response.status_code
@@ -178,7 +232,9 @@ async def rehearse_claimed_gemini(
             settling = True
             over_bound = usage is not None and any(value is not None and value > limit for value, limit in (
                 (usage.input_tokens, bound), (usage.output_tokens, request.max_output_tokens), (usage.total_tokens, ceiling)))
-            await quota.transition(request, "settle", usage=usage)
+            settlement = await quota.transition(request, "settle", usage=usage)
+            if live and settlement.code not in ("AMBIGUOUS", "SETTLED", "ALREADY_SETTLED"):
+                return result("ACCOUNTING_PENDING")
             # Gemini's token metadata does not prove a monetary zero charge.
             return result("TOKEN_CEILING_EXCEEDED" if over_bound else "ACCOUNTING_PENDING")
     except (RuntimeErrorCode, RuntimeVaultError, ProviderStreamError) as error:

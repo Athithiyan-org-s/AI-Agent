@@ -33,7 +33,7 @@ full browser, contract and tooling parity remain outstanding. The zero-TypeScrip
 
 ## Partial-stack implementation increments
 
-See [implementation-only progress](PARTIAL_STACK_IMPLEMENTATION.md) for S3-02, S3-03, S5-03, S5-04 and S8-01. New source advances read routing, revision-bound local semantic retrieval, a separate durable knowledge worker and local container packaging; verified counts are unchanged.
+See [implementation-only progress](PARTIAL_STACK_IMPLEMENTATION.md) for S2-04/S2-05/S2-06, S3-02/S3-03, S5-01/S5-03/S5-04 and S8-01. New source advances read routing, revision-bound local semantic retrieval, a separate durable knowledge worker, a default-off claim-bound Gemini transport, custom plan executor, governed SDK bridge and local container packaging; verified counts are unchanged.
 
 ## Completion and change-control rules
 

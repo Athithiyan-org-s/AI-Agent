@@ -63,3 +63,8 @@
 !semantic_worker.py
 !Dockerfile.semantic
 !requirements-semantic.txt
+
+!agent_engine.py
+!agent_sdk.py
+!gemini_live_worker.py
+!requirements-agent-sdk.txt
