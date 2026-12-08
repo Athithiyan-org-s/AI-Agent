@@ -20,7 +20,7 @@ from offline_contracts import (
 Bearer = Annotated[str | None, Security(APIKeyHeader(name="Authorization", scheme_name="SupabaseAccessToken",
     description="Bearer followed by the caller's Supabase access token.",auto_error=False))]
 
-RPC_NAMES = {"request_knowledge_share","list_knowledge_shares","change_knowledge_share","submit_local_ai_run","list_local_ai_runs","read_local_ai_run","forget_local_ai_run","save_offline_agent","list_offline_agents","submit_offline_agent_run","list_offline_agent_runs","read_offline_agent_run",
+RPC_NAMES = {"submit_gemini_chat","list_gemini_chats","read_gemini_chat","forget_gemini_chat","request_knowledge_share","list_knowledge_shares","change_knowledge_share","submit_local_ai_run","list_local_ai_runs","read_local_ai_run","forget_local_ai_run","save_offline_agent","list_offline_agents","submit_offline_agent_run","list_offline_agent_runs","read_offline_agent_run",
              "create_offline_thread","list_offline_threads","submit_offline_run","list_offline_runs",
              "read_offline_run","cancel_durable_job","cancel_offline_lane",
              "submit_tool_workflow","read_tool_workflow","list_tool_workflows","queue_knowledge_reindex","list_knowledge_documents","list_knowledge_ingests","list_knowledge_memories","queue_knowledge_ingest",
@@ -48,7 +48,7 @@ async def rpc(upstream,headers,name,params,shape):
                     raise HTTPException(502,"Offline response too large")
                 body.extend(chunk)
         value = TypeAdapter(shape).validate_json(bytes(body))
-        if name in {"submit_offline_run", "submit_offline_agent_run", "queue_knowledge_ingest", "queue_knowledge_reindex", "submit_tool_workflow", "submit_local_ai_run"}:
+        if name in {"submit_offline_run", "submit_offline_agent_run", "queue_knowledge_ingest", "queue_knowledge_reindex", "submit_tool_workflow", "submit_local_ai_run", "submit_gemini_chat"}:
             from redis_coordination import signal_job
             await signal_job()
         return value

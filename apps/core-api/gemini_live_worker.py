@@ -102,7 +102,7 @@ def _health_event(result):
     return None
 
 
-async def dispatch(request, candidate, health=None, *, cancel=None):
+async def dispatch(request, candidate, health=None, *, cancel=None, before_dispatch=None, hold_answer=None):
     """Private operator-bound dispatch with database-authoritative health.
 
     Candidate/evidence remain trusted server-side inputs. A caller-provided
@@ -128,7 +128,8 @@ async def dispatch(request, candidate, health=None, *, cancel=None):
             raise RuntimeErrorCode("HEALTH_SNAPSHOT_CHANGED")
         observations = {scope: current} if current is not None else {}
         result = await execute_claimed_gemini(request, candidate, observations,
-            rpc=GeminiQuotaRPC(client), cancel=cancel)
+            rpc=GeminiQuotaRPC(client), cancel=cancel,
+            before_dispatch=before_dispatch, hold_answer=hold_answer)
         kind = _health_event(result)
         if kind is not None:
             observed = datetime.now(UTC)

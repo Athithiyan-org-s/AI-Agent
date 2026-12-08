@@ -94,3 +94,7 @@
 !workflow_api.py
 !workflow_runtime.py
 !workflow_worker.py
+
+!gemini_chat_contracts.py
+!gemini_chat_api.py
+!gemini_chat_worker.py

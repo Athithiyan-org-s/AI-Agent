@@ -14,7 +14,7 @@ import httpx
 from pydantic import SecretStr
 
 from execution_policy import ScopedQuotaCoordinator, TrustedQuotaRPC
-from provider_contracts import ExecutionRequest, Finish, ProviderStreamError, TextDelta
+from provider_contracts import ExecutionRequest, Finish, ProviderStreamError, TextDelta, TokenUsage
 from provider_health import AccountHealth, HealthScope, plan_with_account_health
 from provider_routing import RouteCandidate
 from provider_runtime import RehearsalMetrics, RehearsalResult, RuntimeErrorCode, prepare_text
@@ -22,6 +22,8 @@ from provider_stream import StreamLimits, decode_text_stream
 from runtime_vault import ClaimQuery, RuntimeVaultBroker, RuntimeVaultError
 
 T = TypeVar("T")
+BeforeDispatch = Callable[[], Awaitable[None]]
+HoldAnswer = Callable[[str, str, TokenUsage], Awaitable[None]]
 
 
 async def _cancellable(operation: Callable[[], Awaitable[T]], cancel: asyncio.Event | None, timeout: float) -> T:
@@ -89,7 +91,8 @@ def _live_scope(request: ExecutionRequest, candidate: RouteCandidate) -> bool:
 async def execute_claimed_gemini(
     request: ExecutionRequest, candidate: RouteCandidate,
     health: Mapping[HealthScope, AccountHealth], *, rpc: TrustedQuotaRPC,
-    cancel: asyncio.Event | None = None,
+    cancel: asyncio.Event | None = None, before_dispatch: BeforeDispatch | None = None,
+    hold_answer: HoldAnswer | None = None,
 ) -> RehearsalResult:
     """Private worker entry point. No mock dependencies or caller-supplied transport.
 
@@ -98,13 +101,15 @@ async def execute_claimed_gemini(
     This is never called by the public API or offline agent worker.
     """
     return await _execute_claimed_gemini(request, candidate, health, rpc=rpc,
-        claim_query=None, transport=None, cancel=cancel, clock=lambda: datetime.now(UTC))
+        claim_query=None, transport=None, cancel=cancel, clock=lambda: datetime.now(UTC),
+        before_dispatch=before_dispatch, hold_answer=hold_answer)
 
 
 async def _execute_claimed_gemini(
     request: ExecutionRequest, candidate: RouteCandidate, health: Mapping[HealthScope, AccountHealth],
     *, rpc: TrustedQuotaRPC, claim_query: ClaimQuery | None, transport: httpx.MockTransport | None,
     cancel: asyncio.Event | None, clock: Callable[[], datetime],
+    before_dispatch: BeforeDispatch | None = None, hold_answer: HoldAnswer | None = None,
 ) -> RehearsalResult:
     live = transport is None and claim_query is None
     if not live and (type(transport) is not httpx.MockTransport or not callable(claim_query)):
@@ -116,6 +121,11 @@ async def _execute_claimed_gemini(
         raise RuntimeErrorCode("INVALID_REQUEST") from None
     if live and not _live_scope(request, candidate):
         raise RuntimeErrorCode("LIVE_EXECUTION_DISABLED")
+    if hold_answer is not None and (not live or before_dispatch is None):
+        raise RuntimeErrorCode("INVALID_REQUEST")
+    pieces: list[str] = []
+    answer_bytes = 0
+    finish_reason = None
     started = monotonic_ns()
     deadline = asyncio.get_running_loop().time() + request.timeout_seconds
     first_text = None
@@ -181,7 +191,7 @@ async def _execute_claimed_gemini(
             phase = "stream"
 
             async def read_stream():
-                nonlocal dispatched, first_text, usage
+                nonlocal dispatched, first_text, usage, answer_bytes, finish_reason
                 check_cancel()
                 if (grant.claimed_until - clock()).total_seconds() <= 0.5:
                     raise RuntimeErrorCode("CREDENTIAL_LEASE_EXPIRED")
@@ -191,6 +201,11 @@ async def _execute_claimed_gemini(
                     raise RuntimeErrorCode("LIVE_EXECUTION_DISABLED")
                 async with httpx.AsyncClient(transport=transport, trust_env=False,
                         follow_redirects=False, verify=True, timeout=httpx.Timeout(request.timeout_seconds)) as client:
+                    if live and before_dispatch is not None:
+                        await before_dispatch()
+                        check_cancel()
+                        if not _live_scope(request, candidate) or (grant.claimed_until - clock()).total_seconds() <= 0.5:
+                            raise RuntimeErrorCode("CREDENTIAL_LEASE_EXPIRED")
                     dispatched = True
                     async with client.stream("POST", prepared.url, json=prepared.body, headers=prepared.headers) as response:
                         status = response.status_code
@@ -214,12 +229,18 @@ async def _execute_claimed_gemini(
                                 if isinstance(event, TextDelta) and finish is None:
                                     if event.text and first_text is None:
                                         first_text = elapsed()
+                                    if live and hold_answer is not None:
+                                        answer_bytes += len(event.text.encode("utf-8"))
+                                        if answer_bytes > 12000:
+                                            raise RuntimeErrorCode("PROVIDER_STREAM_LIMIT")
+                                        pieces.append(event.text)
                                 elif isinstance(event, Finish) and finish is None:
                                     finish = event
                                 else:
                                     raise RuntimeErrorCode("PROVIDER_STREAM_INVALID")
                         if finish is None:
                             raise RuntimeErrorCode("PROVIDER_STREAM_TRUNCATED")
+                        finish_reason = finish.reason
                         if finish.usage is not None:
                             usage = replace(finish.usage, cost_status="unknown")
 
@@ -236,6 +257,17 @@ async def _execute_claimed_gemini(
             settlement = await quota.transition(request, "settle", usage=usage)
             if live and settlement.code not in ("AMBIGUOUS", "SETTLED", "ALREADY_SETTLED"):
                 return result("ACCOUNTING_PENDING")
+            # The private durable callback stores only a held, unreleased answer.
+            # Actual billing evidence is required in a separate SQL reconciliation.
+            if (live and hold_answer is not None and settlement.code == "AMBIGUOUS"
+                    and not over_bound and pieces and finish_reason in ("stop", "length")
+                    and usage is not None and type(usage.input_tokens) is int
+                    and type(usage.output_tokens) is int and type(usage.total_tokens) is int
+                    and usage.input_tokens >= 0 and usage.output_tokens >= 1
+                    and usage.total_tokens >= usage.input_tokens + usage.output_tokens
+                    and "".join(pieces).strip()):
+                check_cancel()
+                await hold_answer("".join(pieces), finish_reason, usage)
             # Gemini's token metadata does not prove a monetary zero charge.
             return result("TOKEN_CEILING_EXCEEDED" if over_bound else "ACCOUNTING_PENDING")
     except (RuntimeErrorCode, RuntimeVaultError, ProviderStreamError) as error:
