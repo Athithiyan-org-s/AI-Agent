@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import WorkflowWorkspace from '@/components/app-shell/workflow-workspace';
+import {workflowsAvailable,schedulesAvailable} from '@/server/ai/python-workflows';
 import { cookies } from 'next/headers';
 import { createSupabaseServerClient } from '@/server/supabase/server';
 import { offlineUiEnabled } from '@/server/ai/python-offline';
@@ -23,8 +25,9 @@ export default async function ModulePlaceholder({
   const gemini = (module === 'chat' || module === 'compare') && geminiChatAvailable();
   const local = ['chat', 'agents', 'agent-teams', 'local-ai'].includes(module)
     ? localMode() : null;
+  const workflow=module==='workflows'&&workflowsAvailable();
   if (
-    mode || gemini || local ||
+    mode || gemini || workflow || local ||
     ((module === 'chat' || module === 'compare' || module === 'agents') &&
       offlineUiEnabled())
   ) {
@@ -54,6 +57,7 @@ export default async function ModulePlaceholder({
       (member.role === 'viewer' && module !== 'knowledge')
     )
       return <p role="alert">An active writable workspace is required.</p>;
+    if(workflow)return <WorkflowWorkspace key={member.workspace_id} workspaceId={member.workspace_id} schedules={schedulesAvailable()}/>;
     if (gemini)
       return <>
         <GeminiWorkspace key={member.workspace_id + module} workspaceId={member.workspace_id} compare={module === 'compare'} />

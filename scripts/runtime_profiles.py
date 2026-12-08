@@ -252,5 +252,7 @@ def profiles(args, source=None):
                          "AI_GATEWAY_RECOVERY_ENABLED", "AVATAR_CLEANUP_SECRET", "AI_GATEWAY_RECOVERY_SECRET"):
                 if name in maintenance:
                     client[name] = maintenance[name]
+        for name in ("THINKFRAME_WORKFLOWS_ENABLED", "THINKFRAME_WORKFLOW_SCHEDULES_ENABLED", "THINKFRAME_RUST_TOOLS_ENABLED"):
+            client[name] = core.get(name, "false")
         result["next"] = client
     return result

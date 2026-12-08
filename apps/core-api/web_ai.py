@@ -753,6 +753,8 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
         if row['role'] != 'viewer':
             example = json.dumps([{'id':'stats','tool':'text_stats','input':'Example text'},{'id':'hash','tool':'sha256','from_node':'stats'}], indent=2)
             content += action(request, path, hidden('id', str(uuid4())) + area('Workflow JSON (ordered nodes)', 'plan', 16000, example), 'Queue workflow')
+        if schedules_enabled():
+            content += '<p>'+link(workspace_path(workspace,'workflow-schedules'),'Manage schedules and authenticated triggers')+'</p>'
         return ui(request, 'Workflows', content + '<h2>Recent runs</h2>' + listing(links), row=row)
 
     @app.post('/app/workspaces/{workspace_id}/workflows')
@@ -819,6 +821,104 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
         if result.get('status') not in {'CANCEL_REQUESTED','CANCELLED','SUCCEEDED','FAILED','RECONCILIATION_REQUIRED'}:
             bad_core()
         return redirect(workspace_path(workspace,'workflows/'+identifier))
+
+    def schedules_enabled():
+        return workflows_enabled() and enabled('THINKFRAME_WORKFLOW_SCHEDULES_ENABLED')
+
+    def schedule_bound(value, workspace, actor, identifier=None):
+        item = bound(value, workspace, identifier)
+        if (item.get('actor_id') != actor or item.get('trigger_kind') not in {'interval','webhook'}
+                or item.get('state') not in {'active','paused','finished','revoked','expired'}
+                or type(item.get('revision')) is not int or not 1 <= item['revision'] <= 2147483647
+                or type(item.get('max_runs')) is not int or not 1 <= item['max_runs'] <= 100
+                or type(item.get('runs_created')) is not int or not 0 <= item['runs_created'] <= item['max_runs']):
+            bad_core()
+        return item
+
+    @app.get('/app/workspaces/{workspace_id}/workflow-schedules')
+    async def workflow_schedules(request: Request, workspace_id: UUID):
+        if not schedules_enabled():
+            raise HTTPException(404,'Workflow schedules disabled')
+        session,row = await access(request,workspace_id)
+        workspace,actor = str(workspace_id),str(session.user_id)
+        path = workspace_path(workspace,'workflow-schedules')
+        history = rows(await invoke(session,'POST','/v1/workflow-schedules',
+            {'operation':'list','workspace_id':workspace},array=True),20)
+        content = '<p>Only local pure tools. Schedules expire after seven days; pause stops future dispatch, not existing runs. Authenticated triggers require the schedule owner and an event identifier.</p>'
+        if row['role'] != 'viewer':
+            example = json.dumps([{'id':'stats','tool':'text_stats','input':'Example text'}],indent=2)
+            content += action(request,path,hidden('id',str(uuid4()))+input_box('Title','title')
+                +area('Ordered workflow JSON','plan',16000,example)+select('Trigger kind','trigger_kind',('interval','webhook'))
+                +input_box('Interval minutes (ignored for webhook)','interval_minutes',60,kind='number',min_value=15,max_value=1440)
+                +input_box('Maximum runs','max_runs',10,kind='number',min_value=1,max_value=100)
+                +confirm('Authorize this bounded workflow until it expires'),'Create schedule')
+        for raw in history:
+            item=schedule_bound(raw,workspace,actor)
+            content += '<section><h2>'+e(item['title'])+'</h2><p>'+e(item['state'])+' · '+e(item['trigger_kind'])+' · '+e(item['runs_created'])+'/'+e(item['max_runs'])+' runs</p>'
+            content += '<p>Next: '+e(item.get('next_at') or 'Not scheduled')+' · Expires: '+e(item['expires_at'])+'</p>'
+            content += '<p>Last outcome: '+e(item.get('last_outcome') or 'None')+'</p>'
+            if item.get('last_job_id'):
+                content += link(workspace_path(workspace,'workflows/'+uid(item['last_job_id'],upstream=True)),'Open last run')
+            content += '<details><summary>Immutable plan</summary><pre>'+e(json.dumps(rows(item['plan'],8),indent=2,ensure_ascii=False))+'</pre></details>'
+            if row['role'] != 'viewer' and item['state'] in {'active','paused'}:
+                for op in (('pause','revoke') if item['state']=='active' else ('resume','revoke')):
+                    content += action(request,path+'/'+item['id']+'/'+op,hidden('revision',str(item['revision']))+confirm(op.capitalize()+' future dispatch'),op.capitalize())
+                if item['state']=='active' and item['trigger_kind']=='webhook':
+                    content += action(request,path+'/'+item['id']+'/trigger',hidden('event_id',str(uuid4()))+confirm('Dispatch this event once'),'Trigger now')
+            content += '</section>'
+        if not history:
+            content += '<p>No schedules yet.</p>'
+        return ui(request,'Workflow schedules',content+link(workspace_path(workspace,'workflows'),'Back to workflows'),row=row)
+
+    @app.post('/app/workspaces/{workspace_id}/workflow-schedules')
+    async def workflow_schedule_create(request: Request,workspace_id: UUID):
+        if not schedules_enabled():
+            raise HTTPException(404,'Workflow schedules disabled')
+        values=await read_form(request,max_bytes=80*1024)
+        exact(values,'id','title','plan','trigger_kind','interval_minutes','max_runs','confirm')
+        session,row=await access(request,workspace_id)
+        if row['role']=='viewer':
+            raise HTTPException(403,'Schedule creation not permitted')
+        if values['confirm']!='yes':
+            invalid()
+        try:
+            plan=json.loads(text(values['plan'],16000))
+        except (ValueError,RecursionError):
+            invalid()
+        if not isinstance(plan,list) or not 1<=len(plan)<=8:
+            invalid()
+        workspace,identifier=str(workspace_id),uid(values['id'])
+        kind=choice(values['trigger_kind'],('interval','webhook'))
+        payload={'operation':'create','workspace_id':workspace,'id':identifier,
+                 'title':text(values['title'],120),'plan':plan,'trigger_kind':kind,
+                 'interval_minutes':integer(values['interval_minutes'],15,1440) if kind=='interval' else None,
+                 'max_runs':integer(values['max_runs'],1,100),'consent':True}
+        schedule_bound(await invoke(session,'POST','/v1/workflow-schedules',payload),workspace,str(session.user_id),identifier)
+        return redirect(workspace_path(workspace,'workflow-schedules'))
+
+    @app.post('/app/workspaces/{workspace_id}/workflow-schedules/{schedule_id}/{operation}')
+    async def workflow_schedule_action(request: Request,workspace_id: UUID,schedule_id: UUID,operation: str):
+        if not schedules_enabled():
+            raise HTTPException(404,'Workflow schedules disabled')
+        choice(operation,('pause','resume','revoke','trigger'))
+        values=await read_form(request)
+        exact(values,'confirm','event_id' if operation=='trigger' else 'revision')
+        if values['confirm']!='yes':
+            invalid()
+        session,row=await access(request,workspace_id)
+        if row['role']=='viewer':
+            raise HTTPException(403,'Schedule change not permitted')
+        workspace,identifier=str(workspace_id),str(schedule_id)
+        payload={'operation':operation,'workspace_id':workspace,'id':identifier}
+        if operation=='trigger':
+            payload['event_id']=uid(values['event_id'])
+            job=bound(await invoke(session,'POST','/v1/workflow-schedules',payload),workspace)
+            if job.get('actor_id')!=str(session.user_id) or job.get('kind')!='workflow_run' or job.get('resource_id')!=job['id']:
+                bad_core()
+            return redirect(workspace_path(workspace,'workflows/'+job['id']))
+        payload['revision']=integer(values['revision'],1,2147483647)
+        schedule_bound(await invoke(session,'POST','/v1/workflow-schedules',payload),workspace,str(session.user_id),identifier)
+        return redirect(workspace_path(workspace,'workflow-schedules'))
 
     def durable_local_available():
         return enabled('THINKFRAME_LOCAL_DURABLE_ENABLED') and enabled('THINKFRAME_LOCAL_INFERENCE_ENABLED')
