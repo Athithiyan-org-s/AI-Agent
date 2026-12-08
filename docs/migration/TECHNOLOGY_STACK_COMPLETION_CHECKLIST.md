@@ -283,3 +283,10 @@ change, no tests/checks/hosted operations performed.
 - S5-03/S5-05/S5-06: caller-owned semantic reindex and durable pure Rust tool DAG execution, cancellation, bounded replay and isolated worker packaging. Implementation only; acceptance boxes unchanged.
 
 - S5-03/S5-06/S6-04: Python web controls for semantic reindex, pure workflow composition/history/cancellation and explicit local inference. No verified acceptance change.
+
+S2-05/S5-01/S5-03: private Gemini worker uses durable account-health
+read/CAS and distinguishes actual dispatch metadata from rehearsal.
+Strict unknown-cost withholding remains. Explicit local context chat
+reuses caller-scoped semantic retrieval and memory access with source
+revision/visibility reauthorization. No new provider or grant, no
+automatic retry, no verification counts changed.

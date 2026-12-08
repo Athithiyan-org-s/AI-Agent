@@ -434,3 +434,32 @@ The former root development command is retained as `pnpm dev:legacy`.
 The default cutover concerns local development, not hosted deployment.
 No services, tests, builds, manual CI checks, database mutations or
 provider requests were executed while implementing this change.
+
+## Governed worker health and local knowledge context
+
+The private Gemini dispatch adapter reads the existing durable account
+health RPC, uses that snapshot for the route decision, and records
+bounded health observations with the existing revision/CAS protocol.
+A supplied trusted snapshot cannot override current durable health.
+Rate limits, credential failures, cost review and transient failures
+remain separate. An unknown health write is not grounds to replay a
+provider request. Actual private dispatch results are labelled
+non-simulated, while the rehearsal path remains simulated. This does
+not change the strict free-only accounting decision: Gemini answer
+text is still withheld while monetary cost is unknown.
+
+The explicitly enabled local model and semantic knowledge service may
+be combined through `POST /v1/local/context-chat`. It accepts the
+existing local-chat fields and explicit `use_documents` / `use_memories`
+choices. The Python core uses the caller's JWT for all retrievals,
+limits document hits and saved preferences, reserves a bounded context
+budget, and returns document revision/ordinal references and memory IDs
+alongside the existing local result. It rechecks membership, identity
+and source visibility before returning; no private content is sent to a
+hosted provider, no tool authorization is inferred from retrieved text,
+and no automatic retry occurs. The original local-chat response shape
+remains unchanged. This is a synchronous local-model integration;
+durable hosted conversation/agent persistence is not supplied by it.
+
+No provider request, worker execution, database operation, test or manual
+verification was performed during implementation.

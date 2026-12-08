@@ -135,7 +135,8 @@ async def _execute_claimed_gemini(
 
     def result(code):
         metrics = RehearsalMetrics(elapsed(), first_text, phase, ceiling, usage, dispatched, reconcile)
-        return RehearsalResult(request.request_id, request.model.provider_id, code, metrics=metrics)
+        return RehearsalResult(request.request_id, request.model.provider_id, code,
+                               simulated=not live, metrics=metrics)
 
     def check_cancel():
         if cancel is not None and cancel.is_set():

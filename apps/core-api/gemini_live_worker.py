@@ -3,10 +3,16 @@ import base64
 import json
 import os
 import re
+from dataclasses import replace
+from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
 import httpx
-from gemini_runtime import execute_claimed_gemini
+from gemini_runtime import _live_scope, execute_claimed_gemini
+from provider_contracts import ExecutionRequest
+from provider_health import HealthEvent, HealthScope, record_health_event
+from provider_health_store import RPCHealthStore
+from provider_routing import RouteCandidate
 from provider_runtime import RuntimeErrorCode
 
 _NAMES = frozenset({"reserve_ai_scoped_execution", "transition_ai_free_execution"})
@@ -52,13 +58,86 @@ class GeminiQuotaRPC:
         return result
 
 
-async def dispatch(request, candidate, health, *, cancel=None):
-    """Trusted worker call. Candidate/health must be server-resolved, never user JSON."""
-    if os.getenv("PYTHON_GEMINI_LIVE_EXECUTION_ENABLED") != "true":
+class GeminiHealthRPC:
+    """The existing service-only health RPCs, with bounded responses."""
+    _names = frozenset({"read_ai_account_health", "compare_and_swap_ai_account_health"})
+
+    def __init__(self, client: httpx.AsyncClient):
+        self._client = client
+
+    async def call(self, name: str, parameters: dict[str, object]) -> object:
+        if name not in self._names:
+            raise RuntimeErrorCode("INVALID_REQUEST")
+        async with self._client.stream("POST", "/rest/v1/rpc/" + name, json=parameters) as response:
+            if response.status_code != 200:
+                raise RuntimeErrorCode("HEALTH_UNAVAILABLE")
+            raw = bytearray()
+            async for chunk in response.aiter_bytes():
+                if len(raw) + len(chunk) > 16 * 1024:
+                    raise RuntimeErrorCode("HEALTH_UNAVAILABLE")
+                raw.extend(chunk)
+        try:
+            return json.loads(raw)
+        except (ValueError, UnicodeError, RecursionError):
+            raise RuntimeErrorCode("HEALTH_UNAVAILABLE") from None
+
+
+def _health_event(result):
+    if result.metrics is None or not result.metrics.dispatch_attempted:
+        return None
+    code = result.code
+    if code == "PROVIDER_AUTH_FAILED":
+        return "credential_failure"
+    if code == "PROVIDER_RATE_LIMITED":
+        # No reset time is inferred from an absent/invalid provider header.
+        return "rate_limited"
+    if code in ("PROVIDER_COST_UNSAFE", "TOKEN_CEILING_EXCEEDED", "ACCOUNTING_PENDING"):
+        return "cost_unsafe"
+    if code in ("PROVIDER_UNAVAILABLE", "PROVIDER_STREAM_FAILED",
+                "PROVIDER_STREAM_TIMEOUT", "PROVIDER_STREAM_INVALID",
+                "PROVIDER_STREAM_TRUNCATED", "PROVIDER_STREAM_LIMIT",
+                "PROVIDER_STREAM_UNSUPPORTED"):
+        return "transient_failure"
+    # Cancellation/lease loss is not proof of a provider fault or success.
+    return None
+
+
+async def dispatch(request, candidate, health=None, *, cancel=None):
+    """Private operator-bound dispatch with database-authoritative health.
+
+    Candidate/evidence remain trusted server-side inputs. A caller-provided
+    health snapshot cannot authorize a request or replace the durable store.
+    The original optional snapshot argument is retained for trusted callers.
+    """
+    request = ExecutionRequest.model_validate(request.model_dump())
+    candidate = RouteCandidate.model_validate(candidate.model_dump())
+    if not _live_scope(request, candidate):
         raise RuntimeErrorCode("LIVE_EXECUTION_DISABLED")
+    credential = candidate.target.credential
+    scope = HealthScope(provider_id="gemini", account_id=credential.account_id)
     origin, key = _configuration()
     async with httpx.AsyncClient(base_url=origin,
         headers={"apikey": key, "Authorization": "Bearer " + key},
         trust_env=False, follow_redirects=False, timeout=5, verify=True) as client:
-        return await execute_claimed_gemini(request, candidate, health,
+        store = RPCHealthStore(GeminiHealthRPC(client))
+        try:
+            current = await store.read(scope)
+        except Exception:
+            raise RuntimeErrorCode("HEALTH_UNAVAILABLE") from None
+        if health is not None and health.get(scope) != current:
+            raise RuntimeErrorCode("HEALTH_SNAPSHOT_CHANGED")
+        observations = {scope: current} if current is not None else {}
+        result = await execute_claimed_gemini(request, candidate, observations,
             rpc=GeminiQuotaRPC(client), cancel=cancel)
+        kind = _health_event(result)
+        if kind is not None:
+            observed = datetime.now(UTC)
+            try:
+                await record_health_event(store, HealthEvent(
+                    scope=scope, credential_id=credential.credential_id,
+                    observed_at=observed, kind=kind), now=observed)
+            except Exception:
+                # Never repeat provider execution to repair health metadata.
+                # Preserve the quota outcome and redacted metrics.
+                return replace(result, code="HEALTH_WRITE_OUTCOME_UNKNOWN", text=None)
+        return result
