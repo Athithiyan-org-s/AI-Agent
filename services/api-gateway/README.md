@@ -39,3 +39,7 @@ per-caller rate limits, streaming, real Python/Supabase parity, load testing,
 metrics and approved ingress activation remain open. The local environment
 could not resolve the Go module proxy to fetch gRPC dependencies. Do not expose
 this service publicly or route production traffic through it.
+
+## Expanded local read routing (implementation candidate)
+
+Additional read routes: dashboard summary, workspace activity and usage, organization activity, Gemini connection status and Model Hub preferences. Query keys are route-specific, single-valued and bounded. Python remains authorization authority. See the [local Compose instructions](../../docs/migration/PARTIAL_STACK_IMPLEMENTATION.md). These additions are unverified; earlier verification refers to the previous gateway.

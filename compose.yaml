@@ -1,0 +1,62 @@
+# Local development only. The web and gateway share the core network namespace
+# so fixed loopback upstream/auth boundaries remain intact.
+# Use a separately authorized HTTPS Supabase project; no hosted changes are made.
+name: thinkframe
+services:
+  core:
+    build:
+      context: ./apps/core-api
+      dockerfile: Dockerfile
+    command: ["python", "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", "8000", "--no-access-log", "--no-proxy-headers"]
+    environment:
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_PUBLIC_KEY: ${SUPABASE_PUBLIC_KEY:-}
+      PYTHON_WORKSPACE_READS_ENABLED: ${PYTHON_WORKSPACE_READS_ENABLED:-false}
+      PYTHON_ACTIVE_WORKSPACE_ENABLED: ${PYTHON_ACTIVE_WORKSPACE_ENABLED:-false}
+      PYTHON_ACTIVITY_READS_ENABLED: ${PYTHON_ACTIVITY_READS_ENABLED:-false}
+      PYTHON_DASHBOARD_READS_ENABLED: ${PYTHON_DASHBOARD_READS_ENABLED:-false}
+      PYTHON_ORG_ACTIVITY_READS_ENABLED: ${PYTHON_ORG_ACTIVITY_READS_ENABLED:-false}
+      PYTHON_USAGE_READS_ENABLED: ${PYTHON_USAGE_READS_ENABLED:-false}
+      PYTHON_CORE_WRITES_ENABLED: ${PYTHON_CORE_WRITES_ENABLED:-false}
+      PYTHON_WORKSPACE_MUTATIONS_ENABLED: ${PYTHON_WORKSPACE_MUTATIONS_ENABLED:-false}
+      PYTHON_MODEL_HUB_ENABLED: "false"
+      PYTHON_GEMINI_BYOK_ENABLED: "false"
+      PYTHON_VAULT_RUNTIME_ENABLED: "false"
+      PYTHON_OFFLINE_EXECUTION_ENABLED: "false"
+    ports:
+      - "127.0.0.1:8010:8010"
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+  web:
+    build:
+      context: ./apps/core-api
+      dockerfile: Dockerfile.public-web
+    network_mode: "service:core"
+    depends_on: [core]
+    environment:
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_PUBLIC_KEY: ${SUPABASE_PUBLIC_KEY:-}
+      PYTHON_WEB_ORIGIN: http://127.0.0.1:8010
+      PYTHON_WEB_CORE_URL: http://127.0.0.1:8000
+      PYTHON_GEMINI_BYOK_ENABLED: "false"
+      PYTHON_OFFLINE_EXECUTION_ENABLED: "false"
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+  gateway:
+    build:
+      context: ./services/api-gateway
+    network_mode: "service:core"
+    depends_on: [core]
+    environment:
+      THINKFRAME_GATEWAY_UPSTREAM: http://127.0.0.1:8000
+      THINKFRAME_GATEWAY_LISTEN: 127.0.0.1:8080
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"

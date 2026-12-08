@@ -31,6 +31,10 @@ Thirty-two isolated HTTP tests passed and landing startup/shutdown worked.
 Local Chromium was blocked by policy; exact-head CI and production session,
 full browser, contract and tooling parity remain outstanding. The zero-TypeScript gate is retired. No new tests or manual validation checks are part of the migration implementation. Existing CI and historical verification records remain unchanged. Report implementation progress without changing verified completion counts.
 
+## Partial-stack implementation increments
+
+See [implementation-only progress](PARTIAL_STACK_IMPLEMENTATION.md) for S3-02, S3-03 and S8-01. New source advances read routing and local container packaging; verified counts are unchanged.
+
 ## Completion and change-control rules
 
 This checklist covers the mandatory final stack as amended by ADR-010: Python-rendered web/HTML/CSS/browser-native JavaScript plus necessary TypeScript/React/Next.js clients, Python/FastAPI/Pydantic, Go/gRPC, Rust, custom Python agent engine and agent SDKs, LangGraph, PyTorch/Transformers, C++/llama.cpp/CUDA, Supabase/PostgreSQL/SQL/pgvector, Python/Go/Redis workers, Tauri, Swift/SwiftUI, Kotlin/Jetpack Compose, Bash/HCL/YAML/Docker/Terraform/GitHub Actions. Gemini-only user-owned API keys remain the initial hosted-provider scope. No 200+ model goal, unapproved alternative provider, paid fallback or substitute core stack.

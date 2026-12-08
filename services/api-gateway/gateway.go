@@ -17,7 +17,66 @@ import (
 
 const maxResponse = 2 * 1024 * 1024
 
-var workspaceRoute = regexp.MustCompile(`^/v1/workspaces/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(/members)?$`)
+var workspaceRoute = regexp.MustCompile(`^/v1/workspaces/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(/members|/activity|/usage|/gemini-connection)?package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"mime"
+	"net"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+const maxResponse = 2 * 1024 * 1024
+
+var workspaceRoute = regexp.MustCompile(`^/v1/workspaces/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})
+var organizationRoute = regexp.MustCompile(`^/v1/organizations/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/activitypackage main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"mime"
+	"net"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+const maxResponse = 2 * 1024 * 1024
+
+var workspaceRoute = regexp.MustCompile(`^/v1/workspaces/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(/members|/activity|/usage|/gemini-connection)?package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"mime"
+	"net"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+const maxResponse = 2 * 1024 * 1024
+
+var workspaceRoute = regexp.MustCompile(`^/v1/workspaces/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})
+)
 var bearerToken = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
 type gateway struct {
@@ -84,19 +143,24 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusMethodNotAllowed, `{"error":"METHOD_NOT_ALLOWED"}`)
 		return
 	}
-	if r.URL.IsAbs() || r.URL.Host != "" || r.URL.RawPath != "" || r.URL.RawQuery != "" ||
+	if r.URL.IsAbs() || r.URL.Host != "" || r.URL.RawPath != "" || len(r.URL.RawQuery) > 2048 ||
 		r.URL.ForceQuery || r.ContentLength != 0 || len(r.TransferEncoding) != 0 {
 		writeJSON(w, http.StatusBadRequest, `{"error":"INVALID_REQUEST"}`)
 		return
 	}
 	path := r.URL.Path
-	if path == "/health" {
+	if path == "/health" && r.URL.RawQuery == "" {
 		writeJSON(w, http.StatusOK, `{"status":"ok"}`)
 		return
 	}
 	ready := path == "/ready"
-	if !ready && path != "/v1/profile" && path != "/v1/workspaces" && !workspaceRoute.MatchString(path) {
+	if !ready && path != "/v1/profile" && path != "/v1/workspaces" && path != "/v1/dashboard/summary" && path != "/v1/models/preferences" && !workspaceRoute.MatchString(path) && !organizationRoute.MatchString(path) {
 		writeJSON(w, http.StatusNotFound, `{"error":"NOT_FOUND"}`)
+		return
+	}
+	query, err := boundedReadQuery(path, r.URL.RawQuery)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, `{"error":"INVALID_REQUEST"}`)
 		return
 	}
 	var auth string
@@ -119,6 +183,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	target := *g.origin
 	target.Path = path
+	target.RawQuery = query
 	upstream, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
 	if err != nil {
 		writeJSON(w, http.StatusBadGateway, `{"error":"CORE_UNAVAILABLE"}`)
@@ -150,7 +215,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if response.StatusCode != http.StatusOK {
 		switch response.StatusCode {
-		case 400, 401, 403, 404, 429, 503:
+		case 400, 401, 403, 404, 409, 422, 429, 503:
 			writeJSON(w, response.StatusCode, `{"error":"CORE_REQUEST_DENIED"}`)
 		default:
 			writeJSON(w, http.StatusBadGateway, `{"error":"CORE_UNAVAILABLE"}`)
