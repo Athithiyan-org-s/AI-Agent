@@ -310,3 +310,5 @@ context integration; local durable and workflow pages use bounded SSE
 snapshots. Preserve separate worker credentials, existing Docker
 profiles and existing hosted/Gemini restrictions. No verified task
 count changes; no tests or validation executed.
+
+- S2-04/S2-05/S5-04: durable Gemini chat queue and exact receipt-gated answer/usage reconciliation migration; distinct independent zero verification contracts. Source only; no acceptance boxes changed.

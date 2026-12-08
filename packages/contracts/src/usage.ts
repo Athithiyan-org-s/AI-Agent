@@ -34,7 +34,7 @@ const usageRecord = z
     input_tokens: token.nullable(),
     output_tokens: token.nullable(),
     total_tokens: token.nullable(),
-    cost_status: z.enum(['unknown', 'zero_reported']),
+    cost_status: z.enum(['unknown', 'zero_reported', 'zero_verified']),
   })
   .strict()
   .refine((record) => {
@@ -48,7 +48,7 @@ const usageRecord = z
         record.cost_status === 'unknown' && values.every((v) => v === null)
       );
     if (
-      record.cost_status !== 'zero_reported' ||
+      (record.cost_status !== 'zero_reported' && record.cost_status !== 'zero_verified') ||
       record.input_tokens === null ||
       record.output_tokens === null ||
       record.total_tokens === null
@@ -88,7 +88,7 @@ export const usageSummarySchema = z
         input_tokens: token,
         output_tokens: token,
         total_tokens: token,
-        cost_status: z.literal('zero_reported'),
+        cost_status: z.enum(['zero_reported', 'zero_verified', 'zero_mixed']),
       })
       .strict()
       .nullable(),
