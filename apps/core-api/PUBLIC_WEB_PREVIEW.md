@@ -62,6 +62,14 @@ public web app does not bypass core feature flags.
 - Workspace and organization settings read/update; owner/admin team list,
   permitted member role changes and explicitly confirmed removal. The core
   and RLS remain the final authority. No automatic retries for mutations.
+- Python-rendered Chat/Compare, Agent Studio, Knowledge and memory, Model Hub,
+  Gemini credential settings, workspace activity and usage; all call explicit
+  private core contracts with the caller's access token.
+- Synthetic Chat/Compare/Agent/Knowledge execution remains CI-only, gated
+  by the same disposable runner and loopback conditions as the private core.
+- Live Gemini inference remains disabled; the BYOK settings only manage
+  credential status and revision-bound save/disconnect. The legacy read-only
+  catalog is available only with its explicit switches and BYOK disabled.
 - Caller-bound access tokens to the existing private Python core.
 - Opaque, process-local browser session cookies, verified identity on each
   protected access, serialized refresh, bounded form bodies and responses,
@@ -108,8 +116,25 @@ production session design. PKCE requires the originating browser and
 expires locally after 15 minutes. Email redirect allowlists and real
 confirmation/recovery/resend behavior require separate acceptance.
 
-Remaining: invitation flows, avatar/storage, account preferences, full team
-and settings UI parity, complete AI and Model Hub/Chat/Compare/Agent/Knowledge
-frontends, streaming, browser accessibility parity, durable production
-sessions, tooling replacement and TypeScript removal. The legacy web
+Remaining: invitation flows, avatar/storage, account preferences, full team,
+settings and AI UI parity, browser-native streaming/reconnection, full
+organization activity/usage pagination, durable production sessions,
+tooling replacement and TypeScript removal. The legacy web
 remains available and is not removed or silently used by the preview.
+
+## AI UI migration checkpoint
+
+The preceding workspace checkpoint `dd82376ea3e0a65ad0d69d721c48eae421689473` passed all five
+[PR Python](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47993937608),
+[Application](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47993937567),
+[Database](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47993937748),
+[Go](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47993937666) and
+[runner](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47993937705) workflows.
+
+The new Python web AI route module passed 19 isolated HTTP test functions
+(including the existing 12). The code and tests were compiled locally under
+Python 3.13.5 with FastAPI 0.128.2, HTTPX 0.28.1, and pytest 9.0.2; source
+blob hashes match the local files. Fresh pinned CI and real disposable
+integration still need verification. The Python UI supports explicit
+refresh of durable run results, not automatic browser streaming yet.
+No hosted data or provider call was made. No TypeScript sources removed.

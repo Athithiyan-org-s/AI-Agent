@@ -13,11 +13,15 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from public_web import HEADERS, app as landing_app
+from web_ai import install_ai_routes
 from web_auth import (CSRF_COOKIE, FLOW_COOKIE, FLOW_SECONDS, SESSION_COOKIE,
                       SESSION_SECONDS, Auth, clear_cookie, local_origin,
                       random_id, set_cookie, valid_id, web_origin)
 
-LINKS = (("/app", "Dashboard"), ("/app/profile", "Profile"), ("/app/workspaces", "Workspaces"))
+LINKS = (("/app", "Dashboard"), ("/app/chat", "Chat"), ("/app/models", "Models"),
+         ("/app/compare", "Compare"), ("/app/agents", "Agents"), ("/app/knowledge", "Knowledge"),
+         ("/app/workspaces", "Workspaces"), ("/app/activity", "Activity"), ("/app/usage", "Usage"),
+         ("/app/profile", "Profile"), ("/app/ai-settings", "AI settings"))
 WEB_HEADERS = {**HEADERS, "Content-Security-Policy": HEADERS["Content-Security-Policy"].replace("form-action 'none'", "form-action 'self'")}
 
 
@@ -53,7 +57,7 @@ def page(title: str, content: str, *, csrf: str | None = None, private=False, st
     return response
 
 
-async def fields(request: Request) -> dict[str, str]:
+async def fields(request: Request, *, max_bytes: int = 16 * 1024) -> dict[str, str]:
     if request.headers.get("origin") != web_origin():
         raise HTTPException(403, "Invalid request origin")
     if request.headers.get("content-type", "").split(";", 1)[0].lower() != "application/x-www-form-urlencoded":
@@ -61,7 +65,7 @@ async def fields(request: Request) -> dict[str, str]:
     body = bytearray()
     async for chunk in request.stream():
         body.extend(chunk)
-        if len(body) > 16 * 1024:
+        if len(body) > max_bytes:
             raise HTTPException(413, "Form too large")
     try:
         values = parse_qs(body.decode("utf-8"), keep_blank_values=True, strict_parsing=True, max_num_fields=16, errors="strict")
@@ -103,7 +107,7 @@ def session_response(request: Request, auth: Auth, identifier: str, path: str) -
     return response
 
 
-async def core(transport, session, method: str, path: str, body=None) -> dict:
+async def core(transport, session, method: str, path: str, body=None, *, array=False) -> dict | list:
     origin = local_origin(os.getenv("PYTHON_WEB_CORE_URL", "http://127.0.0.1:8000"))
     try:
         async with httpx.AsyncClient(base_url=origin, transport=transport, follow_redirects=False, timeout=12, trust_env=False) as client:
@@ -118,8 +122,8 @@ async def core(transport, session, method: str, path: str, body=None) -> dict:
                     if len(data) > 1024 * 1024:
                         raise HTTPException(502, "Core response too large")
         result = json.loads(data)
-        if not isinstance(result, dict):
-            raise ValueError("not an object")
+        if not isinstance(result, list if array else dict):
+            raise ValueError("unexpected response shape")
         return result
     except (ValueError, UnicodeError, httpx.HTTPError):
         raise HTTPException(503, "Core unavailable" if method == "GET" else "Mutation outcome unknown. Reload before retrying.") from None
@@ -247,7 +251,7 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
 
     @app.get("/assets/python-web.css")
     async def web_css():
-        return Response(".web-main{text-align:left;max-width:52rem;justify-content:flex-start}.web-main h1{font-size:2rem}.web-form{display:grid;gap:.8rem;max-width:30rem;margin:1rem 0}.web-form label{display:grid;gap:.3rem}.web-form input,.web-form select{font:inherit;padding:.65rem;background:var(--surface);color:var(--fg);border:1px solid var(--border);border-radius:.5rem}.web-form button{font:inherit;cursor:pointer}.web-main a{text-decoration:underline}.web-main li{margin:.5rem 0;overflow-wrap:anywhere}.web-main pre{white-space:pre-wrap;overflow-wrap:anywhere}", media_type="text/css")
+        return Response(".web-main{text-align:left;max-width:52rem;justify-content:flex-start}.web-main h1{font-size:2rem}.web-form{display:grid;gap:.8rem;max-width:30rem;margin:1rem 0}.web-form label{display:grid;gap:.3rem}.web-form input,.web-form select,.web-form textarea{font:inherit;padding:.65rem;background:var(--surface);color:var(--fg);border:1px solid var(--border);border-radius:.5rem}.web-form button{font:inherit;cursor:pointer}.web-main a{text-decoration:underline}.web-main li{margin:.5rem 0;overflow-wrap:anywhere}.web-main pre{white-space:pre-wrap;overflow-wrap:anywhere}", media_type="text/css")
 
     @app.get("/login")
     async def login_page(request: Request):
@@ -500,6 +504,11 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
             raise HTTPException(400, "Invalid member change")
         return redirect(f"/app/workspaces/{workspace_id}/team")
 
+    async def invoke(session, method, path, body=None, *, array=False):
+        return await core(core_transport, session, method, path, body, array=array)
+
+    install_ai_routes(app, auth, invoke, visible, render=page, form=form, hidden=hidden,
+                      csrf_value=csrf_value, read_form=fields, redirect=redirect)
     app.mount("/", landing_app)
     return app
 

@@ -51,6 +51,15 @@ def main():
         for suffix, heading in (("settings", "Workspace settings"), ("team", "Workspace team")):
             response = client.get(f"/app/workspaces/{workspace_id}/{suffix}")
             assert response.status_code == 200 and f"<h1>{heading}</h1>" in response.text
+        # Read the migrated screens through Python, not the Next.js BFF.
+        for suffix, heading in (("chat", "Chat"), ("compare", "Compare"), ("agents", "Agent Studio"),
+                                ("knowledge", "Knowledge and memory"), ("activity", "Workspace activity"),
+                                ("usage", "Workspace usage"), ("ai-settings", "Gemini connection")):
+            response = client.get(f"/app/workspaces/{workspace_id}/{suffix}")
+            assert response.status_code == 200 and f"<h1>{heading}</h1>" in response.text, suffix
+        response = client.get("/app/models", params={"provider": "openrouter"})
+        assert response.status_code == 200 and "<h1>Model Hub</h1>" in response.text
+        assert "Synthetic Hub Alpha" in response.text
         response = client.post("/auth/signout", headers={"Origin": ORIGIN}, data={"csrf": client.cookies[CSRF_COOKIE]})
         assert response.status_code == 303 and SESSION_COOKIE not in client.cookies
         assert client.get("/app").status_code == 303

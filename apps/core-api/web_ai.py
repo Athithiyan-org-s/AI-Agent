@@ -1,0 +1,681 @@
+"""Python UI for explicit, caller-scoped AI core contracts.
+
+The public web process never imports provider transports or database brokers.
+Only the core may authorize or execute a request. Synthetic execution remains
+restricted to the existing disposable GitHub-hosted environment.
+"""
+
+import os
+import re
+from datetime import UTC, datetime, timedelta
+from html import escape
+from urllib.parse import urlencode
+from uuid import UUID, uuid4
+
+from fastapi import HTTPException, Request
+
+MODELS = ("fixture/alpha", "fixture/beta", "fixture/slow")
+TERMINAL = {"succeeded", "failed", "cancelled", "reconciliation_required"}
+STATES = TERMINAL | {"queued", "running"}
+PROVIDERS = ("gemini", "openrouter", "groq", "deepseek")
+MODALITIES = ("text", "image", "audio", "video", "file", "embeddings", "rerank", "speech", "transcription", "decisions")
+FEATURES = {"chat": "Chat", "compare": "Compare", "agents": "Agent Studio", "knowledge": "Knowledge and memory", "ai-settings": "Gemini connection", "activity": "Workspace activity", "usage": "Workspace usage", "team": "Workspace team", "settings": "Workspace settings"}
+
+
+def e(value: object) -> str:
+    return escape(str(value), quote=True)
+
+
+def link(path: str, label: object) -> str:
+    return f'<a href="{e(path)}">{e(label)}</a>'
+
+
+def query(path: str, **params) -> str:
+    return path + "?" + urlencode(params)
+
+
+def invalid():
+    raise HTTPException(400, "Invalid form or filter")
+
+
+def bad_core():
+    raise HTTPException(502, "Unexpected core response. Reload before retrying.")
+
+
+def uid(value: object, *, upstream=False) -> str:
+    try:
+        if isinstance(value, str) and str(UUID(value)) == value:
+            return value
+    except ValueError:
+        pass
+    bad_core() if upstream else invalid()
+
+
+def text(value: object, limit: int) -> str:
+    if not isinstance(value, str) or not value.strip() or len(value.encode("utf-8")) > limit:
+        invalid()
+    return value
+
+
+def choice(value: object, choices) -> str:
+    if value not in choices:
+        invalid()
+    return value
+
+
+def integer(value: str, low: int, high: int) -> int:
+    if not re.fullmatch(r"[0-9]{1,10}", value or "") or not low <= int(value) <= high:
+        invalid()
+    return int(value)
+
+
+def exact(values: dict, *keys: str) -> None:
+    if set(values) != set(keys):
+        invalid()
+
+
+def rows(value: object, maximum=100) -> list:
+    if not isinstance(value, list) or len(value) > maximum or any(not isinstance(row, dict) for row in value):
+        bad_core()
+    return value
+
+
+def record(value: object) -> dict:
+    if not isinstance(value, dict):
+        bad_core()
+    return value
+
+
+def bound(value: object, workspace: str, identifier: str | None = None) -> dict:
+    row = record(value)
+    if row.get("workspace_id") != workspace or (identifier is not None and row.get("id") != identifier):
+        bad_core()
+    uid(row.get("id"), upstream=True)
+    return row
+
+
+def input_box(label, name, value="", *, kind="text", limit=120, min_value=None, max_value=None):
+    limits = f'maxlength="{limit}"' if kind != "number" else f'min="{min_value}" max="{max_value}" step="1"'
+    return f'<label>{e(label)}<input name="{name}" type="{kind}" value="{e(value)}" {limits} required></label>'
+
+
+def area(label, name, limit, value=""):
+    return f'<label>{e(label)}<textarea name="{name}" maxlength="{limit}" rows="5" required>{e(value)}</textarea></label>'
+
+
+def select(label, name, options, selected=None):
+    return f'<label>{e(label)}<select name="{name}" required>' + "".join(
+        f'<option value="{e(value)}"{" selected" if value == selected else ""}>{e(value)}</option>' for value in options
+    ) + '</select></label>'
+
+
+def confirm(label="Confirm action"):
+    return f'<label><input type="checkbox" name="confirm" value="yes" required>{e(label)}</label>'
+
+
+def listing(items):
+    return '<ul>' + ''.join('<li>' + item + '</li>' for item in items) + '</ul>' if items else '<p>No records yet.</p>'
+
+
+def offline_available():
+    return (os.getenv("PYTHON_OFFLINE_EXECUTION_ENABLED") == "true"
+            and os.getenv("RUNNER_ENVIRONMENT") == "github-hosted"
+            and os.getenv("SUPABASE_URL", "").rstrip("/") in {"http://127.0.0.1:55433", "http://localhost:55433"})
+
+
+def enabled(name):
+    return os.getenv(name) == "true"
+
+
+def gemini_status(value):
+    row = record(value)
+    if (set(row) != {"state", "revision", "model_id", "updated_at", "verified_until", "inference_enabled"}
+            or row["state"] not in {"disconnected", "pending_verification", "credential_verified", "verification_expired"}
+            or type(row["revision"]) is not int or not 0 <= row["revision"] <= 2147483647
+            or row["inference_enabled"] is not False
+            or (row["model_id"] is not None and (not isinstance(row["model_id"], str) or not re.fullmatch(r"models/[a-zA-Z0-9._-]{1,193}", row["model_id"])))):
+        bad_core()
+    return row
+
+
+def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_value, read_form, redirect):
+    async def access(request, workspace_id, *, admin=False):
+        session = await auth.current(request)
+        row = (await visible(session)).get(workspace_id)
+        if row is None:
+            raise HTTPException(404, "Workspace not found")
+        if admin and row["role"] not in ("owner", "admin"):
+            raise HTTPException(403, "Workspace administrator required")
+        return session, row
+
+    def workspace_path(workspace_id, suffix):
+        return f"/app/workspaces/{workspace_id}/{suffix}"
+
+    def ui(request, title, content, *, row=None):
+        if row is not None:
+            content = '<p>Workspace: ' + e(row["workspaces"]["name"]) + '</p>' + content
+        return render(title, content, csrf=csrf_value(request), private=True)
+
+    def offline_notice(request, title, row):
+        return ui(request, title, '<p role="status">Synthetic execution is disabled in this environment. No live inference is enabled.</p>' + link('/app/ai-settings', 'Gemini connection settings'), row=row)
+
+    def require_offline():
+        if not offline_available():
+            raise HTTPException(404, "Synthetic execution is disabled")
+
+    def action(request, path, inputs, label):
+        return form(path, csrf_value(request), inputs, label)
+
+    async def command(session, endpoint, workspace, operation, **body):
+        result = record(await invoke(session, "POST", endpoint, {"workspace_id": workspace, "operation": operation, **body}))
+        if result.get("operation") != operation or "data" not in result:
+            bad_core()
+        return result["data"]
+
+    async def run_data(session, workspace, run_id):
+        result = bound(await invoke(session, "GET", query(f"/v1/offline/runs/{run_id}", workspace_id=workspace)), workspace, run_id)
+        if result.get("kind") not in ("chat_response", "comparison") or result.get("state") not in STATES:
+            bad_core()
+        return result
+
+    def run_links(workspace, values):
+        result = []
+        for value in rows(values, 50):
+            row = bound(value, workspace)
+            result.append(link(workspace_path(workspace, 'runs/' + row['id']), row.get('state', 'Run')) + ' · ' + e(str(row.get('prompt', ''))[:100]))
+        return listing(result)
+
+    @app.get('/app/workspaces/{workspace_id}/chat')
+    async def chat(request: Request, workspace_id: UUID):
+        session, row = await access(request, workspace_id)
+        if not offline_available():
+            return offline_notice(request, 'Chat', row)
+        workspace = str(workspace_id)
+        path = workspace_path(workspace, 'chat')
+        threads = rows(await invoke(session, 'GET', query('/v1/offline/threads', workspace_id=workspace), array=True))
+        content = '<p>Disposable synthetic conversations only.</p>' + action(request, path + '/new', hidden('id', str(uuid4())) + input_box('Conversation title', 'title'), 'Create conversation')
+        content += listing([link(path + '/' + bound(thread, workspace)['id'], thread.get('title', 'Conversation')) for thread in threads])
+        return ui(request, 'Chat', content, row=row)
+
+    @app.post('/app/workspaces/{workspace_id}/chat/new')
+    async def new_thread(request: Request, workspace_id: UUID):
+        require_offline()
+        values = await read_form(request)
+        exact(values, 'id', 'title')
+        session, _ = await access(request, workspace_id)
+        workspace, identifier = str(workspace_id), uid(values['id'])
+        result = await invoke(session, 'POST', '/v1/offline/threads', {'workspace_id': workspace, 'id': identifier, 'title': text(values['title'], 120)})
+        bound(result, workspace, identifier)
+        return redirect(workspace_path(workspace, 'chat/' + identifier))
+
+    @app.get('/app/workspaces/{workspace_id}/chat/{thread_id}')
+    async def thread(request: Request, workspace_id: UUID, thread_id: UUID):
+        require_offline()
+        session, row = await access(request, workspace_id)
+        workspace, identifier = str(workspace_id), str(thread_id)
+        threads = rows(await invoke(session, 'GET', query('/v1/offline/threads', workspace_id=workspace), array=True))
+        selected = next((item for item in threads if bound(item, workspace)['id'] == identifier), None)
+        if selected is None:
+            raise HTTPException(404, 'Conversation not found')
+        runs = rows(await invoke(session, 'GET', query('/v1/offline/runs', workspace_id=workspace, thread_id=identifier), array=True), 50)
+        if any(item.get('thread_id') != identifier or item.get('kind') != 'chat_response' for item in runs):
+            bad_core()
+        path = workspace_path(workspace, 'chat/' + identifier)
+        inputs = hidden('id', str(uuid4())) + select('Synthetic model', 'model', MODELS) + area('Message', 'prompt', 4000)
+        return ui(request, str(selected.get('title', 'Conversation')), '<p>Synthetic execution only.</p>' + run_links(workspace, runs) + action(request, path, inputs, 'Send message') + link(workspace_path(workspace, 'chat'), 'Back to conversations'), row=row)
+
+    @app.post('/app/workspaces/{workspace_id}/chat/{thread_id}')
+    async def chat_submit(request: Request, workspace_id: UUID, thread_id: UUID):
+        require_offline()
+        values = await read_form(request)
+        exact(values, 'id', 'model', 'prompt')
+        session, _ = await access(request, workspace_id)
+        workspace, identifier = str(workspace_id), uid(values['id'])
+        payload = {'workspace_id': workspace, 'id': identifier, 'thread_id': str(thread_id), 'prompt': text(values['prompt'], 4000), 'models': [choice(values['model'], MODELS)]}
+        result = bound(await invoke(session, 'POST', '/v1/offline/runs', payload), workspace, identifier)
+        if result.get('thread_id') != str(thread_id) or result.get('kind') != 'chat_response':
+            bad_core()
+        return redirect(workspace_path(workspace, 'runs/' + identifier))
+
+    @app.get('/app/workspaces/{workspace_id}/compare')
+    async def compare(request: Request, workspace_id: UUID):
+        session, row = await access(request, workspace_id)
+        if not offline_available():
+            return offline_notice(request, 'Compare', row)
+        workspace = str(workspace_id)
+        runs = rows(await invoke(session, 'GET', query('/v1/offline/runs', workspace_id=workspace), array=True), 50)
+        content = '<p>Compare synthetic models only; no hosted inference.</p>' + action(request, workspace_path(workspace, 'compare'), hidden('id', str(uuid4())) + select('First model', 'first', MODELS, MODELS[0]) + select('Second model', 'second', MODELS, MODELS[1]) + select('Third model (optional)', 'third', ('none', *MODELS)) + area('Prompt', 'prompt', 4000), 'Compare models')
+        return ui(request, 'Compare', content + run_links(workspace, [item for item in runs if item.get('kind') == 'comparison']), row=row)
+
+    @app.post('/app/workspaces/{workspace_id}/compare')
+    async def compare_submit(request: Request, workspace_id: UUID):
+        require_offline()
+        values = await read_form(request)
+        exact(values, 'id', 'first', 'second', 'third', 'prompt')
+        session, _ = await access(request, workspace_id)
+        models = [choice(values[key], MODELS) for key in ('first', 'second')]
+        if values['third'] != 'none':
+            models.append(choice(values['third'], MODELS))
+        if len(models) != len(set(models)):
+            invalid()
+        workspace, identifier = str(workspace_id), uid(values['id'])
+        result = bound(await invoke(session, 'POST', '/v1/offline/runs', {'workspace_id': workspace, 'id': identifier, 'prompt': text(values['prompt'], 4000), 'models': models}), workspace, identifier)
+        if result.get('kind') != 'comparison' or result.get('thread_id') is not None:
+            bad_core()
+        return redirect(workspace_path(workspace, 'runs/' + identifier))
+
+    @app.get('/app/workspaces/{workspace_id}/runs/{run_id}')
+    async def offline_run(request: Request, workspace_id: UUID, run_id: UUID):
+        require_offline()
+        session, row = await access(request, workspace_id)
+        workspace, identifier = str(workspace_id), str(run_id)
+        run = await run_data(session, workspace, identifier)
+        path = workspace_path(workspace, 'runs/' + identifier)
+        content = '<p role="status">State: ' + e(run['state']) + '</p><h2>Prompt</h2><pre>' + e(run.get('prompt', '')) + '</pre>'
+        if run.get('deltas'):
+            content += '<h2>Partial response</h2><pre>' + e(''.join(str(delta.get('text', '')) for delta in rows(run['deltas'], 128))) + '</pre>'
+        if run.get('result') is not None:
+            for lane in rows(record(run['result']).get('lanes'), 3):
+                content += '<h2>' + e(lane.get('model_id')) + '</h2><pre>' + e(lane.get('text') or lane.get('error_code') or '') + '</pre>'
+                if lane.get('usage'):
+                    usage = record(lane['usage'])
+                    content += '<p>Synthetic units: ' + e(usage.get('total_units')) + ' (not billed)</p>'
+        if run.get('error_code'):
+            content += '<p role="alert">' + e(run['error_code']) + '</p>'
+        if run['state'] not in TERMINAL:
+            content += '<p>' + link(path, 'Refresh durable result') + '</p>' + action(request, path + '/cancel', confirm('Cancel this run'), 'Cancel run')
+            if run['kind'] == 'comparison':
+                for model in run.get('models', []):
+                    if model in MODELS and model not in run.get('cancelled_models', []):
+                        content += action(request, path + '/cancel', hidden('model', model) + confirm('Cancel ' + model), 'Cancel model')
+        if run['kind'] == 'chat_response':
+            thread_id = uid(run.get('thread_id'), upstream=True)
+            content += '<p>' + link(workspace_path(workspace, 'chat/' + thread_id), 'Back to conversation') + '</p>'
+            if run['state'] in TERMINAL:
+                content += action(request, path + '/regenerate', hidden('id', str(uuid4())) + select('Synthetic model', 'model', MODELS, run.get('models', [None])[0]), 'Regenerate response')
+        else:
+            content += link(workspace_path(workspace, 'compare'), 'Back to comparisons')
+        return ui(request, 'Run details', content, row=row)
+
+    @app.post('/app/workspaces/{workspace_id}/runs/{run_id}/cancel')
+    async def cancel_run(request: Request, workspace_id: UUID, run_id: UUID):
+        require_offline()
+        values = await read_form(request)
+        if set(values) not in ({'confirm'}, {'confirm', 'model'}) or values['confirm'] != 'yes':
+            invalid()
+        session, _ = await access(request, workspace_id)
+        workspace, identifier = str(workspace_id), str(run_id)
+        run = await run_data(session, workspace, identifier)
+        payload = {'workspace_id': workspace}
+        if 'model' in values:
+            model = choice(values['model'], MODELS)
+            if run['kind'] != 'comparison' or model not in run.get('models', []):
+                invalid()
+            payload['model'] = model
+        result = record(await invoke(session, 'POST', f'/v1/offline/runs/{identifier}/cancel', payload))
+        if result.get('status') not in {'CANCEL_REQUESTED', 'CANCELLED', 'SUCCEEDED', 'FAILED', 'RECONCILIATION_REQUIRED'}:
+            bad_core()
+        return redirect(workspace_path(workspace, 'runs/' + identifier))
+
+    @app.post('/app/workspaces/{workspace_id}/runs/{run_id}/regenerate')
+    async def regenerate(request: Request, workspace_id: UUID, run_id: UUID):
+        require_offline()
+        values = await read_form(request)
+        exact(values, 'id', 'model')
+        session, _ = await access(request, workspace_id)
+        workspace, original = str(workspace_id), str(run_id)
+        run = await run_data(session, workspace, original)
+        if run['kind'] != 'chat_response' or run['state'] not in TERMINAL:
+            invalid()
+        identifier = uid(values['id'])
+        payload = {'workspace_id': workspace, 'id': identifier, 'thread_id': uid(run.get('thread_id'), upstream=True), 'prompt': text(run.get('prompt'), 4000), 'models': [choice(values['model'], MODELS)], 'regenerate_id': original}
+        result = bound(await invoke(session, 'POST', '/v1/offline/runs', payload), workspace, identifier)
+        if result.get('regenerate_id') != original or result.get('thread_id') != payload['thread_id']:
+            bad_core()
+        return redirect(workspace_path(workspace, 'runs/' + identifier))
+
+    def agent_fields(agent):
+        return (hidden('id', agent.get('id', str(uuid4()))) + hidden('version', str(agent.get('version', 0)))
+                + input_box('Agent title', 'title', agent.get('title', '')) + area('Instructions', 'instructions', 2000, agent.get('instructions', ''))
+                + select('Synthetic model', 'model', MODELS, agent.get('model'))
+                + input_box('Step limit', 'steps', agent.get('step_limit', 3), kind='number', min_value=1, max_value=25)
+                + input_box('Unit limit', 'units', agent.get('unit_limit', 8192), kind='number', min_value=1024, max_value=65536)
+                + input_box('Timeout seconds', 'seconds', agent.get('timeout_seconds', 60), kind='number', min_value=10, max_value=120))
+
+    @app.get('/app/workspaces/{workspace_id}/agents')
+    async def agents(request: Request, workspace_id: UUID):
+        session, row = await access(request, workspace_id)
+        if not offline_available():
+            return offline_notice(request, 'Agent Studio', row)
+        workspace = str(workspace_id)
+        path = workspace_path(workspace, 'agents')
+        definitions = rows(await command(session, '/v1/agents', workspace, 'agents'), 50)
+        content = '<p>Bounded synthetic agents only.</p>' + action(request, path + '/save', agent_fields({}), 'Create agent')
+        content += listing([link(path + '/' + bound(agent, workspace)['id'], agent.get('title', 'Agent')) for agent in definitions])
+        return ui(request, 'Agent Studio', content, row=row)
+
+    @app.post('/app/workspaces/{workspace_id}/agents/save')
+    async def save_agent(request: Request, workspace_id: UUID):
+        require_offline()
+        values = await read_form(request)
+        exact(values, 'id', 'version', 'title', 'instructions', 'model', 'steps', 'units', 'seconds')
+        session, _ = await access(request, workspace_id)
+        workspace, identifier = str(workspace_id), uid(values['id'])
+        version = integer(values['version'], 0, 19)
+        result = bound(await command(session, '/v1/agents', workspace, 'save', id=identifier, expected_version=version,
+                      title=text(values['title'], 120), instructions=text(values['instructions'], 2000), model=choice(values['model'], MODELS),
+                      step_limit=integer(values['steps'], 1, 25), unit_limit=integer(values['units'], 1024, 65536), timeout_seconds=integer(values['seconds'], 10, 120)), workspace, identifier)
+        if result.get('version') != version + 1:
+            bad_core()
+        return redirect(workspace_path(workspace, 'agents/' + identifier))
+
+    @app.get('/app/workspaces/{workspace_id}/agents/{agent_id}')
+    async def agent(request: Request, workspace_id: UUID, agent_id: UUID):
+        require_offline()
+        session, row = await access(request, workspace_id)
+        workspace, identifier = str(workspace_id), str(agent_id)
+        definitions = rows(await command(session, '/v1/agents', workspace, 'agents'), 50)
+        selected = next((item for item in definitions if bound(item, workspace)['id'] == identifier), None)
+        if selected is None:
+            raise HTTPException(404, 'Agent not found')
+        path = workspace_path(workspace, 'agents')
+        runs = rows(await command(session, '/v1/agents', workspace, 'runs', agent_id=identifier), 20)
+        if any(item.get('agent_id') != identifier for item in runs):
+            bad_core()
+        content = '<p>Version ' + e(selected.get('version')) + '</p>'
+        if type(selected.get('version')) is int and 1 <= selected['version'] < 20:
+            content += action(request, path + '/save', agent_fields(selected), 'Save new version')
+        inputs = hidden('id', str(uuid4())) + hidden('version', str(selected.get('version'))) + area('Task prompt', 'prompt', 4000)
+        content += action(request, path + '/' + identifier + '/run', inputs, 'Run synthetic agent')
+        content += listing([link(workspace_path(workspace, 'agent-runs/' + bound(run, workspace)['id']), run.get('state', 'Run')) for run in runs])
+        return ui(request, str(selected.get('title', 'Agent')), content, row=row)
+
+    @app.post('/app/workspaces/{workspace_id}/agents/{agent_id}/run')
+    async def agent_submit(request: Request, workspace_id: UUID, agent_id: UUID):
+        require_offline()
+        values = await read_form(request)
+        exact(values, 'id', 'version', 'prompt')
+        session, _ = await access(request, workspace_id)
+        workspace, identifier = str(workspace_id), uid(values['id'])
+        result = bound(await command(session, '/v1/agents', workspace, 'submit', id=identifier, agent_id=str(agent_id), agent_version=integer(values['version'], 1, 20), prompt=text(values['prompt'], 4000)), workspace, identifier)
+        if result.get('agent_id') != str(agent_id):
+            bad_core()
+        return redirect(workspace_path(workspace, 'agent-runs/' + identifier))
+
+    @app.get('/app/workspaces/{workspace_id}/agent-runs/{run_id}')
+    async def agent_run(request: Request, workspace_id: UUID, run_id: UUID):
+        require_offline()
+        session, row = await access(request, workspace_id)
+        workspace, identifier = str(workspace_id), str(run_id)
+        run = bound(await command(session, '/v1/agents', workspace, 'read', id=identifier), workspace, identifier)
+        if run.get('state') not in STATES:
+            bad_core()
+        content = '<p role="status">State: ' + e(run['state']) + '</p><h2>Task</h2><pre>' + e(run.get('prompt', '')) + '</pre>'
+        for step in rows(run.get('steps'), 3):
+            content += '<h2>' + e(step.get('action')) + '</h2><pre>' + e(step.get('text', '')) + '</pre>'
+        if run.get('result'):
+            result = record(run['result'])
+            content += '<h2>Result</h2><pre>' + e(result.get('text', '')) + '</pre><p>Synthetic units: ' + e(result.get('total_units')) + '</p>'
+        if run.get('error_code'):
+            content += '<p role="alert">' + e(run['error_code']) + '</p>'
+        path = workspace_path(workspace, 'agent-runs/' + identifier)
+        if run['state'] not in TERMINAL:
+            content += link(path, 'Refresh durable result') + action(request, path + '/cancel', confirm('Cancel this agent run'), 'Cancel run')
+        content += '<p>' + link(workspace_path(workspace, 'agents/' + uid(run.get('agent_id'), upstream=True)), 'Back to agent') + '</p>'
+        return ui(request, 'Agent run', content, row=row)
+
+    @app.post('/app/workspaces/{workspace_id}/agent-runs/{run_id}/cancel')
+    async def cancel_agent(request: Request, workspace_id: UUID, run_id: UUID):
+        require_offline()
+        values = await read_form(request)
+        exact(values, 'confirm')
+        if values['confirm'] != 'yes':
+            invalid()
+        session, _ = await access(request, workspace_id)
+        result = record(await command(session, '/v1/agents', str(workspace_id), 'cancel', id=str(run_id)))
+        if result.get('status') not in {'CANCEL_REQUESTED', 'CANCELLED', 'SUCCEEDED', 'FAILED', 'RECONCILIATION_REQUIRED'}:
+            bad_core()
+        return redirect(workspace_path(workspace_id, 'agent-runs/' + str(run_id)))
+
+    @app.get('/app/workspaces/{workspace_id}/knowledge')
+    async def knowledge(request: Request, workspace_id: UUID):
+        session, row = await access(request, workspace_id)
+        if not offline_available():
+            return offline_notice(request, 'Knowledge and memory', row)
+        workspace = str(workspace_id)
+        path = workspace_path(workspace, 'knowledge')
+        documents = rows(await command(session, '/v1/knowledge', workspace, 'documents'))
+        ingests = rows(await command(session, '/v1/knowledge', workspace, 'ingests'))
+        memories = rows(await command(session, '/v1/knowledge', workspace, 'memories'))
+        content = '<p>Disposable synthetic storage and search only. Do not submit sensitive data to a test environment.</p><h2>Ingest text or Markdown</h2>'
+        content += action(request, path + '/ingest', hidden('id', str(uuid4())) + input_box('Title', 'title', limit=160) + select('Visibility', 'visibility', ('private', 'workspace')) + select('Media type', 'media_type', ('text/plain', 'text/markdown')) + area('Document content', 'content', 32768), 'Queue document')
+        content += '<h2>Documents</h2>' + listing([e(doc.get('title')) + ' · ' + e(doc.get('visibility')) + action(request, path + '/forget_document', hidden('id', uid(doc.get('id'), upstream=True)) + confirm('Forget document'), 'Forget document') for doc in documents])
+        content += '<h2>Ingestion jobs</h2>' + listing([e(job.get('document_id')) + ' · ' + e(job.get('state')) for job in ingests])
+        content += '<h2>Search</h2>' + action(request, path + '/search', input_box('Search query', 'query', limit=256) + select('Search method', 'method', ('text', 'vector')), 'Search knowledge')
+        content += '<h2>Remember preference</h2>' + action(request, path + '/remember', area('Preference', 'content', 1024) + select('Visibility', 'visibility', ('private', 'workspace')) + input_box('Retention days', 'days', 7, kind='number', min_value=1, max_value=90), 'Save memory')
+        content += '<h2>Memories</h2>' + listing([e(memory.get('content')) + ' · ' + e(memory.get('visibility')) + action(request, path + '/forget_memory', hidden('id', uid(memory.get('id'), upstream=True)) + confirm('Forget memory'), 'Forget memory') for memory in memories])
+        return ui(request, 'Knowledge and memory', content, row=row)
+
+    @app.post('/app/workspaces/{workspace_id}/knowledge/{operation}')
+    async def knowledge_action(request: Request, workspace_id: UUID, operation: str):
+        require_offline()
+        if operation not in ('ingest', 'search', 'remember', 'forget_document', 'forget_memory'):
+            invalid()
+        values = await read_form(request, max_bytes=100 * 1024 if operation == 'ingest' else 16 * 1024)
+        session, row = await access(request, workspace_id)
+        workspace = str(workspace_id)
+        path = workspace_path(workspace, 'knowledge')
+        if operation == 'ingest':
+            exact(values, 'id', 'title', 'visibility', 'media_type', 'content')
+            data = record(await command(session, '/v1/knowledge', workspace, operation, id=uid(values['id']), title=text(values['title'], 160), visibility=choice(values['visibility'], ('private', 'workspace')), media_type=choice(values['media_type'], ('text/plain', 'text/markdown')), content=text(values['content'], 32768)))
+            if data.get('id') != values['id']:
+                bad_core()
+        elif operation == 'search':
+            exact(values, 'query', 'method')
+            results = rows(await command(session, '/v1/knowledge', workspace, operation, query=text(values['query'], 256), method=choice(values['method'], ('text', 'vector'))), 20)
+            content = listing(['<pre>' + e(result.get('content')) + '</pre><p>Document: ' + e(result.get('document_id')) + ' · Revision: ' + e(result.get('revision')) + ' · Chunk: ' + e(result.get('ordinal')) + '</p>' for result in results])
+            return ui(request, 'Knowledge search results', content + link(path, 'Back to knowledge'), row=row)
+        elif operation == 'remember':
+            exact(values, 'content', 'visibility', 'days')
+            uid(await command(session, '/v1/knowledge', workspace, operation, content=text(values['content'], 1024), visibility=choice(values['visibility'], ('private', 'workspace')), retention_days=integer(values['days'], 1, 90)), upstream=True)
+        else:
+            exact(values, 'id', 'confirm')
+            if values['confirm'] != 'yes':
+                invalid()
+            if await command(session, '/v1/knowledge', workspace, operation, id=uid(values['id'])) is not True:
+                raise HTTPException(409, 'Record was not removed. Reload before retrying.')
+        return redirect(path)
+
+    @app.get('/app/workspaces/{workspace_id}/ai-settings')
+    async def gemini(request: Request, workspace_id: UUID):
+        session, row = await access(request, workspace_id)
+        if not enabled('PYTHON_GEMINI_BYOK_ENABLED'):
+            return ui(request, 'Gemini connection', '<p role="status">Credential management is not configured. Inference remains disabled.</p>', row=row)
+        status = gemini_status(await invoke(session, 'GET', f'/v1/workspaces/{workspace_id}/gemini-connection'))
+        content = '<p>One configured Gemini model. Inference remains disabled until independently verified free eligibility and runtime acceptance.</p><p>Connection: ' + e(status['state'].replace('_', ' ')) + '</p><p>Model: ' + e(status['model_id'] or 'Not configured') + '</p>'
+        path = workspace_path(workspace_id, 'ai-settings')
+        if row['role'] == 'owner':
+            revision = hidden('revision', str(status['revision']))
+            content += action(request, path + '/save', revision + '<label>Your Gemini API key<input type="password" name="api_key" autocomplete="off" minlength="16" maxlength="4096" required></label>', 'Save or replace key')
+            if status['state'] != 'disconnected':
+                content += action(request, path + '/disconnect', revision + confirm('Disconnect this Gemini key'), 'Disconnect key')
+        return ui(request, 'Gemini connection', content, row=row)
+
+    @app.post('/app/workspaces/{workspace_id}/ai-settings/{operation}')
+    async def gemini_mutation(request: Request, workspace_id: UUID, operation: str):
+        if not enabled('PYTHON_GEMINI_BYOK_ENABLED'):
+            raise HTTPException(404, 'Credential management disabled')
+        values = await read_form(request)
+        session, row = await access(request, workspace_id)
+        if row['role'] != 'owner':
+            raise HTTPException(403, 'Workspace owner required')
+        revision = integer(values.get('revision', ''), 0, 2147483647)
+        payload = {'revision': revision}
+        if operation == 'save':
+            exact(values, 'revision', 'api_key')
+            key = values['api_key']
+            if not re.fullmatch(r'[!-~]{16,4096}', key):
+                invalid()
+            payload['api_key'] = key
+            method = 'PUT'
+        elif operation == 'disconnect':
+            exact(values, 'revision', 'confirm')
+            if values['confirm'] != 'yes':
+                invalid()
+            method = 'DELETE'
+        else:
+            invalid()
+        status = gemini_status(await invoke(session, method, f'/v1/workspaces/{workspace_id}/gemini-connection', payload))
+        if operation == 'save' and (status['revision'] != revision + 1 or status['state'] != 'pending_verification'):
+            bad_core()
+        if operation == 'disconnect' and status['state'] != 'disconnected':
+            bad_core()
+        return redirect(workspace_path(workspace_id, 'ai-settings'))
+
+    def catalog_enabled():
+        return not enabled('PYTHON_GEMINI_BYOK_ENABLED') and enabled('PYTHON_MODEL_HUB_ENABLED')
+
+    def model_identifier(value):
+        if not isinstance(value, str) or not re.fullmatch(r'[A-Za-z0-9._:/-]{1,200}', value) or '://' in value:
+            invalid()
+        return value
+
+    @app.get('/app/models')
+    async def models(request: Request):
+        session = await auth.current(request)
+        if not catalog_enabled():
+            return ui(request, 'Models', '<p>Google Gemini is the single configured hosted provider. No live inference is enabled.</p>' + link('/app/ai-settings', 'Manage Gemini connection'))
+        values = dict(request.query_params)
+        if len(values) != len(request.query_params.multi_items()) or set(values) - {'provider', 'search', 'offset', 'candidates_only', 'input_modality', 'output_modality'}:
+            invalid()
+        provider = choice(values.get('provider', 'gemini'), PROVIDERS)
+        search = values.get('search', '')
+        if len(search) > 160:
+            invalid()
+        offset = integer(values.get('offset', '0'), 0, 2000)
+        candidates = choice(values.get('candidates_only', 'true'), ('true', 'false'))
+        params = {'provider': provider, 'search': search, 'offset': offset, 'limit': 25, 'candidates_only': candidates}
+        for key in ('input_modality', 'output_modality'):
+            if values.get(key) not in ('any', None):
+                params[key] = choice(values[key], MODALITIES)
+        result = record(await invoke(session, 'GET', query('/v1/models', **params)))
+        if result.get('provider') != provider or result.get('offset') != offset or result.get('limit') != 25 or result.get('inferenceEnabled') is not False:
+            bad_core()
+        # Search controls submit GET only. No secret values or inference paths.
+        controls = select('Provider', 'provider', PROVIDERS, provider) + '<label>Search models<input name="search" maxlength="160" value="' + e(search) + '"></label>' + select('Free candidates only', 'candidates_only', ('true', 'false'), candidates)
+        controls += select('Input capability', 'input_modality', ('any', *MODALITIES), values.get('input_modality', 'any')) + select('Output capability', 'output_modality', ('any', *MODALITIES), values.get('output_modality', 'any'))
+        content = '<p>Legacy read-only catalog. Zero price is not verification; inference is disabled.</p><form class="web-form" method="get" action="/app/models">' + controls + '<button class="button primary">Search catalog</button></form>'
+        entries = []
+        for item in rows(result.get('models'), 25):
+            if item.get('providerId') != provider:
+                bad_core()
+            identifier = model_identifier(item.get('providerModelId'))
+            entries.append(link(query('/app/models/detail', provider=provider, model_id=identifier), item.get('displayName', identifier)) + ' · ' + e(item.get('accessClass', 'unknown')) + ' · Execution disabled')
+        content += listing(entries)
+        pagination = {key: value for key, value in params.items() if key not in ('limit', 'offset')}
+        if offset:
+            content += link(query('/app/models', **pagination, offset=max(0, offset-25)), 'Previous') + ' '
+        if type(result.get('nextOffset')) is int and offset < result['nextOffset'] <= 2000:
+            content += link(query('/app/models', **pagination, offset=result['nextOffset']), 'Next')
+        if enabled('PYTHON_MODEL_HUB_PREFERENCES_ENABLED'):
+            prefs = record(await invoke(session, 'GET', '/v1/models/preferences'))
+            for key, label, maximum in (('favorites', 'Favorites', 100), ('recent', 'Recent', 50)):
+                content += '<h2>' + label + '</h2>' + listing([link(query('/app/models/detail', provider=choice(item.get('providerId'), PROVIDERS), model_id=model_identifier(item.get('modelId'))), item.get('modelId')) for item in rows(prefs.get(key), maximum)])
+        return ui(request, 'Model Hub', content)
+
+    @app.get('/app/models/detail')
+    async def model_detail(request: Request, provider: str, model_id: str):
+        if not catalog_enabled():
+            raise HTTPException(404, 'Catalog disabled')
+        session = await auth.current(request)
+        provider, model_id = choice(provider, PROVIDERS), model_identifier(model_id)
+        result = record(await invoke(session, 'GET', query('/v1/models/detail', provider=provider, model_id=model_id)))
+        item = record(result.get('metadata'))
+        if result.get('executable') is not False or item.get('providerId') != provider or item.get('providerModelId') != model_id:
+            bad_core()
+        content = '<p>Identifier: ' + e(model_id) + '</p><p>Access: ' + e(item.get('accessClass', 'unknown')) + '</p><p>Execution is disabled.</p>'
+        if enabled('PYTHON_MODEL_HUB_PREFERENCES_ENABLED'):
+            prefs = record(await invoke(session, 'GET', '/v1/models/preferences'))
+            favorite = any(x.get('providerId') == provider and x.get('modelId') == model_id for x in rows(prefs.get('favorites'), 100))
+            inputs = hidden('provider', provider) + hidden('model_id', model_id)
+            content += action(request, '/app/models/preference', inputs + hidden('operation', 'unfavorite' if favorite else 'favorite'), 'Remove favorite' if favorite else 'Save favorite')
+            content += action(request, '/app/models/preference', inputs + hidden('operation', 'view'), 'Save to recent models')
+        return ui(request, str(item.get('displayName', model_id)), content + link('/app/models', 'Back to catalog'))
+
+    @app.post('/app/models/preference')
+    async def model_preference(request: Request):
+        if not catalog_enabled() or not enabled('PYTHON_MODEL_HUB_PREFERENCES_ENABLED'):
+            raise HTTPException(404, 'Preferences disabled')
+        values = await read_form(request)
+        exact(values, 'provider', 'model_id', 'operation')
+        session = await auth.current(request)
+        provider, model_id = choice(values['provider'], PROVIDERS), model_identifier(values['model_id'])
+        operation = choice(values['operation'], ('favorite', 'unfavorite', 'view'))
+        payload = {'providerId': provider, 'modelId': model_id, 'action': 'view' if operation == 'view' else 'favorite'}
+        if operation != 'view':
+            payload['favorite'] = operation == 'favorite'
+        result = record(await invoke(session, 'POST', '/v1/models/preferences', payload))
+        key = 'recent' if operation == 'view' else 'favorites'
+        present = any(item.get('providerId') == provider and item.get('modelId') == model_id for item in rows(result.get(key)))
+        if present != (operation != 'unfavorite'):
+            bad_core()
+        return redirect(query('/app/models/detail', provider=provider, model_id=model_id))
+
+    @app.get('/app/workspaces/{workspace_id}/activity')
+    async def activity(request: Request, workspace_id: UUID):
+        session, row = await access(request, workspace_id, admin=True)
+        if not enabled('PYTHON_ACTIVITY_READS_ENABLED'):
+            return ui(request, 'Workspace activity', '<p>Activity reads are not enabled.</p>', row=row)
+        params = {'limit': 25}
+        stamp, identifier = request.query_params.get('before_created_at'), request.query_params.get('before_id')
+        if (stamp is None) != (identifier is None):
+            invalid()
+        if stamp is not None:
+            if len(stamp) > 40:
+                invalid()
+            params.update(before_created_at=stamp, before_id=uid(identifier))
+        result = record(await invoke(session, 'GET', query(f'/v1/workspaces/{workspace_id}/activity', **params)))
+        events = rows(result.get('events'), 25)
+        if any(event.get('workspace_id') != str(workspace_id) for event in events):
+            bad_core()
+        content = listing([e(event.get('created_at')) + ' · ' + e(event.get('event_type')) for event in events])
+        if result.get('next_cursor'):
+            cursor = record(result['next_cursor'])
+            content += link(query(workspace_path(workspace_id, 'activity'), before_created_at=cursor.get('created_at'), before_id=uid(cursor.get('id'), upstream=True)), 'Older events')
+        return ui(request, 'Workspace activity', content, row=row)
+
+    @app.get('/app/workspaces/{workspace_id}/usage')
+    async def usage(request: Request, workspace_id: UUID):
+        session, row = await access(request, workspace_id, admin=True)
+        if not enabled('PYTHON_USAGE_READS_ENABLED'):
+            return ui(request, 'Workspace usage', '<p>Usage reads are not enabled.</p>', row=row)
+        now = datetime.now(UTC).replace(microsecond=0)
+        params = {'from_reserved_at': (now - timedelta(days=7)).isoformat(), 'to_reserved_at': now.isoformat(), 'limit': 25}
+        result = record(await invoke(session, 'GET', query(f'/v1/workspaces/{workspace_id}/usage', **params)))
+        if result.get('workspace_id') != str(workspace_id):
+            bad_core()
+        counts = record(result.get('counts'))
+        content = '<p>Last 7 days. A reservation does not prove inference. Quota limit unavailable.</p><h2>Reservations</h2>' + listing([e(key) + ': ' + e(value) for key, value in counts.items()])
+        content += '<h2>Settled usage</h2>'
+        if result.get('settled_usage') is None:
+            content += '<p>No settled usage.</p>'
+        else:
+            settled = record(result['settled_usage'])
+            content += '<p>Reported total tokens: ' + e(settled.get('total_tokens')) + '</p>'
+        content += '<h2>Recent accounting records</h2>' + listing([e(item.get('reserved_at')) + ' · ' + e(item.get('execution_state')) for item in rows(result.get('history'), 25)])
+        return ui(request, 'Workspace usage', content, row=row)
+
+    # The familiar top-level URLs resolve to an explicit workspace. Mutations
+    # are always scoped by their path, never silently retargeted by another tab.
+    @app.get('/app/{module}')
+    async def module_entry(request: Request, module: str):
+        if module not in FEATURES:
+            raise HTTPException(404, "Page not found")
+        session = await auth.current(request)
+        memberships = await visible(session)
+        if session.active_workspace not in memberships:
+            session.active_workspace = next(iter(memberships), None)
+        if session.active_workspace is None:
+            return ui(request, FEATURES[module], '<p>No accessible workspace.</p>' + link('/app/workspaces', 'Manage workspaces'))
+        return redirect(workspace_path(session.active_workspace, module))
+

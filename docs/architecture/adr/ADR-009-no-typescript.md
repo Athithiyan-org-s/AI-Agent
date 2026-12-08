@@ -112,3 +112,23 @@ guard was added. Develop and parent branches were not rewritten.
 Still incomplete: hosted authentication and durable sessions,
 invitations, avatar/storage, account preferences, complete AI frontends,
 streaming, UI parity, tooling migration and removal of all TypeScript.
+
+## Fourth implementation checkpoint (2026-12-08)
+
+The preceding workspace checkpoint `dd82376ea3e0a65ad0d69d721c48eae421689473` passed
+all five PR workflows. The Python web now renders functional Chat,
+Compare, Agent Studio, Knowledge and Memory, read-only Model Hub,
+Gemini connection, workspace activity and usage screens through the
+existing private core. Each operation has a fixed method/route, validated
+scope, bounded form input and escaped rendering. Synthetic execution is
+restricted to disposable GitHub-hosted acceptance exactly as in the core;
+normal preview sessions do not gain live execution. Credential changes
+use the existing revision-bound Gemini BYOK API, never direct provider
+calls or service keys. Run results can be refreshed from durable state.
+
+Nineteen isolated HTTP tests passed locally, including feature lifecycle,
+secret redaction and invalid/cross-workspace input rejection. Container
+packaging and disposable HTTP checks are extended. Pinned CI is pending.
+Production session design, invitation/avatar/account settings, streaming,
+complete visual/accessibility and module parity, and actual TypeScript
+source/configuration/dependency removal remain unfinished.

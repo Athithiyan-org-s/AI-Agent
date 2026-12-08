@@ -21,7 +21,12 @@ candidate adds workspace selection, scoped settings and team mutations
 through the existing private Python core. Twelve isolated HTTP tests
 passed; new exact-head pinned CI and feature parity are pending. The
 Windows path collision guard and canonical documentation cleanup were
-committed in `928c04d7c07581357c8ee60bdad68cae702d6efc`. The final acceptance
+committed in `928c04d7c07581357c8ee60bdad68cae702d6efc`. The workspace checkpoint `dd82376ea3e0a65ad0d69d721c48eae421689473` passed all five PR workflows.
+The AI web extension advances S2-01/S2-02/S2-04/S2-07 using fixed core
+contracts for synthetic Chat/Compare/Agent/Knowledge, legacy read-only
+Model Hub, Gemini credential status/save/disconnect, and scoped usage.
+Nineteen isolated HTTP tests passed; fresh pinned CI, durable sessions,
+streaming and actual UI parity are outstanding. The final acceptance
 requires zero tracked TypeScript files without language-statistics
 overrides. No checklist completion counts change.
 
