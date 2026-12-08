@@ -8,7 +8,7 @@
   ]);
   const allowed = new Set(['queued', 'running', ...terminal]);
   const routePattern =
-    /^\/app\/workspaces\/[0-9a-f-]{36}\/(?:runs|agent-runs)\/[0-9a-f-]{36}\/events$/;
+    /^\/app\/workspaces\/[0-9a-f-]{36}\/(?:runs|agent-runs|local-runs|workflows)\/[0-9a-f-]{36}\/events$/;
   for (const panel of document.querySelectorAll('[data-run-stream]')) {
     const status = panel.querySelector('[data-run-status]');
     const output = panel.querySelector('[data-run-output]');

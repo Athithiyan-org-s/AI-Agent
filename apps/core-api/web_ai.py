@@ -167,7 +167,11 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
         return render(title, content, csrf=csrf_value(request), private=True)
 
     def offline_notice(request, title, row):
-        return ui(request, title, '<p role="status">Synthetic execution is disabled in this environment. No live inference is enabled.</p>' + link('/app/ai-settings', 'Gemini connection settings'), row=row)
+        content = '<p role="status">Synthetic execution is disabled in this environment. Hosted inference is not enabled.</p>' + link('/app/ai-settings', 'Gemini connection settings')
+        if title in ('Chat', 'Agent Studio') and enabled('THINKFRAME_LOCAL_INFERENCE_ENABLED'):
+            content += '<p>Explicit local inference is available. It is not a hosted-model fallback.</p>'
+            content += link('/app/local-ai', 'Open Local AI')
+        return ui(request, title, content, row=row)
 
     def require_offline():
         if not offline_available():
@@ -779,8 +783,17 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
         if run.get('error_code'):
             content += '<p role="alert">' + e(run['error_code']) + '</p>'
         if run['state'] not in TERMINAL:
-            content += link(path,'Refresh run') + action(request,path+'/cancel',confirm('Cancel this run'),'Cancel run')
+            content += panel(path) + action(request,path+'/cancel',confirm('Cancel this run'),'Cancel run')
         return ui(request,'Workflow run',content+link(workspace_path(workspace,'workflows'),'Back to workflows'),row=row)
+
+    @app.get('/app/workspaces/{workspace_id}/workflows/{run_id}/events')
+    async def workflow_events(request: Request, workspace_id: UUID, run_id: UUID):
+        async def load():
+            if not workflows_enabled():
+                raise HTTPException(404, 'Workflows disabled')
+            session,_ = await access(request, workspace_id)
+            return await workflow_read(session, str(workspace_id), str(run_id))
+        return await streams.response(request, load, kind="workflow")
 
     @app.post('/app/workspaces/{workspace_id}/workflows/{run_id}/cancel')
     async def workflow_cancel(request: Request, workspace_id: UUID, run_id: UUID):
@@ -879,7 +892,7 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
         if result.get('error_code'):
             content+='<p role="alert">'+e(result['error_code'])+'</p>'
         if result['state'] not in TERMINAL:
-            content+=link(path,'Refresh status')+action(request,path+'/cancel',confirm('Cancel this local run'),'Cancel run')
+            content+=panel(path)+action(request,path+'/cancel',confirm('Cancel this local run'),'Cancel run')
         else:
             if result['mode']=='chat' and result['state']=='succeeded' and durable_local_available() and row['role']!='viewer':
                 content+='<h2>Continue from this response</h2><p>Uses this turn as context; longer history is not automatically included.</p>'+local_run_form(request,workspace_path(workspace,'local-runs'),parent=identifier)
@@ -887,6 +900,13 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
         if result.get('parent_id'):
             content+='<p>'+link(workspace_path(workspace,'local-runs/'+uid(result['parent_id'],upstream=True)),'Previous turn')+'</p>'
         return ui(request,'Local AI run',content+link(workspace_path(workspace,'local-runs'),'Back to runs'),row=row)
+
+    @app.get('/app/workspaces/{workspace_id}/local-runs/{run_id}/events')
+    async def local_run_events(request: Request, workspace_id: UUID, run_id: UUID):
+        async def load():
+            session,_ = await access(request, workspace_id)
+            return await local_run_read(session, str(workspace_id), str(run_id))
+        return await streams.response(request, load, kind="local")
 
     @app.post('/app/workspaces/{workspace_id}/local-runs/{run_id}/{operation}')
     async def local_run_action(request: Request,workspace_id: UUID,run_id: UUID,operation: str):
@@ -914,7 +934,10 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
         if enabled('THINKFRAME_LOCAL_INFERENCE_ENABLED'):
             content = '<p>Uses the configured local model only. Nothing is sent to a hosted provider by this operation.</p>'
             if row['role'] != 'viewer':
-                content += action(request,workspace_path(workspace_id,'local-ai'),area('Prompt','prompt',8000)+input_box('Maximum output tokens','max_tokens',256,kind='number',min_value=1,max_value=512),'Run local model')
+                inputs = area('Prompt','prompt',8000)+input_box('Maximum output tokens','max_tokens',256,kind='number',min_value=1,max_value=512)
+                if enabled('PYTHON_SEMANTIC_KNOWLEDGE_ENABLED') and not offline_available():
+                    inputs += '<fieldset><legend>Optional local context</legend><label><input type="checkbox" name="documents" value="yes">Retrieve visible document excerpts</label><label><input type="checkbox" name="memories" value="yes">Use visible saved preferences</label><p>Selected context stays with the configured local model. It is not sent to Gemini.</p></fieldset>'
+                content += action(request,workspace_path(workspace_id,'local-ai'),inputs,'Run local model')
         if durable_local_available():
             content += '<p>'+link(workspace_path(workspace_id,'local-runs'),'Open saved local AI and team runs')+'</p>'
         return ui(request,'Local AI',content,row=row)
@@ -924,19 +947,44 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
         if not enabled('THINKFRAME_LOCAL_INFERENCE_ENABLED'):
             raise HTTPException(404,'Local inference disabled')
         values = await read_form(request,max_bytes=32*1024)
-        exact(values,'prompt','max_tokens')
+        if not {'prompt','max_tokens'} <= set(values) or set(values)-{'prompt','max_tokens','documents','memories'}:
+            invalid()
+        context = {key for key in ('documents','memories') if key in values}
+        if any(values[key] != 'yes' for key in context):
+            invalid()
+        if context and (not enabled('PYTHON_SEMANTIC_KNOWLEDGE_ENABLED') or offline_available()):
+            raise HTTPException(404,'Semantic context disabled')
         session,row = await access(request,workspace_id)
         if row['role']=='viewer':
             raise HTTPException(403,'Local inference not permitted')
         maximum=integer(values['max_tokens'],1,512)
-        result=record(await invoke(session,'POST','/v1/local/chat',
-            {'workspace_id':str(workspace_id),'messages':[{'role':'user','content':text(values['prompt'],8000)}],'max_output_tokens':maximum}))
+        body = {'workspace_id':str(workspace_id),'messages':[{'role':'user','content':text(values['prompt'],8000)}],'max_output_tokens':maximum}
+        sources = ''
+        if context:
+            reply = record(await invoke(session,'POST','/v1/local/context-chat',
+                {**body,'use_documents':'documents' in context,'use_memories':'memories' in context}))
+            result = record(reply.get('result'))
+            refs = []
+            for ref in rows(reply.get('documents'),4):
+                document = uid(ref.get('document_id'),upstream=True)
+                revision, ordinal = ref.get('revision'), ref.get('ordinal')
+                if (not isinstance(revision,str) or not re.fullmatch(r'[0-9a-f]{64}',revision)
+                        or type(ordinal) is not int or not 0<=ordinal<=511 or 'documents' not in context):
+                    bad_core()
+                refs.append('Document '+e(document)+' · revision '+e(revision)+' · excerpt '+e(ordinal))
+            memories = reply.get('memory_ids')
+            if not isinstance(memories,list) or len(memories)>2 or (memories and 'memories' not in context):
+                bad_core()
+            refs.extend('Memory '+e(uid(identifier,upstream=True)) for identifier in memories)
+            sources = '<h2>Local context references</h2>'+listing(refs)
+        else:
+            result=record(await invoke(session,'POST','/v1/local/chat',body))
         if (result.get('model')!='thinkframe-local' or result.get('cost_status')!='local_no_provider_charge'
             or result.get('finish_reason') not in {'stop','length'} or not isinstance(result.get('text'),str)
             or len(result['text'].encode())>32768 or type(result.get('completion_tokens')) is not int
             or not 1<=result['completion_tokens']<=maximum):
             bad_core()
-        return ui(request,'Local AI response','<pre>'+e(result['text'])+'</pre><p>Output tokens: '+e(result['completion_tokens'])+' · No hosted provider charge</p>'+link(workspace_path(workspace_id,'local-ai'),'New local request'),row=row)
+        return ui(request,'Local AI response','<pre>'+e(result['text'])+'</pre><p>Output tokens: '+e(result['completion_tokens'])+' · No hosted provider charge</p>'+sources+link(workspace_path(workspace_id,'local-ai'),'New local request'),row=row)
 
     @app.get('/app/workspaces/{workspace_id}/approvals')
     async def approval_page(request: Request,workspace_id: UUID):

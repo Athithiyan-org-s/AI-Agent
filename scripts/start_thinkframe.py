@@ -38,9 +38,23 @@ def arguments(argv=None):
     parser.add_argument("--maintenance-port", type=port, default=8020)
     parser.add_argument("--enable-invitations", action="store_true", help="Enable local manual invitation links; no email delivery")
     parser.add_argument("--gemini-connection", action="store_true", help="Enable configured Gemini BYOK credential management; never inference")
+    parser.add_argument("--local-model", action="store_true", help="Enable an operator-provisioned loopback model; no model download")
+    parser.add_argument("--local-durable", action="store_true", help="Start the separate local chat/team worker")
+    parser.add_argument("--langgraph", action="store_true", help="Use LangGraph scheduling for the local team worker")
+    parser.add_argument("--workflows", action="store_true", help="Start the pure-tool workflow worker; requires existing Rust socket")
+    parser.add_argument("--approvals", action="store_true", help="Enable exact-content knowledge sharing approvals")
+    parser.add_argument("--redis-wakeup", action="store_true", help="Use the existing local Unix Redis wakeup socket")
     args = parser.parse_args(argv)
+    if args.local_durable and not args.local_model:
+        parser.error("--local-durable requires --local-model")
+    if args.langgraph and not args.local_durable:
+        parser.error("--langgraph requires --local-durable")
+    if args.redis_wakeup and not (args.semantic or args.local_durable or args.workflows):
+        parser.error("--redis-wakeup requires a worker profile")
     if args.landing_only and (args.enable_workspace_writes or args.enable_invitations or args.semantic
-                              or args.maintenance or args.gemini_connection or args.client != "python"):
+                              or args.maintenance or args.gemini_connection or args.local_model
+                              or args.local_durable or args.langgraph or args.workflows or args.approvals
+                              or args.redis_wakeup or args.client != "python"):
         parser.error("Optional services require the authenticated local runtime")
     ports = [args.web_port]
     if not args.landing_only:
@@ -143,6 +157,10 @@ def main(argv=None):
             processes.append(embeddings)
             ready(embeddings, 8030, "/health", lambda response: response.json().get("status") == "ready", seconds=180)
             processes.append(start_worker("semantic_worker", environments["knowledge-worker"]))
+        if args.local_durable:
+            processes.append(start_worker("local_run_worker", environments["local-worker"]))
+        if args.workflows:
+            processes.append(start_worker("workflow_worker", environments["workflow-worker"]))
         if args.maintenance:
             maintenance = start("maintenance_api:app", args.maintenance_port, environments["maintenance"])
             processes.append(maintenance)

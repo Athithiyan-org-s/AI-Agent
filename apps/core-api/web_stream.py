@@ -25,7 +25,7 @@ def records(value, maximum):
     return value
 
 
-def snapshot(run, *, agent=False):
+def snapshot(run, *, agent=False, kind=None):
     state = run.get("state")
     if state not in STATES:
         raise HTTPException(502, "Invalid run state")
@@ -33,7 +33,25 @@ def snapshot(run, *, agent=False):
     result = run.get("result")
     if result is not None and not isinstance(result, dict):
         raise HTTPException(502, "Invalid run snapshot")
-    if agent:
+    if kind == "local":
+        if run.get("kind") != "local_chat" or run.get("mode") not in ("chat", "team"):
+            raise HTTPException(502, "Invalid local snapshot")
+        if result is not None:
+            if result.get("model") != "thinkframe-local" or result.get("cost_status") != "local_no_provider_charge":
+                raise HTTPException(502, "Invalid local result")
+            if run["mode"] == "team":
+                for step in records(result.get("steps"), 3):
+                    lines.append(bounded_text(step.get("role"), 64) + ": " + bounded_text(step.get("text"), 1800))
+            lines.append("Result: " + bounded_text(result.get("text"), 12000))
+    elif kind == "workflow":
+        if run.get("kind") != "workflow_run":
+            raise HTTPException(502, "Invalid workflow snapshot")
+        if result is not None:
+            nodes = result.get("nodes")
+            if not isinstance(nodes, dict) or len(nodes) > 8:
+                raise HTTPException(502, "Invalid workflow result")
+            lines.append(bounded_text(json.dumps(nodes, ensure_ascii=False, indent=2), 64000))
+    elif agent:
         for step in records(run.get("steps"), 3):
             lines.append(bounded_text(step.get("action"), 64) + ": " + bounded_text(step.get("text"), 4096))
         if result:
@@ -58,7 +76,7 @@ class RunStreams:
     def __init__(self):
         self.active = 0
 
-    async def response(self, request: Request, load, *, agent=False):
+    async def response(self, request: Request, load, *, agent=False, kind=None):
         if request.headers.get("sec-fetch-site") not in (None, "same-origin", "none") or request.query_params:
             raise HTTPException(403, "Invalid stream request")
         if self.active >= MAX_STREAMS:
@@ -67,7 +85,7 @@ class RunStreams:
         # repeats identity and workspace authorization on every subsequent read.
         try:
             async with asyncio.timeout(12):
-                initial = snapshot(await load(), agent=agent)
+                initial = snapshot(await load(), agent=agent, kind=kind)
         except TimeoutError:
             raise HTTPException(503, "Run state unavailable") from None
 
@@ -90,7 +108,7 @@ class RunStreams:
                         if value["state"] in TERMINAL:
                             return
                         await asyncio.sleep(POLL_SECONDS)
-                        value = snapshot(await load(), agent=agent)
+                        value = snapshot(await load(), agent=agent, kind=kind)
             except TimeoutError:
                 # A new connection reads a fresh durable snapshot, never replays a mutation.
                 yield 'event: reconnect\ndata: {}\n\n'

@@ -302,3 +302,11 @@ manual CI inspection; verified counts unchanged.
 - S5-07/S6-04/S7-02/S7-03/S7-04/S8-04: local chat/team history, continuation/cancellation/removal in Python and native clients, isolated operator-only retention. No acceptance boxes changed.
 
 - S5-02/S5-08: exact-content independent approval, revocation/expiry, atomic publication and redacted audit for existing private document sharing, with Python web and gateway integration. No acceptance boxes changed.
+
+S2-02/S5-03/S5-05/S5-07/S6-02/S8-01: extend native Python runtime
+profiles to durable local chat/team, pure-tool workflow worker, approval
+UI and Redis wakeup hints. Local direct chat gains explicit semantic
+context integration; local durable and workflow pages use bounded SSE
+snapshots. Preserve separate worker credentials, existing Docker
+profiles and existing hosted/Gemini restrictions. No verified task
+count changes; no tests or validation executed.

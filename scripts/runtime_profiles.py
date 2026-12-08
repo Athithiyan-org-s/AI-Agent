@@ -129,7 +129,54 @@ def profiles(args, source=None):
     if path:
         web.update(PYTHON_WEB_SESSION_DB=str(Path(path).expanduser().resolve()),
                    PYTHON_WEB_SESSION_KEY=session_key)
+    # New Python-only modules use explicit, matching core/web flags.
+    feature_flags = {
+        "THINKFRAME_LOCAL_INFERENCE_ENABLED": getattr(args, "local_model", False),
+        "THINKFRAME_LOCAL_DURABLE_ENABLED": getattr(args, "local_durable", False),
+        "THINKFRAME_WORKFLOWS_ENABLED": getattr(args, "workflows", False),
+        "THINKFRAME_RUST_TOOLS_ENABLED": getattr(args, "workflows", False),
+        "THINKFRAME_APPROVALS_ENABLED": getattr(args, "approvals", False),
+    }
+    for flag, enabled in feature_flags.items():
+        core[flag] = web[flag] = "true" if enabled else "false"
     result = {"core": core, "web": web}
+    if getattr(args, "local_model", False):
+        # The model listener is deliberately not launched or downloaded here.
+        # Supply a file path, not the token itself. Only the Python caller and
+        # its isolated worker receive that path.
+        token = source.get("THINKFRAME_LOCAL_MODEL_TOKEN_FILE", "")
+        if not token:
+            raise RuntimeError("Configure the existing local model token file")
+        token_path = Path(token).expanduser().resolve()
+        if not token_path.is_file():
+            raise RuntimeError("Configure the existing local model token file")
+        core["THINKFRAME_LOCAL_MODEL_TOKEN_FILE"] = str(token_path)
+        if getattr(args, "local_durable", False):
+            worker_origin = local_origin(source.get("THINKFRAME_LOCAL_WORKER_SUPABASE_URL", origin))
+            if worker_origin != origin:
+                raise RuntimeError("Local AI worker must use the same local database")
+            result["local-worker"] = base | {
+                "THINKFRAME_LOCAL_INFERENCE_ENABLED": "true",
+                "THINKFRAME_LOCAL_DURABLE_ENABLED": "true",
+                "THINKFRAME_LOCAL_MODEL_TOKEN_FILE": str(token_path),
+                "THINKFRAME_LANGGRAPH_ENABLED": "true" if getattr(args, "langgraph", False) else "false",
+                "THINKFRAME_LOCAL_WORKER_SUPABASE_URL": worker_origin,
+                "THINKFRAME_LOCAL_WORKER_SERVICE_ROLE_KEY": service_key(source.get("THINKFRAME_LOCAL_WORKER_SERVICE_ROLE_KEY", "")),
+            }
+    if getattr(args, "workflows", False):
+        if os.name == "nt":
+            raise RuntimeError("Native Rust Unix-socket workflows require Linux or the existing Compose/WSL setup")
+        if not Path("/run/thinkframe/tools/tool.sock").is_socket():
+            raise RuntimeError("Start the existing isolated Rust tool listener first")
+        worker_origin = local_origin(source.get("THINKFRAME_WORKFLOW_WORKER_SUPABASE_URL", origin))
+        if worker_origin != origin:
+            raise RuntimeError("Workflow worker must use the same local database")
+        result["workflow-worker"] = base | {
+            "THINKFRAME_WORKFLOWS_ENABLED": "true",
+            "THINKFRAME_RUST_TOOLS_ENABLED": "true",
+            "THINKFRAME_WORKFLOW_WORKER_SUPABASE_URL": worker_origin,
+            "THINKFRAME_WORKFLOW_WORKER_SERVICE_ROLE_KEY": service_key(source.get("THINKFRAME_WORKFLOW_WORKER_SERVICE_ROLE_KEY", "")),
+        }
     if args.semantic:
         revision = source.get("AI_EMBEDDING_MODEL_REVISION", "")
         if not re.fullmatch(r"[0-9a-f]{40}", revision):
@@ -153,6 +200,15 @@ def profiles(args, source=None):
             "THINKFRAME_KNOWLEDGE_WORKER_SUPABASE_URL": worker_origin,
             "THINKFRAME_KNOWLEDGE_WORKER_SERVICE_ROLE_KEY": service_key(source.get("THINKFRAME_KNOWLEDGE_WORKER_SERVICE_ROLE_KEY", "")),
         }
+    if getattr(args, "redis_wakeup", False):
+        if os.name == "nt" or not Path("/run/thinkframe/redis/redis.sock").is_socket():
+            raise RuntimeError("Use the existing Redis Unix socket on Linux/WSL or Compose")
+        namespace = source.get("THINKFRAME_REDIS_NAMESPACE", "local")
+        if not re.fullmatch(r"[a-z0-9-]{1,40}", namespace):
+            raise RuntimeError("Invalid Redis wakeup namespace")
+        for service in ("core", "knowledge-worker", "local-worker", "workflow-worker"):
+            if service in result:
+                result[service].update(THINKFRAME_REDIS_ENABLED="true", THINKFRAME_REDIS_NAMESPACE=namespace)
     if args.maintenance:
         maintenance_origin = local_origin(source.get("PYTHON_MAINTENANCE_SUPABASE_URL", origin))
         if maintenance_origin != origin:
@@ -168,6 +224,7 @@ def profiles(args, source=None):
             ("PYTHON_AVATAR_CLEANUP_ENABLED", "AVATAR_CLEANUP_SECRET", None),
             ("PYTHON_AI_RECOVERY_ENABLED", "AI_GATEWAY_RECOVERY_SECRET", "AI_GATEWAY_RECOVERY_ENABLED"),
             ("PYTHON_DURABLE_REAPER_ENABLED", "WORKER_SECRET", "WORKER_ENABLED"),
+            ("THINKFRAME_LOCAL_RETENTION_ENABLED", "THINKFRAME_LOCAL_RETENTION_SECRET", None),
         ):
             enabled = source.get(flag) == "true"
             maintenance[flag] = "true" if enabled else "false"

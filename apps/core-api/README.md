@@ -463,3 +463,45 @@ durable hosted conversation/agent persistence is not supplied by it.
 
 No provider request, worker execution, database operation, test or manual
 verification was performed during implementation.
+
+## Unified native Python services and durable local updates
+
+The native Python launcher now starts the existing local chat/team and
+workflow workers with isolated credentials, in addition to knowledge
+and maintenance. Use the explicit options below with the activated
+Python environment and existing local database. These options do not
+apply schema migrations, download models or start hosted inference.
+
+- `--local-model`: connects the existing fixed loopback model listener
+  at 8040, with its operator-provisioned token file. Start the approved
+  model listener separately.
+- `--local-durable`: requires the local model option and separate
+  `THINKFRAME_LOCAL_WORKER_SERVICE_ROLE_KEY`. Starts the durable
+  chat/team worker. `--langgraph` opts into the already-pinned graph
+  scheduler; install its existing requirements first.
+- `--workflows`: starts the isolated pure-tool worker with its separate
+  `THINKFRAME_WORKFLOW_WORKER_SERVICE_ROLE_KEY`. Requires the existing
+  Rust Unix socket and Linux/WSL, or use the documented Compose overlay.
+- `--approvals`: enables the existing exact-content sharing API and
+  Python web UI. It does not request, approve or execute any approval.
+- `--redis-wakeup`: optional existing Unix socket hint for selected
+  workers, with PostgreSQL retaining queue, lease and authorization
+  authority. Install the existing Redis requirements first.
+- `--maintenance`: supports the existing local retention operator flag
+  and dedicated secret, without invoking cleanup.
+
+The Python web at port 8010 exposes these modules, including when the
+retained React client is launched on port 3000. The two web clients
+maintain separate sessions; no cross-client token transfer is introduced.
+Local chat and workflow detail pages now subscribe to bounded durable
+state snapshots with caller authorization on every poll. They never
+replay submissions. Optional document/memory context in direct local chat
+uses the existing caller-authorized context API and displays its source
+identities. Only explicit local selection uses the local model; this is
+not a fallback from Gemini and does not supply hosted answer delivery.
+The direct local API remains available without retrieval.
+
+Container build context now explicitly includes the three existing
+workflow modules already referenced by the core Dockerfile. Source-only
+implementation; no services, jobs, builds, tests, CI, migrations, model
+downloads, approval actions or provider requests were executed.
