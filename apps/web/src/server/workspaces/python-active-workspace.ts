@@ -1,3 +1,4 @@
+import { pythonPrimary } from '@/server/python-primary';
 // Session cookies stay with the retained client. Membership resolution
 // belongs to the private Python core when this migration switch is enabled.
 import 'server-only';
@@ -18,7 +19,8 @@ export async function pythonActiveWorkspace(
   workspaceId: string | null,
   action: 'resolve' | 'select',
 ): Promise<Result | null> {
-  if (process.env.PYTHON_ACTIVE_WORKSPACE_ENABLED !== 'true') return null;
+  if (process.env.PYTHON_ACTIVE_WORKSPACE_ENABLED !== 'true')
+    return pythonPrimary() ? { status: 503 } : null;
   const origin = process.env.PYTHON_CORE_URL;
   if (!origin || process.env.PYTHON_WORKSPACE_READS_ENABLED !== 'true')
     return { status: 503 };
@@ -88,8 +90,9 @@ export async function pythonModuleMembership(
   userId: string,
   requested: string | undefined,
 ) {
-  if (process.env.PYTHON_ACTIVE_WORKSPACE_ENABLED !== 'true') return null;
   const unavailable = { member: null, error: true } as const;
+  if (process.env.PYTHON_ACTIVE_WORKSPACE_ENABLED !== 'true')
+    return pythonPrimary() ? unavailable : null;
   try {
     if (process.env.PYTHON_WORKSPACE_READS_ENABLED !== 'true') return unavailable;
     const origin = process.env.PYTHON_CORE_URL;

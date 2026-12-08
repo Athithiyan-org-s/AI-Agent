@@ -1,3 +1,4 @@
+import { pythonPrimary, pythonUnavailable } from '@/server/python-primary';
 // Retained browser-session adapter; invitation policy and writes live in Python.
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -73,7 +74,8 @@ export async function pythonInvitationRequest(
   userId: string,
   command: Command,
 ): Promise<NextResponse | null> {
-  if (process.env.PYTHON_INVITATIONS_ENABLED !== 'true') return null;
+  if (process.env.PYTHON_INVITATIONS_ENABLED !== 'true')
+    return pythonPrimary() ? pythonUnavailable() : null;
   const fail = (error: string, status: number) =>
     NextResponse.json(
       { error },

@@ -312,3 +312,10 @@ profiles and existing hosted/Gemini restrictions. No verified task
 count changes; no tests or validation executed.
 
 - S2-04/S2-05/S5-04: durable Gemini chat queue and exact receipt-gated answer/usage reconciliation migration; distinct independent zero verification contracts. Source only; no acceptance boxes changed.
+
+S2-01/S2-02/S2-07/S8-01: establish a server-only Python-primary routing
+boundary for the retained client under the default local launcher.
+Disable direct legacy profile, avatar, workspace/member, invitation,
+dashboard, catalog, readiness and administrative fallback paths in this
+mode. Retain flag-off compatibility for explicit rollback; no unverified
+functionality is removed. No test or verification count changes.

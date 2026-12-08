@@ -1,3 +1,4 @@
+import { pythonPrimary, pythonUnavailable } from '@/server/python-primary';
 import { NextResponse } from 'next/server';
 import { getAvatarFormat } from '@/server/avatar-image';
 import { mutatePythonAvatar, readPythonAvatar } from '@/server/python-avatar';
@@ -138,6 +139,7 @@ export async function GET() {
       session.access_token,
     );
   }
+  if (pythonPrimary()) return pythonUnavailable();
   const profile = await readAvatar(supabase, user.id);
   if (!profile) return unavailable();
   if (!profile.avatar_path) return NextResponse.json({ signedUrl: null });
@@ -191,6 +193,7 @@ export async function POST(request: Request) {
       new Uint8Array(await file.arrayBuffer()),
     );
   }
+  if (pythonPrimary()) return pythonUnavailable();
   const previous = await readAvatar(supabase, user.id);
   if (!previous) return unavailable();
 
@@ -262,6 +265,7 @@ export async function DELETE() {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     return mutatePythonAvatar(coreUrl, user.id, session.access_token, 'DELETE');
   }
+  if (pythonPrimary()) return pythonUnavailable();
   const profile = await readAvatar(supabase, user.id);
   if (!profile) return unavailable();
   if (!profile.avatar_path) return NextResponse.json({ ok: true });

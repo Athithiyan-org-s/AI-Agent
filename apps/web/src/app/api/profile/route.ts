@@ -1,3 +1,4 @@
+import { pythonPrimary, pythonUnavailable } from '@/server/python-primary';
 import type { Json } from '@ai-platform/db/types';
 import { NextResponse } from 'next/server';
 import { readPythonProfile, updatePythonProfile } from '@/server/python-core';
@@ -18,6 +19,7 @@ export async function GET() {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     return readPythonProfile(coreUrl, user.id, session.access_token);
   }
+  if (pythonPrimary()) return pythonUnavailable();
   const { data, error } = await s
     .from('profiles')
     .select('user_id,display_name,avatar_path,preferences,updated_at')
@@ -76,6 +78,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     return updatePythonProfile(coreUrl, user.id, session.access_token, patch);
   }
+  if (pythonPrimary()) return pythonUnavailable();
   const { data, error } = await s
     .from('profiles')
     .update(patch)

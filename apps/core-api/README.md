@@ -505,3 +505,20 @@ Container build context now explicitly includes the three existing
 workflow modules already referenced by the core Dockerfile. Source-only
 implementation; no services, jobs, builds, tests, CI, migrations, model
 downloads, approval actions or provider requests were executed.
+
+## Authoritative Python-primary mode
+
+The native Python launcher now sets the server-only
+`THINKFRAME_PYTHON_PRIMARY=true` flag on the retained interactive client.
+Profile, avatar, workspace creation/read/update, member changes, active
+workspace selection, dashboard, invitations, readiness and catalog and
+maintenance adapters may no longer select their old direct database or
+provider implementations in this mode. A missing migration flag or
+backend configuration reports unavailability instead of silently using
+the old backend. The legacy rollback command remains available only
+when the primary-mode flag is unset. Existing Supabase browser identity
+and cookie integration stays in TypeScript, as approved by ADR-010.
+
+This completes the explicit local primary-mode routing boundary for the
+listed existing features; it is not a claim of complete hosted deployment
+or live provider functionality. No tests or validation were run.

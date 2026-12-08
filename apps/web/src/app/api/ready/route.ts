@@ -1,3 +1,4 @@
+import { pythonPrimary } from '@/server/python-primary';
 import { getPublicEnv } from '@/server/env';
 import { jsonSuccess, jsonError } from '@ai-platform/shared';
 import { requestIdFor } from '@/server/http';
@@ -45,6 +46,7 @@ export async function GET(request: Request) {
       )
         return notReady();
     } else {
+      if (pythonPrimary()) return notReady();
       const endpoint = new URL('/rest/v1/', url);
       if (
         !['http:', 'https:'].includes(endpoint.protocol) ||

@@ -237,7 +237,7 @@ def profiles(args, source=None):
         # A retained client receives only public Supabase configuration and
         # server adapter switches. Do not put broker or worker secrets here.
         client = base | {name: common[name] for name in READ_FLAGS + WRITE_FLAGS + DISABLED_FLAGS}
-        client.update(NODE_ENV="development", NEXT_PUBLIC_APP_URL=f"http://127.0.0.1:{args.next_port}",
+        client.update(THINKFRAME_PYTHON_PRIMARY="true", NODE_ENV="development", NEXT_PUBLIC_APP_URL=f"http://127.0.0.1:{args.next_port}",
                       NEXT_PUBLIC_SUPABASE_URL=origin, NEXT_PUBLIC_SUPABASE_ANON_KEY=key,
                       PYTHON_CORE_URL=core_origin, PYTHON_SEMANTIC_KNOWLEDGE_ENABLED=common["PYTHON_SEMANTIC_KNOWLEDGE_ENABLED"],
                       PYTHON_INVITATIONS_ENABLED=common["PYTHON_INVITATIONS_ENABLED"])

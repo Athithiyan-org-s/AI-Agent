@@ -1,3 +1,4 @@
+import { pythonPrimary } from '@/server/python-primary';
 import { jsonError, jsonSuccess } from '@ai-platform/shared';
 import { z } from 'zod';
 import { requestIdFor } from '@/server/http';
@@ -66,6 +67,8 @@ export async function GET(request: Request) {
       response.headers.set('Cache-Control', 'no-store');
       return response;
     }
+    if (pythonPrimary())
+      return error('NOT_FOUND', 'Legacy catalog is disabled in Python-primary mode.', 404);
     const { data, error: membershipError } = await supabase
       .from('workspace_members')
       .select('workspace_id')

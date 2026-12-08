@@ -1,3 +1,4 @@
+import { pythonPrimary } from '@/server/python-primary';
 import { jsonError, jsonSuccess } from '@ai-platform/shared';
 import { requestIdFor } from '@/server/http';
 import { getServerEnv } from '@/server/env.server';
@@ -33,6 +34,7 @@ export async function POST(request: Request) {
     if (process.env.PYTHON_CATALOG_MAINTENANCE_ENABLED === 'true') {
       return runPythonCatalogMaintenance(request, requestId);
     }
+    if (pythonPrimary()) return error('NOT_FOUND', 'Legacy catalog publication disabled.', 404);
     const result = await refreshRegistry();
     if (result.status === 'cooldown') {
       return error('CATALOG_COOLDOWN', 'Catalog refresh rate limited.', 429);

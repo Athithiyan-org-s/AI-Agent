@@ -1,3 +1,4 @@
+import { pythonPrimary, pythonUnavailable } from '@/server/python-primary';
 import { NextResponse } from 'next/server';
 import {
   changePythonWorkspaceMember,
@@ -27,6 +28,7 @@ export async function GET(_: Request, ctx: C) {
       user.id,
     );
   }
+  if (pythonPrimary()) return pythonUnavailable();
   const { data: m } = await s
     .from('workspace_members')
     .select('role')
@@ -72,6 +74,7 @@ export async function PATCH(req: Request, ctx: C) {
       { userId: b.userId, role: b.role },
     );
   }
+  if (pythonPrimary()) return pythonUnavailable();
   const { data, error } = await s
     .from('workspace_members')
     .update({ role: b.role })
@@ -110,6 +113,7 @@ export async function DELETE(req: Request, ctx: C) {
       b.userId,
     );
   }
+  if (pythonPrimary()) return pythonUnavailable();
   const { data, error } = await s
     .from('workspace_members')
     .delete()

@@ -1,3 +1,4 @@
+import { pythonPrimary } from '@/server/python-primary';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { OrganizationActivity } from '@/components/app-shell/organization-activity';
@@ -19,7 +20,7 @@ export default async function Dashboard() {
 
   const cookieStore = await cookies();
   const selectedWorkspace = cookieStore.get('active-workspace')?.value;
-  const pythonEnabled = process.env.PYTHON_DASHBOARD_READS_ENABLED === 'true';
+  const pythonEnabled = pythonPrimary() || process.env.PYTHON_DASHBOARD_READS_ENABLED === 'true';
   async function loadProfile() {
     if (pythonEnabled) {
       try {

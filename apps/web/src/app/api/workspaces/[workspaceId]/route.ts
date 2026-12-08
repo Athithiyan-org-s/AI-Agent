@@ -1,3 +1,4 @@
+import { pythonPrimary, pythonUnavailable } from '@/server/python-primary';
 import { NextResponse } from 'next/server';
 import { updatePythonWorkspaceSettings } from '@/server/workspaces/python-mutations';
 import { readPythonWorkspaceDetail } from '@/server/workspaces/python-reads';
@@ -24,6 +25,7 @@ export async function GET(_request: Request, context: Context) {
       workspaceId,
     );
   }
+  if (pythonPrimary()) return pythonUnavailable();
   const { data: workspace, error } = await supabase
     .from('workspaces')
     .select('id,name,kind,organization_id,created_by,updated_at')
@@ -91,6 +93,7 @@ export async function PATCH(request: Request, context: Context) {
       },
     );
   }
+  if (pythonPrimary()) return pythonUnavailable();
   const { data: workspace, error: lookupError } = await supabase
     .from('workspaces')
     .select('kind')

@@ -1,3 +1,4 @@
+import { pythonPrimary } from '@/server/python-primary';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { runPythonAvatarCleanup } from '@/server/python-maintenance';
@@ -36,6 +37,7 @@ export async function POST(request: Request) {
       return runPythonAvatarCleanup(request);
     }
 
+    if (pythonPrimary()) return response({ error: 'Not found' }, 404);
     const client = createSupabaseAdminClient();
     const batch = await client.rpc('claim_profile_avatar_cleanup');
     if (

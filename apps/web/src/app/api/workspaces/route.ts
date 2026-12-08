@@ -1,3 +1,4 @@
+import { pythonPrimary, pythonUnavailable } from '@/server/python-primary';
 import { NextResponse } from 'next/server';
 import {
   createPythonOrganization,
@@ -21,6 +22,7 @@ export async function GET() {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     return readPythonWorkspaces(coreUrl, session.access_token);
   }
+  if (pythonPrimary()) return pythonUnavailable();
   const { data: memberships, error: membershipError } = await supabase
     .from('workspace_members')
     .select('workspace_id,role,status')
@@ -84,6 +86,7 @@ export async function POST(request: Request) {
       workspaceName: body.workspaceName,
     });
   }
+  if (pythonPrimary()) return pythonUnavailable();
   const { data, error } = await supabase.rpc('create_organization_workspace', {
     p_organization_name: body.name,
     p_slug: body.slug.toLowerCase(),

@@ -1,3 +1,4 @@
+import { pythonPrimary } from '@/server/python-primary';
 import { directProviderIdSchema } from '@ai-platform/contracts';
 import { jsonError, jsonSuccess } from '@ai-platform/shared';
 import { requestIdFor } from '@/server/http';
@@ -68,6 +69,7 @@ export async function POST(request: Request) {
         return error('NOT_FOUND', 'Private catalog unavailable.', 404);
       return runPythonCatalogMaintenance(request, requestId, provider.data);
     }
+    if (pythonPrimary()) return error('NOT_FOUND', 'Legacy direct catalog disabled.', 404);
     const readPythonCatalog = {
       groq: readPythonGroqCatalog,
       gemini: readPythonGeminiCatalog,
