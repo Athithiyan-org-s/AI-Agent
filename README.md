@@ -28,7 +28,7 @@ Web foundation and incremental Python migration exist in development branches. P
 
 - [Architecture](docs/architecture/overview.md)
 - [Mandatory Technology Stack](docs/architecture/TECH_STACK_FINAL.md)
-- [Roadmap](docs/roadmap.md)
+- [Roadmap](docs/ROADMAP.md)
 - [Database Plan](docs/architecture/database-plan.md)
 - [Security](docs/security.md)
 - [Provider Strategy](docs/ai/provider-strategy.md)

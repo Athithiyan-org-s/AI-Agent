@@ -23,6 +23,9 @@ jobs:
           python-version: '3.13'
           cache: pip
           cache-dependency-path: apps/core-api/requirements.txt
+      - name: Reject Windows filename collisions
+        run: python scripts/check_case_collisions.py
+        working-directory: ${{ github.workspace }}
       - run: python -m pip install -r requirements.txt
       - run: python -m pip check
       - name: Audit pinned Python dependencies

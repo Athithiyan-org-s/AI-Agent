@@ -41,7 +41,7 @@ This is the source-of-truth checklist for the sequential implementation prompts 
 ## Operating rules
 
 1. Issue and execute one phase prompt at a time.
-2. Keep docs/roadmap.md, docs/PROGRESS.md, and this checklist consistent.
+2. Keep docs/ROADMAP.md, docs/PROGRESS.md, and this checklist consistent.
 3. Distinguish CI test databases from the connected hosted Supabase project.
 4. Do not require the owner to use a local terminal, CLI, or Docker. Use GitHub Actions and connected remote integrations where available.
 5. Never claim hosted deployment, external email delivery, or production readiness without direct verification.

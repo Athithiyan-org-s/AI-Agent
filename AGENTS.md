@@ -67,7 +67,7 @@ A task is not complete until:
 - A commit exists for the changes.
 - The completion report lists files, behavior, migrations, tests/results, known limitations, commit SHA, branch, and PR URL (if created).
 
-Use the statuses in docs/roadmap.md. "Implemented" is not the same as "Verified".
+Use the statuses in docs/ROADMAP.md. "Implemented" is not the same as "Verified".
 
 For the approved ThinkFrame stack migration, use [the eight-sprint technology stack completion checklist](docs/migration/TECHNOLOGY_STACK_COMPLETION_CHECKLIST.md). Identify task IDs in each implementation PR and update the checklist in the same PR with exact-head evidence. Keep partial, failed, skipped and externally blocked tasks unchecked. Do not claim the stack or release complete until all relevant gates are verified; preserve the existing phase checklist and execution ledger.
 
