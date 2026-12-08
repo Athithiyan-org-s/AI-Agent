@@ -68,6 +68,7 @@ func (t *grpcTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 		Method: r.Method, Path: r.URL.Path, Query: r.URL.RawQuery,
 		Bearer: r.Header.Get("Authorization"), JsonBody: body,
 		EventStream: r.Header.Get("Accept") == "text/event-stream",
+		RequestId: r.Header.Get("X-Request-ID"),
 	})
 	if err != nil {
 		cancel()

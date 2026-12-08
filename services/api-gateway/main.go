@@ -17,8 +17,10 @@ func main() {
 	if address == "" {
 		address = "127.0.0.1:8080"
 	}
-	if !localAddress(address) {
-		log.Fatal("gateway listen address must be loopback")
+	cert, key := os.Getenv("THINKFRAME_GATEWAY_TLS_CERT"), os.Getenv("THINKFRAME_GATEWAY_TLS_KEY")
+	access, err := ingressConfiguration(address, cert, key)
+	if err != nil {
+		log.Fatal("gateway ingress configuration unavailable")
 	}
 	g, err := newGateway(os.Getenv("THINKFRAME_GATEWAY_UPSTREAM"), 16, 10*time.Second)
 	if err != nil {
@@ -33,13 +35,15 @@ func main() {
 	g.allowStreams = os.Getenv("THINKFRAME_GATEWAY_STREAMS_ENABLED") == "true"
 	g.allowLocalAI = os.Getenv("THINKFRAME_GATEWAY_LOCAL_AI_ENABLED") == "true"
 	g.allowGeminiChat = os.Getenv("THINKFRAME_GATEWAY_GEMINI_CHAT_ENABLED") == "true"
+	g.allowGeminiConnection = os.Getenv("THINKFRAME_GATEWAY_GEMINI_CONNECTION_ENABLED") == "true"
 	listener, err := net.Listen("tcp", address)
 	if err != nil {
 		log.Fatal("gateway listener unavailable")
 	}
 	server := &http.Server{
-		Handler: &gatewayMetrics{next: g}, ReadHeaderTimeout: 3 * time.Second,
-		ReadTimeout: 5 * time.Second, WriteTimeout: 75 * time.Second,
+		Handler: access.wrap(&gatewayMetrics{next: g}), ReadHeaderTimeout: 3 * time.Second,
+		ReadTimeout: 5 * time.Second, WriteTimeout: 135 * time.Second,
+		TLSConfig: access.tlsConfig,
 		IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 * 1024,
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -54,11 +58,7 @@ func main() {
 			_ = server.Close()
 		}
 	}()
-	cert, key := os.Getenv("THINKFRAME_GATEWAY_TLS_CERT"), os.Getenv("THINKFRAME_GATEWAY_TLS_KEY")
-	if (cert == "") != (key == "") {
-		log.Fatal("gateway TLS identity incomplete")
-	}
-	log.Print("local bounded gateway started")
+	log.Print("bounded gateway started")
 	serve := func() error {
 		if cert != "" {
 			return server.ServeTLS(listener, cert, key)

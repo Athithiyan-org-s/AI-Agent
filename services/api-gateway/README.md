@@ -51,3 +51,7 @@ The gateway uses explicit anchored route patterns. Optional writes (THINKFRAME_G
 ## Optional private gRPC transport
 
 See [polyglot implementation ledger](../../docs/migration/POLYGLOT_COMPLETION_IMPLEMENTATION.md). HTTP remains the default. The alternate Dockerfile generates protobuf stubs and enables mTLS transport with a fixed service identity. Both HTTP/SSE responses and caller authorization remain owned by Python.
+
+## Device HTTPS and remaining route parity (implementation candidate)
+
+Default listener remains loopback. The optional device HTTPS overlay accepts only a literal private IP and high port, an exact certificate Host name, and an operator-supplied TLS identity. Core and gRPC remain loopback. No wildcard binding, forwarded identity, internal metrics access or public ingress. Remote requests have bounded IP admission (burst 20, refill five per second, at most 1024 peers) alongside existing concurrency limits. Shared NAT peers share this limit. Gateway-generated random correlation IDs propagate to Python over HTTP or gRPC; logs contain ID/status/duration only. Explicit local context chat has a 125-second deadline. Credential PUT/DELETE require write permission plus a separate Gemini connection flag at gateway and bridge; Python retains all authorization and ownership checks. Devices require a trusted certificate and exact configured HTTPS host/port. No deployment or verification performed.

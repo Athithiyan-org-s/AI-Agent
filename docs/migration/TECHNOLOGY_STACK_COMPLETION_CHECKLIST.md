@@ -321,3 +321,5 @@ mode. Retain flag-off compatibility for explicit rollback; no unverified
 functionality is removed. No test or verification count changes.
 
 - Implementation: durable Gemini submission, fenced worker, withheld answer, independently attested zero-cost receipt, caller-scoped Python web and gateway, default-off Compose profile. Acceptance remains pending independently authorized provider evidence, provisioned roles and runtime verification.
+
+- S3-02/S3-03/S3-04/S3-05/S7-03/S7-04/S8-01: explicit private HTTPS device ingress, bounded peer admission, gateway-generated correlation across HTTP/gRPC, context-chat deadline and feature-gated Gemini connection mutations. No acceptance boxes changed.

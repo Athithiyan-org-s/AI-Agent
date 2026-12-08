@@ -31,10 +31,12 @@ def route_allowed(method: str, path: str) -> bool:
                 or (_RUN.fullmatch(path) is not None and not path.endswith("/cancel")))
     if os.getenv("THINKFRAME_GRPC_WRITES_ENABLED") != "true":
         return False
+    if method in ("PUT","DELETE") and _WORKSPACE.fullmatch(path) is not None and path.endswith("/gemini-connection"):
+        return os.getenv("THINKFRAME_GRPC_GEMINI_CONNECTION_ENABLED") == "true"
     if method == "POST":
         if path == "/v1/gemini/chats":
             return os.getenv("THINKFRAME_GRPC_GEMINI_CHAT_ENABLED") == "true"
-        if path in {"/v1/local/chat","/v1/local/runs"}:
+        if path in {"/v1/local/chat","/v1/local/context-chat","/v1/local/runs"}:
             return os.getenv("THINKFRAME_GRPC_LOCAL_AI_ENABLED") == "true"
         return path in _POST or (_RUN.fullmatch(path) is not None and path.endswith("/cancel"))
     if method == "PATCH":
@@ -80,11 +82,15 @@ class CoreBridge(rpc.CoreTransportServicer):
         headers = {"Accept-Encoding": "identity", "Accept": "text/event-stream" if stream else "application/json"}
         if request.bearer:
             headers["Authorization"] = request.bearer
+        if request.request_id:
+            if not re.fullmatch(r"[0-9a-f]{32}",request.request_id):
+                await context.abort(grpc.StatusCode.INVALID_ARGUMENT,"Invalid request identity")
+            headers["X-Request-ID"]=request.request_id
         if request.json_body:
             headers["Content-Type"] = "application/json"
         try:
             remaining = context.time_remaining()
-            ceiling = 70.0 if request.path == "/v1/local/chat" else (35.0 if stream else 30.0)
+            ceiling = 125.0 if request.path == "/v1/local/context-chat" else (70.0 if request.path == "/v1/local/chat" else (35.0 if stream else 30.0))
             limit = min(ceiling, remaining if remaining is not None else ceiling)
             async with asyncio.timeout(max(0.001, limit)):
                 async with self.client.stream(request.method, request.path, params=pairs,
@@ -125,7 +131,7 @@ async def serve():
         except NotImplementedError:
             signal.signal(sig, lambda *_: loop.call_soon_threadsafe(stop.set))
     async with httpx.AsyncClient(base_url="http://127.0.0.1:8000", trust_env=False,
-                                 follow_redirects=False, timeout=70.0) as client:
+                                 follow_redirects=False, timeout=125.0) as client:
         server = grpc.aio.server(maximum_concurrent_rpcs=16, options=[
             ("grpc.max_receive_message_length", 256 * 1024),
             ("grpc.max_send_message_length", 1024 * 1024),

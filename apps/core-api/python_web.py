@@ -119,7 +119,7 @@ def session_response(request: Request, auth: Auth, identifier: str, path: str) -
 async def core(transport, session, method: str, path: str, body=None, *, array=False) -> dict | list:
     origin = local_origin(os.getenv("PYTHON_WEB_CORE_URL", "http://127.0.0.1:8000"))
     try:
-        async with httpx.AsyncClient(base_url=origin, transport=transport, follow_redirects=False, timeout=125 if path == '/v1/local/context-chat' else 75 if path == '/v1/local/chat' else 12, trust_env=False) as client:
+        async with httpx.AsyncClient(base_url=origin, transport=transport, follow_redirects=False, timeout=125 if path == '/v1/local/context-chat' else 75 if path == '/v1/local/chat' else 20 if path.endswith('/gemini-connection') else 12, trust_env=False) as client:
             async with client.stream(method, path, headers={"Authorization": "Bearer " + session.access}, json=body) as response:
                 if response.status_code in (400, 401, 403, 404, 409, 429):
                     raise HTTPException(response.status_code, "Core request rejected")

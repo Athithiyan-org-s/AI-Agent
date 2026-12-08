@@ -12,6 +12,9 @@ services:
     environment:
       THINKFRAME_LOCAL_DURABLE_ENABLED: ${THINKFRAME_LOCAL_DURABLE_ENABLED:-false}
       THINKFRAME_LOCAL_INFERENCE_ENABLED: ${THINKFRAME_LOCAL_INFERENCE_ENABLED:-false}
+  gateway:
+    environment:
+      THINKFRAME_GATEWAY_LOCAL_AI_ENABLED: ${THINKFRAME_GATEWAY_LOCAL_AI_ENABLED:-false}
   local-model:
     profiles: ["local-ai"]
     build:

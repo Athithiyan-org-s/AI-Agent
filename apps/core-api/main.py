@@ -5,6 +5,7 @@ import base64
 import binascii
 import json
 import logging
+import re
 from time import monotonic
 import os
 from typing import Annotated
@@ -129,6 +130,10 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     @app.middleware("http")
     async def trace_request(request: Request, call_next):
         request_id = str(uuid4())
+        supplied = request.headers.getlist('x-request-id')
+        if (request.client is not None and request.client.host in {'127.0.0.1','::1'}
+                and len(supplied)==1 and re.fullmatch(r'[0-9a-f]{32}',supplied[0])):
+            request_id=supplied[0]
         started = monotonic()
         try:
             response = await call_next(request)

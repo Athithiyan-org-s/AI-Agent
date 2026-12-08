@@ -14,6 +14,7 @@ message CoreRequest {
   string bearer = 4;
   bytes json_body = 5;
   bool event_stream = 6;
+  string request_id = 7; // Gateway-generated correlation only; never authority.
 }
 message CoreHead {
   uint32 status = 1;

@@ -24,6 +24,7 @@ const uuidPattern = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}
 var workspaceRoute = regexp.MustCompile("^/v1/workspaces/" + uuidPattern + "(/members|/activity|/usage|/gemini-connection)?$")
 var organizationRoute = regexp.MustCompile("^/v1/organizations/" + uuidPattern + "/activity$")
 var runRoute = regexp.MustCompile("^/v1/offline/runs/" + uuidPattern + "(/events|/cancel)?$")
+var geminiConnectionRoute = regexp.MustCompile("^/v1/workspaces/" + uuidPattern + "/gemini-connection$")
 var workspaceDetail = regexp.MustCompile("^/v1/workspaces/" + uuidPattern + "$")
 var bearerToken = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
@@ -36,6 +37,7 @@ type gateway struct {
 	allowStreams bool
 	allowLocalAI bool
 	allowGeminiChat bool
+	allowGeminiConnection bool
 	mu sync.Mutex
 	callers map[[32]byte]int
 }
@@ -65,7 +67,7 @@ func newGateway(origin string, limit int, deadline time.Duration) (*gateway, err
 		DialContext:        (&net.Dialer{Timeout: 2 * time.Second}).DialContext,
 		DisableCompression: true, MaxConnsPerHost: limit,
 		MaxIdleConns: limit, MaxIdleConnsPerHost: limit,
-		IdleConnTimeout: 30 * time.Second, ResponseHeaderTimeout: 70 * time.Second,
+		IdleConnTimeout: 30 * time.Second, ResponseHeaderTimeout: 125 * time.Second,
 	}
 	return &gateway{
 		origin: u, inFlight: make(chan struct{}, limit), deadline: deadline,
@@ -119,14 +121,16 @@ func readRoute(path string) bool {
 func writeRoute(method, path string) bool {
 	switch method {
 	case http.MethodPost:
-		return path == "/v1/workspaces" || path == "/v1/knowledge" || path == "/v1/agents" || path == "/v1/local/chat" || path == "/v1/local/runs" || path == "/v1/gemini/chats" || path == "/v1/tools/execute" || path == "/v1/workflows" || path == "/v1/approvals" ||
+		return path == "/v1/workspaces" || path == "/v1/knowledge" || path == "/v1/agents" || path == "/v1/local/chat" || path == "/v1/local/context-chat" || path == "/v1/local/runs" || path == "/v1/gemini/chats" || path == "/v1/tools/execute" || path == "/v1/workflows" || path == "/v1/approvals" ||
 			path == "/v1/models/preferences" || path == "/v1/offline/threads" || path == "/v1/offline/runs" ||
 			(runRoute.MatchString(path) && strings.HasSuffix(path, "/cancel"))
 	case http.MethodPatch:
 		return path == "/v1/profile" || workspaceDetail.MatchString(path) ||
 			(workspaceRoute.MatchString(path) && strings.HasSuffix(path, "/members"))
+	case http.MethodPut:
+		return geminiConnectionRoute.MatchString(path)
 	case http.MethodDelete:
-		return workspaceRoute.MatchString(path) && strings.HasSuffix(path, "/members")
+		return geminiConnectionRoute.MatchString(path) || (workspaceRoute.MatchString(path) && strings.HasSuffix(path, "/members"))
 	}
 	return false
 }
@@ -162,7 +166,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := r.URL.Path
-	if ((path == "/v1/local/chat" || path == "/v1/local/runs") && !g.allowLocalAI) || (path == "/v1/gemini/chats" && !g.allowGeminiChat) {
+	if ((path == "/v1/local/chat" || path == "/v1/local/context-chat" || path == "/v1/local/runs") && !g.allowLocalAI) || (path == "/v1/gemini/chats" && !g.allowGeminiChat) || (geminiConnectionRoute.MatchString(path) && !isRead && !g.allowGeminiConnection) {
 		writeJSON(w,http.StatusNotFound,`{"error":"NOT_FOUND"}`)
 		return
 	}
@@ -214,6 +218,8 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	deadline := g.deadline
 	if stream { deadline=35*time.Second }
 	if path == "/v1/local/chat" { deadline=70*time.Second }
+	if path == "/v1/local/context-chat" { deadline=125*time.Second }
+	if geminiConnectionRoute.MatchString(path) { deadline=20*time.Second }
 	ctx, cancel := context.WithTimeout(r.Context(), deadline)
 	defer cancel()
 	target := *g.origin
@@ -235,6 +241,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if stream { upstream.Header.Set("Accept","text/event-stream") } else { upstream.Header.Set("Accept","application/json") }
 	upstream.Header.Set("Accept-Encoding","identity")
+	if id, ok := r.Context().Value(requestIDKey{}).(string); ok { upstream.Header.Set("X-Request-ID",id) }
 	response, err := g.client.Do(upstream)
 	if err != nil {
 		status := http.StatusBadGateway
