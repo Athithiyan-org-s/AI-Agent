@@ -1639,7 +1639,7 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
         session = await auth.current(request)
         memberships = await visible(session)
         if session.active_workspace not in memberships:
-            auth.select_workspace(session, next(iter(memberships), None))
+            await auth.select_workspace_async(session, next(iter(memberships), None))
         if session.active_workspace is None:
             return ui(request, FEATURES[module], '<p>No accessible workspace.</p>' + link('/app/workspaces', 'Manage workspaces'))
         return redirect(workspace_path(session.active_workspace, 'tasks/'+module if module in task_titles else module))

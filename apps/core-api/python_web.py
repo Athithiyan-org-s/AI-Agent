@@ -18,7 +18,7 @@ from web_ai import install_ai_routes
 from web_account import (INVITE_COOKIE, THEME_COOKIE, install_account_routes,
                          own_avatar, profile_preferences, theme_css)
 from web_auth import (CSRF_COOKIE, FLOW_COOKIE, FLOW_SECONDS, SESSION_COOKIE,
-                      SESSION_SECONDS, Auth, SharedAuth, clear_cookie, https_enabled, local_origin,
+                      SESSION_SECONDS, Auth, SharedAuth, DistributedAuth, clear_cookie, https_enabled, local_origin,
                       random_id, set_cookie, valid_id, web_origin)
 
 LINKS = (("/app", "Dashboard"), ("/app/chat", "Chat"), ("/app/models", "Models"),
@@ -107,8 +107,8 @@ def redirect(path: str, status=303) -> RedirectResponse:
     return RedirectResponse(path, status_code=status, headers=WEB_HEADERS)
 
 
-def session_response(request: Request, auth: Auth, identifier: str, path: str) -> RedirectResponse:
-    auth.drop_session(request.cookies.get(SESSION_COOKIE, ""))
+async def session_response(request: Request, auth: Auth, identifier: str, path: str) -> RedirectResponse:
+    await auth.drop_session_async(request.cookies.get(SESSION_COOKIE, ""))
     response = redirect(path)
     set_cookie(response, SESSION_COOKIE, identifier, SESSION_SECONDS)
     set_cookie(response, CSRF_COOKIE, random_id(), SESSION_SECONDS)
@@ -190,15 +190,20 @@ def submitted_uuid(value: str) -> UUID:
 
 
 def create_app(auth_transport=None, core_transport=None) -> FastAPI:
-    auth = SharedAuth(auth_transport) if os.getenv("PYTHON_WEB_SESSION_SHARED_DB") else Auth(auth_transport)
+    if os.getenv("PYTHON_WEB_SESSION_POSTGRES_DSN"):
+        auth = DistributedAuth(auth_transport)
+    elif os.getenv("PYTHON_WEB_SESSION_SHARED_DB"):
+        auth = SharedAuth(auth_transport)
+    else:
+        auth = Auth(auth_transport)
 
     @asynccontextmanager
     async def lifespan(_app):
-        auth.open_store()
+        await auth.open_store_async()
         try:
             yield
         finally:
-            auth.close_store()
+            await auth.close_store_async()
 
     app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None, lifespan=lifespan)
     hosts = [urlsplit(web_origin()).hostname] if https_enabled() else ["127.0.0.1", "localhost"]
@@ -296,7 +301,7 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
         values = await fields(request)
         data = await auth.call("POST", "/token", params={"grant_type": "password"}, body={"email": email_address(values), "password": password(values)})
         identifier = await auth.start(data)
-        return session_response(request, auth, identifier, continuation(values.get("next")))
+        return await session_response(request, auth, identifier, continuation(values.get("next")))
 
     @app.get("/signup")
     async def signup_page(request: Request):
@@ -311,15 +316,15 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
         if not 2 <= len(name) <= 120:
             raise HTTPException(400, "Enter your full name")
         email, secret = email_address(values), password(values, new=True)
-        identifier, challenge = auth.begin_flow(False)
+        identifier, challenge = await auth.begin_flow_async(False)
         try:
             data = await auth.call("POST", "/signup", params={"redirect_to": web_origin() + "/auth/callback"}, body={"email": email, "password": secret, "data": {"display_name": name}, **challenge})
             if data.get("access_token"):
                 session = await auth.start(data)
-                auth.drop_flow(identifier)
-                return session_response(request, auth, session, "/invite/accept" if request.cookies.get(INVITE_COOKIE) and os.getenv("PYTHON_WEB_INVITATIONS_ENABLED") == "true" else "/app")
+                await auth.drop_flow_async(identifier)
+                return await session_response(request, auth, session, "/invite/accept" if request.cookies.get(INVITE_COOKIE) and os.getenv("PYTHON_WEB_INVITATIONS_ENABLED") == "true" else "/app")
         except HTTPException:
-            auth.drop_flow(identifier)
+            await auth.drop_flow_async(identifier)
             raise
         response = page("Check your email", "<p>Check your inbox for a verification link. Open it in this browser.</p>")
         set_cookie(response, FLOW_COOKIE, identifier, FLOW_SECONDS)
@@ -334,12 +339,12 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
     async def forgot(request: Request):
         values = await fields(request)
         email = email_address(values)
-        identifier, challenge = auth.begin_flow(True)
+        identifier, challenge = await auth.begin_flow_async(True)
         try:
             await auth.call("POST", "/recover", params={"redirect_to": web_origin() + "/auth/callback"}, body={"email": email, **challenge})
         except HTTPException as exc:
             if exc.status_code != 401:
-                auth.drop_flow(identifier)
+                await auth.drop_flow_async(identifier)
                 raise
         response = page("Check your email", "<p>If the account exists, a recovery email has been requested. Open the link in this browser.</p>")
         set_cookie(response, FLOW_COOKIE, identifier, FLOW_SECONDS)
@@ -348,7 +353,7 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
     @app.get("/auth/callback")
     async def callback(request: Request):
         identifier, recovery = await auth.exchange(request, request.query_params.get("code", ""))
-        return session_response(request, auth, identifier, "/reset-password" if recovery else "/invite/accept" if request.cookies.get(INVITE_COOKIE) and os.getenv("PYTHON_WEB_INVITATIONS_ENABLED") == "true" else "/app")
+        return await session_response(request, auth, identifier, "/reset-password" if recovery else "/invite/accept" if request.cookies.get(INVITE_COOKIE) and os.getenv("PYTHON_WEB_INVITATIONS_ENABLED") == "true" else "/app")
 
     @app.get("/reset-password")
     async def reset_page(request: Request):
@@ -362,7 +367,7 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
         values = await fields(request)
         session = await auth.current(request, recovery=True)
         await auth.call("PUT", "/user", bearer=session.access, body={"password": password(values, new=True)})
-        auth.drop_session(request.cookies.get(SESSION_COOKIE, ""))
+        await auth.drop_session_async(request.cookies.get(SESSION_COOKIE, ""))
         response = page("Password updated", '<p>Sign in with your new password.</p><a href="/login">Sign in</a>')
         clear_cookie(response, SESSION_COOKIE)
         return response
@@ -370,7 +375,7 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
     @app.post("/auth/signout")
     async def signout(request: Request):
         await fields(request)
-        session = auth.drop_session(request.cookies.get(SESSION_COOKIE, ""))
+        session = await auth.drop_session_async(request.cookies.get(SESSION_COOKIE, ""))
         response = redirect("/login")
         if session:
             try:
@@ -387,7 +392,7 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
         rows = await visible(session)
         previous = session.active_workspace
         selected = previous if previous in rows else next(iter(rows), None)
-        auth.select_workspace(session, selected)
+        await auth.select_workspace_async(session, selected)
         query = "?" + urlencode({"workspace_id": str(selected)}) if selected else ""
         data = await core(core_transport, session, "GET", "/v1/dashboard/summary" + query)
         workspace = data.get("workspace")
@@ -414,7 +419,7 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
         session = await auth.current(request)
         selected = submitted_uuid(values.get("workspace_id", ""))
         await scoped(session, selected)
-        auth.select_workspace(session, selected)
+        await auth.select_workspace_async(session, selected)
         return redirect("/app")
 
     @app.get("/app/profile")

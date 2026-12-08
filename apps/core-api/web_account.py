@@ -307,7 +307,7 @@ def install_account_routes(app, auth, visible, transport, *, render, form, hidde
         if operation == 'accept':
             # The RPC has returned successfully; do not repeat it if selection
             # refresh is temporarily unavailable. Dashboard revalidates scope.
-            auth.select_workspace(session, workspace)
+            await auth.select_workspace_async(session, workspace)
         response = redirect('/app') if operation == 'accept' else ui(request, 'Invitation declined', link('/app', 'Back to dashboard'))
         clear_cookie(response, INVITE_COOKIE)
         return response

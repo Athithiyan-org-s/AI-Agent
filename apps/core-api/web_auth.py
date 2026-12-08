@@ -4,6 +4,7 @@ import asyncio
 import base64
 import binascii
 import hashlib
+import inspect
 import json
 import math
 import os
@@ -183,6 +184,24 @@ class Auth:
         self.sessions.clear()
         self.flows.clear()
 
+    async def open_store_async(self):
+        self.open_store()
+
+    async def close_store_async(self):
+        self.close_store()
+
+    async def drop_session_async(self, identifier):
+        return self.drop_session(identifier)
+
+    async def drop_flow_async(self, identifier):
+        return self.drop_flow(identifier)
+
+    async def begin_flow_async(self, recovery):
+        return self.begin_flow(recovery)
+
+    async def select_workspace_async(self, session, workspace):
+        self.select_workspace(session, workspace)
+
     def require_store(self) -> None:
         if self.store is not None and self.store.failed:
             raise HTTPException(503, "Session storage unavailable")
@@ -325,7 +344,7 @@ class Auth:
 
     async def exchange(self, request: Request, code: str) -> tuple[str, bool]:
         self.prune(self.flows)
-        flow = self.drop_flow(request.cookies.get(FLOW_COOKIE, ""))
+        flow = await self.drop_flow_async(request.cookies.get(FLOW_COOKIE, ""))
         if flow is None or not 1 <= len(code) <= 1024:
             raise HTTPException(401, "Verification expired; request a new link")
         data = await self.call("POST", "/token", params={"grant_type": "pkce"}, body={"auth_code": code, "code_verifier": flow.verifier})
@@ -361,6 +380,10 @@ class SharedAuth(Auth):
             raise HTTPException(503, "Session storage unavailable")
         return self.shared
 
+    async def store_call(self, method, *args, **kwargs):
+        result = getattr(self.database(), method)(*args, **kwargs)
+        return await result if inspect.isawaitable(result) else result
+
     @staticmethod
     def session_record(session, *, pending=False):
         return {"access": session.access, "refresh": session.refresh, "refresh_at": session.refresh_at,
@@ -392,7 +415,7 @@ class SharedAuth(Auth):
         session = Session(access, refresh, refresh_at, time.time() + SESSION_SECONDS,
                           user, recovery, identifier=identifier)
         try:
-            self.database().create("session", identifier, self.session_record(session),
+            await self.store_call("create", "session", identifier, self.session_record(session),
                                    session.expires, capacity=MAX_SESSIONS)
         except RuntimeError:
             raise HTTPException(503, "Session storage unavailable") from None
@@ -402,24 +425,26 @@ class SharedAuth(Auth):
         identifier = request.cookies.get(SESSION_COOKIE, "")
         if not valid_id(identifier):
             raise HTTPException(401, "Sign in required")
-        db, lease = self.database(), random_id()
+        lease = random_id()
         expected, refreshing, acquired = None, False, False
         try:
             # Only one worker can rotate this session. Wait briefly for a
             # concurrent identity check; never retry a remote refresh.
             deadline = time.monotonic() + 2
-            while not db.acquire(identifier, lease):
+            while not await self.store_call("acquire", identifier, lease):
+                if await self.store_call("read", "session", identifier) is None:
+                    raise HTTPException(401, "Sign in required")
                 if time.monotonic() >= deadline:
                     raise HTTPException(503, "Session busy; try again")
                 await asyncio.sleep(0.05)
             acquired = True
-            stored = db.read("session", identifier)
+            stored = await self.store_call("read", "session", identifier)
             if stored is None:
                 raise HTTPException(401, "Sign in required")
             expected, row = stored
             session = self.decode_session(identifier, row)
             if row["refresh_pending"]:
-                db.invalidate(identifier, expected)
+                await self.store_call("invalidate", identifier, expected)
                 raise HTTPException(401, "Sign in required")
             if session.recovery != recovery:
                 raise HTTPException(401, "Sign in required")
@@ -428,7 +453,7 @@ class SharedAuth(Auth):
                     # Commit the pending marker before sending a refresh. A
                     # crashed/expired lease cannot cause a second worker to
                     # replay the old refresh token.
-                    pending = db.replace(identifier, lease, expected, self.session_record(session, pending=True))
+                    pending = await self.store_call("replace", identifier, lease, expected, self.session_record(session, pending=True))
                     if pending is None:
                         raise HTTPException(401, "Session changed")
                     expected, refreshing = pending, True
@@ -438,34 +463,34 @@ class SharedAuth(Auth):
                 if await self.identity(session.access) != session.user_id:
                     raise HTTPException(401, "Session identity changed")
                 if refreshing:
-                    confirmed = db.replace(identifier, lease, expected, self.session_record(session))
+                    confirmed = await self.store_call("replace", identifier, lease, expected, self.session_record(session))
                     if confirmed is None:
                         raise HTTPException(401, "Session changed")
                     expected, refreshing = confirmed, False
-                if not db.valid(identifier, lease, expected):
+                if not await self.store_call("valid", identifier, lease, expected):
                     raise HTTPException(401, "Session changed")
                 return session
         except (RuntimeError, TimeoutError):
             if refreshing and expected is not None:
                 with suppress(RuntimeError):
-                    db.invalidate(identifier, expected)
+                    await self.store_call("invalidate", identifier, expected)
             raise HTTPException(503, "Session storage unavailable") from None
         except HTTPException as exc:
             if expected is not None and (refreshing or exc.status_code == 502):
                 with suppress(RuntimeError):
-                    db.invalidate(identifier, expected)
+                    await self.store_call("invalidate", identifier, expected)
             raise
         except asyncio.CancelledError:
             # A pending marker remains invalid on restart even if deletion
             # cannot be confirmed. Never replay an interrupted refresh.
             if refreshing and expected is not None:
                 with suppress(RuntimeError):
-                    db.invalidate(identifier, expected)
+                    await self.store_call("invalidate", identifier, expected)
             raise
         finally:
             if acquired:
                 with suppress(RuntimeError):
-                    db.release(identifier, lease)
+                    await self.store_call("release", identifier, lease)
 
     def drop_session(self, identifier):
         if not valid_id(identifier):
@@ -521,6 +546,100 @@ class SharedAuth(Auth):
             return None
         try:
             row = self.database().pop("flow", identifier)
+        except RuntimeError:
+            raise HTTPException(503, "Session storage unavailable") from None
+        if row is None:
+            return None
+        if (set(row) != {"verifier", "recovery", "expires"} or not valid_id(row["verifier"])
+                or type(row["recovery"]) is not bool or type(row["expires"]) not in (float, int)
+                or not time.time() < row["expires"] <= time.time() + FLOW_SECONDS):
+            raise HTTPException(401, "Verification expired; request a new link")
+        return Flow(row["verifier"], row["recovery"], row["expires"])
+
+
+class DistributedAuth(SharedAuth):
+    """Multi-host TLS sessions; durable coordination in an isolated database."""
+
+    async def open_store_async(self):
+        if (not https_enabled() or os.getenv("PYTHON_WEB_SESSION_DB")
+                or os.getenv("PYTHON_WEB_SESSION_SHARED_DB")
+                or not public_key(os.getenv("SUPABASE_PUBLIC_KEY", ""))):
+            raise RuntimeError("Distributed sessions require direct TLS and exclusive storage")
+        from web_session_postgres import PostgresSessionStore
+        try:
+            self.shared = await PostgresSessionStore.open(
+                os.environ["PYTHON_WEB_SESSION_POSTGRES_DSN"],
+                os.environ["PYTHON_WEB_SESSION_KEY"], web_origin() + "|" + supabase_origin(),
+                os.getenv("PYTHON_WEB_SESSION_POSTGRES_CA_FILE"))
+        except Exception:
+            raise RuntimeError("Distributed session storage could not be opened") from None
+
+    async def close_store_async(self):
+        if self.shared is not None:
+            await self.shared.close()
+            self.shared = None
+
+    # The web lifecycle and routes use the asynchronous interface. Never
+    # accidentally fall back to local session mutation in this configuration.
+    def open_store(self):
+        raise RuntimeError("Use asynchronous session storage")
+
+    close_store = drop_session = drop_flow = begin_flow = select_workspace = open_store
+
+    async def drop_session_async(self, identifier):
+        if not valid_id(identifier):
+            return None
+        try:
+            row = await self.store_call("pop", "session", identifier)
+            return self.decode_session(identifier, row) if row is not None else None
+        except RuntimeError:
+            raise HTTPException(503, "Session storage unavailable") from None
+
+    async def select_workspace_async(self, session, workspace):
+        identifier = session.identifier
+        if not valid_id(identifier):
+            raise HTTPException(401, "Sign in required")
+        lease = random_id()
+        acquired = False
+        try:
+            if not await self.store_call("acquire", identifier, lease):
+                raise HTTPException(503, "Session busy; try again")
+            acquired = True
+            stored = await self.store_call("read", "session", identifier)
+            if stored is None:
+                raise HTTPException(401, "Sign in required")
+            expected, row = stored
+            latest = self.decode_session(identifier, row)
+            if row["refresh_pending"] or latest.user_id != session.user_id or latest.recovery != session.recovery:
+                raise HTTPException(401, "Session changed")
+            latest.active_workspace = workspace
+            if await self.store_call("replace", identifier, lease, expected, self.session_record(latest)) is None:
+                raise HTTPException(401, "Session changed")
+            session.active_workspace = workspace
+        except RuntimeError:
+            raise HTTPException(503, "Session storage unavailable") from None
+        finally:
+            if acquired:
+                with suppress(RuntimeError):
+                    await self.store_call("release", identifier, lease)
+
+    async def begin_flow_async(self, recovery):
+        identifier, verifier = random_id(), random_id()
+        expires = time.time() + FLOW_SECONDS
+        try:
+            await self.store_call("create", "flow", identifier,
+                                   {"verifier": verifier, "recovery": recovery, "expires": expires},
+                                   expires, capacity=MAX_SESSIONS)
+        except RuntimeError:
+            raise HTTPException(503, "Session storage unavailable") from None
+        challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+        return identifier, {"code_challenge": challenge, "code_challenge_method": "s256"}
+
+    async def drop_flow_async(self, identifier):
+        if not valid_id(identifier):
+            return None
+        try:
+            row = await self.store_call("pop", "flow", identifier)
         except RuntimeError:
             raise HTTPException(503, "Session storage unavailable") from None
         if row is None:

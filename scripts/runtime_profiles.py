@@ -150,15 +150,25 @@ def hosted_gemini_profiles(args, source):
         raise RuntimeError("Hosted launcher web must use the selected loopback HTTPS port")
     path = source.get("PYTHON_WEB_SESSION_DB")
     shared = source.get("PYTHON_WEB_SESSION_SHARED_DB")
+    postgres = source.get("PYTHON_WEB_SESSION_POSTGRES_DSN")
     key = required_value(source, "PYTHON_WEB_SESSION_KEY")
-    if bool(path) == bool(shared) or not re.fullmatch(r"[0-9a-fA-F]{64}", key):
+    if sum(map(bool, (path, shared, postgres))) != 1 or not re.fullmatch(r"[0-9a-fA-F]{64}", key):
         raise RuntimeError("Configure one private encrypted session database and its 256-bit key")
-    if args.web_workers > 1 and not shared:
-        raise RuntimeError("Multiple web workers require the existing shared session store")
-    session_path = Path(shared or path).expanduser()
-    if not session_path.is_absolute():
-        raise RuntimeError("Session storage must be an absolute private path")
-    session_name = "PYTHON_WEB_SESSION_SHARED_DB" if shared else "PYTHON_WEB_SESSION_DB"
+    if args.web_workers > 1 and not (shared or postgres):
+        raise RuntimeError("Multiple web workers require coordinated session storage")
+    if postgres:
+        session_env = {"PYTHON_WEB_SESSION_POSTGRES_DSN": postgres}
+        if source.get("PYTHON_WEB_SESSION_POSTGRES_CA_FILE"):
+            ca = Path(source["PYTHON_WEB_SESSION_POSTGRES_CA_FILE"]).expanduser().resolve()
+            if not ca.is_file():
+                raise RuntimeError("Configure the session database CA file")
+            session_env["PYTHON_WEB_SESSION_POSTGRES_CA_FILE"] = str(ca)
+    else:
+        session_path = Path(shared or path).expanduser()
+        if not session_path.is_absolute():
+            raise RuntimeError("Session storage must be an absolute private path")
+        session_name = "PYTHON_WEB_SESSION_SHARED_DB" if shared else "PYTHON_WEB_SESSION_DB"
+        session_env = {session_name: str(session_path)}
     base = base_environment(source)
     common = base | {"SUPABASE_URL": origin, "SUPABASE_PUBLIC_KEY": public}
     common.update({name: "true" for name in READ_FLAGS})
@@ -180,7 +190,7 @@ def hosted_gemini_profiles(args, source):
         "THINKFRAME_GEMINI_CONTEXT_ENABLED": context_flag,
         "PYTHON_WEB_ORIGIN": web_origin,
         "PYTHON_WEB_CORE_URL": f"http://127.0.0.1:{args.core_port}",
-        session_name: str(session_path),
+        **session_env,
         "PYTHON_WEB_SESSION_KEY": key,
     }
     worker = base | {name: "true" for name in flags}
