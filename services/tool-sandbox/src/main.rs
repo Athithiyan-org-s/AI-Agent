@@ -9,11 +9,12 @@ use std::io::{self, Read, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const SOCKET: &str = "/run/thinkframe/tools/tool.sock";
 const MAX_FRAME: usize = 64 * 1024;
 const MAX_INPUT: usize = 16 * 1024;
+const EXCHANGE_BUDGET: Duration = Duration::from_secs(2);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -30,9 +31,15 @@ struct Response {
     error: Option<&'static str>,
 }
 
+fn canonical_uuid(value: &str) -> bool {
+    value.len() == 36 && value.bytes().enumerate().all(|(i, b)| {
+        if matches!(i, 8 | 13 | 18 | 23) { b == b'-' }
+        else { b.is_ascii_digit() || (b'a'..=b'f').contains(&b) }
+    })
+}
+
 fn execute(req: &Request) -> Result<Value, &'static str> {
-    if req.invocation_id.len() != 36 ||
-        !req.invocation_id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-') ||
+    if !canonical_uuid(&req.invocation_id) ||
         req.input.len() > MAX_INPUT {
         return Err("INVALID_INPUT");
     }
@@ -56,20 +63,60 @@ fn execute(req: &Request) -> Result<Value, &'static str> {
     }
 }
 
+fn remaining(deadline: Instant) -> io::Result<Duration> {
+    let available = deadline.checked_duration_since(Instant::now())
+        .filter(|d| !d.is_zero())
+        .ok_or_else(|| io::Error::new(io::ErrorKind::TimedOut, "Exchange deadline exceeded"))?;
+    Ok(available)
+}
+
+// OS socket timeouts alone reset after each partial read. Use one monotonic
+// budget across header, payload, pure-tool execution and response writes.
+fn read_bounded(socket: &mut UnixStream, buffer: &mut [u8], deadline: Instant) -> io::Result<()> {
+    let mut offset = 0;
+    while offset < buffer.len() {
+        socket.set_read_timeout(Some(remaining(deadline)?))?;
+        match socket.read(&mut buffer[offset..]) {
+            Ok(0) => return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "Incomplete frame")),
+            Ok(n) => offset += n,
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    remaining(deadline)?;
+    Ok(())
+}
+
+fn write_bounded(socket: &mut UnixStream, buffer: &[u8], deadline: Instant) -> io::Result<()> {
+    let mut offset = 0;
+    while offset < buffer.len() {
+        socket.set_write_timeout(Some(remaining(deadline)?))?;
+        match socket.write(&buffer[offset..]) {
+            Ok(0) => return Err(io::Error::new(io::ErrorKind::WriteZero, "Incomplete response")),
+            Ok(n) => offset += n,
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    remaining(deadline)?;
+    Ok(())
+}
+
 fn exchange(mut socket: UnixStream) -> io::Result<()> {
-    socket.set_read_timeout(Some(Duration::from_secs(2)))?;
-    socket.set_write_timeout(Some(Duration::from_secs(2)))?;
+    let deadline = Instant::now() + EXCHANGE_BUDGET;
     let mut length = [0u8; 4];
-    socket.read_exact(&mut length)?;
+    read_bounded(&mut socket, &mut length, deadline)?;
     let size = u32::from_be_bytes(length) as usize;
     if size == 0 || size > MAX_FRAME {
         return Err(io::Error::new(io::ErrorKind::InvalidData, "Invalid frame"));
     }
     let mut payload = vec![0u8; size];
-    socket.read_exact(&mut payload)?;
+    read_bounded(&mut socket, &mut payload, deadline)?;
     let request: Request = serde_json::from_slice(&payload)
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "Invalid request"))?;
+    remaining(deadline)?;
     let outcome = execute(&request);
+    remaining(deadline)?;
     let response = match outcome {
         Ok(data) => Response { invocation_id: request.invocation_id, data: Some(data), error: None },
         Err(error) => Response { invocation_id: request.invocation_id, data: None, error: Some(error) },
@@ -79,8 +126,8 @@ fn exchange(mut socket: UnixStream) -> io::Result<()> {
     if body.len() > MAX_FRAME {
         return Err(io::Error::new(io::ErrorKind::InvalidData, "Response too large"));
     }
-    socket.write_all(&(body.len() as u32).to_be_bytes())?;
-    socket.write_all(&body)?;
+    write_bounded(&mut socket, &(body.len() as u32).to_be_bytes(), deadline)?;
+    write_bounded(&mut socket, &body, deadline)?;
     Ok(())
 }
 

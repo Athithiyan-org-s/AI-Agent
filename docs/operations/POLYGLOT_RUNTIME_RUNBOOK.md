@@ -28,3 +28,13 @@ Cache keys separate the environment, database origin, deployment generation,
 and hashed workspace. A manual fresh request bypasses the cache; Redis
 unavailability returns to the live health probe. No execution path uses
 this cache for routing, admission, quota, permissions or cost verification.
+
+## Rust pure-tool exchange boundary
+
+The serial isolated tool listener uses one monotonic two-second budget across
+frame header, payload, bounded pure execution and response delivery. A partial
+read or write does not renew that budget. Requests require canonical UUID
+invocation IDs and the existing small allowlist and byte limits. No arbitrary
+filesystem, shell, dynamic code or network operation is introduced. The
+container's process, CPU, memory, network and capability isolation remain
+required. This does not constitute escape-resistance or platform acceptance.
