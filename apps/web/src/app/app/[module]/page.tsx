@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import IntegrationsWorkspace from '@/components/app-shell/integrations-workspace';
 import ApprovalWorkspace from '@/components/app-shell/approval-workspace';
 import {approvalsAvailable} from '@/server/ai/python-approvals';
 import WorkflowWorkspace from '@/components/app-shell/workflow-workspace';
@@ -35,8 +36,9 @@ export default async function ModulePlaceholder({
     ? localMode() : null;
   const workflow=module==='workflows'&&workflowsAvailable();
   const approvals=module==='approvals'&&approvalsAvailable();
+  const integrations=module==='integrations';
   if (
-    mode || gemini || geminiAgent || geminiContext || workflow || approvals || local ||
+    mode || gemini || geminiAgent || geminiContext || workflow || approvals || integrations || local ||
     ((module === 'chat' || module === 'compare' || module === 'agents') &&
       offlineUiEnabled())
   ) {
@@ -66,6 +68,7 @@ export default async function ModulePlaceholder({
       (member.role === 'viewer' && module !== 'knowledge' && !approvals)
     )
       return <p role="alert">An active writable workspace is required.</p>;
+    if(integrations)return <IntegrationsWorkspace key={member.workspace_id} workspaceId={member.workspace_id} local={Boolean(localMode())} gemini={process.env.PYTHON_GEMINI_BYOK_ENABLED==='true'} workflows={workflowsAvailable()} approvals={approvalsAvailable()}/>;
     if(approvals)return <ApprovalWorkspace key={member.workspace_id} workspaceId={member.workspace_id} actorId={user.id} role={member.role}/>;
     if(workflow)return <WorkflowWorkspace key={member.workspace_id} workspaceId={member.workspace_id} schedules={schedulesAvailable()}/>;
     if (geminiContext)

@@ -39,9 +39,48 @@ def enabled():
     return os.getenv("THINKFRAME_LOCAL_INFERENCE_ENABLED") == "true"
 
 
+def model_token():
+    # Read at most one bounded secret; never return this value to a caller.
+    try:
+        with Path(os.environ["THINKFRAME_LOCAL_MODEL_TOKEN_FILE"]).open("rb") as stream:
+            raw=stream.read(259)
+        if len(raw)>258:
+            raise ValueError
+        key=raw.decode("ascii").strip()
+        if not 32<=len(key)<=256 or any(not c.isalnum() and c not in "-_" for c in key):
+            raise ValueError
+        return key
+    except (OSError,KeyError,ValueError):
+        raise LocalUnavailable("LOCAL_CONFIGURATION_UNAVAILABLE") from None
+
+
 class LocalInference:
     def __init__(self):
         self.capacity = asyncio.Semaphore(1)
+
+    async def health(self) -> Literal["disabled","ready","unavailable"]:
+        if not enabled():
+            return "disabled"
+        try:
+            key=model_token()
+            async with asyncio.timeout(3),httpx.AsyncClient(
+                base_url=ORIGIN,trust_env=False,follow_redirects=False,timeout=2) as client:
+                async with client.stream("GET","/health",headers={
+                    "Authorization":"Bearer "+key,"Accept-Encoding":"identity",
+                }) as response:
+                    if response.status_code!=200:
+                        return "unavailable"
+                    raw=bytearray()
+                    async for chunk in response.aiter_bytes():
+                        if len(raw)+len(chunk)>4096:
+                            return "unavailable"
+                        raw.extend(chunk)
+                result=json.loads(raw)
+                if isinstance(result,dict) and result.get("status")=="ok" and result.get("model",MODEL)==MODEL:
+                    return "ready"
+        except (LocalUnavailable,TimeoutError,httpx.HTTPError,ValueError,TypeError):
+            pass
+        return "unavailable"
 
     async def execute(self, request: LocalChatRequest):
         if not enabled():
@@ -51,12 +90,7 @@ class LocalInference:
         if not any(m.role == "user" for m in request.messages):
             raise LocalUnavailable("LOCAL_INVALID_REQUEST")
         # Operator-provisioned secret, not a provider API key or user input.
-        try:
-            key = Path(os.environ["THINKFRAME_LOCAL_MODEL_TOKEN_FILE"]).read_text(encoding="ascii").strip()
-            if not 32 <= len(key) <= 256 or not key.isascii() or any(not c.isalnum() and c not in "-_" for c in key):
-                raise ValueError
-        except (OSError, KeyError, ValueError):
-            raise LocalUnavailable("LOCAL_CONFIGURATION_UNAVAILABLE") from None
+        key=model_token()
         try:
             async with asyncio.timeout(60), self.capacity, httpx.AsyncClient(
                 base_url=ORIGIN, trust_env=False, follow_redirects=False,

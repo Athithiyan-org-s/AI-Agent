@@ -23,7 +23,7 @@ func boundedReadQuery(path, raw string) (string, error) {
 		allowed = map[string]int{"workspace_id": 36, "thread_id": 36, "limit": 3}
 	case (runRoute.MatchString(path) && !strings.HasSuffix(path,"/cancel")) || geminiEventsRoute.MatchString(path) || localEventsRoute.MatchString(path):
 		allowed = map[string]int{"workspace_id": 36}
-	case path == "/v1/dashboard/summary":
+	case path == "/v1/local/status" || path == "/v1/dashboard/summary":
 		allowed = map[string]int{"workspace_id": 36}
 	case organizationRoute.MatchString(path):
 		allowed = map[string]int{"from_created_at": 40, "to_created_at": 40, "limit": 3, "workspace_id": 36, "category": 32, "before_created_at": 40, "before_id": 36}

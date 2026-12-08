@@ -21,6 +21,16 @@ from provider_contracts import Message
 from semantic_embeddings import embed, embedding_version, semantic_enabled
 
 
+class LocalStatus(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    workspace_id: UUID
+    model: Literal["thinkframe-local"]="thinkframe-local"
+    state: Literal["disabled","ready","unavailable"]
+    durable_configured: bool
+    semantic_configured: bool
+    privacy: Literal["local_only"]="local_only"
+
+
 class ContextChatRequest(LocalChatRequest):
     use_documents: StrictBool = False
     use_memories: StrictBool = False
@@ -106,6 +116,23 @@ async def retrieve_context(upstream, headers, body: ContextChatRequest, user_id)
 
 def install_local_routes(app, credentials, authenticated_user, client):
     runtime = LocalInference()
+
+    @app.get("/v1/local/status",response_model=LocalStatus)
+    async def local_status(workspace_id: UUID,authorization: Bearer):
+        origin,headers=credentials(authorization)
+        try:
+            async with asyncio.timeout(8),client(origin) as upstream:
+                user_id=await authenticated_user(upstream,headers)
+                await authorize_workspace(upstream,headers,workspace_id,user_id)
+                local=local_database(origin)
+                state=await runtime.health() if local else "disabled"
+                await authorize_workspace(upstream,headers,workspace_id,user_id)
+                from local_run_contracts import enabled as durable_enabled
+                return LocalStatus(workspace_id=workspace_id,state=state,
+                    durable_configured=local and durable_enabled(),
+                    semantic_configured=local and semantic_enabled())
+        except (TimeoutError,httpx.HTTPError,ValueError,TypeError,AttributeError):
+            raise HTTPException(503,"Local status unavailable") from None
 
     @app.post("/v1/local/chat", response_model=LocalChatResult)
     async def local_chat(body: LocalChatRequest, authorization: Bearer):

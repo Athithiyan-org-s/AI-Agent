@@ -22,7 +22,7 @@ TERMINAL = {"succeeded", "failed", "cancelled", "reconciliation_required"}
 STATES = TERMINAL | {"queued", "running"}
 PROVIDERS = ("gemini", "openrouter", "groq", "deepseek")
 MODALITIES = ("text", "image", "audio", "video", "file", "embeddings", "rerank", "speech", "transcription", "decisions")
-FEATURES = {"research": "Research", "coding": "Coding", "documents": "Documents", "data": "Data analysis", "chat": "Chat", "compare": "Compare", "agents": "Agent Studio", "workflows": "Workflows", "approvals": "Approvals", "local-ai": "Local AI", "gemini-chat": "Gemini chat", "gemini-compare": "Gemini comparison", "gemini-agents": "Gemini Agent Studio", "gemini-context": "Gemini private context", "knowledge": "Knowledge and memory", "ai-settings": "Gemini connection", "activity": "Workspace activity", "usage": "Workspace usage", "team": "Workspace team", "settings": "Workspace settings"}
+FEATURES = {"integrations": "Integrations", "research": "Research", "coding": "Coding", "documents": "Documents", "data": "Data analysis", "chat": "Chat", "compare": "Compare", "agents": "Agent Studio", "workflows": "Workflows", "approvals": "Approvals", "local-ai": "Local AI", "gemini-chat": "Gemini chat", "gemini-compare": "Gemini comparison", "gemini-agents": "Gemini Agent Studio", "gemini-context": "Gemini private context", "knowledge": "Knowledge and memory", "ai-settings": "Gemini connection", "activity": "Workspace activity", "usage": "Workspace usage", "team": "Workspace team", "settings": "Workspace settings"}
 
 
 def e(value: object) -> str:
@@ -1105,6 +1105,31 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
         if refs:
             content+='<h2>Retrieved references</h2>'+listing(refs)
         return ui(request,task_titles[task],content+link(workspace_path(workspace_id,'tasks/'+task),'New task'),row=row)
+
+    @app.get('/app/workspaces/{workspace_id}/integrations')
+    async def integrations_page(request: Request,workspace_id: UUID):
+        session,row=await access(request,workspace_id)
+        workspace=str(workspace_id)
+        content='<p>Only explicitly supported connections. No arbitrary connector installation or paid fallback.</p><h2>Google Gemini</h2>'
+        content+=link(workspace_path(workspace,'ai-settings'),'Manage Gemini connection') if enabled('PYTHON_GEMINI_BYOK_ENABLED') else '<p>Connection disabled.</p>'
+        content+='<h2>Local inference</h2>'
+        if enabled('THINKFRAME_LOCAL_INFERENCE_ENABLED') and row['role']!='viewer':
+            try:
+                result=record(await invoke(session,'GET',query('/v1/local/status',workspace_id=workspace)))
+                if (result.get('workspace_id')!=workspace or result.get('model')!='thinkframe-local'
+                    or result.get('privacy')!='local_only' or result.get('state') not in {'disabled','ready','unavailable'}):
+                    bad_core()
+                content+='<p>Listener: '+e(result['state'])+'</p><p>Readiness is not proof of model generation or worker health.</p>'
+            except HTTPException:
+                content+='<p>Local health unavailable.</p>'
+            content+=link(workspace_path(workspace,'local-ai'),'Open local AI')
+        else:
+            content+='<p>Local inference disabled or unavailable for this role.</p>'
+        content+='<h2>Local tool workflows</h2>'
+        content+=link(workspace_path(workspace,'workflows'),'Manage workflows') if workflows_enabled() else '<p>Disabled.</p>'
+        content+='<h2>Document sharing approvals</h2>'
+        content+=link(workspace_path(workspace,'approvals'),'Manage approvals') if enabled('THINKFRAME_APPROVALS_ENABLED') else '<p>Disabled.</p>'
+        return ui(request,'Integrations',content,row=row)
 
     @app.get('/app/workspaces/{workspace_id}/local-ai')
     async def local_ai(request: Request, workspace_id: UUID):

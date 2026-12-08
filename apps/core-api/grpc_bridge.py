@@ -30,7 +30,7 @@ def route_allowed(method: str, path: str) -> bool:
     if method == "GET":
         if _GEMINI_EVENTS.fullmatch(path):
             return os.getenv("THINKFRAME_GRPC_GEMINI_CHAT_ENABLED") == "true"
-        if _LOCAL_EVENTS.fullmatch(path):
+        if path == "/v1/local/status" or _LOCAL_EVENTS.fullmatch(path):
             return os.getenv("THINKFRAME_GRPC_LOCAL_AI_ENABLED") == "true"
         return (path in _READ or _WORKSPACE.fullmatch(path) is not None
                 or _ORG.fullmatch(path) is not None

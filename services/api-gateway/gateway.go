@@ -117,7 +117,7 @@ func (g *gateway) acquireCaller(auth string) (func(), bool) {
 }
 
 func readRoute(path string) bool {
-	return path == "/health" || path == "/ready" || path == "/v1/profile" ||
+	return path == "/v1/local/status" || path == "/health" || path == "/ready" || path == "/v1/profile" ||
 		path == "/v1/workspaces" || path == "/v1/dashboard/summary" ||
 		path == "/v1/models/preferences" || path == "/v1/models" || path == "/v1/models/detail" ||
 		path == "/v1/offline/threads" || path == "/v1/offline/runs" ||
@@ -174,7 +174,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := r.URL.Path
-	if ((path == "/v1/local/chat" || path == "/v1/local/context-chat" || path == "/v1/local/runs" || localEventsRoute.MatchString(path)) && !g.allowLocalAI) ||
+	if ((path == "/v1/local/status" || path == "/v1/local/chat" || path == "/v1/local/context-chat" || path == "/v1/local/runs" || localEventsRoute.MatchString(path)) && !g.allowLocalAI) ||
 		((path == "/v1/gemini/chats" || geminiEventsRoute.MatchString(path)) && !g.allowGeminiChat) ||
 		(geminiConnectionRoute.MatchString(path) && !isRead && !g.allowGeminiConnection) {
 		writeJSON(w,http.StatusNotFound,`{"error":"NOT_FOUND"}`)
