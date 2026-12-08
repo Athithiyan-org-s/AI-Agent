@@ -772,3 +772,7 @@ move those settings to the private core and enable its existing write
 and invitation gates; keep the web's invitation switch enabled.
 No provisioning, message delivery, runtime startup, tests, validation
 checks, merge or deployment was performed.
+
+### Python-owned account and workspace mutation contracts
+
+The retained profile, organization, workspace and member mutation routes select Python before legacy business validation. Their shared transport bounds input to the core's 64 KiB ceiling and forwards the caller's JSON object; Python owns validation, normalization and editable-field selection. Bounded responses retain identity and allowlisted error mapping. Legacy normalization is confined to explicit rollback. No schema changes or verification performed.

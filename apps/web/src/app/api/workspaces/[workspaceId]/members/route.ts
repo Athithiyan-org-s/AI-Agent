@@ -1,5 +1,6 @@
 import { pythonPrimary, pythonUnavailable } from '@/server/python-primary';
 import { NextResponse } from 'next/server';
+import { readMutationBody } from '@/server/python-json';
 import {
   changePythonWorkspaceMember,
   removePythonWorkspaceMember,
@@ -54,6 +55,17 @@ export async function PATCH(req: Request, ctx: C) {
   if (!user)
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { workspaceId } = await ctx.params;
+  if (process.env.PYTHON_WORKSPACE_MUTATIONS_ENABLED === 'true') {
+    const { data: { session }, error } = await s.auth.getSession();
+    if (error || !session || session.user.id !== user.id)
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const input = await readMutationBody(req);
+    if (!input.ok) return input.response;
+    return changePythonWorkspaceMember(
+      process.env.PYTHON_CORE_URL ?? '', session.access_token, workspaceId, input.body,
+    );
+  }
+  if (pythonPrimary()) return pythonUnavailable();
   const b = await req.json().catch(() => null);
   if (
     !b ||
@@ -61,20 +73,6 @@ export async function PATCH(req: Request, ctx: C) {
     !['admin', 'manager', 'member', 'viewer'].includes(b.role)
   )
     return NextResponse.json({ error: 'Invalid role change' }, { status: 400 });
-  if (process.env.PYTHON_WORKSPACE_MUTATIONS_ENABLED === 'true') {
-    const {
-      data: { session },
-    } = await s.auth.getSession();
-    if (!session || session.user.id !== user.id)
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    return changePythonWorkspaceMember(
-      process.env.PYTHON_CORE_URL ?? '',
-      session.access_token,
-      workspaceId,
-      { userId: b.userId, role: b.role },
-    );
-  }
-  if (pythonPrimary()) return pythonUnavailable();
   const { data, error } = await s
     .from('workspace_members')
     .update({ role: b.role })
@@ -97,23 +95,20 @@ export async function DELETE(req: Request, ctx: C) {
   if (!user)
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { workspaceId } = await ctx.params;
-  const b = await req.json().catch(() => null);
-  if (typeof b?.userId !== 'string')
-    return NextResponse.json({ error: 'Member id required' }, { status: 400 });
   if (process.env.PYTHON_WORKSPACE_MUTATIONS_ENABLED === 'true') {
-    const {
-      data: { session },
-    } = await s.auth.getSession();
-    if (!session || session.user.id !== user.id)
+    const { data: { session }, error } = await s.auth.getSession();
+    if (error || !session || session.user.id !== user.id)
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const input = await readMutationBody(req);
+    if (!input.ok) return input.response;
     return removePythonWorkspaceMember(
-      process.env.PYTHON_CORE_URL ?? '',
-      session.access_token,
-      workspaceId,
-      b.userId,
+      process.env.PYTHON_CORE_URL ?? '', session.access_token, workspaceId, input.body,
     );
   }
   if (pythonPrimary()) return pythonUnavailable();
+  const b = await req.json().catch(() => null);
+  if (typeof b?.userId !== 'string')
+    return NextResponse.json({ error: 'Member id required' }, { status: 400 });
   const { data, error } = await s
     .from('workspace_members')
     .delete()
