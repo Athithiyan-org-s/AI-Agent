@@ -90,3 +90,25 @@ New CI adds disposable login/core route acceptance and a container smoke.
 No production routing, email confirmation acceptance, full UI parity or
 TypeScript deletion is claimed. Remaining files must be migrated, not
 hidden or merely renamed.
+
+## Third implementation checkpoint (2026-12-08)
+
+The preceding checkpoint `ecb293d5479cceafec94b5eef3393762801fdac9`
+passed all five PR-triggered workflows. The current extension adds
+workspace selection, scoped dashboard details, personal/organization
+settings, and team role/removal operations through the existing private
+core. Workspace membership is checked before access; owner/admin UI
+controls do not replace the core and database authorization. Revoked
+workspace selections are discarded. Mutations have no automatic retries.
+
+Twelve isolated HTTP tests passed, and the disposable integration check
+was extended to verify scoped selection and settings/team reads. Fresh
+pinned CI is required for this change. Windows checkout conflicts were
+resolved on this migration branch in `928c04d7c07581357c8ee60bdad68cae702d6efc`: identical lowercase
+roadmap and master-prompt copies were removed, the canonical uppercase
+documents were preserved byte-for-byte, and a tracked-path collision
+guard was added. Develop and parent branches were not rewritten.
+
+Still incomplete: hosted authentication and durable sessions,
+invitations, avatar/storage, account preferences, complete AI frontends,
+streaming, UI parity, tooling migration and removal of all TypeScript.

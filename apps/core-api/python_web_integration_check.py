@@ -1,6 +1,7 @@
 """Read-only browser-server contract against disposable Auth and the private core."""
 
 import os
+import re
 import time
 
 import httpx
@@ -39,11 +40,22 @@ def main():
         for route, heading in (("/app", "Dashboard"), ("/app/profile", "Profile"), ("/app/workspaces", "Workspaces")):
             response = client.get(route)
             assert response.status_code == 200 and f"<h1>{heading}</h1>" in response.text
+        # The synthetic confirmed account owns at least its personal workspace.
+        listing = client.get("/app/workspaces")
+        match = re.search(r'href="/app/workspaces/([0-9a-f-]{36})">[^<]*</a> · owner', listing.text)
+        assert match is not None, "No owned workspace available for acceptance"
+        workspace_id = match.group(1)
+        response = client.post("/app/workspaces/active", headers={"Origin": ORIGIN}, data={"csrf": client.cookies[CSRF_COOKIE], "workspace_id": workspace_id})
+        assert response.status_code == 303 and response.headers.get("location") == "/app"
+        assert f'value="{workspace_id}" selected' in client.get("/app").text
+        for suffix, heading in (("settings", "Workspace settings"), ("team", "Workspace team")):
+            response = client.get(f"/app/workspaces/{workspace_id}/{suffix}")
+            assert response.status_code == 200 and f"<h1>{heading}</h1>" in response.text
         response = client.post("/auth/signout", headers={"Origin": ORIGIN}, data={"csrf": client.cookies[CSRF_COOKIE]})
         assert response.status_code == 303 and SESSION_COOKIE not in client.cookies
         assert client.get("/app").status_code == 303
         assert client.get("/v1/profile").status_code == 404
-    print("Python web: disposable Auth, caller-bound core pages, logout and route isolation passed")
+    print("Python web: disposable Auth, scoped workspace selection, settings/team reads, logout and isolation passed")
 
 
 if __name__ == "__main__":

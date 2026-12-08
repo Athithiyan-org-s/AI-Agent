@@ -12,13 +12,26 @@ for rollback.
 Run from the repository root, with disposable local Supabase already
 running and its public/anon key available. Never use a service-role key.
 
+Create the virtual environment once from `apps/core-api` and install
+the pinned requirements:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
 In the first terminal:
 
 ```powershell
 cd apps/core-api
 $env:SUPABASE_URL = "http://127.0.0.1:55433"
 $env:SUPABASE_PUBLIC_KEY = "<local public key>"
-python -m uvicorn main:app --host 127.0.0.1 --port 8000 --no-access-log
+$env:PYTHON_DASHBOARD_READS_ENABLED = "true"
+$env:PYTHON_WORKSPACE_READS_ENABLED = "true"
+# Enable mutations only against disposable local data when needed:
+# $env:PYTHON_CORE_WRITES_ENABLED = "true"
+# $env:PYTHON_WORKSPACE_MUTATIONS_ENABLED = "true"
+.\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
 In the second terminal, using the same Python environment and local
@@ -30,7 +43,7 @@ $env:PYTHON_WEB_ORIGIN = "http://127.0.0.1:8010"
 $env:PYTHON_WEB_CORE_URL = "http://127.0.0.1:8000"
 $env:SUPABASE_URL = "http://127.0.0.1:55433"
 $env:SUPABASE_PUBLIC_KEY = "<local public key>"
-python -m uvicorn python_web:app --host 127.0.0.1 --port 8010 --no-access-log --no-proxy-headers
+.\.venv\Scripts\python.exe -m uvicorn python_web:app --host 127.0.0.1 --port 8010 --no-access-log --no-proxy-headers
 ```
 
 Open http://127.0.0.1:8010. No Node process is necessary for these routes.
@@ -44,6 +57,11 @@ public web app does not bypass core feature flags.
 - Sign-in, sign-up, PKCE confirmation callback, recovery request,
   recovery-only password update, and sign-out.
 - Protected dashboard, profile read/update, workspace list/create/detail.
+- Active workspace selection scoped to the current session and revalidated
+  against current membership on every dashboard load.
+- Workspace and organization settings read/update; owner/admin team list,
+  permitted member role changes and explicitly confirmed removal. The core
+  and RLS remain the final authority. No automatic retries for mutations.
 - Caller-bound access tokens to the existing private Python core.
 - Opaque, process-local browser session cookies, verified identity on each
   protected access, serialized refresh, bounded form bodies and responses,
@@ -67,13 +85,21 @@ a public interface.
 
 ## Validation and limitations
 
-Nine local isolated HTTP test functions passed (three existing landing
-checks and six new auth/core checks) under Python 3.13.5, FastAPI 0.128.2,
-HTTPX 0.28.1 and pytest 9.0.2. A live local Uvicorn smoke confirmed eight
-public/protected/isolation routes. Exact source blob hashes were checked
-before publishing. The pinned CI environment, actual disposable Auth/core
-acceptance, container build and browser visual parity remain separate
-gates. No hosted account, email, or database was accessed.
+The preceding checkpoint `ecb293d5479cceafec94b5eef3393762801fdac9`
+passed all five PR workflows on 2026-12-08:
+[Python](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47991521216),
+[Application](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47991521225),
+[Database](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47991521237),
+[Go](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47991521288),
+and [runner](https://github.com/Athithiyan-org-s/AI-Agent/actions/runs/47991521210).
+
+The current workspace extension passed 12 isolated HTTP tests under
+Python 3.13.5, FastAPI 0.128.2, HTTPX 0.28.1 and pytest 9.0.2, including
+foreign-workspace rejection, session-local selection, settings payload
+validation, and member mutation safeguards. The disposable integration
+script now checks selection plus settings/team reads. Fresh pinned CI
+and real browser visual parity remain unverified for the new checkpoint.
+No hosted account, email, or database was accessed.
 
 Session storage is bounded in-process memory; restart signs users out.
 This preview intentionally accepts only explicit loopback HTTP origins.
@@ -82,8 +108,8 @@ production session design. PKCE requires the originating browser and
 expires locally after 15 minutes. Email redirect allowlists and real
 confirmation/recovery/resend behavior require separate acceptance.
 
-Remaining: invitation flows, avatar/storage, team/settings/preferences,
-workspace switching, complete AI and Model Hub/Chat/Compare/Agent/Knowledge
+Remaining: invitation flows, avatar/storage, account preferences, full team
+and settings UI parity, complete AI and Model Hub/Chat/Compare/Agent/Knowledge
 frontends, streaming, browser accessibility parity, durable production
 sessions, tooling replacement and TypeScript removal. The legacy web
 remains available and is not removed or silently used by the preview.

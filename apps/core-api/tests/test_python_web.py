@@ -13,6 +13,10 @@ from web_auth import CSRF_COOKIE, SESSION_COOKIE
 ORIGIN = "http://127.0.0.1:8010"
 USER = "10000000-0000-4000-8000-000000000001"
 WORKSPACE = "20000000-0000-4000-8000-000000000002"
+OTHER = "20000000-0000-4000-8000-000000000003"
+FOREIGN = "20000000-0000-4000-8000-000000000004"
+ORG = "30000000-0000-4000-8000-000000000001"
+MEMBER = "10000000-0000-4000-8000-000000000002"
 TOKENS = {"access_token": "synthetic-access", "refresh_token": "synthetic-refresh", "expires_in": 3600}
 
 
@@ -22,6 +26,9 @@ def web(monkeypatch):
     monkeypatch.setenv("SUPABASE_PUBLIC_KEY", "sb_publishable_synthetic")
     monkeypatch.setenv("PYTHON_WEB_ORIGIN", ORIGIN)
     calls = []
+    workspaces = {WORKSPACE: {"id": WORKSPACE, "kind": "personal", "name": "Personal", "organization_id": None}, OTHER: {"id": OTHER, "kind": "organization", "name": "Team", "organization_id": ORG}}
+    roles = {WORKSPACE: "owner", OTHER: "owner"}
+    members = {USER: {"user_id": USER, "role": "owner", "status": "active"}, MEMBER: {"user_id": MEMBER, "role": "member", "status": "active"}}
 
     def auth(request):
         path = request.url.path
@@ -42,18 +49,32 @@ def web(monkeypatch):
     def core(request):
         path = request.url.path
         body = json.loads(request.content) if request.content else {}
-        calls.append((request.method, path, {}, body))
+        calls.append((request.method, path, dict(request.url.params), body))
         assert request.headers["authorization"] == "Bearer synthetic-access"
         if path == "/v1/profile":
             return httpx.Response(200, json={"profile": {"display_name": '<script>alert(1)</script>'}})
         if path == "/v1/workspaces":
             if request.method == "POST":
                 return httpx.Response(201, json={"workspaceId": WORKSPACE})
-            return httpx.Response(200, json={"workspaces": [{"workspace_id": WORKSPACE, "role": "owner", "workspaces": {"name": "Personal"}}]})
-        if path == f"/v1/workspaces/{WORKSPACE}":
-            return httpx.Response(200, json={"workspace": {"name": "Personal"}})
+            return httpx.Response(200, json={"workspaces": [{"workspace_id": key, "role": roles[key], "status": "active", "workspaces": row} for key, row in workspaces.items()]})
+        if path in (f"/v1/workspaces/{WORKSPACE}", f"/v1/workspaces/{OTHER}"):
+            key = path.rsplit("/", 1)[-1]
+            if request.method == "PATCH":
+                workspaces[key]["name"] = body["workspaceName"]
+                return httpx.Response(200, json={"workspaceId": key})
+            org = {"id": ORG, "name": "Example org", "slug": "example"} if key == OTHER else None
+            return httpx.Response(200, json={"workspace": workspaces[key], "organization": org})
+        if path == f"/v1/workspaces/{OTHER}/members":
+            if request.method == "PATCH":
+                members[body["userId"]]["role"] = body["role"]
+                return httpx.Response(200, json={"member": {**members[body["userId"]], "workspace_id": OTHER}})
+            if request.method == "DELETE":
+                del members[body["userId"]]
+                return httpx.Response(200, json={"ok": True})
+            return httpx.Response(200, json={"members": list(members.values())})
         if path == "/v1/dashboard/summary":
-            return httpx.Response(200, json={"workspace": {"name": "Personal"}, "visible_workspace_count": 1})
+            key = request.url.params.get("workspace_id")
+            return httpx.Response(200, json={"workspace": workspaces.get(key), "visible_workspace_count": len(workspaces)})
         raise AssertionError(path)
 
     app = create_app(httpx.MockTransport(auth), httpx.MockTransport(core))
@@ -144,3 +165,55 @@ def test_refresh_rotates_server_side(web):
     session.refresh_at = 0
     assert client.get("/app").status_code == 200
     assert any(params.get("grant_type") == "refresh_token" for _, _, params, _ in calls)
+
+
+def test_workspace_switch_is_caller_bound_and_session_local(web):
+    client, calls, app = web
+    login(client)
+    first = client.get("/app")
+    assert "Active workspace: Personal" in first.text
+    assert submit(client, "/app/workspaces/active", workspace_id=OTHER).status_code == 303
+    assert "Active workspace: Team" in client.get("/app").text
+    assert ("GET", "/v1/dashboard/summary", {"workspace_id": OTHER}, {}) in calls
+    assert submit(client, "/app/workspaces/active", workspace_id=FOREIGN).status_code == 404
+    assert client.get(f"/app/workspaces/{FOREIGN}").status_code == 404
+    assert "Active workspace: Team" in client.get("/app").text
+    session = app.state.auth.sessions[client.cookies[SESSION_COOKIE]]
+    assert str(session.active_workspace) == OTHER
+    assert not any(FOREIGN in path for _, path, _, _ in calls)
+    submit(client, "/auth/signout")
+    login(client)
+    assert "Active workspace: Personal" in client.get("/app").text
+
+
+def test_workspace_settings_use_exact_scoped_core_contract(web):
+    client, calls, _ = web
+    login(client)
+    personal = f"/app/workspaces/{WORKSPACE}/settings"
+    organization = f"/app/workspaces/{OTHER}/settings"
+    assert "Organization slug" not in client.get(personal).text
+    assert "Organization slug" in client.get(organization).text
+    assert submit(client, personal, workspaceName="Updated", organizationName="Forged").status_code == 400
+    assert submit(client, personal, workspaceName="<updated>").status_code == 303
+    assert "&lt;updated&gt;" in client.get(personal).text
+    payload = {"workspaceName": "New team", "organizationName": "New org", "organizationSlug": "new-org"}
+    assert submit(client, organization, **payload).status_code == 303
+    assert ("PATCH", f"/v1/workspaces/{OTHER}", {}, payload) in calls
+    assert submit(client, f"/app/workspaces/{FOREIGN}/settings", workspaceName="Denied").status_code == 404
+    assert not any(FOREIGN in path for _, path, _, _ in calls)
+
+
+def test_team_controls_reject_owner_self_unknown_and_unconfirmed_removal(web):
+    client, calls, _ = web
+    login(client)
+    path = f"/app/workspaces/{OTHER}/team"
+    assert "Workspace team" in client.get(path).text
+    assert submit(client, path + "/role", userId=USER, role="viewer").status_code == 403
+    assert submit(client, path + "/role", userId=FOREIGN, role="admin").status_code == 403
+    assert submit(client, path + "/role", userId=MEMBER, role="owner").status_code == 400
+    assert submit(client, path + "/remove", userId=MEMBER).status_code == 400
+    assert submit(client, path + "/role", userId=MEMBER, role="viewer").status_code == 303
+    assert ("PATCH", f"/v1/workspaces/{OTHER}/members", {}, {"userId": MEMBER, "role": "viewer"}) in calls
+    assert submit(client, path + "/remove", userId=MEMBER, confirm="yes").status_code == 303
+    assert ("DELETE", f"/v1/workspaces/{OTHER}/members", {}, {"userId": MEMBER}) in calls
+    assert MEMBER not in client.get(path).text

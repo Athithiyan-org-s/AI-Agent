@@ -15,8 +15,15 @@ The owner explicitly superseded the Next.js/TypeScript target in
 approved layers and the historical evidence. The Python web candidate
 advances S2-01, S2-02 and S2-03, but none is newly complete: the protected
 preview is not production session, email, workspace or feature parity.
-The final acceptance requires zero tracked TypeScript files without
-language-statistics overrides. No checklist completion counts change.
+The previous web preview checkpoint `ecb293d5479cceafec94b5eef3393762801fdac9`
+passed all five PR workflows (see the preview guide). The next S2-01/S2-02
+candidate adds workspace selection, scoped settings and team mutations
+through the existing private Python core. Twelve isolated HTTP tests
+passed; new exact-head pinned CI and feature parity are pending. The
+Windows path collision guard and canonical documentation cleanup were
+committed in `928c04d7c07581357c8ee60bdad68cae702d6efc`. The final acceptance
+requires zero tracked TypeScript files without language-statistics
+overrides. No checklist completion counts change.
 
 ## Completion and change-control rules
 

@@ -82,6 +82,7 @@ class Session:
     expires: float
     user_id: UUID
     recovery: bool = False
+    active_workspace: UUID | None = None
     lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
 
 

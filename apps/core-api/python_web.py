@@ -111,7 +111,7 @@ async def core(transport, session, method: str, path: str, body=None) -> dict:
                 if response.status_code in (400, 401, 403, 404, 409, 429):
                     raise HTTPException(response.status_code, "Core request rejected")
                 if not response.is_success:
-                    raise HTTPException(503, "Core unavailable")
+                    raise HTTPException(503, "Core unavailable" if method == "GET" else "Mutation outcome unknown. Reload before retrying.")
                 data = bytearray()
                 async for chunk in response.aiter_bytes():
                     data.extend(chunk)
@@ -122,7 +122,58 @@ async def core(transport, session, method: str, path: str, body=None) -> dict:
             raise ValueError("not an object")
         return result
     except (ValueError, UnicodeError, httpx.HTTPError):
-        raise HTTPException(503, "Core unavailable") from None
+        raise HTTPException(503, "Core unavailable" if method == "GET" else "Mutation outcome unknown. Reload before retrying.") from None
+
+
+ROLES = ("owner", "admin", "manager", "member", "viewer")
+ADMIN_ROLES = ("owner", "admin")
+
+
+def identifier(value: object) -> UUID:
+    try:
+        if isinstance(value, str) and str(UUID(value)) == value:
+            return UUID(value)
+    except ValueError:
+        pass
+    raise HTTPException(502, "Invalid core workspace response")
+
+
+def membership_rows(data: dict) -> dict:
+    records = data.get("workspaces")
+    if not isinstance(records, list) or len(records) > 1000:
+        raise HTTPException(502, "Invalid core workspace response")
+    result = {}
+    seen = set()
+    for row in records:
+        if not isinstance(row, dict) or row.get("role") not in ROLES or row.get("status") != "active":
+            raise HTTPException(502, "Invalid core workspace response")
+        key = identifier(row.get("workspace_id"))
+        if key in seen:
+            raise HTTPException(502, "Duplicate workspace membership")
+        seen.add(key)
+        workspace = row.get("workspaces")
+        if workspace is None:
+            continue
+        if (not isinstance(workspace, dict) or identifier(workspace.get("id")) != key
+                or workspace.get("kind") not in ("personal", "organization")
+                or not isinstance(workspace.get("name"), str)):
+            raise HTTPException(502, "Invalid core workspace response")
+        result[key] = row
+    return result
+
+
+def text_input(label: str, name: str, value: str, limit: int) -> str:
+    return field(label, name, extra=f'maxlength="{limit}" value="{escape(value, quote=True)}"')
+
+
+def submitted_uuid(value: str) -> UUID:
+    try:
+        result = UUID(value)
+        if str(result) == value:
+            return result
+    except ValueError:
+        pass
+    raise HTTPException(400, "Invalid identifier")
 
 
 def create_app(auth_transport=None, core_transport=None) -> FastAPI:
@@ -130,6 +181,50 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
     auth = Auth(auth_transport)
     app.state.auth = auth
+
+    async def visible(session):
+        return membership_rows(await core(core_transport, session, "GET", "/v1/workspaces"))
+
+    async def scoped(session, workspace_id, *, admin=False):
+        row = (await visible(session)).get(workspace_id)
+        if row is None:
+            raise HTTPException(404, "Workspace not found")
+        if admin and row["role"] not in ADMIN_ROLES:
+            raise HTTPException(403, "Workspace administrator required")
+        return row
+
+    async def details(session, workspace_id, row):
+        data = await core(core_transport, session, "GET", f"/v1/workspaces/{workspace_id}")
+        workspace, organization = data.get("workspace"), data.get("organization")
+        if (not isinstance(workspace, dict) or identifier(workspace.get("id")) != workspace_id
+                or workspace.get("kind") != row["workspaces"]["kind"]
+                or not isinstance(workspace.get("name"), str)):
+            raise HTTPException(502, "Invalid workspace details")
+        if workspace["kind"] == "organization":
+            if (not isinstance(organization, dict) or not isinstance(organization.get("name"), str)
+                    or not isinstance(organization.get("slug"), str)
+                    or identifier(organization.get("id")) != identifier(workspace.get("organization_id"))
+                    or organization["id"] != row["workspaces"].get("organization_id")):
+                raise HTTPException(502, "Invalid organization details")
+        elif organization is not None or workspace.get("organization_id") is not None:
+            raise HTTPException(502, "Invalid personal workspace details")
+        return workspace, organization
+
+    async def team_members(session, workspace_id):
+        data = await core(core_transport, session, "GET", f"/v1/workspaces/{workspace_id}/members")
+        rows = data.get("members")
+        if not isinstance(rows, list) or len(rows) > 1000:
+            raise HTTPException(502, "Invalid team response")
+        result = {}
+        for row in rows:
+            if (not isinstance(row, dict) or row.get("role") not in ROLES
+                    or row.get("status") not in ("active", "pending", "suspended", "revoked")):
+                raise HTTPException(502, "Invalid team response")
+            user = identifier(row.get("user_id"))
+            if user in result:
+                raise HTTPException(502, "Duplicate team member")
+            result[user] = row
+        return result
 
     @app.middleware("http")
     async def security(request: Request, call_next):
@@ -152,7 +247,7 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
 
     @app.get("/assets/python-web.css")
     async def web_css():
-        return Response(".web-main{text-align:left;max-width:52rem;justify-content:flex-start}.web-main h1{font-size:2rem}.web-form{display:grid;gap:.8rem;max-width:30rem;margin:1rem 0}.web-form label{display:grid;gap:.3rem}.web-form input{font:inherit;padding:.65rem;background:var(--surface);color:var(--fg);border:1px solid var(--border);border-radius:.5rem}.web-form button{font:inherit;cursor:pointer}.web-main a{text-decoration:underline}.web-main li{margin:.5rem 0;overflow-wrap:anywhere}.web-main pre{white-space:pre-wrap;overflow-wrap:anywhere}", media_type="text/css")
+        return Response(".web-main{text-align:left;max-width:52rem;justify-content:flex-start}.web-main h1{font-size:2rem}.web-form{display:grid;gap:.8rem;max-width:30rem;margin:1rem 0}.web-form label{display:grid;gap:.3rem}.web-form input,.web-form select{font:inherit;padding:.65rem;background:var(--surface);color:var(--fg);border:1px solid var(--border);border-radius:.5rem}.web-form button{font:inherit;cursor:pointer}.web-main a{text-decoration:underline}.web-main li{margin:.5rem 0;overflow-wrap:anywhere}.web-main pre{white-space:pre-wrap;overflow-wrap:anywhere}", media_type="text/css")
 
     @app.get("/login")
     async def login_page(request: Request):
@@ -254,10 +349,38 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
     @app.get("/app")
     async def dashboard(request: Request):
         session = await auth.current(request)
-        data = await core(core_transport, session, "GET", "/v1/dashboard/summary")
-        name = (data.get("workspace") or {}).get("name", "No active workspace")
+        rows = await visible(session)
+        previous = session.active_workspace
+        selected = previous if previous in rows else next(iter(rows), None)
+        session.active_workspace = selected
+        query = "?" + urlencode({"workspace_id": str(selected)}) if selected else ""
+        data = await core(core_transport, session, "GET", "/v1/dashboard/summary" + query)
+        workspace = data.get("workspace")
+        if ((selected is None and workspace is not None)
+                or (selected is not None and (not isinstance(workspace, dict)
+                    or identifier(workspace.get("id")) != selected))):
+            raise HTTPException(502, "Invalid dashboard workspace response")
+        name = workspace["name"] if workspace else "No active workspace"
         count = data.get("visible_workspace_count", 0)
-        return page("Dashboard", f'<p>Active workspace: {escape(str(name))}</p><p>Visible workspaces: {escape(str(count))}</p>', csrf=csrf_value(request), private=True)
+        csrf = csrf_value(request)
+        content = f'<p>Active workspace: {escape(str(name))}</p><p>Visible workspaces: {escape(str(count))}</p>'
+        if previous is not None and previous not in rows:
+            content += '<p role="status">The previously selected workspace is no longer available.</p>'
+        if rows:
+            options = "".join(f'<option value="{key}"{" selected" if key == selected else ""}>{escape(row["workspaces"]["name"])}</option>' for key, row in rows.items())
+            content += form("/app/workspaces/active", csrf, '<label>Active workspace<select name="workspace_id" required>' + options + '</select></label>', "Switch workspace")
+        if data.get("active_member_count") is not None:
+            content += f'<p>Active members: {escape(str(data["active_member_count"]))}</p>'
+        return page("Dashboard", content, csrf=csrf, private=True)
+
+    @app.post("/app/workspaces/active")
+    async def switch_workspace(request: Request):
+        values = await fields(request)
+        session = await auth.current(request)
+        selected = submitted_uuid(values.get("workspace_id", ""))
+        await scoped(session, selected)
+        session.active_workspace = selected
+        return redirect("/app")
 
     @app.get("/app/profile")
     async def profile(request: Request):
@@ -281,12 +404,10 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
     @app.get("/app/workspaces")
     async def workspaces(request: Request):
         session = await auth.current(request)
-        data = await core(core_transport, session, "GET", "/v1/workspaces")
         rows = []
-        for membership in data.get("workspaces", []):
-            workspace = membership.get("workspaces") or {}
-            identifier = UUID(membership["workspace_id"])
-            rows.append(f'<li><a href="/app/workspaces/{identifier}">{escape(str(workspace.get("name", "Workspace")))}</a> · {escape(str(membership.get("role", "")))}</li>')
+        for key, membership in (await visible(session)).items():
+            workspace = membership["workspaces"]
+            rows.append(f'<li><a href="/app/workspaces/{key}">{escape(workspace["name"])}</a> · {escape(membership["role"])}</li>')
         csrf = csrf_value(request)
         inputs = field("Organization name", "name") + field("Organization slug", "slug") + field("Workspace name", "workspaceName")
         return page("Workspaces", '<ul>' + "".join(rows) + '</ul>' + form("/app/workspaces", csrf, inputs, "Create organization workspace"), csrf=csrf, private=True)
@@ -302,9 +423,82 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
     @app.get("/app/workspaces/{workspace_id}")
     async def workspace(request: Request, workspace_id: UUID):
         session = await auth.current(request)
-        data = await core(core_transport, session, "GET", f"/v1/workspaces/{workspace_id}")
-        title = str(data.get("workspace", {}).get("name", "Workspace"))
-        return page(title, '<p>Workspace details are available through the caller-authorized core.</p><a href="/app/workspaces">Back to workspaces</a>', csrf=csrf_value(request), private=True)
+        row = await scoped(session, workspace_id)
+        workspace, organization = await details(session, workspace_id, row)
+        content = f'<p>Type: {escape(workspace["kind"])}</p><p>Your role: {escape(row["role"])}</p>'
+        if organization:
+            content += f'<p>Organization: {escape(organization["name"])}</p>'
+        if row["role"] in ADMIN_ROLES:
+            content += f'<p><a href="/app/workspaces/{workspace_id}/settings">Workspace settings</a> · <a href="/app/workspaces/{workspace_id}/team">Manage team</a></p>'
+        return page(workspace["name"], content + '<a href="/app/workspaces">Back to workspaces</a>', csrf=csrf_value(request), private=True)
+
+    @app.get("/app/workspaces/{workspace_id}/settings")
+    async def workspace_settings(request: Request, workspace_id: UUID):
+        session = await auth.current(request)
+        row = await scoped(session, workspace_id, admin=True)
+        workspace, organization = await details(session, workspace_id, row)
+        csrf = csrf_value(request)
+        inputs = text_input("Workspace name", "workspaceName", workspace["name"], 120)
+        if organization:
+            inputs += text_input("Organization name", "organizationName", organization["name"], 120)
+            inputs += text_input("Organization slug", "organizationSlug", organization["slug"], 80)
+        return page("Workspace settings", form(f"/app/workspaces/{workspace_id}/settings", csrf, inputs, "Save settings"), csrf=csrf, private=True)
+
+    @app.post("/app/workspaces/{workspace_id}/settings")
+    async def update_settings(request: Request, workspace_id: UUID):
+        values = await fields(request)
+        session = await auth.current(request)
+        row = await scoped(session, workspace_id, admin=True)
+        keys = ("workspaceName", "organizationName", "organizationSlug") if row["workspaces"]["kind"] == "organization" else ("workspaceName",)
+        if set(values) != set(keys) or any(not 1 <= len(values[key].strip()) <= 120 for key in keys):
+            raise HTTPException(400, "Invalid workspace settings")
+        result = await core(core_transport, session, "PATCH", f"/v1/workspaces/{workspace_id}", {key: values[key].strip() for key in keys})
+        if identifier(result.get("workspaceId")) != workspace_id:
+            raise HTTPException(502, "Mutation outcome unknown. Reload before retrying.")
+        return redirect(f"/app/workspaces/{workspace_id}/settings")
+
+    @app.get("/app/workspaces/{workspace_id}/team")
+    async def team(request: Request, workspace_id: UUID):
+        session = await auth.current(request)
+        await scoped(session, workspace_id, admin=True)
+        members = await team_members(session, workspace_id)
+        csrf = csrf_value(request)
+        rows = []
+        for user, member in members.items():
+            role = member["role"]
+            content = f'<p>{user} · {escape(role)} · {escape(member["status"])}</p>'
+            if role != "owner" and user != session.user_id and member["status"] == "active":
+                options = "".join(f'<option value="{r}"{" selected" if r == role else ""}>{r}</option>' for r in ROLES if r != "owner")
+                inputs = hidden("userId", str(user)) + '<label>Member role<select name="role" required>' + options + '</select></label>'
+                content += form(f"/app/workspaces/{workspace_id}/team/role", csrf, inputs, "Update role")
+                inputs = hidden("userId", str(user)) + '<label><input type="checkbox" name="confirm" value="yes" required>Confirm member removal</label>'
+                content += form(f"/app/workspaces/{workspace_id}/team/remove", csrf, inputs, "Remove member")
+            rows.append('<li>' + content + '</li>')
+        return page("Workspace team", '<ul>' + "".join(rows) + '</ul>', csrf=csrf, private=True)
+
+    @app.post("/app/workspaces/{workspace_id}/team/{action}")
+    async def update_team(request: Request, workspace_id: UUID, action: str):
+        values = await fields(request)
+        session = await auth.current(request)
+        await scoped(session, workspace_id, admin=True)
+        target = submitted_uuid(values.get("userId", ""))
+        member = (await team_members(session, workspace_id)).get(target)
+        if target == session.user_id or not member or member["role"] == "owner" or member["status"] != "active":
+            raise HTTPException(403, "Member change not allowed")
+        path = f"/v1/workspaces/{workspace_id}/members"
+        if action == "role" and set(values) == {"userId", "role"} and values["role"] in ROLES[1:]:
+            result = await core(core_transport, session, "PATCH", path, {"userId": str(target), "role": values["role"]})
+            updated = result.get("member")
+            if (not isinstance(updated, dict) or identifier(updated.get("user_id")) != target
+                    or identifier(updated.get("workspace_id")) != workspace_id or updated.get("role") != values["role"]):
+                raise HTTPException(502, "Mutation outcome unknown. Reload before retrying.")
+        elif action == "remove" and set(values) == {"userId", "confirm"} and values["confirm"] == "yes":
+            result = await core(core_transport, session, "DELETE", path, {"userId": str(target)})
+            if result.get("ok") is not True:
+                raise HTTPException(502, "Mutation outcome unknown. Reload before retrying.")
+        else:
+            raise HTTPException(400, "Invalid member change")
+        return redirect(f"/app/workspaces/{workspace_id}/team")
 
     app.mount("/", landing_app)
     return app
