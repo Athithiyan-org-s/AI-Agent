@@ -42,7 +42,7 @@ def route_allowed(method: str, path: str) -> bool:
     if method == "POST":
         if path == "/v1/gemini/chats":
             return os.getenv("THINKFRAME_GRPC_GEMINI_CHAT_ENABLED") == "true"
-        if path in {"/v1/local/chat","/v1/local/context-chat","/v1/local/runs"}:
+        if path in {"/v1/local/chat","/v1/local/chat-stream","/v1/local/context-chat","/v1/local/runs"}:
             return os.getenv("THINKFRAME_GRPC_LOCAL_AI_ENABLED") == "true"
         return path in _POST or (_RUN.fullmatch(path) is not None and path.endswith("/cancel"))
     if method == "PATCH":
@@ -67,7 +67,8 @@ class CoreBridge(rpc.CoreTransportServicer):
         if request.path == "/ready" and request.bearer:
             await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "Unexpected caller")
         stream = bool((_RUN.fullmatch(request.path) and request.path.endswith("/events"))
-                      or _GEMINI_EVENTS.fullmatch(request.path) or _LOCAL_EVENTS.fullmatch(request.path))
+                      or _GEMINI_EVENTS.fullmatch(request.path) or _LOCAL_EVENTS.fullmatch(request.path)
+                      or (request.method=="POST" and request.path=="/v1/local/chat-stream"))
         if stream != request.event_stream or (stream and os.getenv("THINKFRAME_GRPC_STREAMS_ENABLED") != "true"):
             await context.abort(grpc.StatusCode.PERMISSION_DENIED, "Stream unavailable")
         try:
@@ -97,7 +98,7 @@ class CoreBridge(rpc.CoreTransportServicer):
             headers["Content-Type"] = "application/json"
         try:
             remaining = context.time_remaining()
-            ceiling = 125.0 if request.path == "/v1/local/context-chat" else (70.0 if request.path == "/v1/local/chat" else (35.0 if stream else 30.0))
+            ceiling = 125.0 if request.path == "/v1/local/context-chat" else (85.0 if request.path == "/v1/local/chat-stream" else (70.0 if request.path == "/v1/local/chat" else (35.0 if stream else 30.0)))
             limit = min(ceiling, remaining if remaining is not None else ceiling)
             async with asyncio.timeout(max(0.001, limit)):
                 async with self.client.stream(request.method, request.path, params=pairs,

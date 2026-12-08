@@ -85,3 +85,15 @@ Bitwise reproducibility across GPU drivers, kernels, hardware and other
 runtime variations is not guaranteed. Checkpoint storage, memory pressure,
 training quality, device compatibility and resume equivalence remain
 unverified until explicitly accepted on the target hardware.
+
+### Local token streaming
+
+The Transformers listener accepts the same bounded OpenAI-compatible text
+stream request as the pinned llama.cpp server, with explicit usage reporting.
+A synchronous bounded TextStreamer emits finalized text fragments and then
+the generated-token accounting. A failed socket write interrupts the
+generation callback; no detached generation or automatic retry is created.
+A running accelerator kernel cannot be forcibly interrupted by HTTP
+disconnect. The Python core normalizes the two backends to caller-bound
+delta/complete events and denies unsupported output modalities. No
+external inference or GPU execution was performed.

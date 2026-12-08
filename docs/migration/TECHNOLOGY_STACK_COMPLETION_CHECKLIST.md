@@ -407,3 +407,4 @@ S2-02/S2-07: preserve hosted invitation expiry, existing-membership conflict, re
 S2-01/S2-02/S2-07: migrate remaining primary-mode account/workspace mutation normalization into Python, retaining bounded JSON transport and existing response identity/error contracts. No verification performed.
 
 S2-01/S2-02/S2-07: consolidate hosted and configured local avatar mutations behind the existing private Python core write gates. Retain loopback-only Python preview and browser multipart parsing; remove primary-mode TypeScript image policy. Preserve bounded error outcomes and lifecycle cleanup semantics. No verification performed.
+- S3-03/S3-04/S6-02/S6-04: actual text-delta streaming through the local llama.cpp and Transformers adapters; bounded UTF-8 SSE parser, terminal token accounting, authenticated local-only core POST stream, shared admission/cancellation, HTTP and mTLS gRPC relay. No provider fallback, auto-retry, build or runtime verification.

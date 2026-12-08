@@ -129,7 +129,7 @@ func readRoute(path string) bool {
 func writeRoute(method, path string) bool {
 	switch method {
 	case http.MethodPost:
-		return path == "/v1/workspaces" || path == "/v1/knowledge" || path == "/v1/agents" || path == "/v1/local/chat" || path == "/v1/local/context-chat" || path == "/v1/local/runs" || path == "/v1/gemini/chats" || path == "/v1/tools/execute" || path == "/v1/workflows" || path == "/v1/workflow-schedules" || path == "/v1/approvals" ||
+		return path == "/v1/workspaces" || path == "/v1/knowledge" || path == "/v1/agents" || path == "/v1/local/chat" || path == "/v1/local/chat-stream" || path == "/v1/local/context-chat" || path == "/v1/local/runs" || path == "/v1/gemini/chats" || path == "/v1/tools/execute" || path == "/v1/workflows" || path == "/v1/workflow-schedules" || path == "/v1/approvals" ||
 			path == "/v1/models/preferences" || path == "/v1/offline/threads" || path == "/v1/offline/runs" ||
 			(runRoute.MatchString(path) && strings.HasSuffix(path, "/cancel"))
 	case http.MethodPatch:
@@ -174,13 +174,13 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := r.URL.Path
-	if ((path == "/v1/local/status" || path == "/v1/local/chat" || path == "/v1/local/context-chat" || path == "/v1/local/runs" || localEventsRoute.MatchString(path)) && !g.allowLocalAI) ||
+	if ((path == "/v1/local/status" || path == "/v1/local/chat" || path == "/v1/local/chat-stream" || path == "/v1/local/context-chat" || path == "/v1/local/runs" || localEventsRoute.MatchString(path)) && !g.allowLocalAI) ||
 		((path == "/v1/gemini/chats" || geminiEventsRoute.MatchString(path)) && !g.allowGeminiChat) ||
 		(geminiConnectionRoute.MatchString(path) && !isRead && !g.allowGeminiConnection) {
 		writeJSON(w,http.StatusNotFound,`{"error":"NOT_FOUND"}`)
 		return
 	}
-	stream := isRead && eventRoute(path)
+	stream := (isRead && eventRoute(path)) || (!isRead && r.Method == http.MethodPost && path == "/v1/local/chat-stream")
 	if (isRead && !readRoute(path)) || (stream && !g.allowStreams) {
 		writeJSON(w,http.StatusNotFound,`{"error":"NOT_FOUND"}`)
 		return
@@ -228,6 +228,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	deadline := g.deadline
 	if stream { deadline=35*time.Second }
 	if path == "/v1/local/chat" { deadline=70*time.Second }
+	if path == "/v1/local/chat-stream" { deadline=85*time.Second }
 	if path == "/v1/local/context-chat" { deadline=125*time.Second }
 	if geminiConnectionRoute.MatchString(path) { deadline=20*time.Second }
 	ctx, cancel := context.WithTimeout(r.Context(), deadline)
