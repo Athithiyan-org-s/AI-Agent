@@ -78,7 +78,7 @@ async def build_preview(upstream, headers, body, actor):
     if not documents and not selected_memories:
         raise HTTPException(409, "No eligible private context fits the request")
     await authorize_workspace(upstream, headers, body.workspace_id, actor)
-    await confirm_context(upstream, headers, body.workspace_id, documents, selected_memories)
+    await confirm_context(upstream, headers, body.workspace_id, documents, selected_memories, private_only=True)
     task = encode(payload)
     prompt = agent_prompt(body.id, task, body.max_output, "draft", []) if body.mode == "agent" else task
     maximum = output_limit(body.max_output, "draft") if body.mode == "agent" else body.max_output

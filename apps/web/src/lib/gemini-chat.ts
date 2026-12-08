@@ -3,8 +3,19 @@ import { z } from 'zod';
 
 const id = z.string().uuid();
 const scope = { workspace_id: id };
+const contextFields = {
+  ...scope, id, mode: z.enum(['chat','agent']),
+  prompt: z.string().min(1).max(2000),
+  max_output: z.number().int().min(1).max(512),
+  document_query: z.string().min(1).max(256).nullable(),
+  use_memories: z.boolean(),
+};
 export const geminiCommand = z.discriminatedUnion('operation', [
   z.object({ ...scope, operation: z.literal('list') }).strict(),
+  z.object({ ...contextFields, operation: z.literal('context_preview') }).strict(),
+  z.object({ ...contextFields, operation: z.literal('context_submit'),
+    digest: z.string().regex(/^[a-f0-9]{64}$/), consent: z.literal(true),
+  }).strict(),
   z.object({ ...scope, operation: z.literal('agent_list') }).strict(),
   z.object({ ...scope, operation: z.literal('agent_read'), root_id: id }).strict(),
   z.object({
@@ -117,3 +128,18 @@ export const geminiAgent = z.object({
     ctx.addIssue({ code: 'custom', message: 'Invalid agent view' });
 });
 export type GeminiAgent = z.infer<typeof geminiAgent>;
+
+export const geminiContextPreview = z.object({
+  ...scope, id, actor_id: id, mode: z.enum(['chat','agent']),
+  model_id: z.string().regex(/^models\/[a-zA-Z0-9._-]+$/).max(200),
+  max_output: z.number().int().min(1).max(512),
+  prompt: z.string().min(1).max(4000),
+  digest: z.string().regex(/^[a-f0-9]{64}$/),
+  documents: z.array(z.object({
+    document_id: id, revision: z.string().regex(/^[a-f0-9]{64}$/),
+    ordinal: z.number().int().min(0).max(511),
+  }).strict()).max(4),
+  memory_ids: z.array(id).max(2),
+}).strict().refine((row) => new TextEncoder().encode(row.prompt).length <= 4000 &&
+  row.documents.length + row.memory_ids.length > 0);
+export type GeminiContextPreview = z.infer<typeof geminiContextPreview>;

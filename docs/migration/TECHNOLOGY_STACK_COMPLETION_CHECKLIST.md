@@ -380,3 +380,5 @@ S2-02/S2-07/S5-07: retained Gemini and local Chat/Agent Team run views now consu
 
 S2-02/S5-03/S5-05/S5-07: reusable caller-bound knowledge visibility service plus default-off Gemini context preview and exact digest confirmation for chat and agent drafts. Private author-owned sources only; no shared workspace content, automatic transfer or new provider permissions. Source implementation only.
 - S5-07: local-only research, coding, document drafting and CSV analysis in Python and retained React clients, fixed server task directives, optional caller-visible retrieval and deterministic bounded numeric profiles. No remote research, arbitrary code execution, external publishing or hosted fallback. Source implementation only; acceptance unchanged.
+
+S2-01/S2-02/S2-07/S5-07: Python and retained web private-context preview/confirmation screens for authorized Gemini chat and agent drafts. Exact outgoing payload and scope are visible before consent, and uncertain writes retain the original request identity. No hosted activation or verification.

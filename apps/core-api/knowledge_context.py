@@ -40,12 +40,13 @@ async def visible_context(upstream, headers, workspace, *, documents, memories):
     return docs, mems
 
 
-async def confirm_context(upstream, headers, workspace, references, memories):
+async def confirm_context(upstream, headers, workspace, references, memories, *, private_only=False):
     # Fail closed if a document was removed/reindexed or a memory changed
     # while the local model was running. Do not rerun the model.
     docs, mems = await visible_context(upstream, headers, workspace,
                                       documents=bool(references), memories=bool(memories))
-    if any(ref.document_id not in docs or docs[ref.document_id].revision != ref.revision for ref in references):
+    if any(ref.document_id not in docs or docs[ref.document_id].revision != ref.revision
+           or (private_only and docs[ref.document_id].visibility != "private") for ref in references):
         raise HTTPException(403, "Knowledge access changed")
     if any(mems.get(memory.id) != memory for memory in memories):
         raise HTTPException(403, "Memory access changed")

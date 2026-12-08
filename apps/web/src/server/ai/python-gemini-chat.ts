@@ -8,3 +8,7 @@ export function geminiChatAvailable() {
     Boolean(process.env.PYTHON_CORE_URL)
   );
 }
+
+export function geminiContextAvailable() {
+  return geminiChatAvailable() && process.env.THINKFRAME_GEMINI_CONTEXT_ENABLED === 'true';
+}

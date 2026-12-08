@@ -5,7 +5,8 @@ import { cookies } from 'next/headers';
 import { createSupabaseServerClient } from '@/server/supabase/server';
 import { offlineUiEnabled } from '@/server/ai/python-offline';
 import { knowledgeMode } from '@/server/ai/python-knowledge';
-import { geminiChatAvailable } from '@/server/ai/python-gemini-chat';
+import { geminiChatAvailable, geminiContextAvailable } from '@/server/ai/python-gemini-chat';
+import GeminiContextWorkspace from '@/components/app-shell/gemini-context-workspace';
 import GeminiWorkspace from '@/components/app-shell/gemini-workspace';
 import GeminiAgentWorkspace from '@/components/app-shell/gemini-agent-workspace';
 import { localMode } from '@/server/ai/python-local';
@@ -26,12 +27,13 @@ export default async function ModulePlaceholder({
   const mode = module === 'knowledge' ? knowledgeMode() : null;
   const gemini = (module === 'chat' || module === 'compare') && geminiChatAvailable();
   const geminiAgent = ['agents', 'agent-teams', 'gemini-agents'].includes(module) && geminiChatAvailable();
+  const geminiContext = module === 'gemini-context' && geminiContextAvailable();
   const task = module === 'research' || module === 'coding' || module === 'documents' || module === 'data' ? module : null;
   const local = (task || ['chat', 'agents', 'agent-teams', 'local-ai'].includes(module))
     ? localMode() : null;
   const workflow=module==='workflows'&&workflowsAvailable();
   if (
-    mode || gemini || geminiAgent || workflow || local ||
+    mode || gemini || geminiAgent || geminiContext || workflow || local ||
     ((module === 'chat' || module === 'compare' || module === 'agents') &&
       offlineUiEnabled())
   ) {
@@ -62,14 +64,18 @@ export default async function ModulePlaceholder({
     )
       return <p role="alert">An active writable workspace is required.</p>;
     if(workflow)return <WorkflowWorkspace key={member.workspace_id} workspaceId={member.workspace_id} schedules={schedulesAvailable()}/>;
+    if (geminiContext)
+      return <GeminiContextWorkspace key={member.workspace_id} workspaceId={member.workspace_id} />;
     if (geminiAgent)
       return <>
         <GeminiAgentWorkspace key={member.workspace_id} workspaceId={member.workspace_id} />
+        {geminiContextAvailable() && <Link href="/app/gemini-context">Preview private context for a new agent draft</Link>}
         {local && <Link href="/app/local-ai">Open local AI separately</Link>}
       </>;
     if (gemini)
       return <>
         <GeminiWorkspace key={member.workspace_id + module} workspaceId={member.workspace_id} compare={module === 'compare'} />
+        {module === 'chat' && geminiContextAvailable() && <Link href="/app/gemini-context">Preview private context for a new request</Link>}
         {local && <Link href="/app/local-ai">Open local AI separately</Link>}
       </>;
     if (task && local) return <ProductivityWorkspace key={member.workspace_id+task} workspaceId={member.workspace_id} task={task} semantic={local.semantic}/>;

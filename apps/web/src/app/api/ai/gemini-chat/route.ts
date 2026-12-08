@@ -2,10 +2,10 @@ import { createSupabaseServerClient } from '@/server/supabase/server';
 import { privateCoreOrigin } from '@/server/python-core';
 import { configuredSameOrigin } from '@/server/request-origin';
 import { boundedText } from '@/server/ai/python-offline';
-import { geminiChatAvailable } from '@/server/ai/python-gemini-chat';
+import { geminiChatAvailable, geminiContextAvailable } from '@/server/ai/python-gemini-chat';
 import { relayRunEvents } from '@/server/ai/run-events';
 import {
-  geminiCommand, geminiRun, geminiHistory, geminiCancel, geminiForget, geminiAgent,
+  geminiCommand, geminiRun, geminiHistory, geminiCancel, geminiForget, geminiAgent, geminiContextPreview,
   type GeminiRun,
 } from '@/lib/gemini-chat';
 
@@ -31,6 +31,7 @@ export async function POST(request: Request) {
   } catch {
     return error(400);
   }
+  if ((command.operation === 'context_preview' || command.operation === 'context_submit') && !geminiContextAvailable()) return error(404);
   try {
     const supabase = await createSupabaseServerClient();
     const { data: { user }, error: identityError } = await supabase.auth.getUser();
@@ -57,7 +58,15 @@ export async function POST(request: Request) {
     const bound = (row: GeminiRun) =>
       row.workspace_id === command.workspace_id.toLowerCase() && row.actor_id === user.id;
     let data: unknown;
-    if (command.operation === 'agent_start' || command.operation === 'agent_read' || command.operation === 'agent_advance') {
+    if (command.operation === 'context_preview') {
+      const preview = geminiContextPreview.parse(raw);
+      if (preview.workspace_id !== command.workspace_id.toLowerCase() || preview.actor_id !== user.id ||
+          preview.id !== command.id.toLowerCase() || preview.mode !== command.mode ||
+          preview.max_output !== (command.mode === 'agent' ? Math.min(command.max_output, 256) : command.max_output) ||
+          (!command.document_query && preview.documents.length) || (!command.use_memories && preview.memory_ids.length))
+        return error(502);
+      data = preview;
+    } else if (command.operation === 'agent_start' || command.operation === 'agent_read' || command.operation === 'agent_advance') {
       const view = geminiAgent.parse(raw);
       const expected = command.operation === 'agent_start' ? command.id : command.root_id;
       if (view.root_id !== expected.toLowerCase() || view.workspace_id !== command.workspace_id.toLowerCase() ||
@@ -82,6 +91,8 @@ export async function POST(request: Request) {
       if (command.operation === 'submit' &&
           (row.prompt !== command.prompt || row.max_output !== command.max_output))
         return error(502);
+      if (command.operation === 'context_submit' && row.max_output !==
+          (command.mode === 'agent' ? Math.min(command.max_output, 256) : command.max_output)) return error(502);
       data = row;
     }
     return Response.json({ data }, { headers: { 'Cache-Control': 'no-store' } });
