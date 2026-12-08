@@ -38,3 +38,21 @@ it never automatically submits or retries a mutation. Stream failure leaves
 a manual refresh path. There are no background notification permissions or
 push registrations. Native build, device and transport acceptance remain
 separate; no manual verification was run.
+
+### Device-only drafts
+
+Both mobile clients now offer one explicitly saved, encrypted local text
+draft with a seven-day access limit. The draft is bound to the verified
+account, workspace, and configured API/identity origins; a fresh unlock
+requires current writable membership. Apple uses a separate
+ThisDeviceOnly Keychain item and Android uses a separate Keystore AES-GCM
+key and private ciphertext preference. Saving requires confirmation that
+the one device slot will be replaced. Explicit sign-out clears the draft.
+Editing after unlock does not require a network connection. The system
+file chooser grants access only to the selected UTF-8 text, Markdown or
+CSV file (32 KiB maximum); the chosen OS document provider may itself
+retrieve a cloud-backed file. The application does not upload selected
+bytes. An explicit Use action copies a bounded draft into the local chat
+form, which requires a separate Send action and server authorization.
+There is no automatic Gemini transfer, offline execution, background
+sync or attachment ingestion. Native OS behavior remains unverified.

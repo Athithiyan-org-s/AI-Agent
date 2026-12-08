@@ -42,6 +42,7 @@ fun ThinkFrame(api: NativeApi,foreground:Boolean) {
     var savedRuns by remember { mutableStateOf(false) }
     var gemini by remember { mutableStateOf(false) }
     var approvals by remember { mutableStateOf(false) }
+    var draftOpen by remember { mutableStateOf(false) }
 
     suspend fun load() {
         busy = true
@@ -88,6 +89,8 @@ fun ThinkFrame(api: NativeApi,foreground:Boolean) {
                         modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text("${workspace.name} · ${workspace.role}") }
                 }
             }
+        } else if (draftOpen) {
+            DraftPanel(api,checkNotNull(selected),{value->prompt=value;answer="";draftOpen=false}) { draftOpen=false }
         } else if (approvals) {
             ApprovalPanel(api,checkNotNull(selected)) { approvals=false }
         } else if (gemini) {
@@ -102,6 +105,7 @@ fun ThinkFrame(api: NativeApi,foreground:Boolean) {
             if (workspace.kind=="organization") OutlinedButton({ approvals=true },enabled=!busy){Text("Organization approvals")}
             OutlinedButton({ gemini = true }, enabled = !busy) { Text("Gemini connection and chat") }
             OutlinedButton({ savedRuns = true }, enabled = !busy) { Text("Saved local AI and team runs") }
+            if(workspace.role!="viewer")OutlinedButton({draftOpen=true},enabled=!busy){Text("Private device draft")}
             Text("Local AI (optional). No hosted provider is used.")
             OutlinedTextField(prompt, { prompt = it }, label = { Text("Message") }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 6)
             Button({

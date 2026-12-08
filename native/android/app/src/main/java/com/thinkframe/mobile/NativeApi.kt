@@ -30,6 +30,8 @@ data class GeminiRun(val id: String, val state: String, val prompt: String, val 
 
 class NativeApi(context: Context) {
     private val store = SecureSession(context.applicationContext)
+    private val drafts=DeviceDraftStore(context.applicationContext)
+    private var unlockedDraft:DraftScope?=null
     private val mutex = Mutex()
     private var session: Session? = null
 
@@ -101,6 +103,7 @@ class NativeApi(context: Context) {
     }
     suspend fun signIn(email: String, password: String) = withContext(Dispatchers.IO) {
         mutex.withLock {
+            unlockedDraft=null
             require(email.length in 1..320 && password.length in 1..1024)
             token("password", JSONObject().put("email", email).put("password", password))
         }
@@ -407,11 +410,48 @@ class NativeApi(context: Context) {
             }
         }
     }
+    suspend fun unlockDraft(workspace:String):String?=withContext(Dispatchers.IO){
+        mutex.withLock{
+            unlockedDraft=null
+            val id=UUID.fromString(workspace).toString()
+            val bearer=access()
+            val identityURL=endpoint(BuildConfig.SUPABASE_ORIGIN,"/auth/v1/user")
+            val apiURL=endpoint(BuildConfig.API_ORIGIN,"/v1/workspaces")
+            val actor=UUID.fromString(JSONObject(request(identityURL,bearer=bearer,key=publicKey())).getString("id")).toString()
+            val rows=JSONObject(request(apiURL,bearer=bearer)).getJSONArray("workspaces")
+            require(rows.length()<=1000)
+            val matching=(0 until rows.length()).map{rows.getJSONObject(it)}.filter{it.getString("workspace_id")==id}
+            require(matching.size==1)
+            val member=matching.single()
+            require(member.getString("status")=="active"&&member.getString("role") in setOf("owner","admin","manager","member")&&
+                (member.optJSONObject("workspaces")?.getString("id")?:id)==id)
+            val scope=DraftScope(actor,id,apiURL.toExternalForm(),identityURL.toExternalForm())
+            val text=drafts.load(scope)
+            unlockedDraft=scope
+            text
+        }
+    }
+    suspend fun saveDraft(workspace:String,text:String)=withContext(Dispatchers.IO){
+        mutex.withLock{
+            val scope=checkNotNull(unlockedDraft)
+            require(session!=null&&scope.workspace==UUID.fromString(workspace).toString())
+            drafts.save(scope,text)
+        }
+    }
+    suspend fun clearDraft(workspace:String)=withContext(Dispatchers.IO){
+        mutex.withLock{
+            val scope=checkNotNull(unlockedDraft)
+            require(session!=null&&scope.workspace==UUID.fromString(workspace).toString())
+            drafts.clear(scope)
+        }
+    }
     suspend fun signOut() = withContext(Dispatchers.IO) {
         mutex.withLock {
             val old = session
             session = null
+            unlockedDraft=null
             store.clear()
+            drafts.clearAll()
             if (old != null) runCatching {
                 request(endpoint(BuildConfig.SUPABASE_ORIGIN, "/auth/v1/logout", "scope=local"),
                     "POST", old.access, publicKey())
