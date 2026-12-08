@@ -126,6 +126,20 @@ async def core(transport, session, method: str, path: str, body=None, *, array=F
     try:
         async with httpx.AsyncClient(base_url=origin, transport=transport, follow_redirects=False, timeout=timeout, trust_env=False) as client:
             async with client.stream(method, path, headers={"Authorization": "Bearer " + session.access}, json=body) as response:
+                if path == '/internal/invitations' and not response.is_success:
+                    from invitation_service import public_invitation_failure
+                    error_data = bytearray()
+                    async for chunk in response.aiter_bytes():
+                        if len(error_data) + len(chunk) > 4096:
+                            error_data.clear()
+                            break
+                        error_data.extend(chunk)
+                    try:
+                        payload = json.loads(error_data)
+                    except (ValueError, UnicodeError, RecursionError):
+                        payload = {}
+                    status, detail = public_invitation_failure(response.status_code, payload)
+                    raise HTTPException(status, detail)
                 if response.status_code in (400, 401, 403, 404, 409, 429):
                     raise HTTPException(response.status_code, "Core request rejected")
                 if not response.is_success:

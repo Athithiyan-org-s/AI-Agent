@@ -22,6 +22,42 @@ from account_data import AccountRejected, INVITE_ROLES, error, uuid_value
 MEMBERSHIP_EXISTS = "A membership already exists for this workspace. Contact a workspace administrator."
 
 
+def public_invitation_failure(status, payload):
+    """Translate only known invitation outcomes across a private HTTP boundary.
+
+    Never echo an arbitrary upstream detail: provider errors and configuration
+    may contain sensitive data. Unknown outcomes are not safe to retry.
+    """
+    if not isinstance(payload, dict):
+        payload = {}
+    detail = payload.get("error")
+    code = payload.get("code")
+    if status == 409 and code == "WORKSPACE_MEMBERSHIP_EXISTS":
+        return 409, MEMBERSHIP_EXISTS
+    if status == 502 and detail == "Invitation email delivery failed; invitation was revoked.":
+        return 502, detail
+    if status == 500 and detail == "Invitation email delivery failed and invitation cleanup could not be confirmed.":
+        return 500, detail
+    if status == 503 and detail in (
+        "Invitation application URL and delivery mode must be configured.",
+        "Invitation email delivery is not configured.",
+        "Invitation HTTPS origin does not match the configured delivery origin",
+    ):
+        return 503, detail
+    messages = {
+        400: "Invalid invitation or request for this account.",
+        401: "Sign in required.",
+        403: "Invitation operation not authorized.",
+        404: "Invitation not found or not authorized.",
+        409: "Invitation operation not confirmed. Reload before retrying.",
+        410: "This invitation has expired.",
+        429: "Please wait before resending this invitation.",
+    }
+    if status in messages:
+        return status, messages[status]
+    return 503, "Invitation operation could not be confirmed. Reload before retrying."
+
+
 class InvitationFailure(HTTPException):
     def __init__(self, status, detail, code=None):
         super().__init__(status, detail)
