@@ -70,6 +70,11 @@ public web app does not bypass core feature flags.
 - Live Gemini inference remains disabled; the BYOK settings only manage
   credential status and revision-bound save/disconnect. The legacy read-only
   catalog is available only with its explicit switches and BYOK disabled.
+- Account settings, appearance preference, profile JSON preferences, help,
+  and caller-owned avatar upload/read/remove with existing storage lifecycle RPCs.
+- Optional local invitation management: create, list, rotate, revoke, accept
+  and decline. Set `PYTHON_WEB_INVITATIONS_ENABLED=true` only with disposable
+  data. Manual invitation links are returned once; no email delivery occurs.
 - Caller-bound access tokens to the existing private Python core.
 - Opaque, process-local browser session cookies, verified identity on each
   protected access, serialized refresh, bounded form bodies and responses,
@@ -116,8 +121,9 @@ production session design. PKCE requires the originating browser and
 expires locally after 15 minutes. Email redirect allowlists and real
 confirmation/recovery/resend behavior require separate acceptance.
 
-Remaining: invitation flows, avatar/storage, account preferences, full team,
-settings and AI UI parity, browser-native streaming/reconnection, full
+Remaining: real invitation email and hosted acceptance, avatar lifecycle
+acceptance with real disposable storage, full team, settings and AI UI
+parity, browser-native streaming/reconnection, full
 organization activity/usage pagination, durable production sessions,
 tooling replacement and TypeScript removal. The legacy web
 remains available and is not removed or silently used by the preview.
@@ -138,3 +144,11 @@ blob hashes match the local files. Fresh pinned CI and real disposable
 integration still need verification. The Python UI supports explicit
 refresh of durable run results, not automatic browser streaming yet.
 No hosted data or provider call was made. No TypeScript sources removed.
+
+## Account checkpoint
+
+25 isolated HTTP test functions passed locally, including profile preferences,
+theme controls, scoped invitation creation and rotation, token acceptance,
+revocation, and avatar lifecycle, uncertain outcomes and conflict handling.
+The tests use synthetic transports, not hosted data. This remains a loopback
+candidate; live email, storage acceptance and durable sessions are outstanding.

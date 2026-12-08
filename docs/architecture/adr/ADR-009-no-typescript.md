@@ -132,3 +132,17 @@ packaging and disposable HTTP checks are extended. Pinned CI is pending.
 Production session design, invitation/avatar/account settings, streaming,
 complete visual/accessibility and module parity, and actual TypeScript
 source/configuration/dependency removal remain unfinished.
+
+## Fifth implementation checkpoint (2026-12-08)
+
+Python account and profile preferences, help, browser theme, caller-owned
+avatar lifecycle operations, and optional manual invitation lifecycle
+are implemented. The existing RLS and avatar/invitation RPCs remain
+responsible for authorization. Unknown avatar publication outcomes retain
+both candidates. Invitation URLs are moved into a short-lived HttpOnly
+cookie and immediately redirected to a token-free path. Access logging
+must remain disabled in the loopback preview. No invitation emails are sent.
+25 isolated HTTP tests and compilation passed locally; fresh exact-head CI,
+real disposable storage/invitation acceptance, hosted email, production
+sessions, full UI and streaming parity, and zero-TypeScript cutover remain
+outstanding. No TypeScript files are removed by this checkpoint.

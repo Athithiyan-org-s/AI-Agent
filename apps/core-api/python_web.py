@@ -14,6 +14,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from public_web import HEADERS, app as landing_app
 from web_ai import install_ai_routes
+from web_account import (INVITE_COOKIE, THEME_COOKIE, install_account_routes,
+                         own_avatar, profile_preferences, theme_css)
 from web_auth import (CSRF_COOKIE, FLOW_COOKIE, FLOW_SECONDS, SESSION_COOKIE,
                       SESSION_SECONDS, Auth, clear_cookie, local_origin,
                       random_id, set_cookie, valid_id, web_origin)
@@ -21,12 +23,13 @@ from web_auth import (CSRF_COOKIE, FLOW_COOKIE, FLOW_SECONDS, SESSION_COOKIE,
 LINKS = (("/app", "Dashboard"), ("/app/chat", "Chat"), ("/app/models", "Models"),
          ("/app/compare", "Compare"), ("/app/agents", "Agents"), ("/app/knowledge", "Knowledge"),
          ("/app/workspaces", "Workspaces"), ("/app/activity", "Activity"), ("/app/usage", "Usage"),
-         ("/app/profile", "Profile"), ("/app/ai-settings", "AI settings"))
+         ("/app/profile", "Profile"), ("/app/ai-settings", "AI settings"),
+         ("/app/account-settings", "Account settings"), ("/app/help", "Help"))
 WEB_HEADERS = {**HEADERS, "Content-Security-Policy": HEADERS["Content-Security-Policy"].replace("form-action 'none'", "form-action 'self'")}
 
 
 def continuation(value: str | None) -> str:
-    return value if value in {path for path, _ in LINKS} else "/app"
+    return value if value in ({path for path, _ in LINKS} | {"/invite/accept"}) else "/app"
 
 
 def field(label: str, name: str, kind: str = "text", *, extra: str = "") -> str:
@@ -250,8 +253,8 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
         return {"status": "ok", "service": "python-web-preview"}
 
     @app.get("/assets/python-web.css")
-    async def web_css():
-        return Response(".web-main{text-align:left;max-width:52rem;justify-content:flex-start}.web-main h1{font-size:2rem}.web-form{display:grid;gap:.8rem;max-width:30rem;margin:1rem 0}.web-form label{display:grid;gap:.3rem}.web-form input,.web-form select,.web-form textarea{font:inherit;padding:.65rem;background:var(--surface);color:var(--fg);border:1px solid var(--border);border-radius:.5rem}.web-form button{font:inherit;cursor:pointer}.web-main a{text-decoration:underline}.web-main li{margin:.5rem 0;overflow-wrap:anywhere}.web-main pre{white-space:pre-wrap;overflow-wrap:anywhere}", media_type="text/css")
+    async def web_css(request: Request):
+        return Response(".web-main{text-align:left;max-width:52rem;justify-content:flex-start}.web-main h1{font-size:2rem}.web-form{display:grid;gap:.8rem;max-width:30rem;margin:1rem 0}.web-form label{display:grid;gap:.3rem}.web-form input,.web-form select,.web-form textarea{font:inherit;padding:.65rem;background:var(--surface);color:var(--fg);border:1px solid var(--border);border-radius:.5rem}.web-form button{font:inherit;cursor:pointer}.web-main a{text-decoration:underline}.web-main li{margin:.5rem 0;overflow-wrap:anywhere}.web-main pre{white-space:pre-wrap;overflow-wrap:anywhere}" + theme_css(request.cookies.get(THEME_COOKIE)), media_type="text/css")
 
     @app.get("/login")
     async def login_page(request: Request):
@@ -286,7 +289,7 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
             if data.get("access_token"):
                 session = await auth.start(data)
                 auth.flows.pop(identifier, None)
-                return session_response(request, auth, session, "/app")
+                return session_response(request, auth, session, "/invite/accept" if request.cookies.get(INVITE_COOKIE) and os.getenv("PYTHON_WEB_INVITATIONS_ENABLED") == "true" else "/app")
         except HTTPException:
             auth.flows.pop(identifier, None)
             raise
@@ -317,7 +320,7 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
     @app.get("/auth/callback")
     async def callback(request: Request):
         identifier, recovery = await auth.exchange(request, request.query_params.get("code", ""))
-        return session_response(request, auth, identifier, "/reset-password" if recovery else "/app")
+        return session_response(request, auth, identifier, "/reset-password" if recovery else "/invite/accept" if request.cookies.get(INVITE_COOKIE) and os.getenv("PYTHON_WEB_INVITATIONS_ENABLED") == "true" else "/app")
 
     @app.get("/reset-password")
     async def reset_page(request: Request):
@@ -390,19 +393,35 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
     async def profile(request: Request):
         session = await auth.current(request)
         data = await core(core_transport, session, "GET", "/v1/profile")
-        name = (data.get("profile") or {}).get("display_name") or ""
+        profile_data = data.get("profile") or {}
+        name = profile_data.get("display_name") or ""
         csrf = csrf_value(request)
         inputs = field("Display name", "display_name", extra='maxlength="120" value="' + escape(str(name), quote=True) + '"')
-        return page("Profile", form("/app/profile", csrf, inputs, "Save profile"), csrf=csrf, private=True)
+        preferences = json.dumps(profile_data.get("preferences") or {}, ensure_ascii=False, indent=2)
+        inputs += '<label>Preferences JSON<textarea name="preferences" rows="8">' + escape(preferences) + '</textarea></label>'
+        content = form("/app/profile", csrf, inputs, "Save profile")
+        content += '<h2>Avatar</h2>'
+        if own_avatar(session.user_id, profile_data.get("avatar_path")):
+            content += '<img src="/app/profile/avatar" alt="Current avatar" width="96" height="96">'
+            content += form("/app/profile/avatar/remove", csrf, '<label><input type="checkbox" name="confirm" value="yes" required>Confirm removal</label>', "Remove avatar")
+        elif profile_data.get("avatar_path"):
+            content += '<p>Existing avatar path needs reconciliation.</p>'
+        content += '<form class="web-form" action="/app/profile/avatar" method="post" enctype="multipart/form-data">' + hidden("csrf", csrf) + '<label>PNG, JPEG or WebP (2 MiB maximum)<input name="avatar" type="file" accept="image/png,image/jpeg,image/webp" required></label><button type="submit">Upload avatar</button></form>'
+        return page("Profile", content, csrf=csrf, private=True)
 
     @app.post("/app/profile")
     async def save_profile(request: Request):
-        values = await fields(request)
+        values = await fields(request, max_bytes=64 * 1024)
         session = await auth.current(request)
         name = values.get("display_name", "").strip()
         if not 1 <= len(name) <= 120:
             raise HTTPException(400, "Enter a display name")
-        await core(core_transport, session, "PATCH", "/v1/profile", {"display_name": name})
+        if set(values) - {"display_name", "preferences"}:
+            raise HTTPException(400, "Invalid profile fields")
+        body = {"display_name": name}
+        if "preferences" in values:
+            body["preferences"] = profile_preferences(values["preferences"])
+        await core(core_transport, session, "PATCH", "/v1/profile", body)
         return redirect("/app/profile")
 
     @app.get("/app/workspaces")
@@ -434,6 +453,8 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
             content += f'<p>Organization: {escape(organization["name"])}</p>'
         if row["role"] in ADMIN_ROLES:
             content += f'<p><a href="/app/workspaces/{workspace_id}/settings">Workspace settings</a> · <a href="/app/workspaces/{workspace_id}/team">Manage team</a></p>'
+        if organization and row["role"] in ADMIN_ROLES and os.getenv("PYTHON_WEB_INVITATIONS_ENABLED") == "true":
+            content += f'<p><a href="/app/workspaces/{workspace_id}/invitations">Manage invitations</a></p>'
         return page(workspace["name"], content + '<a href="/app/workspaces">Back to workspaces</a>', csrf=csrf_value(request), private=True)
 
     @app.get("/app/workspaces/{workspace_id}/settings")
@@ -507,6 +528,8 @@ def create_app(auth_transport=None, core_transport=None) -> FastAPI:
     async def invoke(session, method, path, body=None, *, array=False):
         return await core(core_transport, session, method, path, body, array=array)
 
+    install_account_routes(app, auth, visible, auth_transport, render=page, form=form, hidden=hidden,
+                           csrf_value=csrf_value, read_form=fields, redirect=redirect)
     install_ai_routes(app, auth, invoke, visible, render=page, form=form, hidden=hidden,
                       csrf_value=csrf_value, read_form=fields, redirect=redirect)
     app.mount("/", landing_app)
