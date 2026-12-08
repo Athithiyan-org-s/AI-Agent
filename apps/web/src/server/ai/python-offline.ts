@@ -9,6 +9,8 @@ import {
 } from '@ai-platform/contracts';
 import { createSupabaseServerClient } from '@/server/supabase/server';
 import { privateCoreOrigin } from '@/server/python-core';
+import { configuredSameOrigin } from '@/server/request-origin';
+import { pythonPrimary } from '@/server/python-primary';
 
 export function offlineUiEnabled() {
   return (
@@ -79,20 +81,29 @@ export async function sessionToken() {
     : null;
 }
 
-function commandRoute(command: OfflineCommand) {
+// Client schemas remain a defensive boundary; Python owns dispatch in
+// migrated mode. The legacy resource mapping is rollback-only.
+const responseSchemas = {
+  threads: z.array(offlineThreadSchema).max(100),
+  create_thread: offlineThreadSchema,
+  runs: z.array(offlineRunSchema).max(50),
+  submit: offlineRunSchema,
+  read: offlineRunSchema,
+  cancel: offlineCancelSchema,
+};
+
+function legacyCommandRoute(command: OfflineCommand) {
   const q = new URLSearchParams({ workspace_id: command.workspace_id });
   const root = '/v1/offline';
   switch (command.operation) {
     case 'threads':
       return {
         path: root + '/threads?' + q,
-        schema: z.array(offlineThreadSchema).max(100),
         body: null,
       };
     case 'create_thread':
       return {
         path: root + '/threads',
-        schema: offlineThreadSchema,
         body: {
           workspace_id: command.workspace_id,
           id: command.id,
@@ -103,13 +114,11 @@ function commandRoute(command: OfflineCommand) {
       if (command.thread_id) q.set('thread_id', command.thread_id);
       return {
         path: root + '/runs?' + q,
-        schema: z.array(offlineRunSchema).max(50),
         body: null,
       };
     case 'submit':
       return {
         path: root + '/runs',
-        schema: offlineRunSchema,
         body: {
           workspace_id: command.workspace_id,
           id: command.id,
@@ -122,13 +131,11 @@ function commandRoute(command: OfflineCommand) {
     case 'read':
       return {
         path: root + '/runs/' + command.id + '?' + q,
-        schema: offlineRunSchema,
         body: null,
       };
     case 'cancel':
       return {
         path: root + '/runs/' + command.id + '/cancel',
-        schema: offlineCancelSchema,
         body: { workspace_id: command.workspace_id, model: command.model },
       };
   }
@@ -136,6 +143,20 @@ function commandRoute(command: OfflineCommand) {
 
 export async function offlineCommand(request: Request) {
   if (!offlineUiEnabled()) return offlineError(404);
+  const usePython = process.env.PYTHON_OFFLINE_COMMANDS_ENABLED === 'true';
+  // A Python-primary deployment must not select the rollback dispatcher.
+  // Keep the disposable execution and command feature gates independent.
+  if (pythonPrimary() && !usePython) return offlineError(503);
+  if (
+    usePython &&
+    !configuredSameOrigin(request, process.env.NEXT_PUBLIC_APP_URL)
+  )
+    return offlineError(403);
+  if (
+    usePython &&
+    request.headers.get('content-type')?.split(';', 1)[0] !== 'application/json'
+  )
+    return offlineError(400);
   try {
     const token = await sessionToken();
     if (!token) return offlineError(401);
@@ -144,7 +165,10 @@ export async function offlineCommand(request: Request) {
     );
     if (!parsed.success) return offlineError(400);
     const command = parsed.data;
-    const { path, schema, body } = commandRoute(command);
+    const { path, body } = usePython
+      ? { path: '/internal/offline/command', body: command }
+      : legacyCommandRoute(command);
+    const schema = responseSchemas[command.operation];
     const response = await fetch(
       new URL(path, privateCoreOrigin(process.env.PYTHON_CORE_URL ?? '')),
       {
@@ -160,8 +184,13 @@ export async function offlineCommand(request: Request) {
       },
     );
     if (!response.ok) return offlineError(response.status);
+    const raw: unknown = JSON.parse(
+      await boundedText(response, 2 * 1024 * 1024),
+    );
+    const envelope = z.object({ data: z.unknown() }).strict().safeParse(raw);
+    if (usePython && !envelope.success) return offlineError(502);
     const result = schema.safeParse(
-      JSON.parse(await boundedText(response, 2 * 1024 * 1024)),
+      usePython && envelope.success ? envelope.data.data : raw,
     );
     if (!result.success) return offlineError(502);
     const rows = Array.isArray(result.data) ? result.data : [result.data];

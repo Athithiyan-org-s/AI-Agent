@@ -28,7 +28,7 @@ Web foundation and incremental Python migration exist in development branches. P
 
 - [Architecture](docs/architecture/overview.md)
 - [Mandatory Technology Stack](docs/architecture/TECH_STACK_FINAL.md)
-- [Roadmap](docs/roadmap.md)
+- [Roadmap](docs/ROADMAP.md)
 - [Database Plan](docs/architecture/database-plan.md)
 - [Security](docs/security.md)
 - [Provider Strategy](docs/ai/provider-strategy.md)
@@ -99,3 +99,95 @@ Existing phase acceptance and deployment restrictions remain in force.
 For the isolated Python migration, see the [repository audit and phase matrix](docs/migration/REPOSITORY_AUDIT.md),
 [private API setup and rollback controls](apps/core-api/README.md), and
 [service boundaries decision](docs/architecture/adr/ADR-007-python-core-boundaries.md).
+
+## Python-first local application startup (ADR-010)
+
+The native launcher is the recommended Python backend development entry
+point. From the repository root, use the Python environment containing
+`apps/core-api/requirements-web.txt`. Supply the existing local Supabase
+public connection variables in the shell; do not supply a service-role key
+as the public key. No hosted resources are modified.
+
+- `python scripts/start_thinkframe.py`: Python core and Python web.
+- `python scripts/start_thinkframe.py --client next`: retain the interactive
+  Next.js client while routing migrated reads to the Python core. Install the
+  existing frontend dependencies first. Put configuration in the parent
+  environment, not in Next.js local dotenv files.
+- Add `--enable-workspace-writes` to explicitly opt into Python-backed
+  profile, workspace, membership and avatar mutations on local data.
+- Add `--enable-invitations` with writes to use local manual links only.
+- Add `--semantic` with the existing locally provisioned model revision,
+  model directory and separate knowledge-worker credential. The embedding
+  service and durable worker are started and supervised by the launcher.
+- Add `--maintenance` to start a private maintenance listener with its own
+  credential and explicitly configured operator operations. Starting it
+  does not execute a maintenance job.
+
+The launcher constructs separate allowlisted process environments and
+never forwards the entire parent environment. Worker/service-role
+credentials are not provided to the regular web or core. Existing
+encrypted session persistence variables are forwarded only to Python web.
+Model downloads are disabled. Synthetic execution, live Gemini inference,
+and legacy multi-provider discovery remain disabled in this local launcher.
+The old `pnpm dev` command is retained for rollback and existing clients;
+`pnpm dev:python` and `pnpm dev:python:client` are additive aliases (use the
+activated Python environment).
+
+This is an implementation checkpoint, not production or feature-parity
+acceptance. Runtime startup probes are application lifecycle behavior;
+none were executed while making this migration change. No tests, builds,
+manual CI checks, hosted calls, model downloads or job invocations were
+performed.
+
+## Default local runtime: Python-first
+
+The root `pnpm dev` command now starts the retained interactive client
+on port 3000 and Python/FastAPI backend on port 8000. The standalone
+Python web remains available on port 8010. Activate the Python
+environment containing `apps/core-api/requirements-web.txt`, install the
+existing frontend dependencies, and provide the local Supabase public
+URL and anon/publishable key in the parent environment. The launcher
+rejects Next.js local dotenv files that could reintroduce privileged
+secrets; do not commit secrets.
+
+The default local profile enables the migrated workspace, profile,
+avatar, activity, usage and invitation adapters, including local
+mutations with manual invitation links. Readiness and the one-hour
+signed avatar preview now delegate to Python when a core is configured.
+Existing browser response shapes are preserved. No failed mutation
+automatically retries through legacy code.
+
+Gemini-only mode is selected; no additional providers or live inference
+are enabled. To use the existing Gemini credential management broker,
+pass `--gemini-connection` with the dedicated server-only
+`AI_GEMINI_BYOK_DSN` and `AI_GEMINI_MODEL_ID` configuration. The broker
+must be provisioned for the selected Auth/database environment.
+`--semantic` and `--maintenance` remain explicitly configured services.
+
+The former root development command is retained as `pnpm dev:legacy`.
+`pnpm dev:python` still starts the standalone Python frontend.
+The default cutover concerns local development, not hosted deployment.
+No services, tests, builds, manual CI checks, database mutations or
+provider requests were executed while implementing this change.
+
+The optional native hosted Gemini profile is documented in
+[the Python runtime guide](apps/core-api/README.md#explicit-hosted-gemini-native-runtime).
+It is separate from the default local Python runtime, requires the
+existing owner-approved free-only configuration, and starts no hosted
+service unless explicitly selected by the operator.
+
+
+## Python-first migration branch
+
+The functional migration branch is tracked by [PR #87](https://github.com/Athithiyan-org-s/ThinkFrame/pull/87).
+Use the existing `pnpm dev` Python-primary launcher, or `pnpm dev:python`
+for the standalone Python web. `pnpm dev:legacy` is the explicit compatibility
+launcher. See the [Python core instructions](apps/core-api/README.md)
+for local, hosted HTTPS, and separately authorized Gemini runtime profiles,
+and [distributed web sessions](infra/session-store/README.md) for the optional
+encrypted multi-host session backend.
+
+The source migration retains the approved interactive TypeScript client,
+generated contracts, and rollback paths. It is not a zero-TypeScript
+rewrite, production deployment, or verification claim. Hosted setup,
+free-only accounting evidence, and existing acceptance gates remain separate.

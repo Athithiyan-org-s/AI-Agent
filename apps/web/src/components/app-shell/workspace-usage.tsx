@@ -211,7 +211,9 @@ export function WorkspaceUsage({
                   <span>
                     {row.cost_status === 'zero_reported'
                       ? 'Zero reported cost'
-                      : 'Unknown cost'}
+                      : row.cost_status === 'zero_verified'
+                        ? 'Independently verified zero cost'
+                        : 'Unknown cost'}
                   </span>
                 </li>
               ))}

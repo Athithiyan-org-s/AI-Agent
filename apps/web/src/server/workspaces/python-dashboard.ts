@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { privateCoreOrigin } from '../python-core';
 import type { createSupabaseServerClient } from '../supabase/server';
 import { activityPageSchema } from './python-activity';
+import { pythonActiveWorkspace } from './python-active-workspace';
 
 const uuid = z.string().uuid();
 const count = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
@@ -113,6 +114,12 @@ export async function loadPythonDashboard(
   } = await client.auth.getSession();
   if (sessionError || !session || session.user.id !== userId)
     return unavailable();
+
+  const python = await pythonActiveWorkspace(client, userId, requested ?? null, 'resolve');
+  if (python) {
+    if (python.status !== 200) return unavailable();
+    return readPythonDashboard(origin, session.access_token, python.activeWorkspaceId);
+  }
 
   // Preserve the active cookie only if the caller still has membership.
   // This selects an identity, not dashboard statistics.

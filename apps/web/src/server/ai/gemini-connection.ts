@@ -3,7 +3,10 @@ import { privateCoreOrigin } from '../python-core';
 
 const revision = z.number().int().min(0).max(2147483647);
 const timestamp = z.string().datetime({ offset: true });
-const model = z.string().max(200).regex(/^models\/[a-zA-Z0-9._-]+$/);
+const model = z
+  .string()
+  .max(200)
+  .regex(/^models\/[a-zA-Z0-9._-]+$/);
 
 export const connectionStatus = z
   .object({
@@ -27,7 +30,8 @@ export const connectionStatus = z
           value.model_id === null &&
           value.updated_at === null
         : value.model_id !== null && value.updated_at !== null) &&
-      (value.state === 'credential_verified') === (value.verified_until !== null),
+      (value.state === 'credential_verified') ===
+        (value.verified_until !== null),
   );
 
 export type GeminiConnectionStatus = z.infer<typeof connectionStatus>;
@@ -35,7 +39,11 @@ export type GeminiConnectionStatus = z.infer<typeof connectionStatus>;
 const saveSchema = z
   .object({
     revision,
-    api_key: z.string().min(16).max(4096).regex(/^[!-~]+$/),
+    api_key: z
+      .string()
+      .min(16)
+      .max(4096)
+      .regex(/^[!-~]+$/),
   })
   .strict();
 const disconnectSchema = z.object({ revision }).strict();

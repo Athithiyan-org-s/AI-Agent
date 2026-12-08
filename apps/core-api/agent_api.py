@@ -83,7 +83,9 @@ def install_agent_routes(app,credentials,authenticated_user,client):
                     name,shape="read_offline_agent_run",AgentRun
                     params["p_id"]=str(body.id)
                     if body.operation=="cancel":
-                        await rpc(upstream,headers,name,params,shape)
+                        current = await rpc(upstream,headers,name,params,shape)
+                        if current.workspace_id != body.workspace_id or current.id != body.id:
+                            raise HTTPException(502, "Invalid agent run scope")
                         return AgentResponse(operation="cancel",data=CancelResult(status=await rpc(upstream,headers,"cancel_durable_job",params,str)))
                 else:
                     name,shape="list_offline_agents",list[AgentDefinition]
@@ -93,6 +95,10 @@ def install_agent_routes(app,credentials,authenticated_user,client):
                     raise HTTPException(502,"Invalid agent scope")
                 if isinstance(body,(AgentSave,AgentSubmit,AgentRunCommand)) and data.id!=body.id:
                     raise HTTPException(502,"Invalid agent identity")
+                if len({(x.id, getattr(x, "version", None)) for x in rows}) != len(rows):
+                    raise HTTPException(502, "Duplicate agent resource")
+                if isinstance(body, AgentSubmit) and (data.agent_id != body.agent_id or data.agent_version != body.agent_version):
+                    raise HTTPException(502, "Invalid agent version binding")
                 if isinstance(body,AgentRuns) and any(x.agent_id!=body.agent_id for x in rows):
                     raise HTTPException(502,"Invalid run history")
                 return AgentResponse(operation=body.operation,data=data)

@@ -1,3 +1,4 @@
+import { pythonPrimary } from '@/server/python-primary';
 import { jsonError, jsonSuccess } from '@ai-platform/shared';
 import { z } from 'zod';
 import { requestIdFor } from '@/server/http';
@@ -36,19 +37,6 @@ export async function GET(request: Request) {
     if (!user || !user.email_confirmed_at) {
       return error('UNAUTHORIZED', 'A verified account is required.', 401);
     }
-    const { data, error: membershipError } = await supabase
-      .from('workspace_members')
-      .select('workspace_id')
-      .eq('user_id', user.id)
-      .eq('status', 'active')
-      .limit(1)
-      .maybeSingle();
-    if (membershipError) {
-      return error('UNAVAILABLE', 'Workspace check unavailable.', 503);
-    }
-    if (!data) {
-      return error('FORBIDDEN', 'An active workspace is required.', 403);
-    }
     if (process.env.PYTHON_MODEL_HUB_ENABLED === 'true') {
       const {
         data: { session },
@@ -78,6 +66,21 @@ export async function GET(request: Request) {
       const response = jsonSuccess(result.data, { requestId });
       response.headers.set('Cache-Control', 'no-store');
       return response;
+    }
+    if (pythonPrimary())
+      return error('NOT_FOUND', 'Legacy catalog is disabled in Python-primary mode.', 404);
+    const { data, error: membershipError } = await supabase
+      .from('workspace_members')
+      .select('workspace_id')
+      .eq('user_id', user.id)
+      .eq('status', 'active')
+      .limit(1)
+      .maybeSingle();
+    if (membershipError) {
+      return error('UNAVAILABLE', 'Workspace check unavailable.', 503);
+    }
+    if (!data) {
+      return error('FORBIDDEN', 'An active workspace is required.', 403);
     }
     if (
       ['search', 'inputModality', 'outputModality', 'modelId'].some((key) =>

@@ -1,0 +1,239 @@
+"""Strict text-only local completion stream normalization.
+
+The fixed loopback runtime is the only upstream. No hosted provider selection,
+model-chosen tools, network fallback, or automatic generation retry.
+"""
+import asyncio
+import json
+from collections.abc import AsyncIterator
+from contextlib import aclosing
+from time import monotonic
+from uuid import UUID
+
+import httpx
+from fastapi import HTTPException, Request
+from fastapi.responses import StreamingResponse
+from pydantic import ConfigDict
+
+from local_inference import LocalChatRequest, LocalChatResult, LocalUnavailable, MODEL, ORIGIN, enabled, model_token
+from local_run_contracts import local_database
+from knowledge_context import authorize_workspace
+from offline_api import Bearer
+
+MAX_UPSTREAM = 1024 * 1024
+MAX_LINE = 128 * 1024
+MAX_FRAMES = 2048
+MAX_TEXT = 32768
+
+
+class StreamRequest(LocalChatRequest):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    request_id: UUID
+
+
+def pairs(items):
+    result = {}
+    for key, value in items:
+        if key in result:
+            raise ValueError("Duplicate field")
+        result[key] = value
+    return result
+
+
+async def payloads(response: httpx.Response) -> AsyncIterator[bytes]:
+    pending = bytearray()
+    data = None
+    total = frames = 0
+    async for chunk in response.aiter_raw():
+        total += len(chunk)
+        if total > MAX_UPSTREAM:
+            raise ValueError("Stream exceeds byte limit")
+        pending.extend(chunk)
+        while (index := pending.find(b"\n")) >= 0:
+            if index > MAX_LINE:
+                raise ValueError("Stream line exceeds bound")
+            line = bytes(pending[:index]).removesuffix(b"\r")
+            del pending[:index+1]
+            if not line:
+                if data is not None:
+                    frames += 1
+                    if frames > MAX_FRAMES:
+                        raise ValueError("Stream frame limit")
+                    yield data
+                    data = None
+            elif line.startswith(b":") and len(line) <= 128:
+                continue
+            elif line.startswith(b"data:") and data is None:
+                data = line[5:].removeprefix(b" ")
+            else:
+                raise ValueError("Invalid completion event")
+        if len(pending) > MAX_LINE:
+            raise ValueError("Stream line exceeds bound")
+    if pending or data is not None:
+        raise ValueError("Incomplete completion frame")
+
+
+async def generate(runtime, body: StreamRequest) -> AsyncIterator[str | LocalChatResult]:
+    if not enabled():
+        raise LocalUnavailable("LOCAL_DISABLED")
+    if (sum(len(m.content.encode("utf-8")) for m in body.messages) > 8192
+            or not any(m.role == "user" for m in body.messages)):
+        raise LocalUnavailable("LOCAL_INVALID_REQUEST")
+    key = model_token()
+    fragments = []
+    count = 0
+    finish = usage = identity = None
+    try:
+        # This shares admission with synchronous generation on the same core.
+        # The independently isolated model listener also permits one generation.
+        async with asyncio.timeout(60), runtime.capacity, httpx.AsyncClient(
+            base_url=ORIGIN, trust_env=False, follow_redirects=False,
+            timeout=httpx.Timeout(58, connect=2)
+        ) as client:
+            async with client.stream("POST", "/v1/chat/completions", headers={
+                "Authorization": "Bearer " + key, "Accept": "text/event-stream", "Accept-Encoding": "identity",
+            }, json={
+                "model": MODEL, "messages": [m.model_dump() for m in body.messages],
+                "max_tokens": body.max_output_tokens, "stream": True, "n": 1,
+                "cache_prompt": False, "stream_options": {"include_usage": True},
+            }) as response:
+                if (response.status_code != 200
+                    or response.headers.get("content-type","").split(";",1)[0].strip() != "text/event-stream"
+                    or response.headers.get("content-encoding","identity") != "identity"):
+                    raise ValueError("Local stream unavailable")
+                async for raw in payloads(response):
+                    if raw == b"[DONE]":
+                        if finish is None or usage is None:
+                            raise ValueError("Missing terminal accounting")
+                        text = "".join(fragments)
+                        if not text.strip():
+                            raise ValueError("Empty completion")
+                        yield LocalChatResult(text=text,finish_reason=finish,
+                            prompt_tokens=usage[0],completion_tokens=usage[1])
+                        return
+                    row = json.loads(raw,object_pairs_hook=pairs)
+                    if (not isinstance(row,dict) or row.get("model") != MODEL
+                            or row.get("object") != "chat.completion.chunk" or "error" in row
+                            or not isinstance(row.get("id"),str) or not 1<=len(row["id"])<=256):
+                        raise ValueError("Invalid completion binding")
+                    if identity is None:
+                        identity = row["id"]
+                    if row["id"] != identity or usage is not None:
+                        raise ValueError("Unexpected completion frame")
+                    choices = row.get("choices")
+                    if not isinstance(choices,list) or len(choices)>1:
+                        raise ValueError("Invalid choices")
+                    if choices:
+                        choice=choices[0]
+                        if finish is not None or not isinstance(choice,dict) or choice.get("index")!=0:
+                            raise ValueError("Invalid completion choice")
+                        delta=choice.get("delta")
+                        if not isinstance(delta,dict) or delta.get("role") not in (None,"assistant"):
+                            raise ValueError("Invalid completion delta")
+                        # Only ordinary assistant text can leave the local model.
+                        if any(value not in (None,"",[],{}) for name,value in delta.items()
+                               if name not in {"role","content"}):
+                            raise ValueError("Unsupported local output modality")
+                        value=delta.get("content")
+                        if value is not None:
+                            if not isinstance(value,str):
+                                raise ValueError("Invalid text delta")
+                            count += len(value.encode("utf-8"))
+                            if count>MAX_TEXT:
+                                raise ValueError("Local text limit")
+                            if value:
+                                fragments.append(value)
+                                yield value
+                        reason=choice.get("finish_reason")
+                        if reason is not None:
+                            if reason not in ("stop","length"):
+                                raise ValueError("Unsupported finish reason")
+                            finish=reason
+                    if row.get("usage") is not None:
+                        value=row["usage"]
+                        if finish is None or not isinstance(value,dict):
+                            raise ValueError("Unexpected usage")
+                        i,o,t=(value.get(name) for name in ("prompt_tokens","completion_tokens","total_tokens"))
+                        if (type(i) is not int or type(o) is not int or type(t) is not int
+                                or not 1<=i<=4096 or not 1<=o<=body.max_output_tokens
+                                or t!=i+o or t>4096):
+                            raise ValueError("Invalid local usage")
+                        usage=(i,o)
+                    elif not choices:
+                        raise ValueError("Unexpected empty completion frame")
+                raise ValueError("Missing stream terminator")
+    except (TimeoutError,httpx.HTTPError,ValueError,TypeError,KeyError,AttributeError,RecursionError):
+        raise LocalUnavailable("LOCAL_STREAM_UNAVAILABLE") from None
+
+
+def frame(event, value):
+    return ("event: "+event+"\ndata: "+json.dumps(value,ensure_ascii=True,
+            allow_nan=False,separators=(",",":"))+"\n\n").encode("ascii")
+
+
+def install_local_stream(app, runtime, credentials, authenticated_user, client):
+    @app.post("/v1/local/chat-stream", include_in_schema=False)
+    async def local_chat_stream(request: Request, authorization: Bearer):
+        if not enabled():
+            raise HTTPException(404,"NOT_FOUND")
+        if (request.query_params or request.headers.get("content-type","").split(";",1)[0].strip().lower()!="application/json"
+                or request.headers.get("content-encoding","identity")!="identity"
+                or request.headers.get("sec-fetch-site") not in (None,"same-origin","none")):
+            raise HTTPException(400,"Invalid local stream request")
+        raw=bytearray()
+        try:
+            async with asyncio.timeout(5):
+                async for chunk in request.stream():
+                    if len(raw)+len(chunk)>32768:
+                        raise HTTPException(413,"Request too large")
+                    raw.extend(chunk)
+            body=StreamRequest.model_validate_json(bytes(raw))
+        except (TimeoutError,ValueError,TypeError):
+            raise HTTPException(400,"Invalid local stream request") from None
+        if (sum(len(m.content.encode("utf-8")) for m in body.messages)>8192
+                or not any(m.role=="user" for m in body.messages)):
+            raise HTTPException(400,"Invalid local context")
+        origin,headers=credentials(authorization)
+        if not local_database(origin):
+            raise HTTPException(404,"Local stream unavailable")
+        async def authorize(upstream,actor):
+            if await authenticated_user(upstream,headers)!=actor:
+                raise HTTPException(403,"Caller changed")
+            await authorize_workspace(upstream,headers,body.workspace_id,actor)
+        try:
+            async with asyncio.timeout(8),client(origin) as upstream:
+                actor=await authenticated_user(upstream,headers)
+                await authorize_workspace(upstream,headers,body.workspace_id,actor)
+        except (TimeoutError,httpx.HTTPError,ValueError,TypeError,AttributeError):
+            raise HTTPException(503,"Local authorization unavailable") from None
+
+        binding={"workspace_id":str(body.workspace_id),"request_id":str(body.request_id)}
+        async def events():
+            sequence=0
+            last=0.0
+            try:
+                async with asyncio.timeout(68),client(origin) as upstream:
+                    await authorize(upstream,actor)
+                    last=monotonic()
+                    async with aclosing(generate(runtime,body)) as stream:
+                        async for value in stream:
+                            if await request.is_disconnected():
+                                return
+                            # Already-delivered deltas cannot be recalled. Check
+                            # current identity/membership periodically and before
+                            # the terminal result; never continue after denial.
+                            if monotonic()-last>=2 or isinstance(value,LocalChatResult):
+                                await authorize(upstream,actor)
+                                last=monotonic()
+                            sequence+=1
+                            if isinstance(value,str):
+                                yield frame("delta",{**binding,"sequence":sequence,"text":value})
+                            else:
+                                yield frame("complete",{**binding,"sequence":sequence,
+                                    "result":value.model_dump(mode="json")})
+                                return
+            except (LocalUnavailable,HTTPException,TimeoutError,httpx.HTTPError,ValueError,TypeError,AttributeError):
+                yield frame("unavailable",{**binding,"code":"LOCAL_STREAM_INTERRUPTED"})
+        return StreamingResponse(events(),media_type="text/event-stream",headers={
+            "Cache-Control":"no-store, no-transform","X-Accel-Buffering":"no","X-Content-Type-Options":"nosniff",
+        })

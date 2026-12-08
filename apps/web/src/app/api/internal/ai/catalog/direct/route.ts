@@ -1,3 +1,4 @@
+import { pythonPrimary } from '@/server/python-primary';
 import { directProviderIdSchema } from '@ai-platform/contracts';
 import { jsonError, jsonSuccess } from '@ai-platform/shared';
 import { requestIdFor } from '@/server/http';
@@ -13,6 +14,7 @@ import {
 
 import { privateCoreOrigin } from '@/server/python-core';
 import { publishDirectRegistry } from '@/server/ai/registry';
+import { runPythonCatalogMaintenance } from '@/server/python-catalog-maintenance';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -59,6 +61,15 @@ export async function POST(request: Request) {
     ) {
       return error('NOT_FOUND', 'Private catalog unavailable.', 404);
     }
+    if (
+      env.AI_PERSISTENT_CATALOG_ENABLED &&
+      process.env.PYTHON_CATALOG_MAINTENANCE_ENABLED === 'true'
+    ) {
+      if (!usePython)
+        return error('NOT_FOUND', 'Private catalog unavailable.', 404);
+      return runPythonCatalogMaintenance(request, requestId, provider.data);
+    }
+    if (pythonPrimary()) return error('NOT_FOUND', 'Legacy direct catalog disabled.', 404);
     const readPythonCatalog = {
       groq: readPythonGroqCatalog,
       gemini: readPythonGeminiCatalog,

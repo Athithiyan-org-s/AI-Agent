@@ -10,6 +10,7 @@ on:
       - main
       - feat/ai-platform-foundation
       - fix/ci-runner-isolation
+      - feat/thinkframe-all-sprints-integration
   workflow_dispatch:
 permissions:
   contents: read
@@ -190,6 +191,12 @@ jobs:
           grep -Fq '"route": "/v1/agents", "status": 200, "method": "POST"' "$log"
           grep -Fq '"route": "/v1/offline/runs", "status": 200, "method": "POST"' "$log"
           grep -Fq '"route": "/v1/offline/runs/{run_id}/events", "status": 200, "method": "GET"' "$log"
+          export PYTHON_WEB_ORIGIN=http://127.0.0.1:8010
+          export PYTHON_WEB_CORE_URL="$PYTHON_CORE_URL"
+          python -m uvicorn python_web:app --app-dir apps/core-api --host 127.0.0.1 --port 8010 --no-access-log --no-proxy-headers >"$RUNNER_TEMP/python-web.log" 2>&1 &
+          web_pid=$!
+          trap 'kill "$core_pid" "$offline_pid" "$web_pid" 2>/dev/null || true' EXIT
+          python apps/core-api/python_web_integration_check.py
       - name: Verify actual web-to-Python provider discovery
         env:
           CATALOG_HTTP_TEST: 'true'

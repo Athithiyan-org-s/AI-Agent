@@ -270,3 +270,95 @@ def validated_activity_page(
     page = rows[:limit]
     next_cursor = ActivityCursor(created_at=page[-1].created_at, id=page[-1].id) if len(rows) > limit else None
     return ActivityPage(events=page, next_cursor=next_cursor)
+
+
+class ActiveWorkspaceResponse(BaseModel):
+    activeWorkspaceId: UUID | None
+
+
+class ActiveWorkspaceMembership(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    workspace_id: UUID
+    user_id: UUID
+    status: Literal["active"]
+
+
+async def resolve_active_workspace(
+    upstream: httpx.AsyncClient, headers: dict[str, str], user_id: UUID,
+    requested: str | None, *, select_only: bool,
+) -> ActiveWorkspaceResponse:
+    """Preserve a valid selection, or resolve the oldest active membership.
+
+    The client cookie is only a hint, never authorization. Both lookup
+    branches use the verified caller's token and existing RLS.
+    """
+
+    async def read(identifier: UUID | None) -> UUID | None:
+        params = {
+            "select": "workspace_id,user_id,status",
+            "user_id": f"eq.{user_id}", "status": "eq.active",
+            "limit": "2" if identifier is not None else "1",
+        }
+        if identifier is not None:
+            params["workspace_id"] = f"eq.{identifier}"
+        else:
+            params["order"] = "joined_at.asc,workspace_id.asc"
+        response = await upstream.get("/rest/v1/workspace_members", headers=headers, params=params)
+        if response.status_code == 401:
+            raise HTTPException(401, "Unauthorized")
+        if not response.is_success:
+            raise HTTPException(503, "Active workspace unavailable")
+        row = single_row(response, 503, "Active workspace unavailable")
+        if row is None:
+            return None
+        membership = ActiveWorkspaceMembership.model_validate(row)
+        if (membership.user_id != user_id or
+                (identifier is not None and membership.workspace_id != identifier)):
+            raise ValueError("Invalid membership scope")
+        return membership.workspace_id
+
+    if requested:
+        try:
+            identifier = workspace_uuid(requested, 403, "Access denied")
+        except HTTPException:
+            if select_only:
+                raise
+        else:
+            selected = await read(identifier)
+            if selected is not None:
+                return ActiveWorkspaceResponse(activeWorkspaceId=selected)
+    if select_only:
+        raise HTTPException(403, "Access denied")
+    return ActiveWorkspaceResponse(activeWorkspaceId=await read(None))
+
+
+class ModuleMembership(BaseModel):
+    workspace_id: UUID
+    role: Literal["owner", "admin", "manager", "member", "viewer"]
+
+
+class ModuleWorkspaceResponse(BaseModel):
+    membership: ModuleMembership | None
+
+
+async def resolve_module_membership(
+    upstream: httpx.AsyncClient, headers: dict[str, str], user_id: UUID,
+    requested: str | None,
+) -> ModuleWorkspaceResponse:
+    """Match the existing module-page selection: active hint or first UUID.
+
+    The response supplies UI context only. Every feature operation still
+    independently authorizes the current caller through its domain RPC.
+    """
+    rows = (await read_workspaces(upstream, headers, user_id)).workspaces
+    selected = None
+    if requested:
+        try:
+            identifier = workspace_uuid(requested, 400, "Invalid workspace hint")
+        except HTTPException:
+            identifier = None
+        selected = next((row for row in rows if row.workspace_id == identifier), None)
+    if selected is None and rows:
+        selected = min(rows, key=lambda row: row.workspace_id)
+    return ModuleWorkspaceResponse(membership=ModuleMembership(
+        workspace_id=selected.workspace_id, role=selected.role) if selected else None)

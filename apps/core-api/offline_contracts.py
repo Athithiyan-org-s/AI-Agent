@@ -1,10 +1,10 @@
 """Strict offline conversation contracts and explicit disposable-only guard."""
 import os
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 FixtureModel = Literal["fixture/alpha", "fixture/beta", "fixture/slow"]
 RunState = Literal["queued", "running", "succeeded", "failed", "cancelled", "reconciliation_required"]
@@ -125,3 +125,50 @@ class Run(StrictRecord):
 
 class CancelResult(StrictRecord):
     status: Literal["CANCEL_REQUESTED", "CANCELLED", "SUCCEEDED", "FAILED", "RECONCILIATION_REQUIRED"]
+
+
+# Compatibility commands for the retained browser client. The original
+# resource models and versioned endpoints remain available.
+class ListThreadsCommand(StrictRecord):
+    operation: Literal["threads"]
+    workspace_id: UUID
+
+
+class CreateThreadCommand(ThreadCreate):
+    operation: Literal["create_thread"]
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def trim_title(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+
+class ListRunsCommand(StrictRecord):
+    operation: Literal["runs"]
+    workspace_id: UUID
+    thread_id: UUID | None
+
+
+class SubmitRunCommand(RunCreate):
+    operation: Literal["submit"]
+    thread_id: UUID | None
+    regenerate_id: UUID | None
+
+
+class ReadRunCommand(StrictRecord):
+    operation: Literal["read"]
+    workspace_id: UUID
+    id: UUID
+
+
+class CancelRunCommand(CancelRequest):
+    operation: Literal["cancel"]
+    id: UUID
+    model: FixtureModel | None
+
+
+OfflineCommand = Annotated[
+    ListThreadsCommand | CreateThreadCommand | ListRunsCommand |
+    SubmitRunCommand | ReadRunCommand | CancelRunCommand,
+    Field(discriminator="operation"),
+]

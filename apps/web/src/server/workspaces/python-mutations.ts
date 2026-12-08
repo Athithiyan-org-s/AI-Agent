@@ -2,6 +2,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { privateCoreOrigin } from '../python-core';
+import { readTransportJson } from '../python-json';
 
 const identifier = z.string().uuid();
 const outcomeUnknown = 'Mutation outcome unknown. Reload before retrying.';
@@ -89,7 +90,7 @@ async function mutate<T>(
         return failure('Request body too large', 413);
       const parsed = z
         .object({ detail: z.string() })
-        .safeParse(await response.json());
+        .safeParse(await readTransportJson(response, 4096));
       const allowed = (
         errors[operation] as Record<number, readonly string[] | undefined>
       )[response.status];
@@ -98,7 +99,7 @@ async function mutate<T>(
       return failure(outcomeUnknown, 503);
     }
     if (response.status !== 200) return failure(outcomeUnknown, 503);
-    const parsed = schema.safeParse(await response.json());
+    const parsed = schema.safeParse(await readTransportJson(response, 128 * 1024));
     if (!parsed.success || !validate(parsed.data))
       return failure(outcomeUnknown, 503);
     return NextResponse.json(parsed.data, {
@@ -113,11 +114,7 @@ export function updatePythonWorkspaceSettings(
   origin: string,
   token: string,
   workspaceId: string,
-  body: {
-    workspaceName: string;
-    organizationName?: unknown;
-    organizationSlug?: unknown;
-  },
+  body: object,
 ) {
   return mutate(
     origin,
@@ -134,17 +131,18 @@ export function changePythonWorkspaceMember(
   origin: string,
   token: string,
   workspaceId: string,
-  body: { userId: string; role: string },
+  body: Record<string, unknown>,
 ) {
   return mutate(
     origin,
     token,
     workspaceId,
     'role',
-    { userId: body.userId, role: body.role },
+    body,
     z.object({ member: memberSchema }),
     (data) =>
       data.member.workspace_id === workspaceId.toLowerCase() &&
+      typeof body.userId === 'string' &&
       data.member.user_id === body.userId.toLowerCase() &&
       data.member.role === body.role,
   );
@@ -154,14 +152,14 @@ export function removePythonWorkspaceMember(
   origin: string,
   token: string,
   workspaceId: string,
-  userId: string,
+  input: string | Record<string, unknown>,
 ) {
   return mutate(
     origin,
     token,
     workspaceId,
     'remove',
-    { userId },
+    typeof input === 'string' ? { userId: input } : input,
     z.object({ ok: z.literal(true) }),
     () => true,
   );

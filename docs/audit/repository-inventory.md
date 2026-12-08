@@ -20,7 +20,7 @@
 - `README.md`
 - `docs/architecture/overview.md`
 - `docs/architecture/data-model.md`
-- `docs/roadmap.md`
+- `docs/ROADMAP.md`
 - `docs/security/threat-model.md`
 - `docs/prompts/MASTER.md`
 - `.github/workflows/test-both-runners.yml`

@@ -5,13 +5,27 @@ import {
 import {
   boundedText,
   offlineError,
-  offlineUiEnabled,
   sessionToken,
 } from '@/server/ai/python-offline';
 import { privateCoreOrigin } from '@/server/python-core';
+import { configuredSameOrigin } from '@/server/request-origin';
+import { knowledgeMode } from '@/server/ai/python-knowledge';
 
 export async function POST(request: Request) {
-  if (!offlineUiEnabled()) return offlineError(404);
+  const mode = knowledgeMode();
+  if (!mode) return offlineError(404);
+  // Keep the established disposable route behavior. For real local
+  // knowledge, require the configured origin for cookie-authenticated requests.
+  if (
+    mode === 'semantic' &&
+    !configuredSameOrigin(request, process.env.NEXT_PUBLIC_APP_URL)
+  )
+    return offlineError(403);
+  if (
+    mode === 'semantic' &&
+    request.headers.get('content-type')?.split(';', 1)[0] !== 'application/json'
+  )
+    return offlineError(400);
   try {
     const token = await sessionToken();
     if (!token) return offlineError(401);

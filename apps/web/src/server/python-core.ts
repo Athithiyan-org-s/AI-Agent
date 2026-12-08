@@ -1,6 +1,7 @@
 // Called only by the server route; configuration and tokens are passed in.
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { readTransportJson } from './python-json';
 
 const profileSchema = z.object({
   profile: z
@@ -86,14 +87,14 @@ async function requestPython<T>(
     });
     if (!response.ok) {
       if (write && response.status === 400) {
-        const upstream: unknown = await response.json();
-        const duplicate = z
-          .object({ detail: z.literal('Slug already exists.') })
-          .safeParse(upstream);
-        const message =
-          write.method === 'POST' && duplicate.success
-            ? 'Slug already exists.'
-            : error;
+        const upstream = z.object({ detail: z.string() })
+          .safeParse(await readTransportJson(response, 4096));
+        const allowed = write.method === 'POST'
+          ? ['Invalid input', 'Invalid body', 'Slug already exists.']
+          : ['Invalid body', 'Display name must be 1–120 characters.',
+             'Preferences must be an object.', 'No editable fields.'];
+        const message = upstream.success && allowed.includes(upstream.data.detail)
+          ? upstream.data.detail : error;
         return NextResponse.json(
           { error: message },
           { status: 400, headers: { 'Cache-Control': 'no-store' } },
@@ -104,7 +105,7 @@ async function requestPython<T>(
     }
     if (write && response.status !== (write.method === 'POST' ? 201 : 200))
       return fail(502);
-    const data = schema.safeParse(await response.json());
+    const data = schema.safeParse(await readTransportJson(response, 2 * 1024 * 1024));
     if (!data.success || !valid(data.data)) return fail(502);
     return NextResponse.json(data.data, {
       status: write?.method === 'POST' ? 201 : 200,
@@ -178,7 +179,7 @@ export function updatePythonProfile(
 export function createPythonOrganization(
   origin: string,
   token: string,
-  body: { name: string; slug: string; workspaceName: string },
+  body: object,
 ) {
   return requestPython(
     origin,

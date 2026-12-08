@@ -39,3 +39,19 @@ per-caller rate limits, streaming, real Python/Supabase parity, load testing,
 metrics and approved ingress activation remain open. The local environment
 could not resolve the Go module proxy to fetch gRPC dependencies. Do not expose
 this service publicly or route production traffic through it.
+
+## Expanded local read routing (implementation candidate)
+
+Additional read routes: dashboard summary, workspace activity and usage, organization activity, Gemini connection status and Model Hub preferences. Query keys are route-specific, single-valued and bounded. Python remains authorization authority. See the [local Compose instructions](../../docs/migration/PARTIAL_STACK_IMPLEMENTATION.md). These additions are unverified; earlier verification refers to the previous gateway.
+
+## Private bounded JSON and SSE forwarding
+
+The gateway uses explicit anchored route patterns. Optional writes (THINKFRAME_GATEWAY_WRITES_ENABLED=true) forward selected bounded JSON domain operations; privileged credential and internal endpoints remain excluded. Optional SSE (THINKFRAME_GATEWAY_STREAMS_ENABLED=true) forwards the Python offline events endpoint with a 35-second/8-MiB bound. Per-bearer in-flight cap is four; global capacity stays bounded. No mutation replay or public ingress. Earlier malformed route declarations were replaced. Implementation only; no tests or CI checks run.
+
+## Optional private gRPC transport
+
+See [polyglot implementation ledger](../../docs/migration/POLYGLOT_COMPLETION_IMPLEMENTATION.md). HTTP remains the default. The alternate Dockerfile generates protobuf stubs and enables mTLS transport with a fixed service identity. Both HTTP/SSE responses and caller authorization remain owned by Python.
+
+## Device HTTPS and remaining route parity (implementation candidate)
+
+Default listener remains loopback. The optional device HTTPS overlay accepts only a literal private IP and high port, an exact certificate Host name, and an operator-supplied TLS identity. Core and gRPC remain loopback. No wildcard binding, forwarded identity, internal metrics access or public ingress. Remote requests have bounded IP admission (burst 20, refill five per second, at most 1024 peers) alongside existing concurrency limits. Shared NAT peers share this limit. Gateway-generated random correlation IDs propagate to Python over HTTP or gRPC; logs contain ID/status/duration only. Explicit local context chat has a 125-second deadline. Credential PUT/DELETE require write permission plus a separate Gemini connection flag at gateway and bridge; Python retains all authorization and ownership checks. Devices require a trusted certificate and exact configured HTTPS host/port. No deployment or verification performed.

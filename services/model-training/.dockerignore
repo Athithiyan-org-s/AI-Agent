@@ -1,0 +1,10 @@
+**
+!Dockerfile
+!requirements.txt
+!train.py
+!provenance.py
+!Dockerfile.inference
+!serve.py
+!checkpoint.py
+!promote.py
+!Dockerfile.promotion

@@ -1,8 +1,11 @@
+import { pythonPrimary } from '@/server/python-primary';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { OrganizationActivity } from '@/components/app-shell/organization-activity';
 import { WorkspaceUsage } from '@/components/app-shell/workspace-usage';
 import { createSupabaseServerClient } from '@/server/supabase/server';
+import { readPythonProfile } from '@/server/python-core';
+import { z } from 'zod';
 import {
   loadPythonDashboard,
   type DashboardSummary,
@@ -17,14 +20,31 @@ export default async function Dashboard() {
 
   const cookieStore = await cookies();
   const selectedWorkspace = cookieStore.get('active-workspace')?.value;
-  const { data: profile, error: profileError } = await Promise.resolve(
-    supabase
-      .from('profiles')
-      .select('display_name')
-      .eq('user_id', user.id)
-      .maybeSingle(),
-  ).catch(() => ({ data: null, error: true }));
-  const pythonEnabled = process.env.PYTHON_DASHBOARD_READS_ENABLED === 'true';
+  const pythonEnabled = pythonPrimary() || process.env.PYTHON_DASHBOARD_READS_ENABLED === 'true';
+  async function loadProfile() {
+    if (pythonEnabled) {
+      try {
+        const origin = process.env.PYTHON_CORE_URL;
+        const { data: { session }, error } = await supabase.auth.getSession();
+        if (!origin || error || !session || session.user.id !== user!.id)
+          return { data: null, error: true };
+        const response = await readPythonProfile(origin, user!.id, session.access_token);
+        if (response.status !== 200) return { data: null, error: true };
+        const parsed = z.object({
+          profile: z.object({ display_name: z.string().nullable() }).nullable(),
+        }).safeParse(await response.json());
+        return parsed.success
+          ? { data: parsed.data.profile, error: false }
+          : { data: null, error: true };
+      } catch {
+        return { data: null, error: true };
+      }
+    }
+    return Promise.resolve(
+      supabase.from('profiles').select('display_name').eq('user_id', user!.id).maybeSingle(),
+    ).catch(() => ({ data: null, error: true }));
+  }
+  const { data: profile, error: profileError } = await loadProfile();
   let summary: DashboardSummary | null = null;
   let workspace: { id: string; name: string; kind: string } | null | undefined;
   let role: string | undefined;

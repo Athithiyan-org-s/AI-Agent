@@ -34,7 +34,7 @@ class SettledUsage(BaseModel):
     input_tokens: TokenText
     output_tokens: TokenText
     total_tokens: TokenText
-    cost_status: Literal["zero_reported"]
+    cost_status: Literal["zero_reported", "zero_verified", "zero_mixed"]
 
 
 class UsageHistoryRecord(BaseModel):
@@ -46,7 +46,7 @@ class UsageHistoryRecord(BaseModel):
     input_tokens: TokenText | None
     output_tokens: TokenText | None
     total_tokens: TokenText | None
-    cost_status: Literal["unknown", "zero_reported"]
+    cost_status: Literal["unknown", "zero_reported", "zero_verified"]
 
 
 class UsageCursor(BaseModel):
@@ -105,7 +105,7 @@ def validate_summary(summary: UsageSummary, workspace_id: UUID, organization_id:
             raise ValueError("Missing lifecycle timestamp")
         values = (record.input_tokens, record.output_tokens, record.total_tokens)
         if record.execution_state == "settled":
-            if any(v is None for v in values) or record.cost_status != "zero_reported":
+            if any(v is None for v in values) or record.cost_status not in {"zero_reported", "zero_verified"}:
                 raise ValueError("Invalid settled record")
             validate_tokens(*values)
             if any(int(v) > 2**53 - 1 for v in values):

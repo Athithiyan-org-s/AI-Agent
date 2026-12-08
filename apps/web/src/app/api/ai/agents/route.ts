@@ -1,4 +1,7 @@
-import { agentCommandSchema, agentResponseSchema } from '@ai-platform/contracts';
+import {
+  agentCommandSchema,
+  agentResponseSchema,
+} from '@ai-platform/contracts';
 import { privateCoreOrigin } from '@/server/python-core';
 import { configuredSameOrigin } from '@/server/request-origin';
 import {
@@ -12,7 +15,9 @@ export async function POST(request: Request) {
   if (!offlineUiEnabled()) return offlineError(404);
   if (!configuredSameOrigin(request, process.env.NEXT_PUBLIC_APP_URL))
     return offlineError(403);
-  if (request.headers.get('content-type')?.split(';', 1)[0] !== 'application/json')
+  if (
+    request.headers.get('content-type')?.split(';', 1)[0] !== 'application/json'
+  )
     return offlineError(400);
   try {
     const token = await sessionToken();
@@ -28,7 +33,10 @@ export async function POST(request: Request) {
       return offlineError(400);
     }
     const upstream = await fetch(
-      new URL('/v1/agents', privateCoreOrigin(process.env.PYTHON_CORE_URL ?? '')),
+      new URL(
+        '/v1/agents',
+        privateCoreOrigin(process.env.PYTHON_CORE_URL ?? ''),
+      ),
       {
         method: 'POST',
         headers: {

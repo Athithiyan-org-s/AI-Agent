@@ -5,6 +5,8 @@ import base64
 import binascii
 import json
 import logging
+import re
+from time import monotonic
 import os
 from typing import Annotated
 from urllib.parse import urlsplit
@@ -13,13 +15,24 @@ from uuid import UUID, uuid4
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request, Security
 from fastapi.security import APIKeyHeader
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, JsonValue, ValidationError
 
+from account_data import AccountData, AvatarFailure, Caller, detach_avatar, publish_avatar, read_avatar_bytes
+from invitation_service import InvitationFailure, invitation_command
 from dashboard import DashboardSummary, read_dashboard_summary
 from offline_api import install_offline_routes
 from agent_api import install_agent_routes
 from gemini_byok import GeminiConnectionStatus, manage as manage_gemini_connection, read_mutation as read_gemini_mutation, request_schema as gemini_request_schema, require_enabled as require_gemini_byok
 from knowledge_api import install_knowledge_routes
+from tool_api import install_tool_routes
+from approval_api import install_approval_routes
+from workflow_api import install_workflow_routes
+from workflow_schedule_api import install_workflow_schedule_routes
+from local_api import install_local_routes
+from local_run_api import install_local_run_routes
+from gemini_chat_api import install_gemini_chat_routes
+from runtime_metrics import install_metrics, observe_request
 from model_hub import ModelHubError, ModelQuery
 from model_hub_api import (HubDetail, HubPage, HubPreferences, PreferenceBody, PreferenceCommand,
     catalog_detail, catalog_page, hub_http_error, model_preferences)
@@ -32,7 +45,7 @@ from mutations import (MemberRemovalBody, MemberRemovedResponse, MemberRoleBody,
     read_object, remove_workspace_member, update_profile, update_workspace_settings)
 from organization_activity import read_organization_activity
 from provider_catalog import catalog_router
-from workspaces import (ActivityPage, MembersResponse, read_workspace_activity, WorkspaceDetailResponse, WorkspaceResponse, read_workspace_detail, read_workspace_members, read_workspaces, workspace_uuid)
+from workspaces import (ModuleWorkspaceResponse, resolve_module_membership, ActiveWorkspaceResponse, resolve_active_workspace, ActivityPage, MembersResponse, read_workspace_activity, WorkspaceDetailResponse, WorkspaceResponse, read_workspace_detail, read_workspace_members, read_workspaces, workspace_uuid)
 
 
 BearerHeader = Annotated[str | None, Security(APIKeyHeader(
@@ -113,11 +126,22 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     app = FastAPI(title="AI Agent Core API", version="1", docs_url=None, redoc_url=None, openapi_url=None)
 
     app.include_router(catalog_router(transport))
+    install_metrics(app)
 
     @app.middleware("http")
     async def trace_request(request: Request, call_next):
         request_id = str(uuid4())
-        response = await call_next(request)
+        supplied = request.headers.getlist('x-request-id')
+        if (request.client is not None and request.client.host in {'127.0.0.1','::1'}
+                and len(supplied)==1 and re.fullmatch(r'[0-9a-f]{32}',supplied[0])):
+            request_id=supplied[0]
+        started = monotonic()
+        try:
+            response = await call_next(request)
+        except Exception:
+            observe_request(request.method, getattr(request.scope.get('route'), 'path', None), 500, monotonic()-started)
+            raise
+        observe_request(request.method, getattr(request.scope.get('route'), 'path', None), response.status_code, monotonic()-started)
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Request-ID"] = request_id
         route = request.scope.get("route")
@@ -188,6 +212,45 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     def require_workspace_reads():
         if os.getenv("PYTHON_WORKSPACE_READS_ENABLED") != "true":
             raise HTTPException(404, "NOT_FOUND")
+
+    @app.post("/internal/workspaces/active", response_model=ActiveWorkspaceResponse, include_in_schema=False)
+    async def active_workspace(request: Request, authorization: BearerHeader):
+        require_workspace_reads()
+        if os.getenv("PYTHON_ACTIVE_WORKSPACE_ENABLED") != "true":
+            raise HTTPException(503, "Python workspace selection disabled")
+        origin, headers = credentials(authorization)
+        body = await read_object(request)
+        action = body.get("action")
+        requested = body.get("workspaceId")
+        if (set(body) != {"action", "workspaceId"} or action not in ("resolve", "select")
+                or (requested is not None and (not isinstance(requested, str) or len(requested) > 128))
+                or (action == "select" and not isinstance(requested, str))):
+            raise HTTPException(400, "Workspace id required")
+        try:
+            async with asyncio.timeout(12), client(origin) as upstream:
+                user_id = await authenticated_user(upstream, headers)
+                return await resolve_active_workspace(upstream, headers, user_id, requested,
+                                                      select_only=action == "select")
+        except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(503, "Active workspace unavailable") from None
+
+    @app.post("/internal/workspaces/module-membership", response_model=ModuleWorkspaceResponse, include_in_schema=False)
+    async def module_membership(request: Request, authorization: BearerHeader):
+        require_workspace_reads()
+        if os.getenv("PYTHON_ACTIVE_WORKSPACE_ENABLED") != "true":
+            raise HTTPException(404, "NOT_FOUND")
+        origin, headers = credentials(authorization)
+        body = await read_object(request)
+        requested = body.get("workspaceId")
+        if (set(body) != {"workspaceId"} or
+                (requested is not None and (not isinstance(requested, str) or len(requested) > 128))):
+            raise HTTPException(400, "Invalid workspace hint")
+        try:
+            async with asyncio.timeout(10), client(origin) as upstream:
+                user_id = await authenticated_user(upstream, headers)
+                return await resolve_module_membership(upstream, headers, user_id, requested)
+        except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
+            raise HTTPException(503, "Workspace membership unavailable") from None
 
     @app.get("/v1/workspaces/{workspace_id}", response_model=WorkspaceDetailResponse)
     async def workspace_detail(workspace_id: str, authorization: BearerHeader):
@@ -283,6 +346,72 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         except (httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError):
             raise HTTPException(503, OUTCOME_UNKNOWN) from None
 
+
+    # Internal compatibility operations for retained browser clients. These
+    # are private BFF transport endpoints, not public versioned contracts.
+    async def avatar_mutation(request: Request, authorization: str | None, *, remove: bool):
+        require_writes()
+        if os.getenv("PYTHON_AVATAR_MUTATIONS_ENABLED") != "true":
+            raise HTTPException(503, "Python avatar mutations disabled")
+        origin, headers = credentials(authorization)
+        try:
+            async with asyncio.timeout(60):
+                async with client(origin) as upstream:
+                    user_id = await authenticated_user(upstream, headers)
+                caller = Caller(user_id, headers["Authorization"].split(" ", 1)[1])
+                api = AccountData(lambda: (origin, headers["apikey"]), transport)
+                if remove:
+                    return await detach_avatar(api, caller)
+                return await publish_avatar(api, caller, await read_avatar_bytes(request))
+        except AvatarFailure as exc:
+            result = {"error": exc.detail}
+            if exc.cleanup_pending is not None:
+                result["cleanupPending"] = exc.cleanup_pending
+            return JSONResponse(result, status_code=exc.status_code)
+        except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError):
+            raise HTTPException(503, "Avatar update could not be confirmed. Reload before retrying.") from None
+
+    @app.get("/internal/profile/avatar", include_in_schema=False)
+    async def get_avatar(authorization: BearerHeader):
+        origin, headers = credentials(authorization)
+        try:
+            async with asyncio.timeout(15):
+                async with client(origin) as upstream:
+                    user_id = await authenticated_user(upstream, headers)
+                caller = Caller(user_id, headers["Authorization"].split(" ", 1)[1])
+                api = AccountData(lambda: (origin, headers["apikey"]), transport)
+                return {"signedUrl": await api.signed_avatar(caller)}
+        except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError):
+            raise HTTPException(503, "Avatar unavailable") from None
+
+    @app.post("/internal/profile/avatar", include_in_schema=False)
+    async def post_avatar(request: Request, authorization: BearerHeader):
+        return await avatar_mutation(request, authorization, remove=False)
+
+    @app.delete("/internal/profile/avatar", include_in_schema=False)
+    async def delete_avatar(request: Request, authorization: BearerHeader):
+        return await avatar_mutation(request, authorization, remove=True)
+
+    @app.post("/internal/invitations", include_in_schema=False)
+    async def manage_invitations(request: Request, authorization: BearerHeader):
+        require_writes()
+        if os.getenv("PYTHON_INVITATIONS_ENABLED") != "true":
+            raise HTTPException(503, "Python invitation operations disabled")
+        origin, headers = credentials(authorization)
+        try:
+            async with asyncio.timeout(60):
+                async with client(origin) as upstream:
+                    user_id = await authenticated_user(upstream, headers)
+                caller = Caller(user_id, headers["Authorization"].split(" ", 1)[1])
+                api = AccountData(lambda: (origin, headers["apikey"]), transport)
+                status, result = await invitation_command(api, caller, await read_object(request), origin)
+                return JSONResponse(result, status_code=status)
+        except InvitationFailure as exc:
+            return JSONResponse({"error": exc.detail, **({"code": exc.code} if exc.code else {})}, status_code=exc.status_code)
+        except HTTPException as exc:
+            return JSONResponse({"error": exc.detail}, status_code=exc.status_code)
+        except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError):
+            return JSONResponse({"error": "Invitation operation could not be confirmed. Reload before retrying."}, status_code=503)
 
     @app.get("/v1/workspaces/{workspace_id}/activity", response_model=ActivityPage)
     async def workspace_activity(workspace_id: str, authorization: BearerHeader, request: Request,
@@ -482,6 +611,13 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     install_agent_routes(app, credentials, authenticated_user, client)
     install_offline_routes(app, credentials, authenticated_user, client)
     install_knowledge_routes(app, credentials, authenticated_user, client)
+    install_tool_routes(app, credentials, authenticated_user, client)
+    install_approval_routes(app, credentials, authenticated_user, client)
+    install_workflow_routes(app, credentials, authenticated_user, client)
+    install_workflow_schedule_routes(app, credentials, authenticated_user, client)
+    local_direct = install_local_routes(app, credentials, authenticated_user, client)
+    install_local_run_routes(app, credentials, authenticated_user, client, local_direct)
+    install_gemini_chat_routes(app, credentials, authenticated_user, client)
     return app
 
 

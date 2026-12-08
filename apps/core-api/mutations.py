@@ -213,7 +213,8 @@ async def update_workspace_settings(upstream: httpx.AsyncClient, headers: dict[s
 def member_target(body: dict, *, role_change: bool) -> UUID:
     if not isinstance(body.get("userId"), str):
         raise HTTPException(400, "Invalid role change" if role_change else "Member id required")
-    if role_change and body.get("role") not in ("admin", "manager", "member", "viewer"):
+    if role_change and (not isinstance(body.get("role"), str)
+                        or body["role"] not in ("admin", "manager", "member", "viewer")):
         raise HTTPException(400, "Invalid role change")
     return workspace_uuid(body["userId"], 403, ROLE_DENIED if role_change else REMOVAL_DENIED)
 

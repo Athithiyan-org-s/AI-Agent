@@ -1,5 +1,7 @@
 """PostgreSQL-authoritative durable worker engine; no production startup hook."""
 import asyncio
+import logging
+from time import monotonic
 import json
 import re
 from collections.abc import Awaitable, Callable, Mapping
@@ -9,12 +11,13 @@ from typing import Literal
 from uuid import UUID, uuid4
 
 import httpx
+from worker_observability import WorkerMetrics, metrics_listener
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-JobKind = Literal["chat_response", "comparison", "agent_run", "knowledge_ingest", "team_run", "workflow_run"]
+JobKind = Literal["chat_response", "comparison", "agent_run", "knowledge_ingest", "team_run", "workflow_run", "local_chat", "gemini_chat"]
 JobState = Literal["queued", "running", "succeeded", "failed", "cancelled", "reconciliation_required"]
 Rpc = Callable[[str, dict[str, object]], Awaitable[bytes]]
-KINDS = {"chat_response", "comparison", "agent_run", "knowledge_ingest", "team_run", "workflow_run"}
+KINDS = {"chat_response", "comparison", "agent_run", "knowledge_ingest", "team_run", "workflow_run", "local_chat", "gemini_chat"}
 
 
 class WorkerUnavailable(Exception):
@@ -23,6 +26,10 @@ class WorkerUnavailable(Exception):
 
 class JobCommitted(Exception):
     """A fenced handler has atomically committed its terminal state and result."""
+
+
+class JobOutcomeUnknown(Exception):
+    """A fenced write may have committed; leave recovery to the authoritative lease."""
 
 
 class JobFailure(Exception):
@@ -153,6 +160,7 @@ class DurableWorker:
         self.handlers = dict(handlers)
         self.lease_seconds = lease_seconds
         self.id = worker_id or uuid4()
+        self.metrics = WorkerMetrics(self.handlers)
 
     async def _watch(self, job: DurableJob):
         while True:
@@ -172,6 +180,8 @@ class DurableWorker:
             return "succeeded", result, None
         except JobCommitted:
             return "committed", None, None
+        except JobOutcomeUnknown:
+            return "unknown", None, None
         except TimeoutError:
             return "failed", None, "DEADLINE_EXCEEDED"
         except JobFailure as failure:
@@ -180,9 +190,17 @@ class DurableWorker:
             return "failed", None, "HANDLER_FAILED"
 
     async def run_once(self) -> bool:
-        job = await self.store.claim(self.id, self.lease_seconds, tuple(self.handlers))
+        try:
+            job = await self.store.claim(self.id, self.lease_seconds, tuple(self.handlers))
+        except WorkerUnavailable:
+            self.metrics.poll("unavailable")
+            raise
+        self.metrics.poll("idle" if job is None else "claimed")
         if job is None:
             return False
+        self.metrics.active = 1
+        started = monotonic()
+        outcome_label = 'interrupted'
         handler = asyncio.create_task(self._handle(job))
         watcher = asyncio.create_task(self._watch(job))
         try:
@@ -190,17 +208,29 @@ class DurableWorker:
             if watcher in done:
                 # Lost lease or unknown heartbeat outcome: stop work without committing a stale result.
                 watcher.result()
+                outcome_label = "lease_lost"
                 return True
             outcome, result, error = handler.result()
             # SQL rechecks membership, cancellation, fence, lease and deadline atomically.
-            if outcome != "committed":
-                await self.store.finish(job, self.id, outcome, result, error)
+            if outcome == "unknown":
+                outcome_label = "OUTCOME_UNKNOWN"
+            elif outcome != "committed":
+                outcome_label = await self.store.finish(job, self.id, outcome, result, error)
+            else:
+                outcome_label = "COMMITTED"
             return True
+        except WorkerUnavailable:
+            outcome_label = "OUTCOME_UNKNOWN"
+            raise
         except asyncio.CancelledError:
             # Graceful shutdown leaves the authoritative lease for bounded recovery.
             # No automatic retry of a finish whose outcome may already have committed.
             raise
         finally:
+            self.metrics.finish(job.kind, outcome_label, monotonic()-started)
+            self.metrics.active = 0
+            logging.getLogger("thinkframe.worker").info(json.dumps({"event": "job_attempt", "kind": job.kind,
+                "outcome": outcome_label, "elapsed_ms": round((monotonic()-started)*1000)}))
             for task in (handler, watcher):
                 if not task.done():
                     task.cancel()
@@ -211,11 +241,12 @@ class DurableWorker:
     async def serve(self, stop: asyncio.Event, *, poll_seconds: float = 0.5):
         if not 0.1 <= poll_seconds <= 5:
             raise ValueError("Invalid polling bound")
-        while not stop.is_set():
-            try:
-                worked = await self.run_once()
-            except WorkerUnavailable:
-                worked = False
-            if not worked:
-                with suppress(TimeoutError):
-                    await asyncio.wait_for(stop.wait(), timeout=poll_seconds)
+        from redis_coordination import wait_for_job
+        async with metrics_listener(self.metrics):
+            while not stop.is_set():
+                try:
+                    worked = await self.run_once()
+                except WorkerUnavailable:
+                    worked = False
+                if not worked:
+                    await wait_for_job(stop, poll_seconds)

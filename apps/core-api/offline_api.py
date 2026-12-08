@@ -1,24 +1,29 @@
 """Caller-authorized private API for disposable synthetic conversations."""
 import asyncio
 import json
+import os
 from typing import Annotated
 from uuid import UUID
 
 import httpx
-from fastapi import HTTPException, Query, Request, Security
+from fastapi import HTTPException, Query, Request, Response, Security
 from fastapi.security import APIKeyHeader
 from fastapi.responses import StreamingResponse
 from pydantic import TypeAdapter, ValidationError
 
-from offline_contracts import CancelRequest, CancelResult, Run, RunCreate, Thread, ThreadCreate, TERMINAL, offline_enabled
+from offline_contracts import (
+    CancelRequest, CancelResult, CancelRunCommand, CreateThreadCommand,
+    ListRunsCommand, ListThreadsCommand, OfflineCommand, ReadRunCommand,
+    Run, RunCreate, SubmitRunCommand, Thread, ThreadCreate, TERMINAL, offline_enabled,
+)
 
 Bearer = Annotated[str | None, Security(APIKeyHeader(name="Authorization", scheme_name="SupabaseAccessToken",
     description="Bearer followed by the caller's Supabase access token.",auto_error=False))]
 
-RPC_NAMES = {"save_offline_agent","list_offline_agents","submit_offline_agent_run","list_offline_agent_runs","read_offline_agent_run",
+RPC_NAMES = {"create_workflow_schedule","list_workflow_schedules","change_workflow_schedule","trigger_workflow_schedule","submit_gemini_chat","list_gemini_chats","read_gemini_chat","forget_gemini_chat","request_knowledge_share","list_knowledge_shares","change_knowledge_share","submit_local_ai_run","list_local_ai_runs","read_local_ai_run","forget_local_ai_run","save_offline_agent","list_offline_agents","submit_offline_agent_run","list_offline_agent_runs","read_offline_agent_run",
              "create_offline_thread","list_offline_threads","submit_offline_run","list_offline_runs",
              "read_offline_run","cancel_durable_job","cancel_offline_lane",
-             "list_knowledge_documents","list_knowledge_ingests","list_knowledge_memories","queue_knowledge_ingest",
+             "submit_tool_workflow","read_tool_workflow","list_tool_workflows","queue_knowledge_reindex","list_knowledge_documents","list_knowledge_ingests","list_knowledge_memories","queue_knowledge_ingest",
              "search_knowledge_documents","match_knowledge_chunks","remember_preference","forget_knowledge_document","forget_preference"}
 
 
@@ -42,9 +47,63 @@ async def rpc(upstream,headers,name,params,shape):
                 if len(body)+len(chunk)>2*1024*1024:
                     raise HTTPException(502,"Offline response too large")
                 body.extend(chunk)
-        return TypeAdapter(shape).validate_json(bytes(body))
+        value = TypeAdapter(shape).validate_json(bytes(body))
+        if name in {"submit_offline_run", "submit_offline_agent_run", "queue_knowledge_ingest", "queue_knowledge_reindex", "submit_tool_workflow", "submit_local_ai_run", "submit_gemini_chat", "trigger_workflow_schedule"}:
+            from redis_coordination import signal_job
+            await signal_job()
+        return value
     except (httpx.HTTPError,ValidationError,ValueError):
         raise HTTPException(503,"Offline service unavailable") from None
+
+
+COMMAND = TypeAdapter(OfflineCommand)
+MAX_COMMAND_BYTES = 32000
+MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+MAX_STREAM_BYTES = 4 * 1024 * 1024
+MAX_STREAM_FRAMES = 150
+UNAVAILABLE_FRAME = 'event: unavailable\ndata: {"code": "STREAM_INTERRUPTED"}\n\n'
+
+
+def bound_record(data, workspace_id, identifier):
+    if data.workspace_id != workspace_id or data.id != identifier:
+        raise HTTPException(502, "Invalid offline resource scope")
+    return data
+
+
+def bound_command_result(command, result):
+    if isinstance(command, CancelRunCommand):
+        return result
+    rows = result if isinstance(result, list) else [result]
+    maximum = 100 if isinstance(command, ListThreadsCommand) else 50 if isinstance(command, ListRunsCommand) else 1
+    if len(rows) > maximum or any(row.workspace_id != command.workspace_id for row in rows):
+        raise HTTPException(502, "Invalid offline result scope")
+    if len({row.id for row in rows}) != len(rows):
+        raise HTTPException(502, "Invalid offline resource identity")
+    if isinstance(command, (ReadRunCommand, CreateThreadCommand, SubmitRunCommand)):
+        bound_record(result, command.workspace_id, command.id)
+    if isinstance(command, ListRunsCommand) and any(row.thread_id != command.thread_id for row in rows):
+        raise HTTPException(502, "Invalid offline run history")
+    if isinstance(command, SubmitRunCommand) and (
+        result.thread_id != command.thread_id or result.models != command.models
+    ):
+        raise HTTPException(502, "Invalid offline run binding")
+    return result
+
+
+async def read_command(request: Request):
+    if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
+        raise HTTPException(400, "JSON command required")
+    body = bytearray()
+    try:
+        async with asyncio.timeout(5):
+            async for chunk in request.stream():
+                if len(body) + len(chunk) > MAX_COMMAND_BYTES:
+                    raise HTTPException(413, "Offline command too large")
+                body.extend(chunk)
+        return COMMAND.validate_json(bytes(body))
+    except (ValidationError, TimeoutError, UnicodeError, ValueError):
+        # Do not reflect prompts or validation inputs.
+        raise HTTPException(400, "Invalid offline command") from None
 
 
 def install_offline_routes(app,credentials,authenticated_user,client):
@@ -80,26 +139,57 @@ def install_offline_routes(app,credentials,authenticated_user,client):
 
     @app.get("/v1/offline/runs/{run_id}",response_model=Run)
     async def read_run(run_id: UUID,authorization: Bearer,workspace_id: UUID):
-        return await invoke(authorization,"read_offline_run",{"p_workspace":str(workspace_id),"p_id":str(run_id)},Run)
+        data = await invoke(authorization,"read_offline_run",{"p_workspace":str(workspace_id),"p_id":str(run_id)},Run)
+        return bound_record(data, workspace_id, run_id)
 
     @app.post("/v1/offline/runs/{run_id}/cancel",response_model=CancelResult)
     async def cancel(run_id: UUID,body: CancelRequest,authorization: Bearer):
         params={"p_workspace":str(body.workspace_id),"p_id":str(run_id)}
         # Verify ownership of this feature resource before calling the generic cancel RPC.
-        await invoke(authorization,"read_offline_run",params,Run)
+        await read_run(run_id, authorization, body.workspace_id)
         if body.model:
             params["p_model"]=body.model
         code=await invoke(authorization,"cancel_offline_lane" if body.model else "cancel_durable_job",params,str)
-        return CancelResult(status=code)
+        try:
+            return CancelResult(status=code)
+        except ValidationError:
+            raise HTTPException(502, "Invalid cancellation result") from None
+
+    @app.post("/internal/offline/command", include_in_schema=False)
+    async def offline_command(request: Request, authorization: Bearer):
+        if not offline_enabled() or os.getenv("PYTHON_OFFLINE_COMMANDS_ENABLED") != "true":
+            raise HTTPException(404, "NOT_FOUND")
+        command = await read_command(request)
+        # Reuse the same caller-authenticated resource handlers and RPCs.
+        # There is no separate mutation path or replay after an uncertain write.
+        if isinstance(command, ListThreadsCommand):
+            result = await list_threads(authorization, command.workspace_id)
+        elif isinstance(command, CreateThreadCommand):
+            result = await create_thread(command, authorization)
+        elif isinstance(command, ListRunsCommand):
+            result = await list_runs(authorization, command.workspace_id, command.thread_id)
+        elif isinstance(command, SubmitRunCommand):
+            result = await submit(command, authorization)
+        elif isinstance(command, ReadRunCommand):
+            result = await read_run(command.id, authorization, command.workspace_id)
+        else:
+            result = await cancel(command.id, command, authorization)
+        result = bound_command_result(command, result)
+        data = [row.model_dump(mode="json") for row in result] if isinstance(result, list) else result.model_dump(mode="json")
+        encoded = json.dumps({"data": data}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        if len(encoded) > MAX_RESPONSE_BYTES:
+            raise HTTPException(502, "Offline response too large")
+        return Response(encoded, media_type="application/json", headers={"Cache-Control": "no-store"})
 
     @app.get("/v1/offline/runs/{run_id}/events",response_class=StreamingResponse,
              responses={200:{"content":{"text/event-stream":{}}}})
     async def events(run_id: UUID,authorization: Bearer,workspace_id: UUID,request: Request):
-        params={"p_workspace":str(workspace_id),"p_id":str(run_id)}
-        initial=await invoke(authorization,"read_offline_run",params,Run)
+        initial = await read_run(run_id, authorization, workspace_id)
         async def stream():
             current=initial
             previous=None
+            bytes_sent = 0
+            frames_sent = 0
             try:
                 async with asyncio.timeout(30):
                     while True:
@@ -107,13 +197,22 @@ def install_offline_routes(app,credentials,authenticated_user,client):
                             return
                         encoded=current.model_dump_json()
                         if encoded!=previous:
-                            yield "data: "+encoded+"\n\n"
+                            frame = "data: " + encoded + "\n\n"
+                            size = len(frame.encode("utf-8"))
+                            if (bytes_sent + size + len(UNAVAILABLE_FRAME.encode()) > MAX_STREAM_BYTES
+                                    or frames_sent + 2 > MAX_STREAM_FRAMES):
+                                yield UNAVAILABLE_FRAME
+                                return
+                            yield frame
+                            bytes_sent += size
+                            frames_sent += 1
                             previous=encoded
                         if current.state in TERMINAL:
                             return
                         await asyncio.sleep(0.3)
-                        current=await invoke(authorization,"read_offline_run",params,Run)
+                        current = await read_run(run_id, authorization, workspace_id)
             except (TimeoutError,HTTPException):
                 # No terminal success is fabricated. The caller may reconnect and read durable state.
-                yield "event: unavailable\ndata: "+json.dumps({"code":"STREAM_INTERRUPTED"})+"\n\n"
+                if not await request.is_disconnected():
+                    yield UNAVAILABLE_FRAME
         return StreamingResponse(stream(),media_type="text/event-stream",headers={"Cache-Control":"no-store","X-Accel-Buffering":"no"})

@@ -7,6 +7,8 @@ from uuid import UUID, NAMESPACE_URL, uuid5
 from pydantic import Field, model_validator
 
 from agent_plan import Plan
+from agent_engine import EngineBudget, run_plan
+from agent_sdk import SDKGateway
 from durable_worker import JobFailure, WorkerUnavailable
 from offline_contracts import FixtureModel, RunState, StrictRecord, offline_enabled
 from provider_contracts import ExecutionRequest, Message, ModelReference
@@ -101,37 +103,29 @@ def make_agent_handler(rpc, store, worker_id, gateway):
         ctx=await read()
         definition=ctx.definition
         plan=synthetic_plan(definition.step_limit)
-        complete=frozenset()
-        total=0
-        text=""
-        while len(complete)<len(plan.tasks):
+        async def authorize():
             if await read()!=ctx:
                 raise WorkerUnavailable("Agent version changed")
-            ready=plan.ready(completed=complete,running=frozenset(),concurrency=1)
-            if not ready or ready[0].action not in ("draft","review","finalize"):
-                raise JobFailure("INVALID_AGENT_PLAN")
-            task=ready[0]
+
+        def request(task, previous):
             messages=(Message(role="system",content=definition.instructions),)
-            if text:
-                messages+=(Message(role="assistant",content=text),)
+            if previous:
+                messages+=(Message(role="assistant",content=next(iter(previous.values()))),)
             messages+=(Message(role="user",content=f"{task.action}: {ctx.prompt}"),)
-            units=sum(len(m.content.encode()) for m in messages)
-            if total+units+1024>definition.unit_limit:
-                raise JobFailure("AGENT_BUDGET_EXHAUSTED")
-            response=await gateway.execute(ExecutionRequest(request_id=uuid5(NAMESPACE_URL,str(job.id)+":"+task.task_id),
+            return ExecutionRequest(request_id=uuid5(NAMESPACE_URL,str(job.id)+":"+task.task_id),
                 workspace_id=job.workspace_id,user_id=job.actor_id,
                 model=ModelReference(provider_id="synthetic",model_id=definition.model),
-                messages=messages,max_output_tokens=1024,timeout_seconds=min(20,definition.timeout_seconds)))
-            text=response.text
-            output=len(text.encode())
-            if not 1<=output<=1024 or response.finish.reason!="stop":
-                raise JobFailure("INVALID_AGENT_OUTPUT")
-            code=json.loads(await rpc("append_offline_agent_step",{**binding,"p_sequence":len(complete)+1,
+                messages=messages,max_output_tokens=1024,timeout_seconds=min(20,definition.timeout_seconds))
+
+        async def record(task, sequence, text, units, output):
+            code=json.loads(await rpc("append_offline_agent_step",{**binding,"p_sequence":sequence,
                 "p_action":task.action,"p_text":text,"p_input_units":units,"p_output_units":output}))
             if code!="RECORDED":
                 raise WorkerUnavailable("Agent step fence lost")
-            total+=units+output
-            complete=complete|{task.task_id}
-        return AgentResult(text=text,completed_steps=len(complete),total_units=total,
+
+        result=await run_plan(plan,EngineBudget(definition.step_limit,definition.unit_limit,definition.timeout_seconds),
+            SDKGateway(gateway),allowed_actions=frozenset({"draft","review","finalize"}),
+            build_request=request,reauthorize=authorize,record=record)
+        return AgentResult(text=result.last_output,completed_steps=len(result.outputs),total_units=result.total_units,
             cost_status="not_applicable_synthetic").model_dump(mode="json")
     return handle

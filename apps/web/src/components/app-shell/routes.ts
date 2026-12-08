@@ -100,6 +100,14 @@ export const navigationGroups: NavigationGroup[] = [
         availability: 'planned',
       },
       {
+        label: 'Data analysis',
+        phaseOwner: 'Phase 09',
+        href: '/app/data',
+        icon: 'scale',
+        availability: 'planned',
+        description: 'Bounded local CSV analysis',
+      },
+      {
         label: 'Coding',
         phaseOwner: 'Phase 09',
         href: '/app/coding',
@@ -130,7 +138,7 @@ export const navigationGroups: NavigationGroup[] = [
         phaseOwner: 'Phase 12',
         href: '/app/activity',
         icon: 'activity',
-        availability: 'planned',
+        availability: 'available',
       },
     ],
   },
