@@ -338,3 +338,11 @@ verified zero-cost release policy remain authoritative. No live
 provider operation or manual verification was performed.
 
 - S4-05/S5-06: source-only forward migration, immutable pure-tool schedules with interval/webhook event IDs, pause/resume/revoke, bounded expiry and run counts, transactional job dispatch, caller ownership recheck, shared quotas and audit. Dedicated worker tick and gateway contracts wired; default off. No public anonymous webhook or arbitrary external action. UI integration follows. No acceptance boxes changed.
+
+S2-02/S5-03/S5-05/S5-07/S6-04: shared validated Python DAG driver
+for existing agent and local team execution; local durable worker
+delegates to the common bounded plan service. Caller-bound context
+team execution reuses explicit semantic retrieval and reauthorizes
+all sources at every step, without persisting private retrieved
+content. Existing local results, queue fences and synthetic mode
+remain available. No hosted agent inference or acceptance claimed.

@@ -36,6 +36,36 @@ class EngineResult:
     last_output: str
 
 
+async def drive_plan(plan: Plan, *, step_limit: int, allowed_actions: frozenset[str],
+                     execute: Callable[[Task], Awaitable[None]]) -> None:
+    """Shared graph driver for synthetic, local and separately governed execution.
+
+    A node becomes complete only after the supplied callback returns from its
+    authorization, bounded execution and recording boundary. The graph has no
+    authority to select providers, credentials, tools or permissions.
+    """
+    from agent_graph import drive_steps
+
+    plan = Plan.from_proposal({"version": 1, "tasks": [
+        {"id": task.task_id, "action": task.action, "after": sorted(task.dependencies)}
+        for task in plan.tasks]}, step_limit=step_limit)
+    if not allowed_actions or any(task.action not in allowed_actions for task in plan.tasks):
+        raise JobFailure("INVALID_AGENT_PLAN")
+    completed: set[str] = set()
+
+    async def next_step():
+        ready = plan.ready(completed=frozenset(completed), running=frozenset(), concurrency=1)
+        if not ready:
+            raise JobFailure("INVALID_AGENT_PLAN")
+        task = ready[0]
+        await execute(task)
+        completed.add(task.task_id)
+
+    await drive_steps(len(plan.tasks), next_step)
+    if len(completed) != len(plan.tasks):
+        raise JobFailure("INVALID_AGENT_PLAN")
+
+
 async def run_plan(plan: Plan, budget: EngineBudget, gateway: TextGateway, *,
                    allowed_actions: frozenset[str],
                    build_request: Callable[[Task, Mapping[str, str]], ExecutionRequest],
@@ -61,13 +91,9 @@ async def run_plan(plan: Plan, budget: EngineBudget, gateway: TextGateway, *,
     binding = ((planner_request.workspace_id, planner_request.user_id, planner_request.model, planner_request.credential)
                if planner_request is not None else None)
     seen_requests = {planner_request.request_id} if planner_request is not None else set()
-    async def execute_step():
+    async def execute_step(task: Task):
         nonlocal binding, total, last
         await reauthorize()
-        ready = plan.ready(completed=frozenset(outputs), running=frozenset(), concurrency=1)
-        if not ready:
-            raise JobFailure("INVALID_AGENT_PLAN")
-        task = ready[0]
         request = build_request(task, {k: outputs[k] for k in sorted(task.dependencies)})
         request = ExecutionRequest.model_validate(request.model_dump())
         scope = (request.workspace_id, request.user_id, request.model, request.credential)
@@ -90,9 +116,9 @@ async def run_plan(plan: Plan, budget: EngineBudget, gateway: TextGateway, *,
         total += units + output
         last = text
     try:
-        from agent_graph import drive_steps
         async with asyncio.timeout(budget.timeout_seconds):
-            await drive_steps(len(plan.tasks), execute_step)
+            await drive_plan(plan, step_limit=budget.step_limit,
+                             allowed_actions=allowed_actions, execute=execute_step)
     except TimeoutError:
         raise JobFailure("AGENT_DEADLINE_EXCEEDED") from None
     return EngineResult(dict(outputs), total, last)

@@ -100,3 +100,5 @@
 !gemini_chat_worker.py
 
 !workflow_schedule_api.py
+
+!local_agent.py

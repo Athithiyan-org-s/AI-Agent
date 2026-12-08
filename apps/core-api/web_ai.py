@@ -170,7 +170,9 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
         content = '<p role="status">Synthetic execution is disabled in this environment. Hosted inference is not enabled.</p>' + link('/app/ai-settings', 'Gemini connection settings')
         if title in ('Chat', 'Agent Studio') and enabled('THINKFRAME_LOCAL_INFERENCE_ENABLED'):
             content += '<p>Explicit local inference is available. It is not a hosted-model fallback.</p>'
-            content += link('/app/local-ai', 'Open Local AI')
+            content += link('/app/local-ai', 'Open Local AI and local agent team')
+            if durable_local_available():
+                content += '<p>'+link(workspace_path(row['workspace_id'],'local-runs'),'Open saved local chat and agent team runs')+'</p>'
         if title == 'Chat' and enabled('THINKFRAME_GEMINI_CHAT_ENABLED') and enabled('PYTHON_GEMINI_BYOK_ENABLED'):
             content += '<p>'+link('/app/gemini-chat','Open explicitly authorized Gemini chat')+'</p>'
         return ui(request, title, content, row=row)
@@ -940,7 +942,8 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
         if enabled('THINKFRAME_LOCAL_INFERENCE_ENABLED'):
             content = '<p>Uses the configured local model only. Nothing is sent to a hosted provider by this operation.</p>'
             if row['role'] != 'viewer':
-                inputs = area('Prompt','prompt',8000)+input_box('Maximum output tokens','max_tokens',256,kind='number',min_value=1,max_value=512)
+                inputs = select('Execution mode','mode',('chat','team'),'chat')+area('Prompt or agent task','prompt',8000)+input_box('Maximum output tokens','max_tokens',256,kind='number',min_value=1,max_value=512)
+                inputs += '<p>Team mode accepts up to 2,000 UTF-8 bytes and uses the local draft, review and finalization plan. Context-assisted runs are not saved.</p>'
                 if enabled('PYTHON_SEMANTIC_KNOWLEDGE_ENABLED') and not offline_available():
                     inputs += '<fieldset><legend>Optional local context</legend><label><input type="checkbox" name="documents" value="yes">Retrieve visible document excerpts</label><label><input type="checkbox" name="memories" value="yes">Use visible saved preferences</label><p>Selected context stays with the configured local model. It is not sent to Gemini.</p></fieldset>'
                 content += action(request,workspace_path(workspace_id,'local-ai'),inputs,'Run local model')
@@ -953,8 +956,9 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
         if not enabled('THINKFRAME_LOCAL_INFERENCE_ENABLED'):
             raise HTTPException(404,'Local inference disabled')
         values = await read_form(request,max_bytes=32*1024)
-        if not {'prompt','max_tokens'} <= set(values) or set(values)-{'prompt','max_tokens','documents','memories'}:
+        if not {'prompt','max_tokens'} <= set(values) or set(values)-{'prompt','max_tokens','documents','memories','mode'}:
             invalid()
+        mode=choice(values.get('mode','chat'),('chat','team'))
         context = {key for key in ('documents','memories') if key in values}
         if any(values[key] != 'yes' for key in context):
             invalid()
@@ -964,11 +968,11 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
         if row['role']=='viewer':
             raise HTTPException(403,'Local inference not permitted')
         maximum=integer(values['max_tokens'],1,512)
-        body = {'workspace_id':str(workspace_id),'messages':[{'role':'user','content':text(values['prompt'],8000)}],'max_output_tokens':maximum}
+        body = {'workspace_id':str(workspace_id),'messages':[{'role':'user','content':text(values['prompt'],2000 if mode=='team' else 8000)}],'max_output_tokens':maximum}
         sources = ''
-        if context:
+        if context or mode=='team':
             reply = record(await invoke(session,'POST','/v1/local/context-chat',
-                {**body,'use_documents':'documents' in context,'use_memories':'memories' in context}))
+                {**body,'mode':mode,'use_documents':'documents' in context,'use_memories':'memories' in context}))
             result = record(reply.get('result'))
             refs = []
             for ref in rows(reply.get('documents'),4):
@@ -990,7 +994,19 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
             or len(result['text'].encode())>32768 or type(result.get('completion_tokens')) is not int
             or not 1<=result['completion_tokens']<=maximum):
             bad_core()
-        return ui(request,'Local AI response','<pre>'+e(result['text'])+'</pre><p>Output tokens: '+e(result['completion_tokens'])+' · No hosted provider charge</p>'+sources+link(workspace_path(workspace_id,'local-ai'),'New local request'),row=row)
+        stages=''
+        if mode=='team':
+            steps=rows(result.get('steps'),3)
+            if [step.get('role') for step in steps]!=['draft','review','finalize']:
+                bad_core()
+            for step in steps:
+                if not isinstance(step.get('text'),str) or len(step['text'].encode())>1800:
+                    bad_core()
+            if type(result.get('total_completion_tokens')) is not int or not 3<=result['total_completion_tokens']<=1024:
+                bad_core()
+            stages='<h2>Agent team stages</h2>'+listing([e(step['role'])+'<pre>'+e(step['text'])+'</pre>' for step in steps])
+            stages+='<p>Total generated tokens: '+e(result['total_completion_tokens'])+'</p>'
+        return ui(request,'Local AI response','<pre>'+e(result['text'])+'</pre><p>Output tokens: '+e(result['completion_tokens'])+' · No hosted provider charge</p>'+stages+sources+link(workspace_path(workspace_id,'local-ai'),'New local request'),row=row)
 
     @app.get('/app/workspaces/{workspace_id}/approvals')
     async def approval_page(request: Request,workspace_id: UUID):

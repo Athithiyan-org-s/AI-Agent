@@ -547,3 +547,29 @@ there is no speculative token streaming or automatic mutation retry.
 No new database grants, provider calls, tests, validation builds,
 manual CI inspection or deployments were performed. No verified
 checklist counts change.
+
+## Shared Python agent planning and local context execution
+
+The durable local chat/team worker now delegates to the reusable
+`execute_local_plan` service. Both this service and the existing
+synthetic agent engine use the same validated DAG driver. Local
+execution retains the existing fixed chat/draft/review/finalize roles,
+per-step token limits, bounded text, local-only model selection,
+caller/lease authorization and terminal database fencing. The worker
+retains its persisted result format. The local team never receives a
+hosted provider, credential selector or tool permission from a model.
+
+The existing `POST /v1/local/context-chat` endpoint additionally accepts
+an explicit `mode: "team"` on the local database. It supports the same
+document and saved-memory selections as direct context chat. The caller
+JWT and current source revision/visibility are rechecked before and
+after every team step and before the result is released. The direct
+team operation is bounded by the existing 120-second request deadline.
+It does not persist retrieved private excerpts or automatically retry
+inference. Saved local teams continue to use the existing durable
+queue without private retrieved context. The Python web Local AI
+screen offers the explicit choice, and Agent Studio links to it and to
+saved local runs without changing synthetic behavior.
+
+No new schema, privilege, provider or dependency is introduced.
+No tests, manual verification, live calls or deployment performed.

@@ -2,6 +2,7 @@
 import asyncio
 import json
 from datetime import UTC, datetime
+from typing import Literal
 from uuid import UUID
 
 import httpx
@@ -9,6 +10,9 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from knowledge_api import Citation, Document, Memory
+from durable_worker import JobFailure
+from local_agent import LocalPlanResult, execute_local_plan
+from local_run_contracts import local_database
 from local_inference import LocalInference, LocalChatRequest, LocalChatResult, LocalUnavailable, enabled
 from offline_api import Bearer, rpc
 from provider_contracts import Message
@@ -18,6 +22,7 @@ from semantic_embeddings import embed, embedding_version, semantic_enabled
 class ContextChatRequest(LocalChatRequest):
     use_documents: StrictBool = False
     use_memories: StrictBool = False
+    mode: Literal["chat", "team"] = "chat"
 
 
 class DocumentReference(BaseModel):
@@ -29,7 +34,7 @@ class DocumentReference(BaseModel):
 
 class ContextChatResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    result: LocalChatResult
+    result: LocalPlanResult | LocalChatResult
     documents: list[DocumentReference] = Field(max_length=4)
     memory_ids: list[UUID] = Field(max_length=2)
 
@@ -159,23 +164,44 @@ def install_local_routes(app, credentials, authenticated_user, client):
 
     @app.post("/v1/local/context-chat", response_model=ContextChatResult)
     async def local_context_chat(body: ContextChatRequest, authorization: Bearer):
-        if not enabled() or not semantic_enabled():
+        selected = body.use_documents or body.use_memories
+        if not enabled() or (selected and not semantic_enabled()):
             raise HTTPException(404, "NOT_FOUND")
-        if not (body.use_documents or body.use_memories):
+        if body.mode == "chat" and not selected:
             raise HTTPException(400, "Explicit context selection required")
+        if body.mode == "team" and (len(body.messages) != 1
+                or body.messages[0].role != "user"
+                or len(body.messages[0].content.encode()) > 2000):
+            raise HTTPException(400, "A local team requires one bounded user task")
         origin, headers = credentials(authorization)
+        if body.mode == "team" and not local_database(origin):
+            raise HTTPException(404, "Local team storage unavailable")
         try:
             async with asyncio.timeout(120), client(origin) as upstream:
                 user_id = await authenticated_user(upstream, headers)
                 await authorize_workspace(upstream, headers, body.workspace_id, user_id)
-                request, refs, mems = await retrieve_context(upstream, headers, body, user_id)
-                await authorize_workspace(upstream, headers, body.workspace_id, user_id)
-                await confirm_context(upstream, headers, body.workspace_id, refs, mems)
-                result = await runtime.execute(request)
-                if await authenticated_user(upstream, headers) != user_id:
-                    raise HTTPException(403, "Caller identity changed")
-                await authorize_workspace(upstream, headers, body.workspace_id, user_id)
-                await confirm_context(upstream, headers, body.workspace_id, refs, mems)
+                if selected:
+                    request, refs, mems = await retrieve_context(upstream, headers, body, user_id)
+                else:
+                    request = LocalChatRequest(workspace_id=body.workspace_id,
+                        messages=body.messages, max_output_tokens=body.max_output_tokens)
+                    refs, mems = [], []
+
+                async def authorize():
+                    if await authenticated_user(upstream, headers) != user_id:
+                        raise HTTPException(403, "Caller identity changed")
+                    await authorize_workspace(upstream, headers, body.workspace_id, user_id)
+                    await confirm_context(upstream, headers, body.workspace_id, refs, mems)
+
+                await authorize()
+                if body.mode == "team":
+                    # This caller-bound plan never persists retrieved excerpts
+                    # or invokes a hosted model. Reauthorize before and after
+                    # every local step and once more before returning.
+                    result = await execute_local_plan(runtime, request, mode="team", reauthorize=authorize)
+                else:
+                    result = await runtime.execute(request)
+                await authorize()
                 return ContextChatResult(result=result, documents=refs, memory_ids=[row.id for row in mems])
-        except (LocalUnavailable, TimeoutError, httpx.HTTPError, ValueError, TypeError, AttributeError, KeyError):
-            raise HTTPException(503, "Local context chat unavailable") from None
+        except (JobFailure, LocalUnavailable, TimeoutError, httpx.HTTPError, ValueError, TypeError, AttributeError, KeyError):
+            raise HTTPException(503, "Local context execution unavailable") from None
