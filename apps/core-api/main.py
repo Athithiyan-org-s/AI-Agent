@@ -25,6 +25,7 @@ from agent_api import install_agent_routes
 from gemini_byok import GeminiConnectionStatus, manage as manage_gemini_connection, read_mutation as read_gemini_mutation, request_schema as gemini_request_schema, require_enabled as require_gemini_byok
 from knowledge_api import install_knowledge_routes
 from tool_api import install_tool_routes
+from approval_api import install_approval_routes
 from workflow_api import install_workflow_routes
 from local_api import install_local_routes
 from local_run_api import install_local_run_routes
@@ -604,6 +605,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     install_offline_routes(app, credentials, authenticated_user, client)
     install_knowledge_routes(app, credentials, authenticated_user, client)
     install_tool_routes(app, credentials, authenticated_user, client)
+    install_approval_routes(app, credentials, authenticated_user, client)
     install_workflow_routes(app, credentials, authenticated_user, client)
     install_local_routes(app, credentials, authenticated_user, client)
     install_local_run_routes(app, credentials, authenticated_user, client)

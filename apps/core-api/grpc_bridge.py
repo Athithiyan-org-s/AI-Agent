@@ -20,7 +20,7 @@ _BEARER = re.compile(r"Bearer [A-Za-z0-9._-]{1,8185}")
 _READ = {"/ready", "/v1/profile", "/v1/workspaces", "/v1/dashboard/summary",
          "/v1/models", "/v1/models/detail", "/v1/models/preferences",
          "/v1/offline/threads", "/v1/offline/runs"}
-_POST = {"/v1/workspaces", "/v1/knowledge", "/v1/agents", "/v1/tools/execute", "/v1/workflows", "/v1/models/preferences",
+_POST = {"/v1/workspaces", "/v1/knowledge", "/v1/agents", "/v1/tools/execute", "/v1/workflows", "/v1/approvals", "/v1/models/preferences",
          "/v1/offline/threads", "/v1/offline/runs"}
 
 

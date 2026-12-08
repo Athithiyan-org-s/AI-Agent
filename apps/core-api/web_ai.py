@@ -22,7 +22,7 @@ TERMINAL = {"succeeded", "failed", "cancelled", "reconciliation_required"}
 STATES = TERMINAL | {"queued", "running"}
 PROVIDERS = ("gemini", "openrouter", "groq", "deepseek")
 MODALITIES = ("text", "image", "audio", "video", "file", "embeddings", "rerank", "speech", "transcription", "decisions")
-FEATURES = {"chat": "Chat", "compare": "Compare", "agents": "Agent Studio", "workflows": "Workflows", "local-ai": "Local AI", "knowledge": "Knowledge and memory", "ai-settings": "Gemini connection", "activity": "Workspace activity", "usage": "Workspace usage", "team": "Workspace team", "settings": "Workspace settings"}
+FEATURES = {"chat": "Chat", "compare": "Compare", "agents": "Agent Studio", "workflows": "Workflows", "approvals": "Approvals", "local-ai": "Local AI", "knowledge": "Knowledge and memory", "ai-settings": "Gemini connection", "activity": "Workspace activity", "usage": "Workspace usage", "team": "Workspace team", "settings": "Workspace settings"}
 
 
 def e(value: object) -> str:
@@ -488,6 +488,8 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
         content += '<h2>Search</h2>' + action(request, path + '/search', input_box('Search query', 'query', limit=256) + select('Search method', 'method', ('text', 'vector')), 'Search knowledge')
         content += '<h2>Remember preference</h2>' + action(request, path + '/remember', area('Preference', 'content', 1024) + select('Visibility', 'visibility', ('private', 'workspace')) + input_box('Retention days', 'days', 7, kind='number', min_value=1, max_value=90), 'Save memory')
         content += '<h2>Memories</h2>' + listing([e(memory.get('content')) + ' · ' + e(memory.get('visibility')) + action(request, path + '/forget_memory', hidden('id', uid(memory.get('id'), upstream=True)) + confirm('Forget memory'), 'Forget memory') for memory in memories])
+        if enabled('THINKFRAME_APPROVALS_ENABLED') and row['workspaces']['kind']=='organization':
+            content += '<p>'+link(workspace_path(workspace,'approvals'),'Review or request private document sharing')+'</p>'
         return ui(request, 'Knowledge and memory', content, row=row)
 
     @app.post('/app/workspaces/{workspace_id}/knowledge/{operation}')
@@ -935,6 +937,63 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
             or not 1<=result['completion_tokens']<=maximum):
             bad_core()
         return ui(request,'Local AI response','<pre>'+e(result['text'])+'</pre><p>Output tokens: '+e(result['completion_tokens'])+' · No hosted provider charge</p>'+link(workspace_path(workspace_id,'local-ai'),'New local request'),row=row)
+
+    @app.get('/app/workspaces/{workspace_id}/approvals')
+    async def approval_page(request: Request,workspace_id: UUID):
+        session,row=await access(request,workspace_id)
+        if not enabled('THINKFRAME_APPROVALS_ENABLED'):
+            return ui(request,'Approvals','<p role="status">Approvals are disabled.</p>',row=row)
+        workspace=str(workspace_id)
+        path=workspace_path(workspace,'approvals')
+        if row['workspaces']['kind']!='organization':
+            return ui(request,'Approvals','<p>Independent review requires an organization workspace.</p>',row=row)
+        records=rows(await invoke(session,'POST','/v1/approvals',{'operation':'list','workspace_id':workspace},array=True),50)
+        content='<p>Share an existing private document with this organization only after another active owner or administrator approves the exact content. Reviewers see document metadata and the content digest, not the private text. The requester must explicitly publish after approval.</p>'
+        if row['role']!='viewer':
+            content+=action(request,path+'/request',hidden('id',str(uuid4()))+input_box('Your private document ID','document_id',limit=36)+confirm('I consent to sharing this document with workspace members after approval'),'Request sharing approval')
+        items=[]
+        for item in records:
+            item=bound(item,workspace)
+            digest=item.get('content_digest')
+            if item.get('action')!='share_document' or not isinstance(digest,str) or not re.fullmatch(r'[0-9a-f]{64}',digest) or item.get('state') not in {'pending','approved','rejected','revoked','executed','expired'}:
+                bad_core()
+            owner=uid(item.get('requester_id'),upstream=True)==str(session.user_id)
+            fields=hidden('id',item['id'])+hidden('digest',digest)
+            detail='<strong>'+e(item.get('title'))+'</strong> · '+e(item['state'])+'<p>Document: '+e(uid(item.get('document_id'),upstream=True))+'</p><p>Exact content digest: <code>'+e(digest)+'</code></p>'
+            if item['state']=='pending' and not owner and row['role'] in {'owner','admin'}:
+                detail+=action(request,path+'/approve',fields+confirm('Approve publishing this exact document content'),'Approve')
+                detail+=action(request,path+'/reject',fields+confirm('Reject this request'),'Reject')
+            if owner and item['state'] in {'pending','approved'}:
+                detail+=action(request,path+'/revoke',fields+confirm('Revoke this request'),'Revoke')
+            if owner and item['state']=='approved':
+                detail+=action(request,path+'/execute',fields+confirm('Publish this approved content to workspace members'),'Publish document')
+            items.append(detail)
+        return ui(request,'Approvals',content+'<h2>Approval history</h2>'+listing(items),row=row)
+
+    @app.post('/app/workspaces/{workspace_id}/approvals/{operation}')
+    async def approval_action(request: Request,workspace_id: UUID,operation: str):
+        if not enabled('THINKFRAME_APPROVALS_ENABLED'):
+            raise HTTPException(404,'Approvals disabled')
+        operation=choice(operation,('request','approve','reject','revoke','execute'))
+        values=await read_form(request)
+        session,row=await access(request,workspace_id)
+        if row['workspaces']['kind']!='organization' or row['role']=='viewer':
+            raise HTTPException(403,'Forbidden')
+        exact(values,'id','confirm','document_id' if operation=='request' else 'digest')
+        if values['confirm']!='yes':
+            invalid()
+        workspace,identifier=str(workspace_id),uid(values['id'])
+        payload={'operation':operation,'workspace_id':workspace,'id':identifier}
+        if operation=='request':
+            payload['document_id']=uid(values['document_id'])
+        else:
+            if not re.fullmatch(r'[0-9a-f]{64}',values['digest']):
+                invalid()
+            payload['content_digest']=values['digest']
+        result=bound(await invoke(session,'POST','/v1/approvals',payload),workspace,identifier)
+        if result.get('action')!='share_document':
+            bad_core()
+        return redirect(workspace_path(workspace,'approvals'))
 
     # The familiar top-level URLs resolve to an explicit workspace. Mutations
     # are always scoped by their path, never silently retargeted by another tab.
