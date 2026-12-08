@@ -10,6 +10,7 @@ import GeminiWorkspace from '@/components/app-shell/gemini-workspace';
 import GeminiAgentWorkspace from '@/components/app-shell/gemini-agent-workspace';
 import { localMode } from '@/server/ai/python-local';
 import LocalWorkspace from '@/components/app-shell/local-workspace';
+import ProductivityWorkspace from '@/components/app-shell/productivity-workspace';
 import { pythonModuleMembership } from '@/server/workspaces/python-active-workspace';
 import KnowledgeWorkspace from '@/components/app-shell/knowledge-workspace';
 import AgentWorkspace from '@/components/app-shell/agent-workspace';
@@ -25,7 +26,8 @@ export default async function ModulePlaceholder({
   const mode = module === 'knowledge' ? knowledgeMode() : null;
   const gemini = (module === 'chat' || module === 'compare') && geminiChatAvailable();
   const geminiAgent = ['agents', 'agent-teams', 'gemini-agents'].includes(module) && geminiChatAvailable();
-  const local = ['chat', 'agents', 'agent-teams', 'local-ai'].includes(module)
+  const task = module === 'research' || module === 'coding' || module === 'documents' || module === 'data' ? module : null;
+  const local = (task || ['chat', 'agents', 'agent-teams', 'local-ai'].includes(module))
     ? localMode() : null;
   const workflow=module==='workflows'&&workflowsAvailable();
   if (
@@ -70,6 +72,7 @@ export default async function ModulePlaceholder({
         <GeminiWorkspace key={member.workspace_id + module} workspaceId={member.workspace_id} compare={module === 'compare'} />
         {local && <Link href="/app/local-ai">Open local AI separately</Link>}
       </>;
+    if (task && local) return <ProductivityWorkspace key={member.workspace_id+task} workspaceId={member.workspace_id} task={task} semantic={local.semantic}/>;
     if (local && !offlineUiEnabled())
       return <LocalWorkspace key={member.workspace_id + module} workspaceId={member.workspace_id}
         mode={module === 'agents' || module === 'agent-teams' ? 'team' : 'chat'}

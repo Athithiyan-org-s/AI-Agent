@@ -15,6 +15,7 @@ export const localCommand = z.discriminatedUnion('operation', [
   z.object({
     ...scope, operation: z.literal('direct'), mode, prompt,
     max_output: maxOutput, use_documents: z.boolean(), use_memories: z.boolean(),
+    task: z.enum(['research','coding','documents','data']).optional(), data_csv: z.string().max(16384).optional(),
   }).strict(),
   z.object({ ...scope, operation: z.literal('read'), id }).strict(),
   z.object({ ...scope, operation: z.literal('cancel'), id }).strict(),
@@ -44,7 +45,16 @@ const planned = result.extend({
 }).strict();
 
 export const localResult = z.union([planned, result]);
+export const dataProfile = z.object({
+  rows:z.number().int().min(1).max(250),
+  columns:z.array(z.object({
+    name:z.string().min(1).max(40), missing:z.number().int().min(0).max(250),
+    numeric:z.number().int().min(0).max(250), other:z.number().int().min(0).max(250),
+    minimum:z.string().nullable().optional(), maximum:z.string().nullable().optional(), mean:z.string().nullable().optional(),
+  }).strict()).min(1).max(12),
+}).strict().refine(p=>p.columns.every(c=>c.missing+c.numeric+c.other===p.rows));
 export const directResult = z.object({
+  data_profile:dataProfile.optional(),
   result: localResult,
   documents: z.array(z.object({
     document_id: id,

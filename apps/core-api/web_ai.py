@@ -22,7 +22,7 @@ TERMINAL = {"succeeded", "failed", "cancelled", "reconciliation_required"}
 STATES = TERMINAL | {"queued", "running"}
 PROVIDERS = ("gemini", "openrouter", "groq", "deepseek")
 MODALITIES = ("text", "image", "audio", "video", "file", "embeddings", "rerank", "speech", "transcription", "decisions")
-FEATURES = {"chat": "Chat", "compare": "Compare", "agents": "Agent Studio", "workflows": "Workflows", "approvals": "Approvals", "local-ai": "Local AI", "gemini-chat": "Gemini chat", "gemini-compare": "Gemini comparison", "gemini-agents": "Gemini Agent Studio", "knowledge": "Knowledge and memory", "ai-settings": "Gemini connection", "activity": "Workspace activity", "usage": "Workspace usage", "team": "Workspace team", "settings": "Workspace settings"}
+FEATURES = {"research": "Research", "coding": "Coding", "documents": "Documents", "data": "Data analysis", "chat": "Chat", "compare": "Compare", "agents": "Agent Studio", "workflows": "Workflows", "approvals": "Approvals", "local-ai": "Local AI", "gemini-chat": "Gemini chat", "gemini-compare": "Gemini comparison", "gemini-agents": "Gemini Agent Studio", "knowledge": "Knowledge and memory", "ai-settings": "Gemini connection", "activity": "Workspace activity", "usage": "Workspace usage", "team": "Workspace team", "settings": "Workspace settings"}
 
 
 def e(value: object) -> str:
@@ -1037,6 +1037,75 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
             bad_core()
         return redirect(workspace_path(workspace,'local-runs/'+identifier))
 
+    # Fixed productivity tasks share the local context pipeline, never a hosted model.
+    task_titles={'research':'Research','coding':'Coding','documents':'Documents','data':'Data analysis'}
+
+    @app.get('/app/workspaces/{workspace_id}/tasks/{task}')
+    async def productivity_task(request: Request,workspace_id: UUID,task: str):
+        if task not in task_titles:
+            raise HTTPException(404,'Task unavailable')
+        _,row=await access(request,workspace_id)
+        if not enabled('THINKFRAME_LOCAL_INFERENCE_ENABLED') or row['role']=='viewer':
+            return ui(request,task_titles[task],'<p>Local model or writable workspace unavailable.</p>',row=row)
+        fields=area('Task or question','prompt',4000)+input_box('Maximum output tokens','max_tokens',512,kind='number',min_value=1,max_value=512)
+        if task=='data':
+            fields+=area('CSV with headers (up to 250 rows, 12 columns, 16 KiB)','data_csv',16384)
+        elif enabled('PYTHON_SEMANTIC_KNOWLEDGE_ENABLED') and not offline_available():
+            fields+='<fieldset><legend>Optional local context</legend><label><input type="checkbox" name="documents" value="yes">Retrieve visible documents</label><label><input type="checkbox" name="memories" value="yes">Use visible saved memories</label></fieldset>'
+        return ui(request,task_titles[task],'<p>Local-only task; no web browsing, code execution, automatic publishing or stored chat history.</p>'+action(request,workspace_path(workspace_id,'tasks/'+task),fields,'Run local task'),row=row)
+
+    @app.post('/app/workspaces/{workspace_id}/tasks/{task}')
+    async def productivity_submit(request: Request,workspace_id: UUID,task: str):
+        if task not in task_titles or not enabled('THINKFRAME_LOCAL_INFERENCE_ENABLED'):
+            raise HTTPException(404,'Task unavailable')
+        values=await read_form(request,max_bytes=96*1024)
+        required={'prompt','max_tokens'}|({'data_csv'} if task=='data' else set())
+        if not required<=set(values) or set(values)-required-({'documents','memories'} if task!='data' else set()):
+            invalid()
+        session,row=await access(request,workspace_id)
+        if row['role']=='viewer':
+            raise HTTPException(403,'Forbidden')
+        context={key for key in ('documents','memories') if key in values}
+        if any(values[key]!='yes' for key in context):
+            invalid()
+        maximum=integer(values['max_tokens'],1,512)
+        body={'workspace_id':str(workspace_id),'mode':'chat','task':task,
+              'messages':[{'role':'user','content':text(values['prompt'],4000)}],
+              'max_output_tokens':maximum,'use_documents':'documents' in context,'use_memories':'memories' in context}
+        if task=='data':
+            body['data_csv']=text(values['data_csv'],16384)
+        reply=record(await invoke(session,'POST','/v1/local/context-chat',body))
+        result=record(reply.get('result'))
+        if (result.get('model')!='thinkframe-local' or result.get('cost_status')!='local_no_provider_charge'
+                or not isinstance(result.get('text'),str) or not 1<=len(result['text'].encode())<=32768
+                or type(result.get('completion_tokens')) is not int or not 1<=result['completion_tokens']<=maximum):
+            bad_core()
+        content=''
+        if task=='data':
+            profile=record(reply.get('data_profile'))
+            if type(profile.get('rows')) is not int or not 1<=profile['rows']<=250:
+                bad_core()
+            columns=rows(profile.get('columns'),12)
+            if not columns or any(any(type(c.get(k)) is not int or c[k]<0 for k in ('missing','numeric','other'))
+                    or sum(c[k] for k in ('missing','numeric','other'))!=profile['rows'] for c in columns):
+                bad_core()
+            content+='<h2>Computed CSV profile</h2><pre>'+e(json.dumps(profile,ensure_ascii=False,indent=2))+'</pre>'
+        elif reply.get('data_profile') is not None:
+            bad_core()
+        refs=[]
+        for ref in rows(reply.get('documents'),4):
+            if 'documents' not in context or not re.fullmatch(r'[0-9a-f]{64}',str(ref.get('revision',''))) or type(ref.get('ordinal')) is not int or not 0<=ref['ordinal']<=511:
+                bad_core()
+            refs.append('Document '+e(uid(ref.get('document_id'),upstream=True))+' · revision '+e(ref['revision'])+' · excerpt '+e(ref['ordinal']))
+        memories=reply.get('memory_ids')
+        if not isinstance(memories,list) or len(memories)>2 or (memories and 'memories' not in context):
+            bad_core()
+        refs.extend('Memory '+e(uid(identifier,upstream=True)) for identifier in memories)
+        content+='<h2>Local model response</h2><pre>'+e(result['text'])+'</pre><p>Output tokens: '+e(result['completion_tokens'])+' · No hosted provider charge</p>'
+        if refs:
+            content+='<h2>Retrieved references</h2>'+listing(refs)
+        return ui(request,task_titles[task],content+link(workspace_path(workspace_id,'tasks/'+task),'New task'),row=row)
+
     @app.get('/app/workspaces/{workspace_id}/local-ai')
     async def local_ai(request: Request, workspace_id: UUID):
         _, row = await access(request, workspace_id)
@@ -1467,5 +1536,5 @@ def install_ai_routes(app, auth, invoke, visible, *, render, form, hidden, csrf_
             auth.select_workspace(session, next(iter(memberships), None))
         if session.active_workspace is None:
             return ui(request, FEATURES[module], '<p>No accessible workspace.</p>' + link('/app/workspaces', 'Manage workspaces'))
-        return redirect(workspace_path(session.active_workspace, module))
+        return redirect(workspace_path(session.active_workspace, 'tasks/'+module if module in task_titles else module))
 

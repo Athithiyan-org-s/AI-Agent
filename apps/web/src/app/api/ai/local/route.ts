@@ -45,7 +45,10 @@ export async function POST(request: Request) {
       if (context && !mode.semantic) return error(404);
       if (!command.prompt.trim() || new TextEncoder().encode(command.prompt).length >
           (command.mode === 'team' ? 2000 : 8000)) return error(400);
-      const extended = context || command.mode === 'team';
+      if (command.task && (command.mode !== 'chat' || new TextEncoder().encode(command.prompt).length > 4000 ||
+          (command.task === 'data') !== (command.data_csv !== undefined) || (command.task === 'data' && context))) return error(400);
+      if (!command.task && command.data_csv !== undefined) return error(400);
+      const extended = context || command.mode === 'team' || Boolean(command.task);
       path = extended ? '/v1/local/context-chat' : '/v1/local/chat';
       timeout = extended ? 125000 : 75000;
       body = {
@@ -55,6 +58,8 @@ export async function POST(request: Request) {
         ...(extended ? {
           mode: command.mode, use_documents: command.use_documents,
           use_memories: command.use_memories,
+          ...(command.task ? {task:command.task} : {}),
+          ...(command.data_csv !== undefined ? {data_csv:command.data_csv} : {}),
         } : {}),
       };
     }
@@ -79,7 +84,8 @@ export async function POST(request: Request) {
       const result = path.endsWith('/context-chat') ? directResult.parse(raw) : {
         result: localResult.parse(raw), documents: [], memory_ids: [],
       };
-      if (result.result.completion_tokens > command.max_output ||
+      if ((command.task === 'data') !== ('data_profile' in result && result.data_profile !== undefined) ||
+          result.result.completion_tokens > command.max_output ||
           (!command.use_documents && result.documents.length) ||
           (!command.use_memories && result.memory_ids.length) ||
           (command.mode === 'team' && (!('steps' in result.result) ||

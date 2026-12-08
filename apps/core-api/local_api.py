@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from knowledge_api import Citation, Document, Memory
+from local_tasks import Task, DataProfile, profile_csv, profile_reference, task_instruction
 from knowledge_context import authorize_workspace, live_rows, visible_context, confirm_context
 from durable_worker import JobFailure
 from local_agent import LocalPlanResult, execute_local_plan
@@ -24,6 +25,8 @@ class ContextChatRequest(LocalChatRequest):
     use_documents: StrictBool = False
     use_memories: StrictBool = False
     mode: Literal["chat", "team"] = "chat"
+    task: Task | None = None
+    data_csv: str | None = Field(default=None,max_length=16384,repr=False)
 
 
 class DocumentReference(BaseModel):
@@ -38,6 +41,7 @@ class ContextChatResult(BaseModel):
     result: LocalPlanResult | LocalChatResult
     documents: list[DocumentReference] = Field(max_length=4)
     memory_ids: list[UUID] = Field(max_length=2)
+    data_profile: DataProfile | None = None
 
 
 async def retrieve_context(upstream, headers, body: ContextChatRequest, user_id):
@@ -118,19 +122,27 @@ def install_local_routes(app, credentials, authenticated_user, client):
         except (LocalUnavailable, TimeoutError, httpx.HTTPError, ValueError, TypeError, AttributeError):
             raise HTTPException(503, "Local model unavailable") from None
 
-    @app.post("/v1/local/context-chat", response_model=ContextChatResult)
+    @app.post("/v1/local/context-chat", response_model=ContextChatResult, response_model_exclude_none=True)
     async def local_context_chat(body: ContextChatRequest, authorization: Bearer):
         selected = body.use_documents or body.use_memories
         if not enabled() or (selected and not semantic_enabled()):
             raise HTTPException(404, "NOT_FOUND")
-        if body.mode == "chat" and not selected:
+        if body.task is None and body.data_csv is not None:
+            raise HTTPException(400,"CSV requires the data task")
+        if body.task is not None:
+            if (body.mode!="chat" or len(body.messages)!=1 or body.messages[0].role!="user"
+                    or len(body.messages[0].content.encode())>4000
+                    or (body.task=="data")!=(body.data_csv is not None)
+                    or (body.task=="data" and selected)):
+                raise HTTPException(400,"Invalid local task")
+        if body.mode == "chat" and not selected and body.task is None:
             raise HTTPException(400, "Explicit context selection required")
         if body.mode == "team" and (len(body.messages) != 1
                 or body.messages[0].role != "user"
                 or len(body.messages[0].content.encode()) > 2000):
             raise HTTPException(400, "A local team requires one bounded user task")
         origin, headers = credentials(authorization)
-        if body.mode == "team" and not local_database(origin):
+        if (body.mode == "team" or body.task is not None) and not local_database(origin):
             raise HTTPException(404, "Local team storage unavailable")
         try:
             async with asyncio.timeout(120), client(origin) as upstream:
@@ -142,6 +154,21 @@ def install_local_routes(app, credentials, authenticated_user, client):
                     request = LocalChatRequest(workspace_id=body.workspace_id,
                         messages=body.messages, max_output_tokens=body.max_output_tokens)
                     refs, mems = [], []
+
+                profile=None
+                if body.task is not None:
+                    if body.task=="data":
+                        try:
+                            profile=profile_csv(body.data_csv)
+                        except (ValueError,TypeError) as exc:
+                            raise HTTPException(400,"Invalid bounded CSV data") from None
+                    messages=list(request.messages)
+                    if profile is not None:
+                        messages[-1]=Message(role="user",content=messages[-1].content+profile_reference(profile))
+                    messages.insert(0,Message(role="system",content=task_instruction(body.task)))
+                    if sum(len(m.content.encode()) for m in messages)>8192:
+                        raise HTTPException(400,"Local task context exceeds bound")
+                    request=LocalChatRequest(workspace_id=body.workspace_id,messages=messages,max_output_tokens=body.max_output_tokens)
 
                 async def authorize():
                     if await authenticated_user(upstream, headers) != user_id:
@@ -158,6 +185,6 @@ def install_local_routes(app, credentials, authenticated_user, client):
                 else:
                     result = await runtime.execute(request)
                 await authorize()
-                return ContextChatResult(result=result, documents=refs, memory_ids=[row.id for row in mems])
+                return ContextChatResult(result=result, documents=refs, memory_ids=[row.id for row in mems],data_profile=profile)
         except (JobFailure, LocalUnavailable, TimeoutError, httpx.HTTPError, ValueError, TypeError, AttributeError, KeyError):
             raise HTTPException(503, "Local context execution unavailable") from None
