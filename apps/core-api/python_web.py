@@ -18,7 +18,7 @@ from web_ai import install_ai_routes
 from web_account import (INVITE_COOKIE, THEME_COOKIE, install_account_routes,
                          own_avatar, profile_preferences, theme_css)
 from web_auth import (CSRF_COOKIE, FLOW_COOKIE, FLOW_SECONDS, SESSION_COOKIE,
-                      SESSION_SECONDS, Auth, clear_cookie, https_enabled, local_origin,
+                      SESSION_SECONDS, Auth, SharedAuth, clear_cookie, https_enabled, local_origin,
                       random_id, set_cookie, valid_id, web_origin)
 
 LINKS = (("/app", "Dashboard"), ("/app/chat", "Chat"), ("/app/models", "Models"),
@@ -190,7 +190,7 @@ def submitted_uuid(value: str) -> UUID:
 
 
 def create_app(auth_transport=None, core_transport=None) -> FastAPI:
-    auth = Auth(auth_transport)
+    auth = SharedAuth(auth_transport) if os.getenv("PYTHON_WEB_SESSION_SHARED_DB") else Auth(auth_transport)
 
     @asynccontextmanager
     async def lifespan(_app):

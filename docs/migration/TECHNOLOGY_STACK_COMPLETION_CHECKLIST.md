@@ -290,3 +290,9 @@ Strict unknown-cost withholding remains. Explicit local context chat
 reuses caller-scoped semantic retrieval and memory access with source
 revision/visibility reauthorization. No new provider or grant, no
 automatic retry, no verification counts changed.
+
+S2-02/S8-01 implementation: add opt-in same-host shared encrypted
+session/PKCE records, per-session lease fencing, persisted pre-refresh
+pending state and atomic logout. Preserve single-process snapshot and
+browser-auth compatibility; no multi-host claim. No tests, builds or
+manual CI inspection; verified counts unchanged.

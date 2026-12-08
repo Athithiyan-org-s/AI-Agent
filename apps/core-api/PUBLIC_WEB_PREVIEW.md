@@ -273,3 +273,26 @@ The retained Next.js/Supabase browser authentication remains available for
 deployments needing its existing session integration. No deployment,
 certificate generation, email delivery, test, validation build or manual
 CI check was performed.
+
+## Shared Python web sessions (same-host workers)
+
+The direct TLS runtime can optionally use a new absolute
+`PYTHON_WEB_SESSION_SHARED_DB` path instead of `PYTHON_WEB_SESSION_DB`.
+Use a private directory outside the code tree, the same
+`PYTHON_WEB_SESSION_KEY` and configured HTTPS origins for every worker,
+and a local filesystem (not NFS or a network share). Keep the old
+single-process snapshot path separate. Do not set both paths.
+The new store uses per-record AES-GCM, bounded records and expiration,
+atomic one-time PKCE flows, short SQLite transactions and fenced
+per-session leases. A refresh-pending marker is committed before the
+remote rotation, so a lost lease or crashed worker cannot replay a
+refresh token. Sign-out removes the record atomically and a stale
+worker cannot recreate it. Existing cookie and CSRF behavior is
+unchanged. The store does not use service-role credentials.
+
+This supports same-host multiple Python processes. It is not a
+multi-host session cluster; the retained browser SDK remains the
+supported compatibility path for that deployment topology. For the
+new store, configure an isolated direct TLS listener with multiple
+workers only after owner acceptance; the default local launcher is
+unchanged. No runtime was started and no tests or validation were run.

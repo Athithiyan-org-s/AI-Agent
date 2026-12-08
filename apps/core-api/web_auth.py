@@ -10,6 +10,7 @@ import os
 import re
 import secrets
 import time
+from contextlib import suppress
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -18,7 +19,7 @@ import httpx
 from fastapi import HTTPException, Request
 from fastapi.responses import Response
 
-from web_session_store import SessionStore
+from web_session_store import SessionStore, SharedSessionStore
 
 SESSION_COOKIE = "tf-preview-session"
 CSRF_COOKIE = "tf-preview-csrf"
@@ -119,6 +120,7 @@ class Session:
     recovery: bool = False
     active_workspace: UUID | None = None
     lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
+    identifier: str | None = field(default=None, repr=False)
 
 
 @dataclass
@@ -328,3 +330,203 @@ class Auth:
             raise HTTPException(401, "Verification expired; request a new link")
         data = await self.call("POST", "/token", params={"grant_type": "pkce"}, body={"auth_code": code, "code_verifier": flow.verifier})
         return await self.start(data, recovery=flow.recovery), flow.recovery
+
+
+class SharedAuth(Auth):
+    """Direct TLS sessions shared by multiple Python workers on one host."""
+
+    def __init__(self, transport=None):
+        super().__init__(transport)
+        self.shared: SharedSessionStore | None = None
+
+    def open_store(self):
+        if not https_enabled() or os.getenv("PYTHON_WEB_SESSION_DB"):
+            raise RuntimeError("Shared sessions require direct TLS and a separate session database")
+        if not public_key(os.getenv("SUPABASE_PUBLIC_KEY", "")):
+            raise RuntimeError("Direct TLS requires public Auth credentials")
+        try:
+            self.shared = SharedSessionStore(
+                os.environ["PYTHON_WEB_SESSION_SHARED_DB"],
+                os.environ["PYTHON_WEB_SESSION_KEY"], web_origin() + "|" + supabase_origin())
+        except Exception:
+            raise RuntimeError("Shared session storage could not be opened") from None
+
+    def close_store(self):
+        if self.shared is not None:
+            self.shared.close()
+            self.shared = None
+
+    def database(self):
+        if self.shared is None:
+            raise HTTPException(503, "Session storage unavailable")
+        return self.shared
+
+    @staticmethod
+    def session_record(session, *, pending=False):
+        return {"access": session.access, "refresh": session.refresh, "refresh_at": session.refresh_at,
+                "expires": session.expires, "user_id": str(session.user_id), "recovery": session.recovery,
+                "active_workspace": str(session.active_workspace) if session.active_workspace else None,
+                "refresh_pending": pending}
+
+    @staticmethod
+    def decode_session(identifier, row):
+        try:
+            if (set(row) != {"access", "refresh", "refresh_at", "expires", "user_id", "recovery",
+                             "active_workspace", "refresh_pending"}
+                    or type(row["recovery"]) is not bool or type(row["refresh_pending"]) is not bool
+                    or any(type(row[name]) not in (int, float) or not math.isfinite(row[name])
+                           for name in ("expires", "refresh_at"))
+                    or not time.time() < row["expires"] <= time.time() + SESSION_SECONDS):
+                raise ValueError
+            return Session(token(row["access"]), token(row["refresh"]), row["refresh_at"], row["expires"],
+                           UUID(row["user_id"]), row["recovery"],
+                           UUID(row["active_workspace"]) if row["active_workspace"] else None,
+                           identifier=identifier)
+        except (ValueError, TypeError, KeyError, AttributeError, HTTPException):
+            raise HTTPException(401, "Sign in required") from None
+
+    async def start(self, data, *, recovery=False):
+        access, refresh, refresh_at = self.credentials(data)
+        user = await self.identity(access)
+        identifier = random_id()
+        session = Session(access, refresh, refresh_at, time.time() + SESSION_SECONDS,
+                          user, recovery, identifier=identifier)
+        try:
+            self.database().create("session", identifier, self.session_record(session),
+                                   session.expires, capacity=MAX_SESSIONS)
+        except RuntimeError:
+            raise HTTPException(503, "Session storage unavailable") from None
+        return identifier
+
+    async def current(self, request, *, recovery=False):
+        identifier = request.cookies.get(SESSION_COOKIE, "")
+        if not valid_id(identifier):
+            raise HTTPException(401, "Sign in required")
+        db, lease = self.database(), random_id()
+        expected, refreshing, acquired = None, False, False
+        try:
+            # Only one worker can rotate this session. Wait briefly for a
+            # concurrent identity check; never retry a remote refresh.
+            deadline = time.monotonic() + 2
+            while not db.acquire(identifier, lease):
+                if time.monotonic() >= deadline:
+                    raise HTTPException(503, "Session busy; try again")
+                await asyncio.sleep(0.05)
+            acquired = True
+            stored = db.read("session", identifier)
+            if stored is None:
+                raise HTTPException(401, "Sign in required")
+            expected, row = stored
+            session = self.decode_session(identifier, row)
+            if row["refresh_pending"]:
+                db.invalidate(identifier, expected)
+                raise HTTPException(401, "Sign in required")
+            if session.recovery != recovery:
+                raise HTTPException(401, "Sign in required")
+            async with asyncio.timeout(20):
+                if time.time() >= session.refresh_at:
+                    # Commit the pending marker before sending a refresh. A
+                    # crashed/expired lease cannot cause a second worker to
+                    # replay the old refresh token.
+                    pending = db.replace(identifier, lease, expected, self.session_record(session, pending=True))
+                    if pending is None:
+                        raise HTTPException(401, "Session changed")
+                    expected, refreshing = pending, True
+                    data = await self.call("POST", "/token", params={"grant_type": "refresh_token"},
+                                           body={"refresh_token": session.refresh})
+                    session.access, session.refresh, session.refresh_at = self.credentials(data)
+                if await self.identity(session.access) != session.user_id:
+                    raise HTTPException(401, "Session identity changed")
+                if refreshing:
+                    confirmed = db.replace(identifier, lease, expected, self.session_record(session))
+                    if confirmed is None:
+                        raise HTTPException(401, "Session changed")
+                    expected, refreshing = confirmed, False
+                if not db.valid(identifier, lease, expected):
+                    raise HTTPException(401, "Session changed")
+                return session
+        except (RuntimeError, TimeoutError):
+            if refreshing and expected is not None:
+                with suppress(RuntimeError):
+                    db.invalidate(identifier, expected)
+            raise HTTPException(503, "Session storage unavailable") from None
+        except HTTPException as exc:
+            if expected is not None and (refreshing or exc.status_code == 502):
+                with suppress(RuntimeError):
+                    db.invalidate(identifier, expected)
+            raise
+        except asyncio.CancelledError:
+            # A pending marker remains invalid on restart even if deletion
+            # cannot be confirmed. Never replay an interrupted refresh.
+            if refreshing and expected is not None:
+                with suppress(RuntimeError):
+                    db.invalidate(identifier, expected)
+            raise
+        finally:
+            if acquired:
+                with suppress(RuntimeError):
+                    db.release(identifier, lease)
+
+    def drop_session(self, identifier):
+        if not valid_id(identifier):
+            return None
+        try:
+            row = self.database().pop("session", identifier)
+            return self.decode_session(identifier, row) if row is not None else None
+        except RuntimeError:
+            raise HTTPException(503, "Session storage unavailable") from None
+
+    def select_workspace(self, session, workspace):
+        identifier = session.identifier
+        if not valid_id(identifier):
+            raise HTTPException(401, "Sign in required")
+        db, lease = self.database(), random_id()
+        acquired = False
+        try:
+            if not db.acquire(identifier, lease):
+                raise HTTPException(503, "Session busy; try again")
+            acquired = True
+            stored = db.read("session", identifier)
+            if stored is None:
+                raise HTTPException(401, "Sign in required")
+            expected, row = stored
+            latest = self.decode_session(identifier, row)
+            if row["refresh_pending"] or latest.user_id != session.user_id or latest.recovery != session.recovery:
+                raise HTTPException(401, "Session changed")
+            latest.active_workspace = workspace
+            if db.replace(identifier, lease, expected, self.session_record(latest)) is None:
+                raise HTTPException(401, "Session changed")
+            session.active_workspace = workspace
+        except RuntimeError:
+            raise HTTPException(503, "Session storage unavailable") from None
+        finally:
+            if acquired:
+                with suppress(RuntimeError):
+                    db.release(identifier, lease)
+
+    def begin_flow(self, recovery):
+        identifier, verifier = random_id(), random_id()
+        expires = time.time() + FLOW_SECONDS
+        try:
+            self.database().create("flow", identifier,
+                                   {"verifier": verifier, "recovery": recovery, "expires": expires},
+                                   expires, capacity=MAX_SESSIONS)
+        except RuntimeError:
+            raise HTTPException(503, "Session storage unavailable") from None
+        challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+        return identifier, {"code_challenge": challenge, "code_challenge_method": "s256"}
+
+    def drop_flow(self, identifier):
+        if not valid_id(identifier):
+            return None
+        try:
+            row = self.database().pop("flow", identifier)
+        except RuntimeError:
+            raise HTTPException(503, "Session storage unavailable") from None
+        if row is None:
+            return None
+        if (set(row) != {"verifier", "recovery", "expires"} or not valid_id(row["verifier"])
+                or type(row["recovery"]) is not bool or type(row["expires"]) not in (float, int)
+                or not time.time() < row["expires"] <= time.time() + FLOW_SECONDS):
+            raise HTTPException(401, "Verification expired; request a new link")
+        return Flow(row["verifier"], row["recovery"], row["expires"])
